@@ -16,3 +16,5 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
+
+- **A thing destroyed under the pointer keeps its hover** — a thing destroyed while the pointer rests on it never hears the pointer leave, so its hover or its tooltip outlives it; the menu's links alone handle it, each on its own.
