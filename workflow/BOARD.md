@@ -16,5 +16,3 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
-
-- **A thing destroyed under the pointer keeps its hover** — every tooltip is raised for a thing it names and goes down as that thing is destroyed, the wait for a rest included, at the tooltip's one door; the menu link's and the foot bubble's own destroy handlers are gone; `npm run check` passes and the link test of `e2e/credits.spec.ts` stays green. Doc-impact: none. [board/destroyed-under-the-pointer.md](board/destroyed-under-the-pointer.md)

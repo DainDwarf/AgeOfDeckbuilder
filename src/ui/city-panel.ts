@@ -231,7 +231,7 @@ export function createCityPanel(
       zone,
       () => {
         const { title, message } = tip();
-        tooltip.under(message, zone.getBounds().x, footNow() + STANDOFF, title);
+        tooltip.under(zone, message, zone.getBounds().x, footNow() + STANDOFF, title);
       },
       () => {
         tooltip.hide();

@@ -169,7 +169,7 @@ export function createSummary(
         () => {
           const { name: titled, sentence } = statTooltip(stat);
           const left = root.x + zone.x - zone.width / 2;
-          tooltip.under(sentence, left, root.y + SUMMARY_HEIGHT + STANDOFF, titled);
+          tooltip.under(zone, sentence, left, root.y + SUMMARY_HEIGHT + STANDOFF, titled);
         },
         () => {
           tooltip.hide();

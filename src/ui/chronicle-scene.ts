@@ -1156,7 +1156,7 @@ export class ChronicleScene extends Phaser.Scene implements LeavesChronicles {
     onResize(this, lay);
 
     const name = (): void => {
-      nameOver(tooltip, text(nameKeyOf(standsAs)), box, counted);
+      nameOver(tooltip, button.face, text(nameKeyOf(standsAs)), box, counted);
     };
     /** The button's look read again, a deal's steel lighter under the pointer while it is live. */
     const dress = (): void => {

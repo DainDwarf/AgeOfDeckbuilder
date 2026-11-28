@@ -89,7 +89,7 @@ export function createFoldTab(
   onHover(
     tab.face,
     () => {
-      tooltip.under(reads, showing.x, showing.y + showing.height + STANDOFF);
+      tooltip.under(tab.face, reads, showing.x, showing.y + showing.height + STANDOFF);
     },
     () => {
       tooltip.hide();

@@ -1095,6 +1095,7 @@ export function createCardFace(
         title?: string,
       ): void => {
         tooltip.beside(
+          root,
           saying,
           () => {
             const { x, y } = at();
@@ -1159,7 +1160,7 @@ export function pressedOnFace(
   });
 }
 
-/** Which label of which face's foot has raised the surface's one bubble. */
+/** The surface's one bubble as the labels of its faces' feet raise it. */
 export type FootBubble = {
   /** The pointer is on this face, on a label of its foot or off them. */
   over(face: CardFace, label: FootLabel | undefined): void;
@@ -1170,13 +1171,10 @@ export type FootBubble = {
  * pointer leaves the label, and with the face it stands beside.
  */
 export function createFootBubble(tooltip: Tooltip): FootBubble {
-  let raised:
-    | { readonly face: CardFace; readonly label: FootLabel; readonly gone: () => void }
-    | undefined;
+  let raised: { readonly face: CardFace; readonly label: FootLabel } | undefined;
 
   const down = (): void => {
     if (raised === undefined) return;
-    raised.face.root.off('destroy', raised.gone);
     raised = undefined;
     tooltip.hide();
   };
@@ -1189,12 +1187,7 @@ export function createFootBubble(tooltip: Tooltip): FootBubble {
       }
       if (raised?.face === face && raised.label === label) return;
       down();
-      const gone = (): void => {
-        raised = undefined;
-        tooltip.hide();
-      };
-      face.root.once('destroy', gone);
-      raised = { face, label, gone };
+      raised = { face, label };
       face.explainFoot(tooltip, label);
     },
   };

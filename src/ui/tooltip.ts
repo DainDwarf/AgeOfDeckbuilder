@@ -17,20 +17,35 @@ export const JITTER = 3;
 
 const STYLE = { fontFamily: UI_FONT, fontSize: '14px', color: css(LOOK.charcoalInk) };
 
+/**
+ * Each raise names `anchor`, the thing it is raised for: the bubble, standing or waiting for its rest,
+ * goes down as that thing is destroyed, unless another raise or a `hide` came since.
+ */
 export type Tooltip = {
   /**
    * Hangs under what was hovered, held inside the frame: `left` where the bubble wants its left edge,
    * the message under `title` in bold where one is handed.
    */
-  under(message: string, left: number, top: number, title?: string): void;
+  under(
+    anchor: Phaser.GameObjects.GameObject,
+    message: string,
+    left: number,
+    top: number,
+    title?: string,
+  ): void;
   /** Stands over what was hovered as `under` hangs under it, its bottom edge at `bottom`. */
-  over(message: string, left: number, bottom: number): void;
+  over(anchor: Phaser.GameObjects.GameObject, message: string, left: number, bottom: number): void;
   /**
    * Stands to the right of the point `at` answers as the bubble is painted and at every `follow`,
    * level with it, the message under `title` in bold where one is handed. The bubble goes wherever
    * that is, off the frame included.
    */
-  beside(message: string, at: () => { x: number; y: number }, title?: string): void;
+  beside(
+    anchor: Phaser.GameObjects.GameObject,
+    message: string,
+    at: () => { x: number; y: number },
+    title?: string,
+  ): void;
   /** The bubble standing beside a point moved to where that point now stands; one hung under stays. */
   follow(): void;
   hide(): void;
@@ -72,6 +87,7 @@ export function createTooltip(scene: Phaser.Scene, on: Stratum): Tooltip {
   let restX = 0;
   let restY = 0;
   let wentDown = Number.NEGATIVE_INFINITY;
+  let anchored: Phaser.GameObjects.GameObject | undefined;
 
   const drop = (): void => {
     if (resting !== undefined) scene.time.removeEvent(resting);
@@ -86,8 +102,22 @@ export function createTooltip(scene: Phaser.Scene, on: Stratum): Tooltip {
     });
   };
 
+  const hide = (): void => {
+    drop();
+    place = undefined;
+    anchored?.off('destroy', hide);
+    anchored = undefined;
+    if (tooltip.visible) wentDown = scene.time.now;
+    tooltip.setVisible(false);
+  };
+
   /** A hover asks for its bubble here; whether it gets one now, later or never is decided here. */
-  const raise = (draw: () => void): void => {
+  const raise = (anchor: Phaser.GameObjects.GameObject, draw: () => void): void => {
+    if (anchored !== anchor) {
+      anchored?.off('destroy', hide);
+      anchor.once('destroy', hide);
+      anchored = anchor;
+    }
     paint = draw;
     if (scene.time.now - wentDown <= HANDOVER_MS) {
       drop();
@@ -99,13 +129,6 @@ export function createTooltip(scene: Phaser.Scene, on: Stratum): Tooltip {
     restX = at.x;
     restY = at.y;
     rest();
-  };
-
-  const hide = (): void => {
-    drop();
-    place = undefined;
-    if (tooltip.visible) wentDown = scene.time.now;
-    tooltip.setVisible(false);
   };
 
   const paintBeside = (
@@ -137,12 +160,13 @@ export function createTooltip(scene: Phaser.Scene, on: Stratum): Tooltip {
 
   /** The bubble held inside the frame by its left edge, its top where `topOf` puts it for its height. */
   const hang = (
+    anchor: Phaser.GameObjects.GameObject,
     message: string,
     left: number,
     topOf: (height: number) => number,
     title?: string,
   ): void => {
-    raise(() => {
+    raise(anchor, () => {
       const { width, height } = measure(message, title);
       const unit = on.unit();
       const x = Math.min(left, screenSize().width - MARGIN - width);
@@ -155,16 +179,32 @@ export function createTooltip(scene: Phaser.Scene, on: Stratum): Tooltip {
   };
 
   return {
-    under(message: string, left: number, top: number, title?: string): void {
-      hang(message, left, () => top, title);
+    under(
+      anchor: Phaser.GameObjects.GameObject,
+      message: string,
+      left: number,
+      top: number,
+      title?: string,
+    ): void {
+      hang(anchor, message, left, () => top, title);
     },
 
-    over(message: string, left: number, bottom: number): void {
-      hang(message, left, (height) => bottom - height);
+    over(
+      anchor: Phaser.GameObjects.GameObject,
+      message: string,
+      left: number,
+      bottom: number,
+    ): void {
+      hang(anchor, message, left, (height) => bottom - height);
     },
 
-    beside(message: string, at: () => { x: number; y: number }, title?: string): void {
-      raise(() => {
+    beside(
+      anchor: Phaser.GameObjects.GameObject,
+      message: string,
+      at: () => { x: number; y: number },
+      title?: string,
+    ): void {
+      raise(anchor, () => {
         paintBeside(message, at, title);
       });
     },

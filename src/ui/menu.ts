@@ -908,16 +908,12 @@ function linkOn(
     face,
     () => {
       const { x, y } = offMiddle();
-      on.tooltip.under(text(reads), box.x + x, box.y + box.height + STANDOFF + y);
+      on.tooltip.under(face, text(reads), box.x + x, box.y + box.height + STANDOFF + y);
     },
     () => {
       on.tooltip.hide();
     },
   );
-  // A window taken down under a resting pointer ends no hover (`onHover` forgets it at the destroy).
-  face.once(Phaser.GameObjects.Events.DESTROY, () => {
-    on.tooltip.hide();
-  });
   return [face, veil, mark];
 }
 
@@ -1136,7 +1132,7 @@ export function createSquareButton(
     button.face,
     () => {
       const { x, y, height } = laid();
-      tooltip.under(reads, x, y + height + STANDOFF);
+      tooltip.under(button.face, reads, x, y + height + STANDOFF);
     },
     () => {
       tooltip.hide();

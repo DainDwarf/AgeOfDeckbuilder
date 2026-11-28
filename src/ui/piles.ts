@@ -129,8 +129,14 @@ export function onCount(counted: Box, x: number, y: number): boolean {
  * What a count stands on named over it on the surface's tooltip: its left edge on the thing's, its
  * bottom edge over the count's top, or over the thing's own where it wears no count.
  */
-export function nameOver(tooltip: Tooltip, name: string, on: Box, counted?: Box): void {
-  tooltip.over(name, on.x, (counted ?? on).y - STANDOFF);
+export function nameOver(
+  tooltip: Tooltip,
+  anchor: Phaser.GameObjects.GameObject,
+  name: string,
+  on: Box,
+  counted?: Box,
+): void {
+  tooltip.over(anchor, name, on.x, (counted ?? on).y - STANDOFF);
 }
 
 export type Piles = {
@@ -372,7 +378,7 @@ function createPile(
     press,
     () => {
       veil.setVisible(true);
-      nameOver(tooltip, text(`tooltip.${pile}`), rounded, counted);
+      nameOver(tooltip, press, text(`tooltip.${pile}`), rounded, counted);
     },
     () => {
       veil.setVisible(false);

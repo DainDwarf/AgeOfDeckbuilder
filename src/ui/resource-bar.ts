@@ -484,7 +484,7 @@ export function createReading(
     hover,
     () => {
       const { title, message } = shown.tip();
-      tooltip.under(message, hover.getBounds().x, BAR_HEIGHT + STANDOFF, title);
+      tooltip.under(hover, message, hover.getBounds().x, BAR_HEIGHT + STANDOFF, title);
     },
     () => tooltip.hide(),
   );

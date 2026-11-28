@@ -293,7 +293,7 @@ export function createOverlay({
         const says = said.length > 0 && at !== undefined && !names.rests(at);
         if (says === saying) return;
         saying = says;
-        if (says) nameOver(browser.tooltip, said.join('\n'), plate.boxOnSurface());
+        if (says) nameOver(browser.tooltip, plate.root, said.join('\n'), plate.boxOnSurface());
         else browser.tooltip.hide();
       },
       rests(at) {
