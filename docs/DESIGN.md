@@ -39,7 +39,7 @@ The three choices lead to the settle phase: the chronicle opens unsettled, and i
 Two axes of progression:
 
 - **Depth is achievements.** A **technology** is learned by a goal reached during a chronicle: new cards, better buildings, better units. A victory in an age unlocks the next age.
-- **Breadth is influence**, the meta-currency a chronicle pays for the influence cards still in it at its ending, a trophy's on victory or defeat, a challenge's on victory alone. It buys copies of owned cards, modifications to owned cards, and faster starts.
+- **Breadth is influence**, the meta-currency a chronicle pays at its ending, for its achievements and the influence cards still in it, a trophy's on victory or defeat, a challenge's on victory alone. It buys copies of owned cards, modifications to owned cards, and faster starts.
 
 ## Scope ✅
 

@@ -25,7 +25,7 @@ npm install
 npm run dev
 ```
 
-`npm run check` typechecks, `npm test` runs the rules tests, `npm run lint` checks code and markdown, `npm run build` builds into `dist/`.
+`npm run check` typechecks, `npm test` runs the unit tests, `npm run lint` checks code and markdown, `npm run build` builds into `dist/`.
 
 The pictures are David Baumgart's bought packs, whose terms let a game ship them but not hand them out on their own, so they live in a private repository mounted as a submodule at `public/assets/store/`. A clone of this repository builds and runs without them.
 

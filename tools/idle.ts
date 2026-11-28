@@ -38,7 +38,7 @@ export const TURN_ENDED: Gambit = {
 
 export const IDLE: Persona = [
   {
-    sentence: 'While a deal stands, take its first answer or reward that is not refused',
+    sentence: 'While a deal stands, take its first answer, reward or card that is not refused',
     command: firstTaken,
   },
   {

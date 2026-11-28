@@ -4,7 +4,7 @@ Guidance for Claude Code sessions in this repository.
 
 ## Project
 
-**Age of Deckbuilder** (working name) — a card game, designed from scratch. The design is written at design altitude in the design pages, `docs/DESIGN.md` and the pages it names; the game is TypeScript on Phaser 4, built by Vite, played in the browser. [`DOGMAS.md`](DOGMAS.md) → _Stack_ holds the layout and the one architectural rule: `src/rules/` is pure, `src/ui/` only renders.
+**Age of Deckbuilder** (working name) — a card game, designed from scratch. The design is written at design altitude in the design pages, `docs/DESIGN.md` and the pages it names; the game is TypeScript on Phaser 4, built by Vite, played in the browser. [`DOGMAS.md`](DOGMAS.md) → _Stack_ holds the layout and its first rule, `src/rules/` is pure, `src/ui/` only renders; → _Architecture_ holds the shape of the code.
 
 ## Three kinds of documentation
 
@@ -27,7 +27,7 @@ Code is the fourth lifespan, permanent, the source of truth for _how_. Nothing d
 
 - **Main session** (this one): design discussion with the user, intake, orchestration. Does not implement a board line inline when it has design latitude — it pitches, then delegates.
 - **`implementer`** (Opus): executes an agreed plan; reports deviations instead of coding them.
-- **`egress-reviewer`** (Opus, fresh context): reviews diff + docs + board line + the implementer's Verification section, nothing else, and runs no spec.
+- **`egress-reviewer`** (Opus, fresh context): reviews diff + docs + board line + the implementer's Verification and Deviations sections, nothing else, and runs no spec.
 - **`ui-check`** (Sonnet): drives the running app with Playwright and reports what is broken on screen; spawned by the `visual-check` skill, never from this session.
 
 ## Non-negotiables
@@ -57,7 +57,7 @@ Full rules in [`DOGMAS.md`](DOGMAS.md). The ones no session may miss:
 | --- | --- |
 | `npm run dev` | Vite dev server. Background only; the `run` skill reads the URL from its output. |
 | `npm run check` | TypeScript, no emit. |
-| `npm test` | Vitest — the rules tests and the tools'. |
+| `npm test` | Vitest — the rules tests, the UI's pure functions' and the tools'. |
 | `npm run e2e` | The whole Playwright/Chromium suite, starting the dev server itself; this is the CI check on every push, and a hook refuses it from a session. A session runs one spec at a time, stopping at its first failure, `npx playwright test e2e/<spec>.spec.ts -x`: the one proof spec the dossier names, and any spec that answers a question the implementer has. |
 | `npm run lint` | Biome on the code, Prettier on the markdown: lint and format check. |
 | `npm run fmt` | Fixes what `npm run lint` checks: Biome writes the code, Prettier unwraps the markdown. |
