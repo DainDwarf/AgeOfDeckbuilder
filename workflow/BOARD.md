@@ -19,5 +19,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 - **The main menu** — a new screen on the kit that the game opens on: the game's name, an entry for each of the three meta screens, and the menu's Manage Save, Settings and Credits with its links and its version.
 - **The meta screens' bar** — the navbar goes and each meta screen is left by Back for the main menu, the influence reading as its glyph and its number with no word, on the kit, each screen's room 240 units wider.
 - **The tree** — the campaign screen on the kit: the ages' grounds, Stone's among them, the plates, a sign per technology, and an age's name cut at the room's left edge.
+- **What an abandoned chronicle loses** — changing what is lost or not when abandoning a chronicle, ahead of the launch screen's line since it changes the abandoning warning.
 - **The launch screen** — the launch screen on the kit: the regions as stills, the age's arrow, the piles and whether one keeps its city section's card face up, Continue and Launch, the counts at the bottom edge, its words saying that each chronicle is a new colony, and the kind label's tooltip that rises under the browse's scrim.
 - **The collection screen** — the kit's paper and buttons alone, its layout kept until v0.0.7, the graphical issues the user saw on it inspected first.
