@@ -38,6 +38,8 @@ On the agent's report, check that the unit of work is whole:
 - the report's _Deviations_ section is present, and every item in it is relayed to the user;
 - the report's _Authored_ section is present and complete: every entry the diff adds or changes in `src/ui/text.ts` or `src/ui/event-text.ts` and every sentence it adds or changes under `docs/` or in `DOGMAS.md` is either verbatim in the dossier's Spec or listed there; one that is neither is added to the list yourself before the hand-back.
 
+A deviation or a discovery in the report that states a fact about the game is checked against the tree and the `docs/` page that owns it before it is relayed; one that cannot be checked cheaply is relayed as unverified.
+
 Fix omissions yourself if they are mechanical (a missed doc line, a leftover dossier); anything that touches the design goes back to the user.
 
 ## 4. Review
