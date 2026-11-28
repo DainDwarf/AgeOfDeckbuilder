@@ -17,4 +17,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **A thing destroyed under the pointer keeps its hover** — a thing destroyed while the pointer rests on it never hears the pointer leave, so its hover or its tooltip outlives it; the menu's links alone handle it, each on its own.
+- **A thing destroyed under the pointer keeps its hover** — every tooltip is raised for a thing it names and goes down as that thing is destroyed, the wait for a rest included, at the tooltip's one door; the menu link's and the foot bubble's own destroy handlers are gone; `npm run check` passes and the link test of `e2e/credits.spec.ts` stays green. Doc-impact: none. [board/destroyed-under-the-pointer.md](board/destroyed-under-the-pointer.md)
