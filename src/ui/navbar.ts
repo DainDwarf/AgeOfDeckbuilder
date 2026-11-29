@@ -1,27 +1,35 @@
 import type Phaser from 'phaser';
 import { layOutReadings } from './bar-layout';
 import {
+  createChromeButton,
+  createChromePanel,
+  PANEL_RIMS,
+  PAST_THE_EDGE,
+  standChromePanel,
+} from './chrome';
+import {
   addText,
   BAR_HEIGHT,
-  CLICKS,
   DESIGN_HEIGHT,
   DESIGN_WIDTH,
-  MARGIN,
-  onClick,
-  reactsTo,
+  inked,
+  ownBoxOf,
   type Stratum,
   stratumOf,
-  UI_FONT,
 } from './design-space';
+import { statTooltip } from './face';
 import { css, LOOK } from './look';
-import { createMenuButton } from './menu';
+import { buttonOn, cornerNow, createMenuButton, WINDOW_BUTTON_STYLE } from './menu';
 import { type MetaScreen, openMetaScreen } from './overlay-scene';
-import { createReading, placeReading, READING_GLYPH, readingWidth, SUNK } from './resource-bar';
+import { createReading, placeReading, readingWidth, SUNK } from './resource-bar';
 import { campaignHeld } from './save-entry';
 import { type TextKey, text } from './text';
 import { createTooltip, type Tooltip } from './tooltip';
 
-/** The screens the navbar lists, by the key of the scene each stands on, in its order, top down. */
+/**
+ * The screens the navbar lists, by the key of the scene each stands on, in its order: left to right
+ * on the navbar, top down on the main menu.
+ */
 export const NAVBAR_SCREENS = [
   'campaign',
   'launch',
@@ -37,134 +45,104 @@ export const SCREEN_WORDS: Record<NavbarScreen, TextKey> = {
   collection: 'navbar.collection',
 };
 
-const NAVBAR_WIDTH = 240;
-const BUTTON_WIDTH = NAVBAR_WIDTH - 2 * MARGIN;
-const BUTTON_HEIGHT = 44;
-const BUTTON_GAP = 12;
-
-/** The room the navbar and the bar leave a screen of the meta, right of the one and under the other. */
+/** The room the navbar leaves a screen of the meta, under it. */
 export const ROOM = {
-  x: NAVBAR_WIDTH,
+  x: 0,
   y: BAR_HEIGHT,
-  width: DESIGN_WIDTH - NAVBAR_WIDTH,
+  width: DESIGN_WIDTH,
   height: DESIGN_HEIGHT - BAR_HEIGHT,
 };
 
-const INK = css(LOOK.ink);
-const TITLE_STYLE = {
-  fontFamily: UI_FONT,
-  fontSize: '26px',
-  fontStyle: 'bold',
-  color: INK,
-  align: 'center',
-};
-const LABEL_STYLE = { fontFamily: UI_FONT, fontSize: '18px', fontStyle: 'bold', color: INK };
+const BUTTON_WIDTH = 164;
+const BUTTON_HEIGHT = 40;
+const BUTTON_GAP = 8;
 
-/** Where a screen of the meta stands what it draws beside the navbar and the bar. */
+/** How far left of the Menu button the influence's reading ends. */
+const OFF_THE_MENU = 20;
+
+/** The word of the screen standing, in its well. */
+const SUNK_STYLE = { ...WINDOW_BUTTON_STYLE, color: css(LOOK.charcoalInk) };
+
+/** Where a screen of the meta stands what it draws beside the navbar. */
 export type Worn = {
-  /** Over the navbar and the bar, under the bubbles. */
+  /** Over the navbar, under the bubbles. */
   readonly content: Phaser.GameObjects.Layer;
   /** The stratum the screen's one bubble stands on, over everything else the screen draws. */
   readonly bubbles: Stratum;
   readonly tooltip: Tooltip;
-  /** The bar reads the influence the save holds, as it stands now. */
+  /** The navbar reads the influence the save holds, as it stands now. */
   readInfluence(): void;
 };
 
 /**
- * The navbar down the left edge, the button of the screen standing sunk in a well, and the bar along
- * the top reading the influence, the Menu button at its right end.
+ * The navbar along the top: the three screens' buttons in its middle, the one of the screen standing
+ * sunk in its well, and at its right end the influence and the Menu button.
  */
 export function wearNavbar(scene: Phaser.Scene, standing: NavbarScreen): Worn {
+  standChromePanel(createChromePanel(scene, PANEL_RIMS.strip).setName('navbar-panel'), {
+    x: -PAST_THE_EDGE,
+    y: -PAST_THE_EDGE,
+    width: DESIGN_WIDTH + 2 * PAST_THE_EDGE,
+    height: BAR_HEIGHT + PAST_THE_EDGE,
+  });
   // Interactive so that it is what the pointer is on over anything the screen slides under it.
-  scene.add
-    .rectangle(0, 0, NAVBAR_WIDTH, DESIGN_HEIGHT, LOOK.panelFill)
-    .setOrigin(0, 0)
-    .setName('navbar')
-    .setInteractive();
-  scene.add.rectangle(NAVBAR_WIDTH - 1, 0, 1, DESIGN_HEIGHT, LOOK.panelEdge).setOrigin(0, 0);
-  const middle = NAVBAR_WIDTH / 2;
-  const title = addText(scene, middle, MARGIN, text('navbar.title'), TITLE_STYLE)
-    .setOrigin(0.5, 0)
-    .setName('navbar-title');
+  scene.add.zone(0, 0, DESIGN_WIDTH, BAR_HEIGHT).setOrigin(0, 0).setName('navbar').setInteractive();
 
-  const first = MARGIN + title.height + MARGIN;
+  const across = NAVBAR_SCREENS.length * BUTTON_WIDTH + (NAVBAR_SCREENS.length - 1) * BUTTON_GAP;
   NAVBAR_SCREENS.forEach((screen, index) => {
-    const word = SCREEN_WORDS[screen];
-    const y = first + index * (BUTTON_HEIGHT + BUTTON_GAP);
-    const sunk = screen === standing;
-    if (sunk) {
-      const well = createWell(scene, `navbar-${screen}`);
-      placeWell(well, { x: MARGIN, y, width: BUTTON_WIDTH, height: BUTTON_HEIGHT });
-    } else {
-      const face = scene.add
-        .rectangle(middle, y + BUTTON_HEIGHT / 2, BUTTON_WIDTH, BUTTON_HEIGHT, LOOK.button)
-        .setName(`navbar-${screen}`)
-        .setInteractive();
-      reactsTo(face, () => CLICKS);
-      onClick(face, () => {
-        openMetaScreen(scene.scene, screen);
-      });
+    const box = {
+      x: (DESIGN_WIDTH - across) / 2 + index * (BUTTON_WIDTH + BUTTON_GAP),
+      y: (BAR_HEIGHT - BUTTON_HEIGHT) / 2,
+      width: BUTTON_WIDTH,
+      height: BUTTON_HEIGHT,
+    };
+    const name = `navbar-${screen}`;
+    const reads = text(SCREEN_WORDS[screen]);
+    if (screen !== standing) {
+      buttonOn(
+        scene,
+        {
+          name,
+          reads,
+          piece: 'silver',
+          pressed: () => {
+            openMetaScreen(scene.scene, screen);
+          },
+        },
+        box,
+      );
+      return;
     }
-    const pressed = sunk ? SUNK : 0;
-    addText(scene, middle + pressed, y + BUTTON_HEIGHT / 2 + pressed, text(word), LABEL_STYLE)
+    createChromeButton(scene, 'silver', box, name, { live: () => false }).latch(true);
+    addText(scene, box.x + box.width / 2 + SUNK, box.y + box.height / 2 + SUNK, reads, SUNK_STYLE)
       .setOrigin(0.5)
-      .setName(`navbar-${screen}-label`);
+      .setName(`${name}-label`);
   });
 
-  scene.add.rectangle(ROOM.x, 0, ROOM.width, BAR_HEIGHT, LOOK.panelFill).setOrigin(0, 0);
-  scene.add.rectangle(ROOM.x, BAR_HEIGHT - 1, ROOM.width, 1, LOOK.panelEdge).setOrigin(0, 0);
   const button = stratumOf(scene.add.layer(), scene.cameras.main);
-
   const bubbles = stratumOf(scene.add.layer(), scene.cameras.main);
   const tooltip = createTooltip(scene, bubbles);
   createMenuButton(scene, button, tooltip);
   const influence = createReading(scene, tooltip, {
     name: 'influence',
     symbol: 'influence',
-    glyph: READING_GLYPH,
-    word: text('label.influence'),
-    tip: () => ({ message: text('tooltip.influence') }),
+    tip: () => {
+      const { name, sentence } = statTooltip('influence');
+      return { title: name, message: sentence };
+    },
   });
+  inked(influence.value, LOOK.charcoalInk);
 
   const readInfluence = (): void => {
     influence.value.setText(String(campaignHeld().influence));
-    const [{ at, zone }] = layOutReadings(
-      [readingWidth(influence, influence.value.width)],
-      MARGIN,
-    ).readings;
-    placeReading(influence, {
-      at: ROOM.x + at,
-      zone: { x: ROOM.x + zone.x, width: zone.width },
-    });
+    const row = layOutReadings([readingWidth(ownBoxOf(influence.value).width)], OFF_THE_MENU);
+    const [{ at, zone }] = row.readings;
+    const left = cornerNow().menu.x - row.width;
+    placeReading(influence, { at: left + at, zone: { x: left + zone.x, width: zone.width } });
   };
   readInfluence();
 
   const content = scene.add.layer();
   scene.children.bringToTop(bubbles.layer);
   return { content, bubbles, tooltip, readInfluence };
-}
-
-/**
- * A well, named `<name>-well`: the floor what sits in it rests on, the edge it is cut into above and
- * to the left, and the light that catches below and to the right. Laid out by `placeWell`.
- */
-export function createWell(scene: Phaser.Scene, name: string): Phaser.GameObjects.Container {
-  const parts = [LOOK.wellFill, LOOK.panelEdge, LOOK.panelEdge, LOOK.wellLight, LOOK.wellLight].map(
-    (colour) => scene.add.rectangle(0, 0, 1, 1, colour).setOrigin(0, 0),
-  );
-  return scene.add.container(0, 0, parts).setName(`${name}-well`);
-}
-
-/** The well's five rectangles laid over a rectangle: the floor, then the four edges. */
-export function placeWell(
-  well: Phaser.GameObjects.Container,
-  { x, y, width, height }: { x: number; y: number; width: number; height: number },
-): void {
-  const [floor, top, left, bottom, right] = well.list as Phaser.GameObjects.Rectangle[];
-  floor.setPosition(x, y).setSize(width, height);
-  top.setPosition(x, y).setSize(width, 1);
-  left.setPosition(x, y).setSize(1, height);
-  bottom.setPosition(x, y + height - 1).setSize(width, 1);
-  right.setPosition(x + width - 1, y).setSize(1, height);
 }

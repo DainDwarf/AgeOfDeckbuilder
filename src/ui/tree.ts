@@ -19,7 +19,7 @@ import { glyphOf } from './glyphs';
 import { onHeldKeys } from './keys';
 import { css, LOOK } from './look';
 import { groundColourOf } from './marks';
-import { createWell, placeWell, ROOM, type Worn } from './navbar';
+import { ROOM, type Worn } from './navbar';
 import {
   drawRun,
   linesOf,
@@ -141,7 +141,31 @@ function pinMarking(scene: Phaser.Scene, height: number): Phaser.GameObjects.Gra
 }
 
 /**
- * The technology tree in the room the navbar and the bar leave, for the campaign; a right click on a
+ * A well, named `<name>-well`: the floor what sits in it rests on, the edge it is cut into above and
+ * to the left, and the light that catches below and to the right. Laid out by `placeWell`.
+ */
+function createWell(scene: Phaser.Scene, name: string): Phaser.GameObjects.Container {
+  const parts = [LOOK.wellFill, LOOK.panelEdge, LOOK.panelEdge, LOOK.wellLight, LOOK.wellLight].map(
+    (colour) => scene.add.rectangle(0, 0, 1, 1, colour).setOrigin(0, 0),
+  );
+  return scene.add.container(0, 0, parts).setName(`${name}-well`);
+}
+
+/** The well's five rectangles laid over a rectangle: the floor, then the four edges. */
+function placeWell(
+  well: Phaser.GameObjects.Container,
+  { x, y, width, height }: { x: number; y: number; width: number; height: number },
+): void {
+  const [floor, top, left, bottom, right] = well.list as Phaser.GameObjects.Rectangle[];
+  floor.setPosition(x, y).setSize(width, height);
+  top.setPosition(x, y).setSize(width, 1);
+  left.setPosition(x, y).setSize(1, height);
+  bottom.setPosition(x, y + height - 1).setSize(width, 1);
+  right.setPosition(x + width - 1, y).setSize(1, height);
+}
+
+/**
+ * The technology tree in the room the navbar leaves, for the campaign; a right click on a
  * name of a plate hands `inspect` what it names, and a left click on an available plate toggles its
  * pin and hands `pinToggled` the technology and whether it is pinned now.
  */
@@ -171,7 +195,7 @@ export function createTree(
     2 * PAD_Y + NAME_LINE + TEXT_LINE * Math.max(...[...readings.values()].map(plateLines));
   const tree = layOutTree(catalogue, learned, plateHeight, { ...ROOM, margin: MARGIN });
 
-  // Under the navbar and the bar, which cover it as it slides.
+  // Under the navbar, whose panel's shadow falls past its foot onto the room.
   const layer = scene.add.layer();
   scene.children.sendToBack(layer);
   const root = scene.add.container(0, ROOM.y).setName('tree');

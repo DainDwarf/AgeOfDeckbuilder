@@ -76,7 +76,7 @@ import {
 } from './placed-marks';
 import { poolOf, rootedPoolOf, zonePoolOf } from './pool';
 import { paintingsIn } from './sheet';
-import { referenceName, text } from './text';
+import { referenceName } from './text';
 import { blockIn } from './text-room';
 import { layOutRun, type Reference, type Run } from './text-run';
 import type { Tooltip } from './tooltip';
@@ -1122,8 +1122,6 @@ export function createCardFace(
           });
           return;
         case 'influence':
-          besideBox(text('tooltip.influence'));
-          return;
         case 'movement-cost':
         case 'damage':
         case 'health':

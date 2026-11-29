@@ -46,7 +46,7 @@ import { css, LOOK } from './look';
  */
 export const PANEL_RIMS = { strip: 0.16, plate: 0.12 } as const;
 
-/** How far the resource bar's panel and the band's run on past the screen's edges, their corners off it. */
+/** How far a panel standing against the screen's edges runs on past them, its corners off the screen. */
 export const PAST_THE_EDGE = 30;
 
 /** A piece of the kit made, drawn nowhere until it is laid over a box. */

@@ -12,7 +12,7 @@ import { campaignHeld, keepCampaign } from './save-entry';
 import { standLarge } from './stack';
 import { createTree } from './tree';
 
-/** The campaign screen: the navbar and the bar, and the technology tree in the room they leave. */
+/** The campaign screen: the navbar, and the technology tree in the room it leaves. */
 export class CampaignScreen extends Phaser.Scene {
   constructor() {
     super('campaign');

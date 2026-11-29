@@ -17,6 +17,7 @@ import {
   openCollection,
   panKeys,
   pannedToEndsThenTapped,
+  pieceWornOf,
   plantCampaign,
   reading,
   readings,
@@ -67,7 +68,6 @@ test('the navbar’s Collection opens the collection screen on a new campaign, C
 
   const owned = new Set(CAMPAIGN.collection.map(({ id }) => id));
   const seen = await readings(page, [
-    'navbar-collection-well',
     'navbar-collection',
     ...Object.keys(CATALOGUE.cards).map((id) => `collection-card-${id}`),
     ...STACKS.flatMap(({ id }) => [`collection-card-${id}-copies`, `collection-card-${id}-price`]),
@@ -77,8 +77,7 @@ test('the navbar’s Collection opens the collection screen on a new campaign, C
     ]),
   ]);
 
-  expect(seen('navbar-collection-well').standing).toBe(true);
-  expect(seen('navbar-collection').standing).toBe(false);
+  expect(pieceWornOf(seen('navbar-collection'))).toEqual({ piece: 'inactive-tab' });
 
   expect(STACKS.map(({ id }) => id).sort()).toEqual([...owned].sort());
   expect(STACKS.length).toBeGreaterThan(ACROSS);
@@ -117,7 +116,7 @@ test('the navbar’s Collection opens the collection screen on a new campaign, C
   expect(problems).toEqual([]);
 });
 
-test('on a campaign a won chronicle paid into, a press on the price of an affordable card buys a copy of it: the bar reads the influence less the price, the stack one copy more and its price doubled, and the save the campaign the buy makes; the price of an unaffordable card stands greyed, the arrow over it, and a press on it buys nothing', async ({
+test('on a campaign a won chronicle paid into, a press on the price of an affordable card buys a copy of it: the navbar reads the influence less the price, the stack one copy more and its price doubled, and the save the campaign the buy makes; the price of an unaffordable card stands greyed, the arrow over it, and a press on it buys nothing', async ({
   page,
 }) => {
   const problems = watch(page);

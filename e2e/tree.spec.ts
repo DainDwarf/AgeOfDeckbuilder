@@ -57,13 +57,12 @@ function treeEnds(page: Page): Promise<{ left: number; right: number }> {
   });
 }
 
-/** The room's two edges, in design units: the navbar's right edge, and the screen's. */
+/** The room's two edges, in design units: the screen's. */
 function roomEdges(page: Page): Promise<{ left: number; right: number }> {
   return page.evaluate(() => {
-    const navbar = window.named?.('navbar')?.object as Phaser.GameObjects.Rectangle | undefined;
-    const right = window.game?.scene.getScene('campaign').cameras.main.worldView.right;
-    if (navbar === undefined || right === undefined) throw new Error('there is no campaign screen');
-    return { left: navbar.getBounds().right, right };
+    const view = window.game?.scene.getScene('campaign').cameras.main.worldView;
+    if (view === undefined) throw new Error('there is no campaign screen');
+    return { left: view.left, right: view.right };
   });
 }
 

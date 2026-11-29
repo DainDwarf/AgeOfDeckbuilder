@@ -345,7 +345,10 @@ test("a card of the hand that gains influence reads it on its disc, and the disc
   );
   await page.mouse.move(disc.x, disc.y, { steps: 5 });
   await expect.poll(() => tooltipUp(page, 'tooltip-ui')).toBe(true);
-  expect(await tooltipText(page, 'tooltip-ui')).toBe(text('tooltip.influence'));
+  expect(await tooltipLines(page, 'tooltip-ui')).toEqual([
+    { text: text('label.influence'), bold: true },
+    { text: text('tooltip.influence'), bold: false },
+  ]);
 
   const beside = await besideTiles(page);
   await page.mouse.move(beside.x, beside.y, { steps: 5 });

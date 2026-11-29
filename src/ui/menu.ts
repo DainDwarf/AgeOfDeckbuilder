@@ -359,7 +359,7 @@ function pieceOf(press: MenuPress): ButtonPiece {
 }
 
 /** A button of a window on the box, its label on its middle. */
-function buttonOn(
+export function buttonOn(
   scene: Phaser.Scene,
   { name, reads, piece, pressed }: WindowButton,
   box: Box,

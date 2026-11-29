@@ -39,17 +39,13 @@ import { asThresholdBar, type ThresholdBarSize, thresholdBarMarker } from './map
 import { text } from './text';
 import { STANDOFF, type Tooltip } from './tooltip';
 
-const WORD_STYLE = { fontFamily: UI_FONT, fontSize: '18px', color: css(LOOK.faintInk) };
 const VALUE_STYLE = { fontFamily: UI_FONT, fontSize: '18px', color: css(LOOK.ink) };
 const RECKONING_STYLE = { fontFamily: UI_FONT, fontSize: '13px', color: css(LOOK.ink) };
 
 /** The weight a reckoning on its pill is set in. */
 const ON_THE_PILL = 'bold';
 
-const CHIP_TO_WORD = 18;
-const WORD_TO_VALUE = 8;
-
-/** How far past its glyph a reading that reads no word starts its value. */
+/** How far past its glyph a reading starts its value. */
 const GLYPH_TO_VALUE = 6;
 
 /** A reading's glyph on the resource bar, a side of its square. */
@@ -84,16 +80,11 @@ function managesCity(key: BarReading): key is CityReading {
 /** What a reading's tooltip reads: its sentence, under its name where it has one. */
 export type Tip = { readonly title?: string; readonly message: string };
 
-/**
- * A reading as a bar draws one: the glyph, the word where it reads one, the value, the zone its
- * tooltip is raised from, and a side of its glyph's square.
- */
+/** A reading as a bar draws one: the glyph, the value, and the zone its tooltip is raised from. */
 export type Reading = {
   readonly chip: Phaser.GameObjects.Container;
-  readonly word: Phaser.GameObjects.Text | undefined;
   readonly value: Phaser.GameObjects.Text;
   readonly hover: Phaser.GameObjects.Zone;
-  readonly glyph: number;
 };
 
 /** The threshold's bar a reading wears under it: its mark, its size, and the stock it reads. */
@@ -200,7 +191,7 @@ export function createResourceBar(
     ),
   );
   const row = layOutReadings(
-    unplaced.map((entry) => readingWidth(entry, entry.room)),
+    unplaced.map((entry) => readingWidth(entry.room)),
     PLATE_END,
   );
   const entries = unplaced.map((entry, index) => place(entry, row.readings[index]));
@@ -452,9 +443,8 @@ export function chipAt(
 }
 
 /**
- * A reading named `reading-<name>`, its value `reading-<name>-value`, its glyph `glyph` a side, and
- * the word where it is handed one, whose tooltip is raised under it, reacting to a left click while
- * `clicks` holds. The caller adds its parts to the bar and places it.
+ * A reading named `reading-<name>`, its value `reading-<name>-value`, whose tooltip is raised under
+ * it, reacting to a left click while `clicks` holds. The caller adds its parts to the bar and places it.
  */
 export function createReading(
   scene: Phaser.Scene,
@@ -462,17 +452,11 @@ export function createReading(
   shown: {
     name: string;
     symbol: CastSymbol;
-    glyph: number;
-    word?: string;
     tip: () => Tip;
     clicks?: () => boolean;
   },
 ): Reading {
-  const chip = glyphOf(scene, shown.symbol, shown.glyph);
-  const word =
-    shown.word === undefined
-      ? undefined
-      : addText(scene, 0, 0, shown.word, WORD_STYLE).setOrigin(0, 0.5);
+  const chip = glyphOf(scene, shown.symbol, BAR_GLYPH);
   const value = createValue(scene, `reading-${shown.name}`);
   const hover = scene.add
     .zone(0, 0, 1, BAR_HEIGHT)
@@ -488,7 +472,7 @@ export function createReading(
     },
     () => tooltip.hide(),
   );
-  return { chip, word, value, hover, glyph: shown.glyph };
+  return { chip, value, hover };
 }
 
 /** A reading's value reading nothing yet, named `<name>-value`, standing from its left end. */
@@ -529,13 +513,12 @@ function createEntry(
   const reading = createReading(scene, tooltip, {
     name: key,
     symbol: chipSymbol(key),
-    glyph: BAR_GLYPH,
     tip,
     clicks,
   });
   const { chip, value, hover } = reading;
   const { reckoning, pill } = createReckoning(scene, `reading-${key}`, BAR_HEIGHT / 2);
-  const threshold = thresholdBarUnder(scene, key, readingWidth(reading, room));
+  const threshold = thresholdBarUnder(scene, key, readingWidth(room));
   // The well is added first, so the reading it holds is painted inside it.
   const well = createChromeWell(scene, `reading-${key}-well`).setVisible(false);
   const face = scene.add.container(0, 0, [
@@ -586,24 +569,13 @@ function thresholdBarUnder(
 }
 
 /** How wide a reading's content stands for the bar's row, its value taking the width handed. */
-export function readingWidth({ word, glyph }: Reading, value: number): number {
-  if (word === undefined) return glyph + GLYPH_TO_VALUE + value;
-  return CHIP_TO_WORD + word.width + WORD_TO_VALUE + value;
+export function readingWidth(value: number): number {
+  return BAR_GLYPH + GLYPH_TO_VALUE + value;
 }
 
 /** A reading where the layout stands it: its zone covers the bar's height, less the edge at its foot. */
-export function placeReading(
-  { chip, word, value, hover, glyph }: Reading,
-  { at, zone }: Placed,
-): void {
-  const middle = BAR_HEIGHT / 2;
-  if (word === undefined) {
-    placeGlyphAndValue(chip, value, glyph, at, middle);
-  } else {
-    chip.setPosition(at + 5, middle);
-    word.setPosition(at + CHIP_TO_WORD, middle);
-    value.setPosition(at + CHIP_TO_WORD + word.width + WORD_TO_VALUE, middle);
-  }
+export function placeReading({ chip, value, hover }: Reading, { at, zone }: Placed): void {
+  placeGlyphAndValue(chip, value, BAR_GLYPH, at, BAR_HEIGHT / 2);
   hover.setPosition(zone.x, 0).setSize(zone.width, BAR_HEIGHT - 1);
 }
 

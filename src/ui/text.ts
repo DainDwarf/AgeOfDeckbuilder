@@ -366,7 +366,6 @@ const TEXT = {
   'victory.monument': 'The monument stands. Stone Age is over.',
   'victory.siege': 'The leader fell and the raid broke. Stone Age is over.',
   'ending.end-chronicle': 'End chronicle',
-  'navbar.title': 'Age of\nDeckbuilder',
   'main-menu.title': 'Age of Deckbuilder',
   'navbar.campaign': 'Campaign',
   'navbar.chronicle': 'Chronicle',

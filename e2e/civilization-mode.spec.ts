@@ -362,7 +362,7 @@ test('in the civilization mode each stack’s reading stands centred between its
   expect(problems).toEqual([]);
 });
 
-test('in the civilization mode, on a campaign a won chronicle paid into, under a stack whose copies the deck all holds the right button reads the card’s price, and a press on it buys a copy and adds it: the bar, the reading, the doubled price and the save following at once; the price of an unaffordable card stands greyed, the arrow over it, and a press on it changes nothing', async ({
+test('in the civilization mode, on a campaign a won chronicle paid into, under a stack whose copies the deck all holds the right button reads the card’s price, and a press on it buys a copy and adds it: the navbar, the reading, the doubled price and the save following at once; the price of an unaffordable card stands greyed, the arrow over it, and a press on it changes nothing', async ({
   page,
 }) => {
   const problems = watch(page);

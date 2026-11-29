@@ -234,10 +234,10 @@ export function statReading(stat: CardStat, amount: number): string {
 }
 
 /**
- * What the tooltip of a stat a unit's card reads says, or of the movement cost a terrain's face
- * reads: its name, over its sentence.
+ * What the tooltip of a stat a unit's card reads says, of the movement cost a terrain's face reads,
+ * or of influence, on a card's disc and on the navbar alike: its name, over its sentence.
  */
-export function statTooltip(stat: CardStat | 'movement-cost'): {
+export function statTooltip(stat: CardStat | 'movement-cost' | 'influence'): {
   readonly name: string;
   readonly sentence: string;
 } {
