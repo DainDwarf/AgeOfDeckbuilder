@@ -24,6 +24,7 @@ import {
 } from './design-space';
 import { readsKeys, takesMouseKeys } from './keys';
 import { css, darkeningOf, LOOK } from './look';
+import { MAIN_MENU_PICTURE } from './main-menu-picture';
 import {
   BUTTON_GAP,
   BUTTON_HEIGHT,
@@ -201,6 +202,23 @@ function layMainMenu(scene: Phaser.Scene): void {
   scene.children.bringToTop(bubbles.layer);
 }
 
+/** The picture behind the main menu, its middle on the design's, under its wash. */
+function layPicture(scene: Phaser.Scene): void {
+  const { key, width, height, unitsPerPixel } = MAIN_MENU_PICTURE;
+  const middle = { x: DESIGN_WIDTH / 2, y: DESIGN_HEIGHT / 2 };
+  scene.add.image(middle.x, middle.y, key).setScale(unitsPerPixel).setName('main-menu-picture');
+  scene.add
+    .rectangle(
+      middle.x,
+      middle.y,
+      width * unitsPerPixel,
+      height * unitsPerPixel,
+      LOOK.scrim.colour,
+      LOOK.mainMenuWash,
+    )
+    .setName('main-menu-wash');
+}
+
 /** The main menu: the screen the game boots on, which hears no key. */
 export class MainMenu extends Phaser.Scene {
   constructor() {
@@ -214,6 +232,7 @@ export class MainMenu extends Phaser.Scene {
       away('menu', under);
     });
     offerEntries(this, { seed: undefined, veiled: undefined, unit: undefined });
+    layPicture(this);
     layMainMenu(this);
   }
 }

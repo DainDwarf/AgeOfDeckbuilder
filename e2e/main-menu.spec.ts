@@ -4,12 +4,15 @@ import type { NavbarScreen } from '../src/ui/navbar';
 import { text } from '../src/ui/text';
 import { buildVersion } from '../tools/version';
 import {
+  cameraCuts,
   canvasOf,
   chronicleOf,
   click,
   consoleKey,
   consoleLines,
+  DESIGN_WINDOW,
   enter,
+  expectCovering,
   fromMainMenu,
   heldSave,
   mainMenuShown,
@@ -18,7 +21,9 @@ import {
   plantSaved,
   readings,
   readNames,
+  resizedTo,
   rested,
+  scrimOnPage,
   settledOn,
   standing,
   textOf,
@@ -96,6 +101,45 @@ test('the bare address with no save boots the main menu: the game’s name over 
   await click(page, 'main-menu-continue');
   await rested(page);
   expect(await running(page, ['main-menu', 'ui'])).toEqual([true, false]);
+
+  expect(problems).toEqual([]);
+});
+
+test('the main menu stands over its picture, its middle on the design’s; on a window wider or taller than the design the picture and its wash reach the window’s edges, the block keeping the design’s place, and the scrim Manage Save rises on covers the whole window', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  await readNames(page);
+  const parts = ['main-menu-picture', 'main-menu-wash', 'main-menu-panel'];
+  const wider = { width: 1720, height: DESIGN_WINDOW.height };
+  const taller = { width: DESIGN_WINDOW.width, height: 800 };
+
+  await page.setViewportSize(DESIGN_WINDOW);
+  await page.goto('/');
+  await mainMenuShown(page);
+  const designed = await readings(page, parts);
+  const picture = designed('main-menu-picture').boundsOnScreen;
+  expect(picture.x + picture.width / 2).toBeCloseTo(DESIGN_WINDOW.width / 2, 3);
+  expect(picture.y + picture.height / 2).toBeCloseTo(DESIGN_WINDOW.height / 2, 3);
+
+  for (const window of [wider, taller]) {
+    await resizedTo(page, window);
+    const seen = await readings(page, parts);
+    expectCovering(seen('main-menu-picture').boundsOnScreen, window);
+    expectCovering(seen('main-menu-wash').boundsOnScreen, window);
+    expectCovering((await cameraCuts(page))['main-menu'], window);
+    const panel = seen('main-menu-panel').boundsOnScreen;
+    const was = designed('main-menu-panel').boundsOnScreen;
+    expect(panel.x - was.x).toBeCloseTo((window.width - DESIGN_WINDOW.width) / 2, 3);
+    expect(panel.y - was.y).toBeCloseTo((window.height - DESIGN_WINDOW.height) / 2, 3);
+    expect(panel.width).toBeCloseTo(was.width, 3);
+  }
+
+  await resizedTo(page, wider);
+  await click(page, 'main-menu-manage-save');
+  await expect.poll(() => standing(page, 'manage-save')).toBe(true);
+  await rested(page);
+  expectCovering(await scrimOnPage(page, 'menu'), wider);
 
   expect(problems).toEqual([]);
 });

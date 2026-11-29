@@ -17,7 +17,8 @@
     "build": "vite build",
     "itch": "node tools/itch.ts",
     "forge": "node tools/forge-save.ts",
-    "sim": "node tools/sim.ts"
+    "sim": "node tools/sim.ts",
+    "menu-picture": "node tools/menu-picture.ts"
   },
   "dependencies": {
     "phaser": "4.2.1"

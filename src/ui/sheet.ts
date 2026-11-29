@@ -238,12 +238,20 @@ async function svgImageAt(address: string, side: number): Promise<HTMLImageEleme
   }
 }
 
+/** A file made a texture of its own whole under its key, never drawn into a sheet. */
+export type WholeFile = { readonly key: string; readonly file: string };
+
 /**
- * Every file of the sheets decoded as an image of the page, never made a texture, for `drawSheets` to
- * draw: a file two sheets name is decoded once, and a rasterised file made a square of its side.
+ * Every file of the sheets and every whole file decoded as an image of the page, never made a
+ * texture, for `drawSheets` to draw: a file named twice is decoded once, and a rasterised file made a
+ * square of its side.
  */
-export async function decodedFiles(sheets: readonly Sheet[]): Promise<Decoded> {
+export async function decodedFiles(
+  sheets: readonly Sheet[],
+  wholes: readonly WholeFile[] = [],
+): Promise<Decoded> {
   const decoding = new Map<string, Promise<HTMLImageElement | undefined>>();
+  for (const { file } of wholes) decoding.set(file, imageAt(assetAt(file)));
   for (const { files, rasterised } of sheets) {
     for (const file of files) {
       if (!decoding.has(file)) decoding.set(file, imageAt(assetAt(file)));
@@ -393,8 +401,7 @@ function drawSheet(textures: Phaser.Textures.TextureManager, decoded: Decoded, d
   const sheetCanvas: SheetCanvas = { sheet: drawn, context, cuts: [] };
 
   for (const file of [...files, ...(rasterised?.files ?? [])]) {
-    const image = decoded.get(file);
-    if (image === undefined) throw new Error(`the file ${file} could not be loaded`);
+    const image = loadedImage(decoded, file);
     const { naturalWidth: width, naturalHeight: height } = image;
     const cut = roomIn(sheetCanvas, file, width, height);
     context.drawImage(image, 0, 0, width, height, cut.x, cut.y, width, height);
@@ -426,15 +433,29 @@ function drawSheet(textures: Phaser.Textures.TextureManager, decoded: Decoded, d
     texture.add(name, 0, x, y, width, height);
 }
 
+/** The image a file was decoded as; a file that did not load is refused. */
+function loadedImage(decoded: Decoded, file: string): HTMLImageElement {
+  const image = decoded.get(file);
+  if (image === undefined) throw new Error(`the file ${file} could not be loaded`);
+  return image;
+}
+
 /**
  * Each sheet drawn in turn off the decoded files, none for sheets that draw no file, as `drawSheet`
- * draws one, then the decoded files let go: a file two sheets name is drawn into both.
+ * draws one, then each whole file made a texture under its key, then the decoded files let go: a
+ * file two sheets name is drawn into both. A whole file that did not load is refused as a sheet's is.
  */
 export function drawSheets(
   textures: Phaser.Textures.TextureManager,
   sheets: readonly Sheet[],
   decoded: Decoded = new Map(),
+  wholes: readonly WholeFile[] = [],
 ): void {
   for (const sheet of sheets) drawSheet(textures, decoded, sheet);
+  for (const { key, file } of wholes) {
+    if (textures.addImage(key, loadedImage(decoded, file)) === null) {
+      throw new Error(`a texture stands under ${key} already`);
+    }
+  }
   decoded.clear();
 }

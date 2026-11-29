@@ -1,5 +1,4 @@
 import { expect, type Page, test } from '@playwright/test';
-import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { offered } from '../src/rules/schedule';
 import {
@@ -9,6 +8,7 @@ import {
   cameraCuts,
   canvasOf,
   DESIGN_WINDOW,
+  expectCovering,
   type Frame,
   firstDealt,
   fromMainMenu,
@@ -20,6 +20,7 @@ import {
   resizedTo,
   rested,
   restedOnDeal,
+  scrimOnPage,
   settledOn,
   WIDE,
   watch,
@@ -73,39 +74,6 @@ async function laidOut(
 /** How far a frame on the page stands in from the right of a window that wide. */
 function fromTheRight(frame: Frame, width: number): number {
   return width - (frame.x + frame.width);
-}
-
-/** Where the overlay's scrim standing covers the page. */
-function scrimOnPage(page: Page): Promise<Frame> {
-  return page.evaluate(() => {
-    const overlay = window.game?.scene.getScene('overlay');
-    if (overlay === undefined || overlay === null) throw new Error('the overlay is not running');
-    const layer = overlay.children.getByName('scrim') as Phaser.GameObjects.Layer | null;
-    const scrim = layer?.list.find(
-      (object): object is Phaser.GameObjects.Rectangle =>
-        object.type === 'Rectangle' && (object as Phaser.GameObjects.Rectangle).visible,
-    );
-    if (scrim === undefined) throw new Error('no scrim stands on the overlay');
-    const camera = overlay.cameras.main;
-    const canvas = overlay.game.canvas;
-    const rect = canvas.getBoundingClientRect();
-    const unit = rect.width / canvas.width;
-    const onPage = (x: number, y: number): { x: number; y: number } => ({
-      x: rect.left + (camera.x + (x - camera.worldView.x) * camera.zoom) * unit,
-      y: rect.top + (camera.y + (y - camera.worldView.y) * camera.zoom) * unit,
-    });
-    const from = onPage(scrim.x, scrim.y);
-    const to = onPage(scrim.x + scrim.width, scrim.y + scrim.height);
-    return { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y };
-  });
-}
-
-/** A frame on the page expected to cover the whole of a window that size. */
-function expectCovering(frame: Frame, { width, height }: { width: number; height: number }): void {
-  expect(frame.x).toBeLessThanOrEqual(0);
-  expect(frame.y).toBeLessThanOrEqual(0);
-  expect(frame.x + frame.width).toBeGreaterThanOrEqual(width);
-  expect(frame.y + frame.height).toBeGreaterThanOrEqual(height);
 }
 
 test('the design space follows a window that grows after boot, drawing a window too small at the size that holds 1280 by 720', async ({
@@ -249,7 +217,7 @@ test('a browse on a wider window keeps its columns centred under its title, the 
   expect(wide.title).toBeCloseTo(today.title, 3);
   expect(wide.line).toBeCloseTo(today.line, 3);
 
-  expectCovering(await scrimOnPage(page), WIDE);
+  expectCovering(await scrimOnPage(page, 'overlay'), WIDE);
 
   expect(problems).toEqual([]);
 });
@@ -276,7 +244,7 @@ test('the deal window on a wider window stands centred, the scrim over the whole
   const last = seen(lastEntry).boundsOnScreen;
   expect((first.x + last.x + last.width) / 2).toBeCloseTo(middle, 0);
 
-  expectCovering(await scrimOnPage(page), WIDE);
+  expectCovering(await scrimOnPage(page, 'overlay'), WIDE);
 
   expect(problems).toEqual([]);
 });

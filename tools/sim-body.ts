@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CATALOGUE } from '../src/content/catalogue';
 import {
@@ -13,7 +13,6 @@ import {
   type Catalogue,
   type Civilization,
   catalogued,
-  civilizationMisfit,
   eventOf,
   type Region,
   type Schedule,
@@ -36,7 +35,15 @@ import {
 } from '../src/rules/stages';
 import { type Chronicle, cardsInPiles, dealingCard } from '../src/rules/state';
 import { type Faction, type Unit, unitAt } from '../src/rules/units';
-import { type FlagValues, listFlag, readFlags, stringFlag, wholeFlag, wholeNumber } from './flags';
+import {
+  civilizationHandedIn,
+  type FlagValues,
+  listFlag,
+  readFlags,
+  stringFlag,
+  wholeFlag,
+  wholeNumber,
+} from './flags';
 import {
   learnedWithNeeds,
   technologiesEarnedIn,
@@ -270,7 +277,7 @@ function cellOf(game: Catalogue, values: FlagValues, positionals: readonly strin
   const civilization =
     handedIn === undefined
       ? civilizationIn(catalogue, campaign, opening.civilization)
-      : civilizationHandedIn(catalogue, handedIn);
+      : civilizationHandedIn(catalogue, handedIn, USAGE);
   const recorded = handedIn === undefined ? opening.civilization : civilization;
   const persona = stringFlag(values, 'persona', USAGE) ?? 'idle';
   if (!Object.hasOwn(PERSONAS, persona)) {
@@ -462,64 +469,6 @@ function seedsOf(values: FlagValues): Seeds {
   throw new Error(
     `--seeds is neither a count of 1 or more nor a range <a>-<b> with 1 <= a <= b: ${value}\n${USAGE}`,
   );
-}
-
-/**
- * The civilization `--civilization` hands in: the JSON itself where the value opens on `{`, and the
- * text of the file it names otherwise, read in the content's shape; a field the shape does not name
- * goes unread.
- */
-function civilizationHandedIn(catalogue: Catalogue, value: string): Civilization {
-  const inline = value.startsWith('{');
-  if (!inline && statSync(value, { throwIfNoEntry: false })?.isFile() !== true) {
-    throw new Error(`--civilization names no file ${value}\n${USAGE}`);
-  }
-  const text = inline ? value : readFileSync(value, 'utf8');
-  let read: unknown;
-  try {
-    read = JSON.parse(text);
-  } catch {
-    throw new Error(`--civilization is not JSON: ${text}\n${USAGE}`);
-  }
-  const civilization = inContentShape(read);
-  if (civilization === undefined) {
-    throw new Error(
-      `--civilization holds no civilization {"city":{"building":<id>,"sight":<n>,"idle":<n>,"card":<id>},"settle":[<id>...],"cards":[<id>...]}\n${USAGE}`,
-    );
-  }
-  const misfit = civilizationMisfit(catalogue, civilization, '--civilization');
-  if (misfit !== undefined) throw new Error(misfit);
-  return civilization;
-}
-
-/** The civilization a value read from JSON holds, its fields alone, and nothing where it holds none. */
-function inContentShape(read: unknown): Civilization | undefined {
-  if (!isObject(read) || !isObject(read.city)) return undefined;
-  const { building, sight, idle, card } = read.city;
-  const { settle, cards } = read;
-  if (
-    typeof building !== 'string' ||
-    !isInteger(sight) ||
-    !isInteger(idle) ||
-    typeof card !== 'string' ||
-    !isIds(settle) ||
-    !isIds(cards)
-  ) {
-    return undefined;
-  }
-  return { city: { building, sight, idle, card }, settle, cards };
-}
-
-function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isInteger(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value);
-}
-
-function isIds(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((id) => typeof id === 'string');
 }
 
 /**

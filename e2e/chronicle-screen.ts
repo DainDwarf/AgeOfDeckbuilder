@@ -1686,6 +1686,61 @@ export function canvasOf(page: Page): Promise<DOMRect> {
 /** A rectangle on the page. */
 export type Frame = { x: number; y: number; width: number; height: number };
 
+/** A frame on the page expected to cover the whole of a window that size. */
+export function expectCovering(
+  frame: Frame,
+  { width, height }: { width: number; height: number },
+): void {
+  expect(frame.x).toBeLessThanOrEqual(0);
+  expect(frame.y).toBeLessThanOrEqual(0);
+  expect(frame.x + frame.width).toBeGreaterThanOrEqual(width);
+  expect(frame.y + frame.height).toBeGreaterThanOrEqual(height);
+}
+
+/**
+ * Where the scrim standing on the scene of that key covers the page, cut to where the scene's camera
+ * paints: the shown rectangle in the scrim's colour at its strength, on the scene or in its layers.
+ */
+export function scrimOnPage(page: Page, key: 'overlay' | 'menu'): Promise<Frame> {
+  const { colour, strength } = LOOK.scrim;
+  return page.evaluate(
+    ({ key, colour, strength }) => {
+      const scene = window.game?.scene.getScene(key);
+      if (scene === undefined || scene === null) throw new Error(`the ${key} scene is not running`);
+      const shown = (list: Phaser.GameObjects.GameObject[]): Phaser.GameObjects.GameObject[] =>
+        list.flatMap((object) => {
+          if (!(object as Phaser.GameObjects.Layer).visible) return [];
+          return object.type === 'Layer'
+            ? shown((object as Phaser.GameObjects.Layer).list)
+            : [object];
+        });
+      const scrim = shown(scene.children.list).find(
+        (object): object is Phaser.GameObjects.Rectangle =>
+          object.type === 'Rectangle' &&
+          (object as Phaser.GameObjects.Rectangle).fillColor === colour &&
+          (object as Phaser.GameObjects.Rectangle).fillAlpha === strength,
+      );
+      if (scrim === undefined) throw new Error(`no scrim stands on the ${key} scene`);
+      const camera = scene.cameras.main;
+      const canvas = scene.game.canvas;
+      const rect = canvas.getBoundingClientRect();
+      const unit = rect.width / canvas.width;
+      const onPage = (x: number, y: number): { x: number; y: number } => ({
+        x: rect.left + (camera.x + (x - camera.worldView.x) * camera.zoom) * unit,
+        y: rect.top + (camera.y + (y - camera.worldView.y) * camera.zoom) * unit,
+      });
+      const from = onPage(scrim.x, scrim.y);
+      const to = onPage(scrim.x + scrim.width, scrim.y + scrim.height);
+      const left = Math.max(from.x, rect.left + camera.x * unit);
+      const top = Math.max(from.y, rect.top + camera.y * unit);
+      const right = Math.min(to.x, rect.left + (camera.x + camera.width) * unit);
+      const bottom = Math.min(to.y, rect.top + (camera.y + camera.height) * unit);
+      return { x: left, y: top, width: right - left, height: bottom - top };
+    },
+    { key, colour, strength },
+  );
+}
+
 /** Whether a point on the page stands inside a rectangle of it. */
 export function inside(at: { x: number; y: number }, frame: Frame): boolean {
   return (

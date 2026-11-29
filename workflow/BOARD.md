@@ -16,7 +16,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The main menu's picture** — a played Stone Age map behind the main menu, darkened. Done when the main menu stands over one picture of a Stone Age map with a chronicle played on it, washed dark, the same at every boot; the picture reaches the window's edges on a window as wide as 3440 by 1440 and as tall as 16 by 10, and a scrim risen over the main menu darkens it as far; the picture is one file in the store, recorded in `public/assets/LICENSES.md`; `npm run menu-picture` plays the chronicle, shoots it and writes that file; `npm run check` passes and `e2e/main-menu.spec.ts` is green. Doc-impact: `docs/META-SCREENS.md`, `docs/INTERFACE.md`, `docs/LOOK.md`. [board/main-menu-picture.md](board/main-menu-picture.md)
 - **The meta screens' bar** — the navbar goes and each meta screen is left by Back for the main menu, the influence reading as its glyph and its number with no word, on the kit, each screen's room 240 units wider.
 - **The tree** — the campaign screen on the kit: the ages' grounds, Stone's among them, the plates, a sign per technology, and an age's name cut at the room's left edge.
 - **What an abandoned chronicle loses** — changing what is lost or not when abandoning a chronicle, ahead of the launch screen's line since it changes the abandoning warning.

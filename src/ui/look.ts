@@ -237,6 +237,8 @@ export type Look = {
   /** The dark earth the monument's stages lie on, at its strength over its middle. */
   readonly monumentPatch: Wash;
   readonly scrim: Wash;
+  /** The strength the wash over the main menu's picture rests at, in the scrim's colour. */
+  readonly mainMenuWash: number;
   readonly consolePanel: Wash;
   readonly reading: Readonly<Record<Resource, number>>;
   readonly terrain: Readonly<Record<string, number>>;
@@ -380,6 +382,7 @@ export const LOOK: Look = {
   flintTint: { colour: 0x5c6370, strength: 0.65 },
   monumentPatch: { colour: 0x302418, strength: 0.9 },
   scrim: { colour: 0x0d1014, strength: 0.82 },
+  mainMenuWash: 0.55,
   consolePanel: { colour: 0x0d1014, strength: 0.9 },
   reading: {
     food: 0x9ac464,

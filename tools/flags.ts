@@ -1,4 +1,6 @@
+import { readFileSync, statSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { type Catalogue, type Civilization, civilizationMisfit } from '../src/rules/catalogue';
 
 /** The flags a tool reads, by name. */
 export type FlagTable = Readonly<Record<string, { readonly type: 'string' | 'boolean' }>>;
@@ -93,4 +95,66 @@ export function listFlag<Item extends string | number>(
     items.push(named);
   }
   return items;
+}
+
+/**
+ * The civilization `--civilization` hands in: the JSON itself where the value opens on `{`, and the
+ * text of the file it names otherwise, read in the content's shape; a field the shape does not name
+ * goes unread.
+ */
+export function civilizationHandedIn(
+  catalogue: Catalogue,
+  value: string,
+  usage: string,
+): Civilization {
+  const inline = value.startsWith('{');
+  if (!inline && statSync(value, { throwIfNoEntry: false })?.isFile() !== true) {
+    throw new Error(`--civilization names no file ${value}\n${usage}`);
+  }
+  const text = inline ? value : readFileSync(value, 'utf8');
+  let read: unknown;
+  try {
+    read = JSON.parse(text);
+  } catch {
+    throw new Error(`--civilization is not JSON: ${text}\n${usage}`);
+  }
+  const civilization = inContentShape(read);
+  if (civilization === undefined) {
+    throw new Error(
+      `--civilization holds no civilization {"city":{"building":<id>,"sight":<n>,"idle":<n>,"card":<id>},"settle":[<id>...],"cards":[<id>...]}\n${usage}`,
+    );
+  }
+  const misfit = civilizationMisfit(catalogue, civilization, '--civilization');
+  if (misfit !== undefined) throw new Error(misfit);
+  return civilization;
+}
+
+/** The civilization a value read from JSON holds, its fields alone, and nothing where it holds none. */
+function inContentShape(read: unknown): Civilization | undefined {
+  if (!isObject(read) || !isObject(read.city)) return undefined;
+  const { building, sight, idle, card } = read.city;
+  const { settle, cards } = read;
+  if (
+    typeof building !== 'string' ||
+    !isInteger(sight) ||
+    !isInteger(idle) ||
+    typeof card !== 'string' ||
+    !isIds(settle) ||
+    !isIds(cards)
+  ) {
+    return undefined;
+  }
+  return { city: { building, sight, idle, card }, settle, cards };
+}
+
+function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value);
+}
+
+function isIds(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((id) => typeof id === 'string');
 }

@@ -48,9 +48,10 @@ export function hexagon(size: number): number[] {
 
 /**
  * How the screen standing is laid out: on a design space of the window's shape, the chronicle
- * screen's, or as the one 1280 by 720 design of a meta screen.
+ * screen's; as the one 1280 by 720 design of a meta screen; or as that design painted by cameras
+ * holding the whole window, the main menu's, whose picture and scrims reach the window's edges.
  */
-export type Shape = 'window' | 'design';
+export type Shape = 'window' | 'design' | 'design to the edges';
 
 let shape: Shape = 'design';
 
@@ -74,6 +75,7 @@ function unitPixels(): number {
     case 'window':
       return Math.min(pixelsAt(interfaceSize()), fit);
     case 'design':
+    case 'design to the edges':
       return fit;
   }
 }
@@ -105,6 +107,7 @@ export function screenSize(): { width: number; height: number } {
       return { width: backing.width / factor, height: backing.height / factor };
     }
     case 'design':
+    case 'design to the edges':
       return { width: DESIGN_WIDTH, height: DESIGN_HEIGHT };
   }
 }
@@ -130,6 +133,34 @@ export function screenOnCanvas(game: Phaser.Game): Box {
     width,
     height,
   };
+}
+
+/**
+ * Where a camera holding the design space is cut on the backing store, and what it shows, in the
+ * design space's units from its top left corner: the design space alone, or the whole window around
+ * it on a screen painted to the window's edges.
+ */
+export function heldByCamera(game: Phaser.Game): { readonly cut: Box; readonly shown: Box } {
+  const screen = screenOnCanvas(game);
+  const size = screenSize();
+  switch (shape) {
+    case 'window':
+    case 'design':
+      return { cut: screen, shown: { x: 0, y: 0, ...size } };
+    case 'design to the edges': {
+      const factor = renderFactor();
+      const { width, height } = game.scale;
+      return {
+        cut: { x: 0, y: 0, width, height },
+        shown: {
+          x: -screen.x / factor,
+          y: -screen.y / factor,
+          width: width / factor,
+          height: height / factor,
+        },
+      };
+    }
+  }
 }
 
 /**
@@ -356,20 +387,19 @@ export function followFactor(scene: Phaser.Scene): void {
 }
 
 /**
- * A camera cut to where the design space stands on the canvas and holding the whole of it, its top
- * left corner the design space's, now and after every change of window, and the scene it paints
- * kept to its factor. A camera left unzoomed paints the backing store at 1:1.
+ * A camera cut as `heldByCamera` says and holding the design space where it stands on the canvas,
+ * now and after every change of window, and the scene it paints kept to its factor. A camera left
+ * unzoomed paints the backing store at 1:1.
  */
 export function holdDesignSpace(scene: Phaser.Scene, camera: Phaser.Cameras.Scene2D.Camera): void {
   onResize(scene, () => {
     // Phaser's camera manager resizes only the cameras that filled the old canvas
     // (`CameraManager.js:694-697`): a camera cut to a box is cut again here.
-    const { x, y, width, height } = screenOnCanvas(scene.game);
-    const size = screenSize();
+    const { cut, shown } = heldByCamera(scene.game);
     camera
-      .setViewport(x, y, width, height)
+      .setViewport(cut.x, cut.y, cut.width, cut.height)
       .setZoom(renderFactor())
-      .centerOn(size.width / 2, size.height / 2);
+      .centerOn(shown.x + shown.width / 2, shown.y + shown.height / 2);
   });
   followFactor(scene);
 }
@@ -497,7 +527,7 @@ export function onClick(
 }
 
 /**
- * A scrim over the whole design space, down until it is shown; a click of either button on it takes
+ * A scrim over all its camera shows, down until it is shown; a click of either button on it takes
  * the step back its owner hands. It goes up and down by its visibility alone: a hidden object is no
  * hit (docs/PHASER.md).
  */
@@ -508,8 +538,8 @@ export function createScrim(scene: Phaser.Scene, back: () => void): Phaser.GameO
     .setVisible(false)
     .setInteractive();
   placedWhileUp(scrim, () => {
-    const { width, height } = screenSize();
-    scrim.setSize(width, height);
+    const { x, y, width, height } = heldByCamera(scene.game).shown;
+    scrim.setPosition(x, y).setSize(width, height);
   });
   onClick(scrim, back);
   onClick(scrim, back, 'right');

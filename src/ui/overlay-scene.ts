@@ -112,12 +112,20 @@ export const META_SCREENS = ['main-menu', 'campaign', 'launch', 'collection'] as
 
 export type MetaScreen = (typeof META_SCREENS)[number];
 
+/** The shape each screen of the meta is laid out on: the main menu's picture reaches the window's edges. */
+const META_SHAPES: Readonly<Record<MetaScreen, Shape>> = {
+  'main-menu': 'design to the edges',
+  campaign: 'design',
+  launch: 'design',
+  collection: 'design',
+};
+
 /** The screen of the meta started in place of the screen calling or as the boot's first, the overlay ahead of it. */
 export function openMetaScreen(
   scenes: Phaser.Scenes.ScenePlugin | Phaser.Scenes.SceneManager,
   key: MetaScreen,
 ): void {
-  overlayAhead(scenes, 'design');
+  overlayAhead(scenes, META_SHAPES[key]);
   scenes.start(key);
 }
 

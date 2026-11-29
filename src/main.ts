@@ -23,6 +23,7 @@ import { readMouseKeys } from './ui/keys';
 import { LaunchScreen } from './ui/launch-screen';
 import { css, LOOK } from './ui/look';
 import { MainMenu } from './ui/main-menu';
+import { MAIN_MENU_PICTURE } from './ui/main-menu-picture';
 import { MapScene } from './ui/map-scene';
 import {
   BUILDING_SHEET,
@@ -35,7 +36,7 @@ import {
 import { MenuScene } from './ui/menu-scene';
 import { OverlayScene, openMetaScreen } from './ui/overlay-scene';
 import { type Opening, savedOpening } from './ui/save-entry';
-import { assetAt, decodedFiles, drawSheets, type Sheet } from './ui/sheet';
+import { assetAt, decodedFiles, drawSheets, type Sheet, type WholeFile } from './ui/sheet';
 
 // The e2e suite and browser-console debugging observe the running game through this handle;
 // it is optional because the window exists before the game does.
@@ -121,9 +122,11 @@ const SHEETS: readonly Sheet[] = [
   artSheet(CATALOGUE),
 ];
 
+const WHOLES: readonly WholeFile[] = [MAIN_MENU_PICTURE];
+
 // Before the game: a Text keeps the fallback's measures for a face loaded after it (docs/PHASER.md).
 const [decoded] = await Promise.all([
-  decodedFiles(SHEETS),
+  decodedFiles(SHEETS, WHOLES),
   loadFace('SourceSans3-Regular.ttf.woff2', '400'),
   loadFace('SourceSans3-Bold.ttf.woff2', '700'),
   fetchCursors(),
@@ -165,7 +168,7 @@ game.events.once(Phaser.Core.Events.READY, () => {
   // A batch shader built for several textures tears a rotated Text (docs/PHASER.md). Not the config's
   // `maxTextures`: that caps the units every draw binds, and at one the browse's mask binds nothing.
   renderer.renderNodes.setMaxParallelTextureUnits(1);
-  drawSheets(game.textures, SHEETS, decoded);
+  drawSheets(game.textures, SHEETS, decoded, WHOLES);
   const filter = (): void => filterAnisotropically(renderer, game.textures, SHEETS);
   filter();
   // A restored context makes every texture anew, without the filter (docs/PHASER.md).

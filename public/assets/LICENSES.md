@@ -72,6 +72,12 @@ Every pack in this folder is recorded here the moment it enters the repository, 
 - **Licence:** his Standard Asset Licence, as the pack's file has it: a non-exclusive licence to use the assets in games, free or commercial, and to modify, recolour or adapt them there; never redistributed, resold, shared or sub-licensed, changed or not, nor put in a package, tool or template others could take them from; no logo, trademark or merchandise, nothing on a blockchain, no training, generating or feeding of an AI or machine learning model; a project that succeeds takes a licence of its own, and this purchase is this game's. Credit is optional. The files sit in the store, never in this repository.
 - **Credit:** Cursors: Leonid Androshcuk (Deburger), [deburger.itch.io](https://deburger.itch.io)
 
+## The main menu's picture
+
+- **What:** the picture behind the main menu, in `store/main-menu/`: the game's own map with a chronicle played on it, shot from the game by `npm run menu-picture`. It shows David Baumgart's hex tiles, locations and painted icons whole, and the glyphs the map's discs wear.
+- **From:** the game itself, shot on 2026-11-29; a later shot replaces the file.
+- **Licence:** the terms of the packs it shows, each recorded above and credited by its own entry. David Baumgart's keep it out of this repository: his tiles whole and bare, at about their own size, stand close to the files themselves. The file sits in the store, never in this repository.
+
 ## game-icons.net
 
 - **What:** ten glyphs, white on nothing, in `game-icons/`: Fire by sbed, Death skull by sbed, Two coins by Delapouite, Stack by Delapouite, Hamburger menu by Delapouite, Village by Delapouite, Fist by Skoll, Crossed axes by Lorc, Hourglass by Lorc and Card discard by Faithtoken.
