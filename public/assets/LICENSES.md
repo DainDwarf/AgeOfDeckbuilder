@@ -76,7 +76,7 @@ Every pack in this folder is recorded here the moment it enters the repository, 
 
 - **What:** the picture behind the main menu, in `store/main-menu/`: the game's own map with a chronicle played on it, shot from the game by `npm run menu-picture`. It shows David Baumgart's hex tiles, locations and painted icons whole, and the glyphs the map's discs wear.
 - **From:** the game itself, shot on 2026-11-29; a later shot replaces the file.
-- **Licence:** the terms of the packs it shows, each recorded above and credited by its own entry. David Baumgart's keep it out of this repository: his tiles whole and bare, at about their own size, stand close to the files themselves. The file sits in the store, never in this repository.
+- **Licence:** the terms of the packs it shows, each recorded in this file and credited by its own entry. David Baumgart's keep it out of this repository: his tiles whole and bare, at about their own size, stand close to the files themselves. The file sits in the store, never in this repository.
 
 ## game-icons.net
 
