@@ -65,7 +65,7 @@ import { mapOf } from './map-scene';
 import { createMenuButton, raiseMenu } from './menu';
 import { type LeavesChronicles, resetMenu, warnOfWar } from './menu-scene';
 import { createOverlay } from './overlay';
-import { overlayAhead, overlayOf } from './overlay-scene';
+import { type MetaScreen, openMetaScreen, overlayAhead, overlayOf } from './overlay-scene';
 import { countText, createCount, createPiles, nameOver, onCount } from './piles';
 import { createPinnedAchievements } from './pinned-achievement';
 import { refused, refusedAim } from './refusal-lines';
@@ -231,12 +231,11 @@ export class ChronicleScene extends Phaser.Scene implements LeavesChronicles {
     stopAllMotion(mapOf(this));
   }
 
-  /** The campaign screen opened. */
-  leave(): void {
+  /** The screen of the meta opened in the chronicle screen's place. */
+  leave(to: MetaScreen): void {
     this.letGo();
-    overlayAhead(this.scene, 'design');
     this.scene.stop('map');
-    this.scene.start('campaign');
+    openMetaScreen(this.scene, to);
   }
 
   /** A new chronicle on the choices this one was launched on and the seed typed. */
@@ -690,7 +689,7 @@ export class ChronicleScene extends Phaser.Scene implements LeavesChronicles {
       },
       paid: () => this.payment,
       leave: () => {
-        this.leave();
+        this.leave('campaign');
       },
       minimizing: { on: ui.minimized, tooltip: tooltip.ui, switched: liven },
     });

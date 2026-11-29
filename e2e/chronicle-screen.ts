@@ -123,6 +123,7 @@ import { type Face, namedFace, terrainFace, terrainOnTile } from '../src/ui/face
 import { type BarReading, drained, LOOK, multiplied } from '../src/ui/look';
 import { eventLore } from '../src/ui/lore';
 import { unitPaintingOf } from '../src/ui/marks';
+import type { NavbarScreen } from '../src/ui/navbar';
 import { refused, type Said } from '../src/ui/refusal-lines';
 import { SAVE_ENTRY } from '../src/ui/save-entry';
 import { ageName, cardName, referenceName, regionName, text } from '../src/ui/text';
@@ -1160,15 +1161,40 @@ export async function failedWords(page: Page): Promise<Locator> {
   return words;
 }
 
-/** The collection screen the navbar opens from the campaign screen a boot stands on. */
-export async function collectionOpened(page: Page): Promise<void> {
-  await campaignShown(page);
-  await click(page, 'navbar-collection');
-  await expect.poll(() => standing(page, 'collection-mode')).toBe(true);
+/** Waits for the main menu to stand, its entries pressable on it. */
+export async function mainMenuShown(page: Page): Promise<void> {
+  await page.waitForFunction(() => window.game?.scene.isActive('main-menu') === true);
+  await expect.poll(() => standing(page, 'main-menu-campaign')).toBe(true);
   await rested(page);
 }
 
-/** The collection screen the navbar opens from the campaign screen a boot of the bare address stands on. */
+/** The object whose standing says the screen stands, pressable. */
+function entryShownBy(screen: NavbarScreen): string {
+  switch (screen) {
+    case 'campaign':
+      return 'navbar-launch';
+    case 'launch':
+      return 'launch-button';
+    case 'collection':
+      return 'collection-mode';
+  }
+}
+
+/** The main menu's entry for the screen pressed on the main menu a boot stands on, and that screen waited for. */
+export async function fromMainMenu(page: Page, screen: NavbarScreen): Promise<void> {
+  await mainMenuShown(page);
+  await click(page, `main-menu-${screen}`);
+  await page.waitForFunction((key) => window.game?.scene.isActive(key) === true, screen);
+  await expect.poll(() => standing(page, entryShownBy(screen))).toBe(true);
+  await rested(page);
+}
+
+/** The collection screen the main menu opens, on the main menu a boot stands on. */
+export async function collectionOpened(page: Page): Promise<void> {
+  await fromMainMenu(page, 'collection');
+}
+
+/** The collection screen the main menu opens, on a boot of the bare address. */
 export async function openCollection(page: Page): Promise<void> {
   await readNames(page);
   await page.goto('/');
@@ -1190,14 +1216,13 @@ export async function chronicleButton(page: Page): Promise<void> {
 }
 
 /**
- * Campaign pressed on the menu standing, the campaign screen it opens waited for, and Chronicle
- * pressed there, the launch screen it opens waited for.
+ * Main menu pressed on the menu standing, and Chronicle pressed on the main menu it opens, the launch
+ * screen it opens waited for.
  */
-export async function campaignThenChronicle(page: Page): Promise<void> {
+export async function mainMenuThenChronicle(page: Page): Promise<void> {
   await rested(page);
-  await click(page, 'menu-campaign');
-  await campaignShown(page);
-  await chronicleButton(page);
+  await click(page, 'menu-main-menu');
+  await fromMainMenu(page, 'launch');
 }
 
 /** Continue pressed on the launch screen standing, and the chronicle screen it opens waited for. */
@@ -1240,7 +1265,7 @@ export async function plantSaved(
 
 /**
  * The chronicle planted as `plantSaved` plants it, and the launch screen Chronicle opens from the
- * campaign screen waited for.
+ * main menu waited for.
  */
 export async function launchScreenOver(
   page: Page,
@@ -1249,24 +1274,22 @@ export async function launchScreenOver(
 ): Promise<void> {
   await plantSaved(page, chronicle, campaign);
   await page.goto('/');
-  await campaignShown(page);
-  await chronicleButton(page);
+  await fromMainMenu(page, 'launch');
 }
 
-/** The launch screen Chronicle opens from the campaign screen of a bare boot. */
+/** The launch screen Chronicle opens from the main menu of a bare boot. */
 export async function openLaunch(page: Page): Promise<void> {
   await readNames(page);
   await page.goto('/');
-  await campaignShown(page);
-  await chronicleButton(page);
+  await fromMainMenu(page, 'launch');
 }
 
-/** The campaign screen booted on the campaign, its tree standing. */
+/** The campaign screen Campaign opens from the main menu of a boot on the campaign, its tree standing. */
 export async function openCampaign(page: Page, campaign = freshCampaign(CATALOGUE)): Promise<void> {
   await readNames(page);
   await plantCampaign(page, campaign);
   await page.goto('/');
-  await campaignShown(page);
+  await fromMainMenu(page, 'campaign');
 }
 
 /** Whether each option named stands selected, in one question to the page. */
@@ -4286,6 +4309,17 @@ export async function tappedDown(page: Page, panel = 'browse'): Promise<number> 
 export async function consoleKey(page: Page): Promise<void> {
   await page.keyboard.press('Backquote');
   await rested(page);
+}
+
+/** What the console reads, line by line, the line being typed last of all. */
+export function consoleLines(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const root = window.named?.('console')?.object as Phaser.GameObjects.Container | undefined;
+    if (root === undefined) throw new Error('no console stands on the screen');
+    return root.list
+      .filter((part) => part.type === 'Text')
+      .map((part) => (part as Phaser.GameObjects.Text).text);
+  });
 }
 
 /** One entry run at the open console, and the map redrawn under whatever it changed. */

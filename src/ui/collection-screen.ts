@@ -51,7 +51,8 @@ import {
 import { cardFaceAtStart, UNSIGNED } from './face';
 import { onScrollKeys, onWheel } from './keys';
 import { css, LOOK } from './look';
-import { backRaisesMenu, resetMenu } from './menu-scene';
+import { backLeavesForMainMenu } from './main-menu';
+import { resetMenu } from './menu-scene';
 import { ROOM, wearNavbar } from './navbar';
 import { overlayOf } from './overlay-scene';
 import {
@@ -568,7 +569,7 @@ export class CollectionScreen extends Phaser.Scene {
   create(): void {
     holdDesignSpace(this, this.cameras.main);
     const { content, bubbles, tooltip, readInfluence } = wearNavbar(this, 'collection');
-    backRaisesMenu(this);
+    backLeavesForMainMenu(this);
     const away = awayUnder(this);
     const overlay = overlayOf(this);
     const { large, open: browse } = standBrowse(overlay, CATALOGUE, (up) => {

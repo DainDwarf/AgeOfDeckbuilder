@@ -14,7 +14,6 @@ import { LOOK, multiplied } from '../src/ui/look';
 import { achievementGoal, text } from '../src/ui/text';
 import { learnedWithNeeds } from '../tools/learned-with-needs';
 import {
-  campaignThenChronicle,
   campBeside,
   capstoneClosed,
   click,
@@ -22,6 +21,7 @@ import {
   enemyBesideCity,
   freeGround,
   inspected,
+  mainMenuThenChronicle,
   namedIn,
   nameOnScreen,
   neutralAge,
@@ -242,7 +242,7 @@ test('a chronicle screen opens with nothing wearing a sign and the button standi
   await pressedTo(page, signed.tiles, signed.worn);
   await click(page, 'menu-button');
   await expect.poll(() => standing(page, 'menu')).toBe(true);
-  await campaignThenChronicle(page);
+  await mainMenuThenChronicle(page);
   await pressContinue(page);
   await expect.poll(() => standing(page, 'capstone')).toBe(true);
   await capstoneClosed(page);

@@ -15,19 +15,23 @@ import {
 } from './design-space';
 import { css, LOOK } from './look';
 import { createMenuButton } from './menu';
-import { overlayAhead } from './overlay-scene';
+import { type MetaScreen, openMetaScreen } from './overlay-scene';
 import { createReading, placeReading, READING_GLYPH, readingWidth, SUNK } from './resource-bar';
 import { campaignHeld } from './save-entry';
 import { type TextKey, text } from './text';
 import { createTooltip, type Tooltip } from './tooltip';
 
-/** Every screen of the meta, by the key of the scene it stands on, in the navbar's order, top down. */
-export const META_SCREENS = ['campaign', 'launch', 'collection'] as const;
+/** The screens the navbar lists, by the key of the scene each stands on, in its order, top down. */
+export const NAVBAR_SCREENS = [
+  'campaign',
+  'launch',
+  'collection',
+] as const satisfies readonly MetaScreen[];
 
-export type MetaScreen = (typeof META_SCREENS)[number];
+export type NavbarScreen = (typeof NAVBAR_SCREENS)[number];
 
-/** The word each screen's navbar button reads. */
-const WORDS: Record<MetaScreen, TextKey> = {
+/** The word each screen's button reads, on the navbar and on the main menu. */
+export const SCREEN_WORDS: Record<NavbarScreen, TextKey> = {
   campaign: 'navbar.campaign',
   launch: 'navbar.chronicle',
   collection: 'navbar.collection',
@@ -71,7 +75,7 @@ export type Worn = {
  * The navbar down the left edge, the button of the screen standing sunk in a well, and the bar along
  * the top reading the influence, the Menu button at its right end.
  */
-export function wearNavbar(scene: Phaser.Scene, standing: MetaScreen): Worn {
+export function wearNavbar(scene: Phaser.Scene, standing: NavbarScreen): Worn {
   // Interactive so that it is what the pointer is on over anything the screen slides under it.
   scene.add
     .rectangle(0, 0, NAVBAR_WIDTH, DESIGN_HEIGHT, LOOK.panelFill)
@@ -85,8 +89,8 @@ export function wearNavbar(scene: Phaser.Scene, standing: MetaScreen): Worn {
     .setName('navbar-title');
 
   const first = MARGIN + title.height + MARGIN;
-  META_SCREENS.forEach((screen, index) => {
-    const word = WORDS[screen];
+  NAVBAR_SCREENS.forEach((screen, index) => {
+    const word = SCREEN_WORDS[screen];
     const y = first + index * (BUTTON_HEIGHT + BUTTON_GAP);
     const sunk = screen === standing;
     if (sunk) {
@@ -99,8 +103,7 @@ export function wearNavbar(scene: Phaser.Scene, standing: MetaScreen): Worn {
         .setInteractive();
       reactsTo(face, () => CLICKS);
       onClick(face, () => {
-        overlayAhead(scene.scene, 'design');
-        scene.scene.start(screen);
+        openMetaScreen(scene.scene, screen);
       });
     }
     const pressed = sunk ? SUNK : 0;

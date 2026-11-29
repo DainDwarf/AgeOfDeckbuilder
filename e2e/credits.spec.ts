@@ -73,7 +73,7 @@ async function addressOpenedAt(page: Page, at: { x: number; y: number }): Promis
   return address;
 }
 
-test('the menu lists Credits between Settings and Campaign over the version, and Credits reads the makers off the packs’ licence record over Licences and Back side by side, the version under them, Back closing it onto the menu', async ({
+test('the menu lists Credits between Settings and Main menu over the version, and Credits reads the makers off the packs’ licence record over Licences and Back side by side, the version under them, Back closing it onto the menu', async ({
   page,
   baseURL,
 }) => {
@@ -84,12 +84,12 @@ test('the menu lists Credits between Settings and Campaign over the version, and
     'menu-settings',
     'menu-credits',
     'menu-credits-label',
-    'menu-campaign',
+    'menu-main-menu',
     'menu-version',
   ]);
   expect(menu('menu-credits-label').text).toBe(text('menu.credits'));
   expect(menu('menu-settings').onScreen.y).toBeLessThan(menu('menu-credits').onScreen.y);
-  expect(menu('menu-credits').onScreen.y).toBeLessThan(menu('menu-campaign').onScreen.y);
+  expect(menu('menu-credits').onScreen.y).toBeLessThan(menu('menu-main-menu').onScreen.y);
   expect(menu('menu-version').text).toBe(buildVersion());
 
   await creditsOpened(page);

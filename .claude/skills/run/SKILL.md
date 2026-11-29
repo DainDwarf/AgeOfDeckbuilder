@@ -14,7 +14,7 @@ One job: get the app up and hand back how to reach it. Whatever happens afterwar
 3. **Clean Vite's dependency cache.** Delete `node_modules/.vite/deps` and every `node_modules/.vite/deps_temp_*` beside it; leave `node_modules/.vite/vitest` alone. On Windows a re-bundle's final rename can fail when something holds the files, leaving the temp folders behind and no `deps`; a fresh start rebuilds it clean.
 4. **Launch `npm run dev` in the background.** It never returns; a foreground call hangs the turn.
 5. **Read the address out of the launch output** with the Read tool — Vite prints `Local: http://…` once it is listening. Report that line's URL, not an assumed one. If an instance was restarted, tell the user to hard-reload (Ctrl+Shift+R) any tab still open on it.
-6. **Say what the address opens.** The bare address is the normal door: it boots on the campaign screen, whose Chronicle button opens the launch screen, which offers Continue while the save holds a chronicle and launches a new one. `?continue=1` opens the save's chronicle straight; any other address boots on the campaign screen. The chronicle screen writes nothing into the address.
+6. **Say what the address opens.** The bare address is the normal door: it boots on the main menu, whose Continue opens the save's chronicle and whose Chronicle opens the launch screen, which launches a new one. `?continue=1` opens the save's chronicle straight; any other address boots on the main menu. The chronicle screen writes nothing into the address.
 
 ## Rules
 

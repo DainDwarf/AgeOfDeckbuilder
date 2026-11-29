@@ -218,6 +218,23 @@ export function createRibbon(
   };
 }
 
+/** How tall the larger ribbon stands. */
+export const LARGE_RIBBON_HEIGHT = 76;
+
+/**
+ * The words on the larger ribbon the ending screen's outcome and the main menu's name stand on, in
+ * a larger type than a window's title, named as `createRibbon` names them.
+ */
+export function createLargeRibbon(scene: Phaser.Scene, reads: string, name: string): Ribbon {
+  return createRibbon(
+    scene,
+    reads,
+    { ...WINDOW_TITLE, fontSize: '44px' },
+    LARGE_RIBBON_HEIGHT,
+    name,
+  );
+}
+
 /**
  * A window of the menu on the box: a panel at the window's rim, taking the pointer so that a press on
  * it is no press on what stands under it, and the gold band laid inside its top edge, the dark line

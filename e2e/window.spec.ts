@@ -7,11 +7,11 @@ import {
   backingOf,
   browse,
   cameraCuts,
-  campaignShown,
   canvasOf,
   DESIGN_WINDOW,
   type Frame,
   firstDealt,
+  fromMainMenu,
   mapFrame,
   openSaved,
   overflowingPiles,
@@ -294,7 +294,7 @@ test('the campaign screen on a taller window stands one 1280 by 720 design as la
   await page.setViewportSize(taller);
   await readNames(page);
   await page.goto('/');
-  await campaignShown(page);
+  await fromMainMenu(page, 'campaign');
 
   const cut = await cameraCuts(page);
   expect(Object.keys(cut).sort()).toEqual(['campaign', 'console', 'menu', 'overlay']);

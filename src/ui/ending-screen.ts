@@ -4,7 +4,7 @@ import { achievementOf, type Catalogue } from '../rules/catalogue';
 import type { Chronicle, DefeatCause, Ending } from '../rules/state';
 import type { Browser } from './browse';
 import { EASE, ended, stopMotion } from './card-motion';
-import { createRibbon, WINDOW_TITLE } from './chrome';
+import { createLargeRibbon } from './chrome';
 import { inCollectionOrder } from './collection-layout';
 import {
   addText,
@@ -129,9 +129,8 @@ const style = (bold: boolean): SizedStyle => ({
   color: css(LOOK.paleInk),
 });
 
-/** How tall the room the outcome stands in is, its ribbon centred in it, and how tall the ribbon stands. */
+/** How tall the room the outcome stands in is, its ribbon centred in it. */
 const OUTCOME_ROOM = 82;
-const OUTCOME_RIBBON = 76;
 
 /**
  * The chronicle ended, on the screen that says so: the outcome on its ribbon, under it the ledger of
@@ -145,13 +144,7 @@ function drawEnding(
 ): Drawn {
   const said = says(on);
   const gap = 44;
-  const outcome = createRibbon(
-    scene,
-    said.title,
-    { ...WINDOW_TITLE, fontSize: '44px' },
-    OUTCOME_RIBBON,
-    'ending',
-  );
+  const outcome = createLargeRibbon(scene, said.title, 'ending');
   outcome.place(DESIGN_WIDTH / 2, OUTCOME_ROOM / 2);
   const line = addText(scene, DESIGN_WIDTH / 2, OUTCOME_ROOM + 24, said.line, style(false));
   line.setOrigin(0.5, 0).setName('ending-line');

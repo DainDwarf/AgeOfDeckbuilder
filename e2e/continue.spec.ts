@@ -3,16 +3,16 @@ import { onSettlePhase } from '../src/rules/state';
 import { LOOK } from '../src/ui/look';
 import { text } from '../src/ui/text';
 import {
-  campaignShown,
   capstoneClosed,
-  chronicleButton,
   chronicleOf,
   click,
   failedWords,
   fillOf,
+  fromMainMenu,
   launchedAs,
   launchedFromScreen,
   launchScreenOver,
+  mainMenuShown,
   pressContinue,
   readNames,
   rested,
@@ -34,7 +34,7 @@ async function continueReads(page: Page): Promise<string[]> {
   }
 }
 
-test('on a save holding a chronicle the bare address lands on the campaign screen, Continue on the launch screen reads its turn, and the press opens it where it stood', async ({
+test('on a save holding a chronicle the bare address lands on the main menu, Continue on the launch screen reads its turn, and the press opens it where it stood', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -76,8 +76,7 @@ test('with no save Continue stands greyed, reads its word alone, and a press on 
   await readNames(page);
 
   await page.goto('/');
-  await campaignShown(page);
-  await chronicleButton(page);
+  await fromMainMenu(page, 'launch');
   expect(await fillOf(page, 'launch-continue')).toBe(LOOK.greyedFill);
   expect(await continueReads(page)).toEqual([text('launch.continue')]);
 
@@ -89,15 +88,14 @@ test('with no save Continue stands greyed, reads its word alone, and a press on 
   expect(problems).toEqual([]);
 });
 
-test('the menu’s Campaign leaves the chronicle launched on the launch screen in its save, and Continue opens it as it stands', async ({
+test('the menu’s Main menu leaves the chronicle launched on the launch screen in its save, and Continue opens it as it stands', async ({
   page,
 }) => {
   const problems = watch(page);
   await readNames(page);
 
   await page.goto('/');
-  await campaignShown(page);
-  await chronicleButton(page);
+  await fromMainMenu(page, 'launch');
   expect(await fillOf(page, 'launch-continue')).toBe(LOOK.greyedFill);
   expect(await continueReads(page)).toEqual([text('launch.continue')]);
   await launchedFromScreen(page);
@@ -110,10 +108,10 @@ test('the menu’s Campaign leaves the chronicle launched on the launch screen i
   await click(page, 'menu-button');
   await expect.poll(() => standing(page, 'menu')).toBe(true);
   await rested(page);
-  await click(page, 'menu-campaign');
-  await campaignShown(page);
+  await click(page, 'menu-main-menu');
+  await mainMenuShown(page);
   expect(await standing(page, 'menu')).toBe(false);
-  await chronicleButton(page);
+  await fromMainMenu(page, 'launch');
   expect(await continueReads(page)).toEqual([text('launch.continue'), text('launch.settle-phase')]);
 
   await pressContinue(page);

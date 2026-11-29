@@ -1,4 +1,4 @@
-import type { MadeCard } from '../rules/state';
+import { type Chronicle, type MadeCard, onSettlePhase } from '../rules/state';
 import type { Reference } from './text-run';
 
 // A `rules.`, `face.` or `goal.` entry, `plate.cards` and `plate.building`, and an answer's or a
@@ -298,7 +298,7 @@ const TEXT = {
   'menu.settings': 'Settings',
   'menu.controls': 'Controls',
   'menu.graphics': 'Graphics',
-  'menu.campaign': 'Campaign',
+  'menu.main-menu': 'Main menu',
   'menu.manage-save': 'Manage Save',
   'menu.credits': 'Credits',
   'credits.licences': 'Licences',
@@ -367,6 +367,7 @@ const TEXT = {
   'victory.siege': 'The leader fell and the raid broke. Stone Age is over.',
   'ending.end-chronicle': 'End chronicle',
   'navbar.title': 'Age of\nDeckbuilder',
+  'main-menu.title': 'Age of Deckbuilder',
   'navbar.campaign': 'Campaign',
   'navbar.chronicle': 'Chronicle',
   'navbar.collection': 'Collection',
@@ -614,6 +615,13 @@ export function victoryLine(capstone: string): string {
  */
 export function defeatLine(capstone: string, turn: number): string {
   return named('defeat', capstone, 'the capstone', { turn });
+}
+
+/** Where a chronicle stands, as a Continue reads it under its word: the settle phase, or its turn. */
+export function whereChronicleStands(chronicle: Chronicle): string {
+  return onSettlePhase(chronicle)
+    ? text('launch.settle-phase')
+    : text('chronicle.turn', { turn: chronicle.turn });
 }
 
 /** What an age is named on the screen; an age no entry names is refused. */

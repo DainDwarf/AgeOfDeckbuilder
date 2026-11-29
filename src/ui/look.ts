@@ -147,6 +147,9 @@ export type Look = {
   readonly unknownInk: number;
   readonly greyedFill: number;
   readonly greyedInk: number;
+  /** The strength the main menu's greyed Continue darkens the kit's steel by, and the ink its word reads in there. */
+  readonly greyedContinue: number;
+  readonly greyedContinueInk: number;
   /**
    * The ink a row of the ending screen's ledger reads in for a card kept that this ending does not
    * pay, and the line that crosses that row out.
@@ -317,6 +320,8 @@ export const LOOK: Look = {
   unknownInk: 0x2a2e34,
   greyedFill: 0x5c6068,
   greyedInk: 0x2a2e34,
+  greyedContinue: 0.45,
+  greyedContinueInk: 0x9aa1a9,
   unpaidInk: 0x9aa1a9,
   unselected: 0.5,
   waitingUnder: 0.7,

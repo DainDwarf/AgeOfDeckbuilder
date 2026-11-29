@@ -10,7 +10,7 @@ import {
 } from '../rules/campaign';
 import type { Catalogue } from '../rules/catalogue';
 import { biomeKind } from '../rules/map-kinds';
-import { type Chronicle, onSettlePhase } from '../rules/state';
+import type { Chronicle } from '../rules/state';
 import { standBrowse } from './browse';
 import { createFootBubble } from './card-face';
 import { openChronicle } from './chronicle-scene';
@@ -34,14 +34,15 @@ import { ledgerRowsOf } from './ending-screen';
 import { UNSIGNED } from './face';
 import { clustersOf, withAge } from './launch-layout';
 import { css, LOOK } from './look';
+import { backLeavesForMainMenu } from './main-menu';
 import { groundColourOf, terrainColourOf } from './marks';
 import { type CountedLine, laidLine } from './menu';
-import { backRaisesMenu, resetMenu, warnOfLaunch } from './menu-scene';
+import { resetMenu, warnOfLaunch } from './menu-scene';
 import { ROOM, wearNavbar } from './navbar';
 import { overlayOf } from './overlay-scene';
 import { campaignHeld, type Opening, savedOpening } from './save-entry';
 import { inspectedThrough, type Laying, layingOf } from './stack';
-import { ageName, regionName, type TextKey, text } from './text';
+import { ageName, regionName, type TextKey, text, whereChronicleStands } from './text';
 
 const LEFT = ROOM.x + MARGIN;
 const RIGHT = DESIGN_WIDTH - MARGIN;
@@ -110,14 +111,7 @@ function unpaidOf(catalogue: Catalogue, chronicle: Chronicle): CountedLine[] {
 
 /** What Continue reads under its label: where the chronicle stands, then what it would pay. */
 function readingsOf(catalogue: Catalogue, chronicle: Chronicle): CountedLine[] {
-  return [
-    {
-      reads: onSettlePhase(chronicle)
-        ? text('launch.settle-phase')
-        : text('chronicle.turn', { turn: chronicle.turn }),
-    },
-    ...unpaidOf(catalogue, chronicle),
-  ];
+  return [{ reads: whereChronicleStands(chronicle) }, ...unpaidOf(catalogue, chronicle)];
 }
 
 /** A polygon standing on these corners, placed where they are. */
@@ -298,7 +292,7 @@ export class LaunchScreen extends Phaser.Scene {
   create(): void {
     holdDesignSpace(this, this.cameras.main);
     const { content, bubbles, tooltip } = wearNavbar(this, 'launch');
-    backRaisesMenu(this);
+    backLeavesForMainMenu(this);
     const away = awayUnder(this);
     const overlay = overlayOf(this);
     const { large, open: browse } = standBrowse(overlay, CATALOGUE, (up) => {

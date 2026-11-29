@@ -9,12 +9,12 @@ import { text } from '../src/ui/text';
 import {
   aimed,
   bareAimable,
-  campaignThenChronicle,
   capstoneClosed,
   click,
   type HexGridFill,
   hexGridFills,
   type MapGroup,
+  mainMenuThenChronicle,
   mapOrder,
   nearestUncharted,
   onScreen,
@@ -152,7 +152,7 @@ test('a press on the Hex grid button lets the card being aimed go and shows the 
 
   await click(page, 'menu-button');
   await expect.poll(() => standing(page, 'menu')).toBe(true);
-  await campaignThenChronicle(page);
+  await mainMenuThenChronicle(page);
   await pressContinue(page);
   await expect.poll(() => standing(page, 'capstone')).toBe(true);
   await capstoneClosed(page);

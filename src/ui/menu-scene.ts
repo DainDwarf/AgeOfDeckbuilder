@@ -15,18 +15,19 @@ import {
   type Opened,
   type Opens,
   type RaisesMenu,
-  raiseMenu,
   type Said,
   type Warning,
 } from './menu';
-import { META_SCREENS } from './navbar';
-import { type CoversOverlay, overlayAhead } from './overlay-scene';
+import { type CoversOverlay, META_SCREENS, type MetaScreen, openMetaScreen } from './overlay-scene';
 import { clearSave, keepSave, readSaveFileText, saveFileText } from './save-entry';
 import { onRefused } from './storage';
 import { createTooltip } from './tooltip';
 
 /** What the menu asks of the chronicle scene at the press, and all it ever holds of it. */
-export type LeavesChronicles = Phaser.Scene & { leave(): void };
+export type LeavesChronicles = Phaser.Scene & { leave(to: MetaScreen): void };
+
+/** The windows the main menu lists itself, raised over it by its own buttons. */
+export type MainMenuWindow = Extract<Opens, 'manage-save' | 'settings' | 'credits'>;
 
 /** A window of the menu standing. */
 type Standing = { readonly which: MenuWindow; readonly laid: Opened };
@@ -51,6 +52,9 @@ const WAR_WARNINGS: Record<WarPress, Warning> = {
 export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu {
   /** The menu raised on its first window, over whatever stands. */
   raise!: () => void;
+
+  /** A window of the menu raised on its own, over whatever stands, closing back onto it. */
+  raiseWindow!: (which: MainMenuWindow) => void;
 
   /** The launch warning raised over the launch screen, listing what goes unpaid; going through launches. */
   warnOfLaunch!: (unpaid: readonly CountedLine[], launch: () => void) => void;
@@ -79,6 +83,9 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
 
     /** The window standing, and nothing while the scrim is down. */
     let standing: Standing | undefined;
+
+    /** The window raised while none stood, which closes onto the screen standing. */
+    let first: MenuWindow | undefined;
 
     /** The refused-save window standing, and nothing while its scrim is down. */
     let refusedSave: Phaser.GameObjects.Container | undefined;
@@ -115,6 +122,7 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
 
     /** The window laid in place of the one standing, and standing from now on. */
     const stand = (which: MenuWindow, lay: () => Opened): Standing => {
+      if (standing === undefined) first = which;
       standing?.laid.root.destroy();
       standing = { which, laid: lay() };
       cover();
@@ -128,18 +136,15 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
     const warn = (which: Warning, through: () => void, said: Said = {}): Standing =>
       stand(which, () => createWarning(this, which, presses, through, said));
 
-    /** The campaign screen started anew in place of whatever screen stands, on the save as it now is. */
-    const campaignStands = (): void => {
+    /** The main menu started anew in place of whatever screen stands, on the save as it now is. */
+    const mainMenuStands = (): void => {
       const scenes = this.game.scene;
       if (scenes.isActive('ui')) {
-        scenes.getScene<LeavesChronicles>('ui').leave();
+        scenes.getScene<LeavesChronicles>('ui').leave('main-menu');
         return;
       }
       for (const key of META_SCREENS) {
-        if (!scenes.isActive(key)) continue;
-        const screen = scenes.getScene(key);
-        overlayAhead(screen.scene, 'design');
-        screen.scene.start('campaign');
+        if (scenes.isActive(key)) openMetaScreen(scenes.getScene(key).scene, 'main-menu');
       }
     };
 
@@ -153,7 +158,7 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
           'import-warning',
           () => {
             keepSave(save);
-            campaignStands();
+            mainMenuStands();
           },
           dropped.length > 0 ? { over: 'manage-save.dropped' } : {},
         );
@@ -161,8 +166,8 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
 
     const pressed = (press: MenuPress): void => {
       switch (press) {
-        case 'campaign':
-          campaignStands();
+        case 'main-menu':
+          mainMenuStands();
           return;
         case 'manage-save':
         case 'settings':
@@ -189,7 +194,7 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
         case 'clear':
           warn('clear-warning', () => {
             clearSave();
-            campaignStands();
+            mainMenuStands();
           });
           return;
       }
@@ -206,7 +211,7 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
     /** One step back: onto the window this one was opened from, or off the screen altogether. */
     const back = (): void => {
       if (standing === undefined) return;
-      const step = behind(standing.which);
+      const step = standing.which === first ? undefined : behind(standing.which);
       if (step === undefined) close();
       else raise(step);
     };
@@ -242,6 +247,9 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
     });
 
     this.raise = () => raise('menu');
+    this.raiseWindow = (which) => {
+      raise(which);
+    };
     this.warnOfLaunch = (unpaid, launch) => {
       warn('launch-warning', launch, { listed: { heading: 'launch.unpaid', lines: unpaid } });
     };
@@ -283,7 +291,7 @@ function chooseFile(chosen: (text: string) => void): void {
 
 // A browser opens a tab only inside a press of the player's, as it does `chooseFile`'s window.
 /** The address opened in a new tab of the browser, the game standing as it was. */
-function openTab(address: string): void {
+export function openTab(address: string): void {
   window.open(address, '_blank', 'noopener');
 }
 
@@ -305,21 +313,9 @@ export function warnOfWar(
   scene.game.scene.getScene<MenuScene>('menu').warnOfWar(command.type, declare);
 }
 
-/**
- * The back key, from the keyboard and the mouse alike, raising the menu on a screen that holds nothing
- * to back out of. A key it takes still reaches every other reader on the scene's own keyboard.
- */
-export function backRaisesMenu(scene: Phaser.Scene): void {
-  readsKeys(scene, (event) => {
-    if (!boundTo(keyPressed(event), 'back')) return false;
-    raiseMenu(scene);
-    return true;
-  });
-  takesMouseKeys(scene, (press) => {
-    if (!boundTo(press, 'back')) return false;
-    raiseMenu(scene);
-    return true;
-  });
+/** A window of the menu raised on its own over the screen standing, for the screen that asked for it. */
+export function raiseWindow(scene: Phaser.Scene, which: MainMenuWindow): void {
+  scene.game.scene.getScene<MenuScene>('menu').raiseWindow(which);
 }
 
 /**

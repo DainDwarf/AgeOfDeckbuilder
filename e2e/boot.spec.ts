@@ -2,16 +2,16 @@ import { expect, type Page, test } from '@playwright/test';
 import { capstoneLore } from '../src/ui/lore';
 import { text } from '../src/ui/text';
 import {
-  campaignShown,
   cardOnFace,
-  chronicleButton,
   chronicleOf,
   click,
   consoleKey,
   failedWords,
+  fromMainMenu,
   launchedAs,
   launchedFromScreen,
   loreOf,
+  mainMenuShown,
   readNames,
   rested,
   shows,
@@ -25,32 +25,23 @@ function named(page: Page): string {
   return new URL(page.url()).search;
 }
 
-test('the bare address with no save boots the campaign screen, whose menu lists no Campaign, and logs nothing', async ({
-  page,
-}) => {
+test('the bare address with no save boots the main menu, and logs nothing', async ({ page }) => {
   const problems = watch(page);
   await readNames(page);
 
   await page.goto('/');
 
-  await campaignShown(page);
-  expect(await page.evaluate(() => window.game?.scene.isActive('ui'))).toBe(false);
-  expect(await standing(page, 'launch')).toBe(false);
+  await mainMenuShown(page);
+  expect(
+    await page.evaluate(() =>
+      ['ui', 'campaign', 'launch', 'collection'].map((key) => window.game?.scene.isActive(key)),
+    ),
+  ).toEqual([false, false, false, false]);
   // Not `document.fonts.check`: it answers true for a family the set does not hold.
   const faces = await page.evaluate(() =>
     [...document.fonts].map((face) => `${face.family} ${face.weight} ${face.status}`),
   );
   expect(faces.sort()).toEqual(['"Source Sans 3" 400 loaded', '"Source Sans 3" 700 loaded']);
-
-  await expect.poll(() => standing(page, 'menu-button')).toBe(true);
-  await rested(page);
-  await click(page, 'menu-button');
-  await expect.poll(() => standing(page, 'menu')).toBe(true);
-  expect(await standing(page, 'menu-settings')).toBe(true);
-  expect(await standing(page, 'menu-campaign')).toBe(false);
-
-  await page.keyboard.press('Escape');
-  await expect.poll(() => standing(page, 'menu')).toBe(false);
 
   expect(problems).toEqual([]);
 });
@@ -69,15 +60,14 @@ test("a face that cannot be loaded says the game could not start, in the error's
   await expect(page.locator('canvas')).toHaveCount(0);
 });
 
-test('Enter on the launch screen launches nothing, and the back key under the console closes the console and raises no menu', async ({
+test('Enter on the launch screen launches nothing, the back key under the console closes the console and raises no menu, and the next one leaves for the main menu', async ({
   page,
 }) => {
   const problems = watch(page);
   await readNames(page);
 
   await page.goto('/');
-  await campaignShown(page);
-  await chronicleButton(page);
+  await fromMainMenu(page, 'launch');
 
   await page.keyboard.press('Enter');
   await rested(page);
@@ -90,22 +80,23 @@ test('Enter on the launch screen launches nothing, and the back key under the co
   await rested(page);
   expect(await shows(page, 'console')).toBe(false);
   expect(await standing(page, 'menu')).toBe(false);
+  expect(await standing(page, 'launch-button')).toBe(true);
 
   await page.keyboard.press('Escape');
-  await expect.poll(() => standing(page, 'menu')).toBe(true);
+  await mainMenuShown(page);
+  expect(await standing(page, 'menu')).toBe(false);
 
   expect(problems).toEqual([]);
 });
 
-test('Launch opens the chronicle on the firsts under its capstone’s window, which a press on the Menu button closes, and the address stays bare through Chronicle, Launch, Campaign, Chronicle and Launch again', async ({
+test('Launch opens the chronicle on the firsts under its capstone’s window, which a press on the Menu button closes, and the address stays bare through Chronicle, Launch, Main menu, Chronicle and Launch again', async ({
   page,
 }) => {
   const problems = watch(page);
   await readNames(page);
 
   await page.goto('/');
-  await campaignShown(page);
-  await chronicleButton(page);
+  await fromMainMenu(page, 'launch');
   expect(named(page)).toBe('');
   await launchedFromScreen(page);
 
@@ -129,10 +120,10 @@ test('Launch opens the chronicle on the firsts under its capstone’s window, wh
   await click(page, 'menu-button');
   await expect.poll(() => standing(page, 'menu')).toBe(true);
   await rested(page);
-  await click(page, 'menu-campaign');
-  await campaignShown(page);
+  await click(page, 'menu-main-menu');
+  await mainMenuShown(page);
   expect(named(page)).toBe('');
-  await chronicleButton(page);
+  await fromMainMenu(page, 'launch');
   expect(named(page)).toBe('');
   await launchedFromScreen(page);
   await expect.poll(async () => (await chronicleOf(page)).seed).not.toBe(launched.seed);

@@ -9,7 +9,6 @@ import {
   bareAimable,
   beforeTheFall,
   browse,
-  campaignThenChronicle,
   chronicleOf,
   civilizationOpened,
   click,
@@ -18,6 +17,7 @@ import {
   idsOf,
   intoSettings,
   launchedFromScreen,
+  mainMenuThenChronicle,
   mapFrame,
   onScreen,
   openLaunch,
@@ -193,7 +193,7 @@ test('the selected tile waits under the menu', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test('Campaign opens the campaign screen, Chronicle there the launch screen on the firsts, and Launch deals the first civilization a fresh seed, on the settle phase', async ({
+test('Main menu opens the main menu, Chronicle there the launch screen on the firsts, and Launch deals the first civilization a fresh seed, on the settle phase', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -205,7 +205,7 @@ test('Campaign opens the campaign screen, Chronicle there the launch screen on t
 
   await click(page, 'menu-button');
   await expect.poll(() => standing(page, 'menu')).toBe(true);
-  await campaignThenChronicle(page);
+  await mainMenuThenChronicle(page);
   expect(await standing(page, 'menu')).toBe(false);
   const options = [
     `launch-age-${firsts.age}`,
@@ -270,7 +270,7 @@ test('under a card shown large on the chronicle screen and a civilization’s br
   expect(problems).toEqual([]);
 });
 
-test('under the deal window, a browse and the defeat screen a press on the Menu button is a press on the scrim, the back key raises the menu over the deal window and the defeat screen, and Campaign, Chronicle then Launch take the chronicle screen back', async ({
+test('under the deal window, a browse and the defeat screen a press on the Menu button is a press on the scrim, the back key raises the menu over the deal window and the defeat screen, and Main menu, Chronicle then Launch take the chronicle screen back', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -301,7 +301,7 @@ test('under the deal window, a browse and the defeat screen a press on the Menu 
   await page.keyboard.press('Escape');
   await expect.poll(() => standing(page, 'menu')).toBe(true);
 
-  await campaignThenChronicle(page);
+  await mainMenuThenChronicle(page);
   expect(await standing(page, 'defeat')).toBe(false);
   await launchedFromScreen(page);
 

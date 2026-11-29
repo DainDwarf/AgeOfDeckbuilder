@@ -78,8 +78,8 @@ export type MenuWindow =
 export type Opens = Exclude<MenuWindow, Warning>;
 
 /**
- * What pressing a window's button does: opens the window it names, leaves the chronicle for the
- * campaign screen, steps back, one of the save's doors, or opens the licences' page.
+ * What pressing a window's button does: opens the window it names, opens the main menu, steps back,
+ * one of the save's doors, or opens the licences' page.
  */
 export type MenuPress =
   | 'manage-save'
@@ -87,7 +87,7 @@ export type MenuPress =
   | 'controls'
   | 'graphics'
   | 'credits'
-  | 'campaign'
+  | 'main-menu'
   | 'export'
   | 'import'
   | 'clear'
@@ -101,7 +101,7 @@ const LABELS: Record<MenuPress, TextKey> = {
   controls: 'menu.controls',
   graphics: 'menu.graphics',
   credits: 'menu.credits',
-  campaign: 'menu.campaign',
+  'main-menu': 'menu.main-menu',
   export: 'manage-save.export',
   import: 'manage-save.import',
   clear: 'manage-save.clear',
@@ -120,8 +120,8 @@ const THROUGH: Record<Warning, TextKey> = {
 
 /**
  * The windows: the title each one reads, the lines under it, its buttons, and the one it closes back
- * to, none closing onto the screen standing. Controls and a warning lay a pair of their own, Graphics
- * its rows over its buttons, and Credits its list over its pair.
+ * to where it was not the first raised, none closing onto the screen standing. Controls and a warning
+ * lay a pair of their own, Graphics its rows over its buttons, and Credits its list over its pair.
  */
 const WINDOWS: Record<
   MenuWindow,
@@ -139,7 +139,7 @@ const WINDOWS: Record<
 > = {
   menu: {
     title: 'menu.menu',
-    buttons: ['manage-save', 'settings', 'credits', 'campaign'],
+    buttons: ['manage-save', 'settings', 'credits', 'main-menu'],
     linked: true,
     versioned: true,
   },
@@ -219,26 +219,19 @@ export function behind(which: MenuWindow): Opens | undefined {
   return WINDOWS[which].from;
 }
 
-/** What a window lists on the screen standing: Campaign stands over a chronicle and its ending screen alone. */
-function listed(scene: Phaser.Scene, which: MenuWindow): readonly MenuPress[] {
-  return (WINDOWS[which].buttons ?? []).filter(
-    (press) => press !== 'campaign' || scene.scene.isActive('ui'),
-  );
-}
-
-const WIDTH = 480;
+export const WINDOW_WIDTH = 480;
 const PADDING = 30;
 
 /** How wide what a window reads stands, its padding on either side. */
-const ROOM = WIDTH - 2 * PADDING;
+const ROOM = WINDOW_WIDTH - 2 * PADDING;
 
 /** How far under a window's top what it reads under its title starts: a little over the band's foot. */
 const READ_FROM = WINDOW_BAND_FOOT - 4;
 
 /** A button standing alone across a window, its height, and how far two buttons stand apart. */
-const BUTTON_WIDTH = 320;
+export const BUTTON_WIDTH = 320;
 export const BUTTON_HEIGHT = 40;
-const BUTTON_GAP = 14;
+export const BUTTON_GAP = 14;
 
 /** A row of Controls and of Graphics: its height, and how far the next row stands below it. */
 const ROW_HEIGHT = 32;
@@ -252,7 +245,7 @@ const SLOT_GAP = 10;
 const RULE_ROOM = 13;
 
 /** How far apart the menu's last button and its links stand, the rule in the middle of that. */
-const LINKS_RULE_ROOM = 28;
+export const LINKS_RULE_ROOM = 28;
 
 /** How far apart two links stand. */
 const LINK_GAP = 14;
@@ -261,11 +254,11 @@ const LINK_GAP = 14;
 const CREDITS_APART = 12;
 
 /** How far under what a window reads its version stands. */
-const VERSION_GAP = 12;
+export const VERSION_GAP = 12;
 
 /** Where a row's wells start and end, across the window. */
-const ROW_LEFT = DESIGN_WIDTH / 2 - WIDTH / 2 + PADDING;
-const ROW_RIGHT = DESIGN_WIDTH / 2 + WIDTH / 2 - PADDING;
+const ROW_LEFT = DESIGN_WIDTH / 2 - WINDOW_WIDTH / 2 + PADDING;
+const ROW_RIGHT = DESIGN_WIDTH / 2 + WINDOW_WIDTH / 2 - PADDING;
 
 /** A row of the Controls window: a control's two slots, or one of the wheel's two rows. */
 type Row =
@@ -313,7 +306,7 @@ const INK = css(LOOK.charcoalInk);
 const METAL_INK = css(LOOK.metalInk);
 
 const LABEL_STYLE = { fontFamily: UI_FONT, fontSize: '18px', fontStyle: 'bold', color: INK };
-const BUTTON_STYLE = { ...LABEL_STYLE, color: METAL_INK };
+export const WINDOW_BUTTON_STYLE = { ...LABEL_STYLE, color: METAL_INK };
 const WELL_STYLE = { fontFamily: UI_FONT, fontSize: '16px', fontStyle: 'bold', color: INK };
 const LINE_STYLE: SizedStyle = {
   fontFamily: UI_FONT,
@@ -353,7 +346,7 @@ export type Presses = {
 };
 
 /** A button of a window: its name, what it reads, the kit's button it is drawn as, and what pressing it does. */
-type Button = {
+export type WindowButton = {
   readonly name: string;
   readonly reads: string;
   readonly piece: ButtonPiece;
@@ -368,12 +361,18 @@ function pieceOf(press: MenuPress): ButtonPiece {
 /** A button of a window on the box, its label on its middle. */
 function buttonOn(
   scene: Phaser.Scene,
-  { name, reads, piece, pressed }: Button,
+  { name, reads, piece, pressed }: WindowButton,
   box: Box,
 ): { face: Phaser.GameObjects.NineSlice; label: Phaser.GameObjects.Text } {
   const { face } = createChromeButton(scene, piece, box, name);
   onClick(face, pressed);
-  const label = addText(scene, box.x + box.width / 2, box.y + box.height / 2, reads, BUTTON_STYLE)
+  const label = addText(
+    scene,
+    box.x + box.width / 2,
+    box.y + box.height / 2,
+    reads,
+    WINDOW_BUTTON_STYLE,
+  )
     .setOrigin(0.5)
     .setName(`${name}-label`);
   return { face, label };
@@ -398,14 +397,14 @@ export function createButton(
   return buttonOn(scene, { name, reads, piece, pressed }, box);
 }
 
-/** Two buttons side by side across a window's room, their middles on `y`. */
-function pairOn(
+/** Buttons side by side across a window's room, their middles on `y`. */
+export function sideBySide(
   scene: Phaser.Scene,
   y: number,
-  pair: readonly [Button, Button],
+  buttons: readonly WindowButton[],
 ): Phaser.GameObjects.GameObject[] {
-  const width = (ROOM - BUTTON_GAP) / 2;
-  return pair.flatMap((button, index) => {
+  const width = (ROOM - (buttons.length - 1) * BUTTON_GAP) / buttons.length;
+  return buttons.flatMap((button, index) => {
     const box = {
       x: ROW_LEFT + index * (width + BUTTON_GAP),
       y: y - BUTTON_HEIGHT / 2,
@@ -419,8 +418,8 @@ function pairOn(
 
 /** How a window's buttons stand: one under the other, or a pair side by side. */
 type Laid =
-  | { readonly kind: 'column'; readonly buttons: readonly Button[] }
-  | { readonly kind: 'pair'; readonly pair: readonly [Button, Button] };
+  | { readonly kind: 'column'; readonly buttons: readonly WindowButton[] }
+  | { readonly kind: 'pair'; readonly pair: readonly [WindowButton, WindowButton] };
 
 /** A window's buttons laid in its body, from `body` down. */
 function buttonsLaid(
@@ -441,7 +440,7 @@ function buttonsLaid(
         return [face, label];
       });
     case 'pair':
-      return pairOn(scene, body + BUTTON_HEIGHT / 2, laid.pair);
+      return sideBySide(scene, body + BUTTON_HEIGHT / 2, laid.pair);
   }
 }
 
@@ -583,7 +582,7 @@ function layControls(
   root.add(faintRule(scene, ROW_LEFT, ruleTop, ROOM).setName('controls-rule'));
 
   root.add(
-    pairOn(scene, top + ROWS_HEIGHT + PADDING + BUTTON_HEIGHT / 2, [
+    sideBySide(scene, top + ROWS_HEIGHT + PADDING + BUTTON_HEIGHT / 2, [
       {
         name: 'controls-default',
         reads: text('controls.default'),
@@ -710,19 +709,23 @@ function linesHeight(lines: readonly Phaser.GameObjects.Text[]): number {
   return lines.reduce((sum, line) => sum + PADDING + line.height, 0);
 }
 
-/** The window's button for a press, reacting with the window's presses. */
-function buttonOf(which: MenuWindow, press: MenuPress, on: Presses): Button {
+/** The button for a press, named `${owner}-${press}`, reacting with `pressed`. */
+export function pressButton(
+  owner: string,
+  press: MenuPress,
+  pressed: (press: MenuPress) => void,
+): WindowButton {
   return {
-    name: `${which}-${press}`,
+    name: `${owner}-${press}`,
     reads: text(LABELS[press]),
     piece: pieceOf(press),
-    pressed: () => on.press(press),
+    pressed: () => pressed(press),
   };
 }
 
-/** The buttons a window lists on the screen standing. */
-function buttonsOf(scene: Phaser.Scene, which: MenuWindow, on: Presses): Button[] {
-  return listed(scene, which).map((press) => buttonOf(which, press, on));
+/** The buttons a window lists. */
+function buttonsOf(which: MenuWindow, on: Presses): WindowButton[] {
+  return (WINDOWS[which].buttons ?? []).map((press) => pressButton(which, press, on.press));
 }
 
 /** A window of the menu other than a warning, centred on the design space. */
@@ -735,8 +738,11 @@ export function createWindow(
   const { pair } = WINDOWS[which];
   const laid: Laid =
     pair === undefined
-      ? { kind: 'column', buttons: buttonsOf(scene, which, on) }
-      : { kind: 'pair', pair: [buttonOf(which, pair[0], on), buttonOf(which, pair[1], on)] };
+      ? { kind: 'column', buttons: buttonsOf(which, on) }
+      : {
+          kind: 'pair',
+          pair: [pressButton(which, pair[0], on.press), pressButton(which, pair[1], on.press)],
+        };
   return layWindow(scene, which, laid, on, said);
 }
 
@@ -748,13 +754,13 @@ export function createWarning(
   through: () => void,
   said: Said = {},
 ): Opened {
-  const going: Button = {
+  const going: WindowButton = {
     name: `${which}-through`,
     reads: text(THROUGH[which]),
     piece: 'silver',
     pressed: through,
   };
-  const pair = [going, buttonOf(which, 'back', on)] as const;
+  const pair = [going, pressButton(which, 'back', on.press)] as const;
   return layWindow(scene, which, { kind: 'pair', pair }, on, said);
 }
 
@@ -879,25 +885,28 @@ function creditsLaid(scene: Phaser.Scene, on: Presses): CentredRead {
   };
 }
 
-/** The version the build was made at, named after the window it stands at the foot of. */
-function versionLine(scene: Phaser.Scene, which: MenuWindow): Phaser.GameObjects.Text {
+/** The version the build was made at, named after the panel it stands at the foot of. */
+export function versionLine(scene: Phaser.Scene, owner: string): Phaser.GameObjects.Text {
   return addText(scene, 0, 0, import.meta.env.BUILD_VERSION, VERSION_STYLE)
     .setOrigin(0.5, 0)
-    .setName(`${which}-version`);
+    .setName(`${owner}-version`);
 }
 
 /** How far the links reach, the rule's room over them included. */
 const LINKS_HEIGHT = LINKS_RULE_ROOM + CORNER_SQUARE;
 
+/** What a link is pressed for: its site opened in a new tab, and its name raised on the tooltip. */
+export type Linking = Pick<Presses, 'open' | 'tooltip'>;
+
 /**
- * A link on the box, a well wearing its mark: the rest on it raises its name under it on the menu's
+ * A link on the box, a well wearing its mark: the rest on it raises its name under it on the
  * tooltip, and a left click on it opens its site.
  */
 function linkOn(
   scene: Phaser.Scene,
   { sign, reads, opens }: Link,
   box: Box,
-  on: Presses,
+  on: Linking,
 ): Phaser.GameObjects.GameObject[] {
   const { face, veil } = createPressableWell(scene, box, sign);
   const mark = asGlyph(glyphMark(scene), sign, SIGN_SHARE * box.height)
@@ -917,24 +926,30 @@ function linkOn(
   return [face, veil, mark];
 }
 
-/** The menu's links in a row centred across the window from `top` down, the faint rule over them. */
-function layLinks(
+/** The faint rule across a window's room, named `name`, in the middle of the links' rule's room from `top` down. */
+export function ruleOver(
   scene: Phaser.Scene,
-  root: Phaser.GameObjects.Container,
   top: number,
-  on: Presses,
-): void {
-  const ruleTop = top + (LINKS_RULE_ROOM - 1) / 2;
-  root.add(faintRule(scene, ROW_LEFT, ruleTop, ROOM).setName('menu-links-rule'));
+  name: string,
+): Phaser.GameObjects.Rectangle {
+  return faintRule(scene, ROW_LEFT, top + (LINKS_RULE_ROOM - 1) / 2, ROOM).setName(name);
+}
+
+/** The menu's links in a row centred across the window from `top` down. */
+export function linksRow(
+  scene: Phaser.Scene,
+  top: number,
+  on: Linking,
+): Phaser.GameObjects.GameObject[] {
   const across = LINKS.length * CORNER_SQUARE + (LINKS.length - 1) * LINK_GAP;
-  LINKS.forEach((link, index) => {
+  return LINKS.flatMap((link, index) => {
     const box = {
       x: (DESIGN_WIDTH - across) / 2 + index * (CORNER_SQUARE + LINK_GAP),
-      y: top + LINKS_RULE_ROOM,
+      y: top,
       width: CORNER_SQUARE,
       height: CORNER_SQUARE,
     };
-    root.add(linkOn(scene, link, box, on));
+    return linkOn(scene, link, box, on);
   });
 }
 
@@ -1024,7 +1039,10 @@ function layWindow(
     ])
     .setName(which);
   root.add(buttonsLaid(scene, which, laid, body));
-  if (shape.linked !== undefined) layLinks(scene, root, links, on);
+  if (shape.linked !== undefined) {
+    root.add(ruleOver(scene, links, 'menu-links-rule'));
+    root.add(linksRow(scene, links + LINKS_RULE_ROOM, on));
+  }
 
   if (which === 'graphics') layGraphics(scene, root, body);
   const binds = which === 'controls' ? layControls(scene, root, body, on.back) : () => false;
@@ -1083,7 +1101,12 @@ function titledWindow(
   height: number,
 ): Phaser.GameObjects.NineSlice[] {
   title.setPosition(DESIGN_WIDTH / 2, top + WINDOW_GOLD_MIDDLE);
-  return createChromeWindow(scene, { x: (DESIGN_WIDTH - WIDTH) / 2, y: top, width: WIDTH, height });
+  return createChromeWindow(scene, {
+    x: (DESIGN_WIDTH - WINDOW_WIDTH) / 2,
+    y: top,
+    width: WINDOW_WIDTH,
+    height,
+  });
 }
 
 /** The buttons at the screen's top right corner, as the screen now stands. */

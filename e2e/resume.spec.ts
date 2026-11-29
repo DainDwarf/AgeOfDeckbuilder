@@ -6,13 +6,14 @@ import { eventName } from '../src/ui/event-text';
 import { SAVE_ENTRY } from '../src/ui/save-entry';
 import {
   aimed,
-  campaignShown,
   chronicleOf,
   click,
   continued,
   dragOut,
   firstDealt,
+  fromMainMenu,
   launchedAs,
+  mainMenuShown,
   openSaved,
   plantEntry,
   plantSaved,
@@ -55,7 +56,7 @@ test('a chronicle continued through the address stands where it stood, under its
   expect(problems).toEqual([]);
 });
 
-test('a save that cannot be read is dropped, the console says why, and the campaign screen boots on a new campaign', async ({
+test('a save that cannot be read is dropped, the console says why, and the main menu boots on a new campaign', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -68,8 +69,9 @@ test('a save that cannot be read is dropped, the console says why, and the campa
 
   await page.goto('/');
 
-  await campaignShown(page);
+  await mainMenuShown(page);
   expect(await page.evaluate(() => window.game?.scene.isActive('ui'))).toBe(false);
+  await fromMainMenu(page, 'campaign');
   expect(await textOf(page, 'reading-influence-value')).toBe(
     String(freshCampaign(CATALOGUE).influence),
   );

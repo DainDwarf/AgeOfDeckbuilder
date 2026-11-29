@@ -35,7 +35,8 @@ Each row lists the forbidden near-synonyms so the review and the lint hook can c
 | **settle** | To put the player's city on a tile, on the settle phase; also the kind of card played on the settle phase alone. | found, founding, establish |
 | **map** | The hexagonal grid a chronicle is played on. | board, world, grid |
 | **chronicle screen** | The surface a chronicle is played on — the map, the hand, the piles, the resource bar, the infopanel; what a window opens over and closes back to. | table, playfield, play area |
-| **campaign screen** | The home: the screen the game boots on and a chronicle's ending returns to, showing the campaign. | main menu, title screen, hub, lobby |
+| **main menu** | The screen the game boots on, which every screen of the meta is opened from and left for. | title screen, home, start screen |
+| **campaign screen** | The screen showing the campaign, which a chronicle's ending returns to. | home, hub, lobby |
 | **launch screen** | The screen a chronicle is launched from, offering the launch's choices. | new game screen, setup screen, lobby |
 | **collection screen** | The screen the deck is edited on and influence spent, showing the collection. | deck builder, deck editor, shop, store |
 | **city mode** | The chronicle screen's second mode, in which the player acts on the player's city: assigns, unassigns, claims. | build mode, manage mode, edit mode, planning mode |

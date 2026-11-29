@@ -21,6 +21,7 @@ import {
   cursorAt,
   heldSave,
   kindLabelOnScreen,
+  mainMenuShown,
   onScreen,
   openCollection,
   pilePressed,
@@ -187,7 +188,7 @@ test('in the deck editing mode « Civilization opens the civilization mode on it
   expect(problems).toEqual([]);
 });
 
-test('in the civilization mode a right click on a stack or on the city section’s card shows its card large, the back key takes it down and raises no menu, and with no card large the back key raises the menu, the mode standing', async ({
+test('in the civilization mode a right click on a stack or on the city section’s card shows its card large, the back key takes it down and raises no menu, and with no card large the back key leaves the mode for the main menu', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -210,8 +211,9 @@ test('in the civilization mode a right click on a stack or on the city section�
   }
 
   await page.keyboard.press('Escape');
-  await expect.poll(() => standing(page, 'menu')).toBe(true);
-  expect(await standing(page, 'civilization-mode')).toBe(true);
+  await mainMenuShown(page);
+  expect(await standing(page, 'menu')).toBe(false);
+  expect(await standing(page, 'civilization-mode')).toBe(false);
 
   expect(problems).toEqual([]);
 });

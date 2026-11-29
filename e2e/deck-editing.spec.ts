@@ -13,6 +13,7 @@ import {
   cursorOverCanvas,
   heldSave,
   kindLabelOnScreen,
+  mainMenuShown,
   nameOnScreen,
   onScreen,
   openCollection,
@@ -238,7 +239,7 @@ test('a press on a civilization’s pile opens the deck editing mode on it: its 
   expect(problems).toEqual([]);
 });
 
-test('in the deck editing mode a right click on a row shows its card large, the city section’s row among them, the back key takes it down and raises no menu, and with no card large the back key raises the menu', async ({
+test('in the deck editing mode a right click on a row shows its card large, the city section’s row among them, the back key takes it down and raises no menu, and with no card large the back key leaves the mode for the main menu', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -260,8 +261,9 @@ test('in the deck editing mode a right click on a row shows its card large, the 
   }
 
   await page.keyboard.press('Escape');
-  await expect.poll(() => standing(page, 'menu')).toBe(true);
-  expect(await standing(page, 'deck-editing-mode')).toBe(true);
+  await mainMenuShown(page);
+  expect(await standing(page, 'menu')).toBe(false);
+  expect(await standing(page, 'deck-editing-mode')).toBe(false);
 
   expect(problems).toEqual([]);
 });

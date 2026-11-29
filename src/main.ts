@@ -22,6 +22,7 @@ import {
 import { readMouseKeys } from './ui/keys';
 import { LaunchScreen } from './ui/launch-screen';
 import { css, LOOK } from './ui/look';
+import { MainMenu } from './ui/main-menu';
 import { MapScene } from './ui/map-scene';
 import {
   BUILDING_SHEET,
@@ -32,7 +33,7 @@ import {
   UNIT_SHEET,
 } from './ui/marks';
 import { MenuScene } from './ui/menu-scene';
-import { OverlayScene, overlayAhead } from './ui/overlay-scene';
+import { OverlayScene, openMetaScreen } from './ui/overlay-scene';
 import { type Opening, savedOpening } from './ui/save-entry';
 import { assetAt, decodedFiles, drawSheets, type Sheet } from './ui/sheet';
 
@@ -44,18 +45,18 @@ declare global {
   }
 }
 
-/** The screen the boot opens: the campaign screen, or the chronicle screen on an opening. */
+/** The screen the boot opens: the main menu, or the chronicle screen on an opening. */
 type FirstScreen =
-  | { readonly on: 'campaign' }
+  | { readonly on: 'main-menu' }
   | { readonly on: 'chronicle'; readonly opening: Opening };
 
 /**
  * What the address asks for: the chronicle the save holds, which it must hold, where it names
- * `continue`; and the campaign screen otherwise.
+ * `continue`; and the main menu otherwise.
  */
 function firstScreen(): FirstScreen {
   const asked = new URLSearchParams(window.location.search).get('continue');
-  if (asked === null) return { on: 'campaign' };
+  if (asked === null) return { on: 'main-menu' };
   const saved = savedOpening();
   if (saved === undefined) throw new Error('the save holds no chronicle to continue');
   return { on: 'chronicle', opening: saved };
@@ -73,9 +74,8 @@ async function loadFace(file: string, weight: string): Promise<void> {
 /** The first screen started, over the console and the menu. */
 function startFirst(screen: FirstScreen): void {
   switch (screen.on) {
-    case 'campaign':
-      overlayAhead(game.scene, 'design');
-      game.scene.start('campaign');
+    case 'main-menu':
+      openMetaScreen(game.scene, 'main-menu');
       return;
     case 'chronicle':
       openChronicle(game.scene, screen.opening);
@@ -151,6 +151,7 @@ window.game = game;
 // The tower's barriers rest on this; on, a stopped release strands a drag off the hand (docs/PHASER.md).
 game.input.globalTopOnly = false;
 // Added bottom up, started top down: render order is the add order, key order the start order (docs/PHASER.md).
+game.scene.add('main-menu', MainMenu);
 game.scene.add('campaign', CampaignScreen);
 game.scene.add('launch', LaunchScreen);
 game.scene.add('collection', CollectionScreen);

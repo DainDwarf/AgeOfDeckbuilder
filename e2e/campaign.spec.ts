@@ -10,6 +10,8 @@ import {
   chronicleOf,
   click,
   cursorOverCanvas,
+  fromMainMenu,
+  mainMenuShown,
   onScreen,
   openSaved,
   plantCampaign,
@@ -50,14 +52,14 @@ function buttonOf(
 
 const AS_BUTTON = { sunk: false, fill: LOOK.button, pressable: true };
 
-test('the bare address with no save boots the campaign screen, Campaign sunk, Chronicle standing as a button, and the bar reading a new campaign’s influence', async ({
+test('Campaign on the main menu of a bare address with no save opens the campaign screen, Campaign sunk, Chronicle standing as a button, and the bar reading a new campaign’s influence', async ({
   page,
 }) => {
   const problems = watch(page);
   await readNames(page);
 
   await page.goto('/');
-  await campaignShown(page);
+  await fromMainMenu(page, 'campaign');
 
   expect(await page.evaluate(() => window.game?.scene.isActive('ui'))).toBe(false);
   expect(await buttonOf(page, 'campaign')).toEqual({ sunk: true });
@@ -77,7 +79,7 @@ test('on a campaign a won chronicle paid into, the bar reads its influence, and 
   await readNames(page);
   await plantCampaign(page, campaign);
   await page.goto('/');
-  await campaignShown(page);
+  await fromMainMenu(page, 'campaign');
   expect(await influenceReads(page)).toBe(String(campaign.influence));
 
   const reading = await onScreen(page, 'reading-influence');
@@ -89,14 +91,14 @@ test('on a campaign a won chronicle paid into, the bar reads its influence, and 
   expect(problems).toEqual([]);
 });
 
-test('Chronicle opens the launch screen, Chronicle sunk there, the back key raises the menu there, and Campaign opens the campaign screen', async ({
+test('Chronicle opens the launch screen, Chronicle sunk there, the back key leaves it for the main menu, and Campaign on the navbar opens the campaign screen', async ({
   page,
 }) => {
   const problems = watch(page);
   await readNames(page);
 
   await page.goto('/');
-  await campaignShown(page);
+  await fromMainMenu(page, 'campaign');
   await chronicleButton(page);
 
   expect(await buttonOf(page, 'launch')).toEqual({ sunk: true });
@@ -104,14 +106,11 @@ test('Chronicle opens the launch screen, Chronicle sunk there, the back key rais
   expect(await influenceReads(page)).toBe(String(freshCampaign(CATALOGUE).influence));
 
   await page.keyboard.press('Escape');
-  await expect.poll(() => standing(page, 'menu')).toBe(true);
-  expect(await standing(page, 'menu-campaign')).toBe(false);
-  expect(await standing(page, 'launch')).toBe(true);
-  await page.keyboard.press('Escape');
-  await expect.poll(() => standing(page, 'menu')).toBe(false);
-  expect(await standing(page, 'launch')).toBe(true);
+  await mainMenuShown(page);
+  expect(await standing(page, 'menu')).toBe(false);
+  expect(await standing(page, 'launch')).toBe(false);
 
-  await rested(page);
+  await fromMainMenu(page, 'launch');
   await click(page, 'navbar-campaign');
   await campaignShown(page);
   expect(await standing(page, 'launch')).toBe(false);
@@ -120,7 +119,7 @@ test('Chronicle opens the launch screen, Chronicle sunk there, the back key rais
   expect(problems).toEqual([]);
 });
 
-test('over a chronicle the menu lists Campaign, and Campaign leaves the chronicle in its save for Continue to open as it stands', async ({
+test('over a chronicle the menu lists Main menu, and Main menu leaves the chronicle in its save for Continue to open as it stands', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -129,15 +128,15 @@ test('over a chronicle the menu lists Campaign, and Campaign leaves the chronicl
   await openSaved(page, saved);
   await click(page, 'menu-button');
   await expect.poll(() => standing(page, 'menu')).toBe(true);
-  expect(await standing(page, 'menu-campaign')).toBe(true);
+  expect(await standing(page, 'menu-main-menu')).toBe(true);
 
   await rested(page);
-  await click(page, 'menu-campaign');
-  await campaignShown(page);
+  await click(page, 'menu-main-menu');
+  await mainMenuShown(page);
   expect(await page.evaluate(() => window.game?.scene.isActive('ui'))).toBe(false);
   expect(await standing(page, 'menu')).toBe(false);
 
-  await chronicleButton(page);
+  await fromMainMenu(page, 'launch');
   await click(page, 'launch-continue');
   await page.waitForFunction(() => window.game?.scene.isActive('ui') === true);
   await expect.poll(() => standing(page, 'capstone')).toBe(true);
@@ -146,23 +145,27 @@ test('over a chronicle the menu lists Campaign, and Campaign leaves the chronicl
   expect(problems).toEqual([]);
 });
 
-test('the back key on the campaign screen raises the menu, which lists no Campaign', async ({
+test('on the campaign screen the menu lists Main menu, the back key takes the menu down onto the screen, and with no menu standing the back key leaves for the main menu', async ({
   page,
 }) => {
   const problems = watch(page);
   await readNames(page);
 
   await page.goto('/');
-  await campaignShown(page);
+  await fromMainMenu(page, 'campaign');
 
-  await page.keyboard.press('Escape');
+  await click(page, 'menu-button');
   await expect.poll(() => standing(page, 'menu')).toBe(true);
-  expect(await standing(page, 'menu-settings')).toBe(true);
-  expect(await standing(page, 'menu-campaign')).toBe(false);
+  expect(await standing(page, 'menu-main-menu')).toBe(true);
 
   await page.keyboard.press('Escape');
   await expect.poll(() => standing(page, 'menu')).toBe(false);
   expect(await page.evaluate(() => window.game?.scene.isActive('campaign'))).toBe(true);
+
+  await rested(page);
+  await page.keyboard.press('Escape');
+  await mainMenuShown(page);
+  expect(await page.evaluate(() => window.game?.scene.isActive('campaign'))).toBe(false);
 
   expect(problems).toEqual([]);
 });

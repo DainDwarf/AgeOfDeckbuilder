@@ -14,14 +14,15 @@ import { SAVE_ENTRY } from '../src/ui/save-entry';
 import { text } from '../src/ui/text';
 import {
   besideTiles,
-  campaignShown,
   chronicleOf,
   click,
   consoleKey,
+  consoleLines,
   enemiesOf,
   enter,
   faceCounts,
   freeFor,
+  fromMainMenu,
   heldSave,
   launchedAs,
   marksIn,
@@ -45,17 +46,6 @@ import {
 
 /** A tile on bare map, clear of the resource bar, the piles and the hand; the opening never sees it. */
 const BARE = { q: 0, r: -3 };
-
-/** What the console reads, line by line, the line being typed last of all. */
-function consoleLines(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const root = window.named?.('console')?.object as Phaser.GameObjects.Container | undefined;
-    if (root === undefined) throw new Error('no console stands on the screen');
-    return root.list
-      .filter((part) => part.type === 'Text')
-      .map((part) => (part as Phaser.GameObjects.Text).text);
-  });
-}
 
 /** What the console's input line reads. */
 async function typedLine(page: Page): Promise<string> {
@@ -445,7 +435,7 @@ test('the campaign screen holds no entry: seed alone and with a number are answe
 
   await readNames(page);
   await page.goto('/');
-  await campaignShown(page);
+  await fromMainMenu(page, 'campaign');
   await consoleKey(page);
   await enter(page, 'seed');
   await enter(page, 'seed 3');

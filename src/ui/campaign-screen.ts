@@ -4,7 +4,8 @@ import { pinned, unpinned } from '../rules/campaign';
 import { offerEntries } from './debug-console';
 import { awayUnder, COVERED, holdDesignSpace } from './design-space';
 import { UNSIGNED } from './face';
-import { backRaisesMenu, resetMenu } from './menu-scene';
+import { backLeavesForMainMenu } from './main-menu';
+import { resetMenu } from './menu-scene';
 import { wearNavbar } from './navbar';
 import { overlayOf } from './overlay-scene';
 import { campaignHeld, keepCampaign } from './save-entry';
@@ -20,7 +21,7 @@ export class CampaignScreen extends Phaser.Scene {
   create(): void {
     holdDesignSpace(this, this.cameras.main);
     const worn = wearNavbar(this, 'campaign');
-    backRaisesMenu(this);
+    backLeavesForMainMenu(this);
     const away = awayUnder(this);
     const overlay = overlayOf(this);
     const large = standLarge(overlay, CATALOGUE, UNSIGNED, (up) => {

@@ -10,11 +10,11 @@ import { bound, DEFAULTS, STORED } from '../src/ui/bindings';
 import { SAVE_ENTRY } from '../src/ui/save-entry';
 import { text } from '../src/ui/text';
 import {
-  campaignShown,
-  chronicleButton,
   click,
   counted,
+  fromMainMenu,
   heldSave,
+  mainMenuShown,
   onScreen,
   openSaved,
   plantCampaign,
@@ -76,11 +76,18 @@ async function imported(page: Page, held: string): Promise<void> {
   });
 }
 
-/** The warning's press gone through, and the campaign screen it stands waited for. */
+/** Manage Save pressed on the main menu: its window stands. */
+async function manageSaveOnMainMenu(page: Page): Promise<void> {
+  await click(page, 'main-menu-manage-save');
+  await expect.poll(() => standing(page, 'manage-save')).toBe(true);
+  await rested(page);
+}
+
+/** The warning's press gone through, and the main menu it stands waited for. */
 async function goneThrough(page: Page, warning: string): Promise<void> {
   await click(page, `${warning}-through`);
   await expect.poll(() => standing(page, warning)).toBe(false);
-  await campaignShown(page);
+  await mainMenuShown(page);
   expect(await page.evaluate(() => window.game?.scene.isActive('ui'))).toBe(false);
   expect(await standing(page, 'menu')).toBe(false);
   expect(await standing(page, 'manage-save')).toBe(false);
@@ -132,7 +139,7 @@ test('the menu lists Manage Save first, whose window reads its line over its fou
   expect(problems).toEqual([]);
 });
 
-test('Clear save warns in its sentence, Back and the back key take the warning down with nothing changed, and the clear gone through stands the campaign screen on a new campaign, the keys as they were', async ({
+test('Clear save warns in its sentence, Back and the back key take the warning down with nothing changed, and the clear gone through stands the main menu on a new campaign, the keys as they were', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -175,11 +182,12 @@ test('Clear save warns in its sentence, Back and the back key take the warning d
   expect(problems).toEqual([]);
 });
 
-test('Import save on a save file exported warns with no second sentence, and the import gone through stands the campaign screen on the save the file holds', async ({
+test('Import save on a save file exported warns with no second sentence, and the import gone through stands the main menu on the save the file holds, Continue reading its chronicle', async ({
   page,
 }) => {
   const problems = watch(page);
-  await openedOn(page, opening());
+  const held = opening();
+  await openedOn(page, held);
   await manageSave(page);
   const file = await exported(page);
   await rested(page);
@@ -187,8 +195,9 @@ test('Import save on a save file exported warns with no second sentence, and the
   await expect.poll(() => standing(page, 'clear-warning')).toBe(true);
   await rested(page);
   await goneThrough(page, 'clear-warning');
+  expect(await standing(page, 'main-menu-continue-line')).toBe(false);
 
-  await manageSave(page);
+  await manageSaveOnMainMenu(page);
   await imported(page, file.text);
   await expect.poll(() => standing(page, 'import-warning')).toBe(true);
   expect(await titleOf(page, 'import-warning')).toBe(text('menu.manage-save'));
@@ -203,6 +212,10 @@ test('Import save on a save file exported warns with no second sentence, and the
   const { save } = readSaveFile(CATALOGUE, file.text);
   if (save === undefined) throw new Error('the save file exported is refused');
   expect(await heldSave(page)).toEqual(keptAs(save));
+  if (held.chronicle === undefined) throw new Error('the save opened on holds no chronicle');
+  expect(await textOf(page, 'main-menu-continue-line')).toBe(
+    text('chronicle.turn', { turn: held.chronicle.chronicle.turn }),
+  );
 
   expect(problems).toEqual([]);
 });
@@ -262,7 +275,7 @@ test('Import save on a file that is no save raises the refused line and no warni
   expect(problems).toEqual([]);
 });
 
-test('over the campaign screen, the import gone through stands the campaign screen anew on the save the file holds', async ({
+test('over the campaign screen, the import gone through stands the main menu on the save the file holds, which the campaign screen then reads', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -271,7 +284,7 @@ test('over the campaign screen, the import gone through stands the campaign scre
   expect(campaign.influence).not.toBe(opened.influence);
   await readNames(page);
   await page.goto('/');
-  await campaignShown(page);
+  await fromMainMenu(page, 'campaign');
   expect(await textOf(page, 'reading-influence-value')).toBe(String(opened.influence));
 
   await manageSave(page);
@@ -279,13 +292,15 @@ test('over the campaign screen, the import gone through stands the campaign scre
   await expect.poll(() => standing(page, 'import-warning')).toBe(true);
   await rested(page);
   await goneThrough(page, 'import-warning');
-  expect(await textOf(page, 'reading-influence-value')).toBe(String(campaign.influence));
+  expect(await page.evaluate(() => window.game?.scene.isActive('campaign'))).toBe(false);
   expect(await heldSave(page)).toEqual(keptAs({ campaign }));
+  await fromMainMenu(page, 'campaign');
+  expect(await textOf(page, 'reading-influence-value')).toBe(String(campaign.influence));
 
   expect(problems).toEqual([]);
 });
 
-test('over the launch screen, the clear gone through stands the campaign screen on a new campaign', async ({
+test('over the launch screen, the clear gone through stands the main menu on a new campaign', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -295,8 +310,7 @@ test('over the launch screen, the clear gone through stands the campaign screen 
   await readNames(page);
   await plantCampaign(page, campaign);
   await page.goto('/');
-  await campaignShown(page);
-  await chronicleButton(page);
+  await fromMainMenu(page, 'launch');
 
   await manageSave(page);
   await click(page, 'manage-save-clear');
@@ -304,8 +318,9 @@ test('over the launch screen, the clear gone through stands the campaign screen 
   await rested(page);
   await goneThrough(page, 'clear-warning');
   expect(await page.evaluate(() => window.game?.scene.isActive('launch'))).toBe(false);
-  expect(await textOf(page, 'reading-influence-value')).toBe(String(opened.influence));
   expect(await heldSave(page)).toEqual(keptAs({ campaign: opened }));
+  await fromMainMenu(page, 'campaign');
+  expect(await textOf(page, 'reading-influence-value')).toBe(String(opened.influence));
 
   expect(problems).toEqual([]);
 });

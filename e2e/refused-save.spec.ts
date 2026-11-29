@@ -4,12 +4,12 @@ import { apply, outcome } from '../src/rules/chronicle';
 import type { Chronicle } from '../src/rules/state';
 import { text } from '../src/ui/text';
 import {
-  campaignShown,
+  canvasOf,
   capstoneClosed,
   click,
   continued,
   firstSeed,
-  onScreen,
+  mainMenuShown,
   plantSaved,
   playedOut,
   readNames,
@@ -85,7 +85,7 @@ function twoBareTurns(): Chronicle {
   });
 }
 
-test('a browser refusing its storage from the start boots the campaign screen under the refused-save window, which Back takes down, and the game runs on', async ({
+test('a browser refusing its storage from the start boots the main menu under the refused-save window, which Back takes down, and the game runs on', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -94,7 +94,7 @@ test('a browser refusing its storage from the start boots the campaign screen un
   await refuseStorage(page);
 
   await page.goto('/');
-  await campaignShown(page);
+  await mainMenuShown(page);
   await refusedSaveShown(page);
   await expect.poll(() => said.length).toBeGreaterThan(0);
 
@@ -102,14 +102,14 @@ test('a browser refusing its storage from the start boots the campaign screen un
   await expect.poll(() => standing(page, 'refused-save')).toBe(false);
   await rested(page);
 
-  await click(page, 'menu-button');
-  await expect.poll(() => standing(page, 'menu')).toBe(true);
+  await click(page, 'main-menu-settings');
+  await expect.poll(() => standing(page, 'settings')).toBe(true);
   expect(await standing(page, 'refused-save')).toBe(false);
 
   expect(problems).toEqual([]);
 });
 
-test('a right click on its scrim takes the refused-save window down, and the menu opens after it', async ({
+test('a right click on its scrim takes the refused-save window down onto the main menu, and a window of the menu opens over it after', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -117,19 +117,19 @@ test('a right click on its scrim takes the refused-save window down, and the men
   await refuseStorage(page);
 
   await page.goto('/');
-  await campaignShown(page);
+  await mainMenuShown(page);
   await refusedSaveShown(page);
 
-  // The Menu button stands under the scrim, clear of the window's box.
-  const scrim = await onScreen(page, 'menu-button');
+  // The canvas's top left corner stands under the scrim, clear of the window's box and the main menu's.
+  const canvas = await canvasOf(page);
   await rested(page);
-  await page.mouse.click(scrim.x, scrim.y, { button: 'right' });
+  await page.mouse.click(canvas.left + 20, canvas.top + 20, { button: 'right' });
   await expect.poll(() => standing(page, 'refused-save')).toBe(false);
-  expect(await standing(page, 'menu')).toBe(false);
+  expect(await standing(page, 'manage-save')).toBe(false);
   await rested(page);
 
-  await click(page, 'menu-button');
-  await expect.poll(() => standing(page, 'menu')).toBe(true);
+  await click(page, 'main-menu-manage-save');
+  await expect.poll(() => standing(page, 'manage-save')).toBe(true);
 
   expect(problems).toEqual([]);
 });

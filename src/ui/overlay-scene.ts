@@ -107,6 +107,20 @@ export function overlayAhead(
   else scenes.start('overlay');
 }
 
+/** Every screen of the meta, by the key of the scene it stands on. */
+export const META_SCREENS = ['main-menu', 'campaign', 'launch', 'collection'] as const;
+
+export type MetaScreen = (typeof META_SCREENS)[number];
+
+/** The screen of the meta started in place of the screen calling or as the boot's first, the overlay ahead of it. */
+export function openMetaScreen(
+  scenes: Phaser.Scenes.ScenePlugin | Phaser.Scenes.SceneManager,
+  key: MetaScreen,
+): void {
+  overlayAhead(scenes, 'design');
+  scenes.start(key);
+}
+
 /** The overlay scene of the game, for whichever screen draws on it. */
 export function overlayOf(scene: Phaser.Scene): OverlayScene {
   return scene.game.scene.getScene<OverlayScene>('overlay');

@@ -12,15 +12,15 @@ import { LEDGER } from '../src/ui/pinned-layout';
 import { achievementGoal, technologyName, text } from '../src/ui/text';
 import {
   aimed,
-  campaignShown,
-  campaignThenChronicle,
   capstoneClosed,
   chronicleOf,
   click,
   DESIGN_WINDOW,
   dragOut,
+  fromMainMenu,
   HOLDING,
   HUNT,
+  mainMenuThenChronicle,
   mapFrame,
   onScreen,
   openSaved,
@@ -101,7 +101,7 @@ test('on a campaign that has learned the first age’s technology, every availab
   await readNames(page);
   await plantCampaign(page, campaign);
   await page.goto('/');
-  await campaignShown(page);
+  await fromMainMenu(page, 'campaign');
   expect(await pinsWorn(page, [first, second])).toEqual([true, true]);
 
   const offFirst = await pressed(page, `plate-${first}-name`, campaign, (held) =>
@@ -377,7 +377,7 @@ test('a left click on the tab folds the ledger into the screen’s edge and lets
   await expect.poll(async () => (await laidOut()).ledger).toBe(false);
   await click(page, 'menu-button');
   await expect.poll(() => standing(page, 'menu')).toBe(true);
-  await campaignThenChronicle(page);
+  await mainMenuThenChronicle(page);
   await pressContinue(page);
   await expect.poll(() => standing(page, 'capstone')).toBe(true);
   await capstoneClosed(page);
