@@ -541,9 +541,14 @@ export function cornerKey({ x, y }: Corner): string {
   return `${x},${y}`;
 }
 
+/** A tile's middle on the lattice its corners stand on. */
+export function tileMiddle({ q, r }: TileCoords): { readonly x: number; readonly y: number } {
+  return { x: 2 * q + r, y: 3 * r };
+}
+
 /** The six corners of a tile, in the order its faces turn. */
-export function cornersOf({ q, r }: TileCoords): Corner[] {
-  const middle = { x: 2 * q + r, y: 3 * r };
+export function cornersOf(tile: TileCoords): Corner[] {
+  const middle = tileMiddle(tile);
   return ARMS.map(({ x, y }) => ({ x: middle.x + x, y: middle.y + y }));
 }
 

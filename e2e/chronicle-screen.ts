@@ -1592,13 +1592,21 @@ export async function cursorAt(page: Page, at: { x: number; y: number }): Promis
 }
 
 /**
- * The centre tile and the two beside it are charted from the settle phase on, so the axes they give
- * can always be measured.
+ * Where the map's lattice stands on the page: the middle tile's face and the faces one step from it
+ * along q and along r. The three are charted from the settle phase on, so they can always be measured.
  */
+export async function latticeOnScreen(
+  page: Page,
+): Promise<{ middle: OnScreen; alongQ: OnScreen; alongR: OnScreen }> {
+  return {
+    middle: await onScreen(page, `tile-${tileKey(CENTRE)}`),
+    alongQ: await onScreen(page, `tile-${tileKey({ q: CENTRE.q + 1, r: CENTRE.r })}`),
+    alongR: await onScreen(page, `tile-${tileKey({ q: CENTRE.q, r: CENTRE.r + 1 })}`),
+  };
+}
+
 export async function tileOnScreen(page: Page, coord: TileCoords): Promise<OnScreen> {
-  const origin = await onScreen(page, `tile-${tileKey(CENTRE)}`);
-  const alongQ = await onScreen(page, `tile-${tileKey({ q: CENTRE.q + 1, r: CENTRE.r })}`);
-  const alongR = await onScreen(page, `tile-${tileKey({ q: CENTRE.q, r: CENTRE.r + 1 })}`);
+  const { middle: origin, alongQ, alongR } = await latticeOnScreen(page);
   const q = coord.q - CENTRE.q;
   const r = coord.r - CENTRE.r;
   return {

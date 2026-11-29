@@ -25,6 +25,7 @@ import {
   type TileCoords,
   tileAt,
   tileKey,
+  tileMiddle,
   tilesBeside,
   tilesOfEdge,
   water,
@@ -1006,21 +1007,12 @@ test('an irrigation stands as his river cut round on a pale disc, lays no painti
 /** The centre, the tile east of it and the tile south of it: three tiles no row or column holds together. */
 const LATTICE: readonly TileCoords[] = [CENTRE, eastOf(CENTRE), { q: CENTRE.q, r: CENTRE.r + 1 }];
 
-/** A tile's middle in the lattice of corners: the mean of its six corners. */
-function middleOf(tile: TileCoords): Point {
-  const corners = cornersOf(tile);
-  return {
-    x: corners.reduce((sum, { x }) => sum + x, 0) / corners.length,
-    y: corners.reduce((sum, { y }) => sum + y, 0) / corners.length,
-  };
-}
-
 /**
  * Where a corner of the lattice stands on the map's own surface, the places of the `LATTICE` tiles'
  * faces read in their order: the one mapping that takes each of their middles to its place.
  */
 function placedBy([origin, first, second]: readonly Point[]): (corner: Corner) => Point {
-  const [at, one, other] = LATTICE.map(middleOf);
+  const [at, one, other] = LATTICE.map(tileMiddle);
   const u = { x: one.x - at.x, y: one.y - at.y };
   const v = { x: other.x - at.x, y: other.y - at.y };
   const across = u.x * v.y - u.y * v.x;

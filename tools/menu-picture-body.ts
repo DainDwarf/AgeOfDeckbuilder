@@ -5,6 +5,7 @@ import {
   consoleKey,
   continued,
   enter,
+  latticeOnScreen,
   plantSaved,
   rested,
   tileOnScreen,
@@ -17,10 +18,12 @@ import { admitted, launched } from '../src/rules/chronicle';
 import { CENTRE, type TileCoords } from '../src/rules/map';
 import { freshCampaign } from '../src/rules/save';
 import { onSettlePhase } from '../src/rules/state';
+import type { Point } from '../src/ui/border-loops';
 import { MAIN_MENU_PICTURE } from '../src/ui/main-menu-picture';
 import { ranked, tileOrder } from './builder';
 import { civilizationHandedIn, readFlags, stringFlag, wholeFlag } from './flags';
 import { learnedWithNeeds, technologiesReaching } from './learned-with-needs';
+import { type PageBox, sidesOffTheMap } from './menu-picture-cut';
 import { PERSONAS } from './personas';
 import { type Gambit, playedBy } from './sim-driver';
 import { gameServed } from './vite-boot';
@@ -40,10 +43,10 @@ const FLAGS = {
 const AGE = 'stone';
 
 /** How many units of the design a map unit is drawn across in the picture. */
-const UNITS_PER_MAP_UNIT = 2.1;
+const UNITS_PER_MAP_UNIT = 2.5;
 
 /** How far right of the picture's middle the map's middle tile stands, in units of the design. */
-const MIDDLE_TILE_RIGHT = 180;
+const MIDDLE_TILE_RIGHT = 170;
 
 /**
  * The window the chronicle screen is shot on, where a map unit at the zoom it opens on is a pixel of
@@ -141,7 +144,15 @@ export async function menuPicture(args: readonly string[]): Promise<void> {
       for (const key of keys) window.game?.scene.getScene(key)?.sys.setVisible(false);
     }, OVER_THE_MAP);
     await rested(page);
-    const shot = await page.screenshot({ type: 'jpeg', quality: 80, clip: await shotBox(page) });
+    const lattice = await latticeOnScreen(page);
+    const box = shotBox(lattice.middle);
+    const off = sidesOffTheMap(chronicle.tiles, lattice, box);
+    if (off.length > 0) {
+      throw new Error(
+        `the picture reaches past the map's last tile on its ${new Intl.ListFormat('en').format(off)}`,
+      );
+    }
+    const shot = await page.screenshot({ type: 'jpeg', quality: 80, clip: box });
     const { width, height } = jpegSize(shot);
     if (width !== MAIN_MENU_PICTURE.width || height !== MAIN_MENU_PICTURE.height) {
       throw new Error(
@@ -150,7 +161,9 @@ export async function menuPicture(args: readonly string[]): Promise<void> {
     }
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, shot);
-    console.log(`seed ${seed} on turn ${chronicle.turn}, ${await cityRead(page, chronicle.city)}`);
+    console.log(
+      `seed ${seed} on turn ${chronicle.turn}, ${await cityRead(page, lattice.middle, chronicle.city)}`,
+    );
   } finally {
     await browser.close();
     await game.close();
@@ -162,9 +175,8 @@ export async function menuPicture(args: readonly string[]): Promise<void> {
  * Where the city stands from the map's middle tile on the page, in map units east and north: on the
  * window shot, a map unit is a pixel of the page.
  */
-async function cityRead(page: Page, city: TileCoords | undefined): Promise<string> {
+async function cityRead(page: Page, middle: Point, city: TileCoords | undefined): Promise<string> {
   if (city === undefined) return 'the city standing nowhere';
-  const middle = await tileOnScreen(page, CENTRE);
   const at = await tileOnScreen(page, city);
   const east = Math.round(at.x - middle.x);
   const north = Math.round(middle.y - at.y);
@@ -176,14 +188,11 @@ async function cityRead(page: Page, city: TileCoords | undefined): Promise<strin
  * picture holds, the map's middle tile standing right of its middle as far as the picture says, at
  * its height.
  */
-async function shotBox(
-  page: Page,
-): Promise<{ x: number; y: number; width: number; height: number }> {
+function shotBox(middle: Point): PageBox {
   // Chromium cuts a clip's size to whole pixels of the page before it scales it to the density, so a
   // box of 819.05 by 380.95 comes out 3440 by 1596, and one of 819 by 381 comes out 3440 by 1600.
   const width = Math.round(MAIN_MENU_PICTURE.width / DENSITY);
   const height = Math.round(MAIN_MENU_PICTURE.height / DENSITY);
-  const middle = await tileOnScreen(page, CENTRE);
   return {
     x: Math.round(middle.x - MIDDLE_TILE_RIGHT / UNITS_PER_MAP_UNIT - width / 2),
     y: Math.round(middle.y - height / 2),
