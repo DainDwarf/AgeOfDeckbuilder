@@ -16,7 +16,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The collection screen's cards cut in half** — the cards and the deck on the collection screen are still cut in half, a bug.
+- **The collection screen's cards cut in half** — in a window that is not 16 by 9, every panel standing on a meta screen is cut at its own frame, as it is in a 16 by 9 window: the collection screen's four panels and the browse a pile's right click raises on the collection and launch screens, through a change of window too. Done when that holds on the shots the dossier names, `docs/PHASER.md` says what the mask does with a camera's place, and `npm run check`, `npm test` and `npm run lint` pass. Doc-impact: `docs/PHASER.md`. [board/the-collection-screens-cards-cut-in-half.md](board/the-collection-screens-cards-cut-in-half.md)
 - **The tree** — the campaign screen on the kit: the ages' grounds, Stone's among them, the plates, a sign per technology, and an age's name cut at the room's left edge.
 - **What an abandoned chronicle loses** — changing what is lost or not when abandoning a chronicle, ahead of the launch screen's line since it changes the abandoning warning.
 - **The launch screen** — the launch screen on the kit: the regions as stills, the age's arrow, the piles and whether one keeps its city section's card face up, Launch and whether Continue stays beside it now that the main menu holds one, the counts at the bottom edge, its words saying that each chronicle is a new colony, and the kind label's tooltip that rises under the browse's scrim.
