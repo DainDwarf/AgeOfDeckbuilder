@@ -33,6 +33,7 @@ import {
   RIVER_SHEET,
   UNIT_SHEET,
 } from './ui/marks';
+import { medallionSheet } from './ui/medallion-picture';
 import { MenuScene } from './ui/menu-scene';
 import { OverlayScene, openMetaScreen } from './ui/overlay-scene';
 import { type Opening, savedOpening } from './ui/save-entry';
@@ -107,9 +108,9 @@ function filterAnisotropically(
   }
 }
 
-// The features and art sheets last, the art sheet after the features: the features' tinted
-// paintings, the river's cut and the deer in his net are drawn off the others', and the cards'
-// pictures off every other.
+// The features, art and medallions sheets last, in that order: the features' tinted paintings, the
+// river's cut and the deer in his net are drawn off the others', the cards' pictures off every other,
+// and the medallions' off the cards'.
 const SHEETS: readonly Sheet[] = [
   CHROME_SHEET,
   CARDS_SHEET,
@@ -120,6 +121,7 @@ const SHEETS: readonly Sheet[] = [
   GLYPH_SHEET,
   featureSheet(CATALOGUE),
   artSheet(CATALOGUE),
+  medallionSheet(CATALOGUE),
 ];
 
 const WHOLES: readonly WholeFile[] = [MAIN_MENU_PICTURE];

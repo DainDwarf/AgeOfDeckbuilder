@@ -14,7 +14,7 @@ import { ARMS_ICONS, GOODS_ICONS } from './art-box';
 import type { Point } from './border-loops';
 import { EVERY_GLYPH_FILE } from './cast';
 import { grownOf, haloOf } from './fade';
-import { css, LOOK, type Wash } from './look';
+import { css, cssWash, LOOK, type Wash } from './look';
 import { aroundPicture, type Made, type Picture, roomFor, type Sheet, washed } from './sheet';
 
 /** What a feature's tile wears beside its icon: a herd of its animal, his pond, or its painting tinted. */
@@ -485,8 +485,7 @@ function paintPatch(
   height: number,
   { colour, strength }: Wash,
 ): void {
-  const rgba = (alpha: number): string =>
-    `rgba(${(colour >> 16) & 0xff}, ${(colour >> 8) & 0xff}, ${colour & 0xff}, ${alpha})`;
+  const rgba = (alpha: number): string => cssWash({ colour, strength: alpha });
   context.translate(width / 2, height / 2);
   context.scale(1, height / width);
   const wash = context.createRadialGradient(0, 0, 0, 0, 0, width / 2);

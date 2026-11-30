@@ -1,5 +1,4 @@
 import { expect, type Page, test } from '@playwright/test';
-import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { openingChoices, pinned, unpinned } from '../src/rules/campaign';
 import { achievementOf, firstAge } from '../src/rules/catalogue';
@@ -22,6 +21,7 @@ import {
   HUNT,
   mainMenuThenChronicle,
   mapFrame,
+  medallion,
   onScreen,
   openSaved,
   paidOnDeer,
@@ -78,20 +78,20 @@ function stackedIn(chronicle: Chronicle, pins: readonly string[]): string[] {
     .filter((technology) => pins.includes(technology));
 }
 
-/** Whether each plate wears the pin's marking, read in one question. */
-function pinsWorn(page: Page, technologies: readonly string[]): Promise<boolean[]> {
-  return page.evaluate(
-    (names) =>
-      names.map(
-        (name) =>
-          (window.named?.(`plate-${name}-pin`)?.object as Phaser.GameObjects.Graphics | undefined)
-            ?.visible === true,
-      ),
-    technologies,
+/** Whether each medallion wears the pin's edge, and whether its badge, read in one question. */
+async function pinsWorn(page: Page, technologies: readonly string[]): Promise<boolean[][]> {
+  const parts = technologies.map((technology) =>
+    ['pin', 'badge'].map((part) => `${medallion(technology)}-${part}`),
   );
+  const seen = await readings(page, parts.flat());
+  return parts.map((worn) => worn.map((part) => seen(part).standing));
 }
 
-test('on a campaign that has learned the first age’s technology, every available plate wears its pin; a left click on a pinned plate takes its pin off in the save, the others standing, and a left click on a plate not pinned pins it again', async ({
+/** A medallion wearing its pin's edge and badge both, or neither. */
+const PINNED = [true, true];
+const UNPINNED = [false, false];
+
+test('on a campaign that has learned the first age’s technology, every available medallion wears its pin; a left click on a pinned round takes its pin off in the save, the others standing, and a left click on a round not pinned pins it again', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -102,20 +102,22 @@ test('on a campaign that has learned the first age’s technology, every availab
   await plantCampaign(page, campaign);
   await page.goto('/');
   await fromMainMenu(page, 'campaign');
-  expect(await pinsWorn(page, [first, second])).toEqual([true, true]);
+  expect(await pinsWorn(page, [first, second])).toEqual([PINNED, PINNED]);
 
-  const offFirst = await pressed(page, `plate-${first}-name`, campaign, (held) =>
+  const offFirst = await pressed(page, `${medallion(first)}-round`, campaign, (held) =>
     unpinned(held, first),
   );
-  expect(await pinsWorn(page, [first, second])).toEqual([false, true]);
+  expect(await pinsWorn(page, [first, second])).toEqual([UNPINNED, PINNED]);
 
-  const offBoth = await pressed(page, `plate-${second}-name`, offFirst, (held) =>
+  const offBoth = await pressed(page, `${medallion(second)}-round`, offFirst, (held) =>
     unpinned(held, second),
   );
-  expect(await pinsWorn(page, [first, second])).toEqual([false, false]);
+  expect(await pinsWorn(page, [first, second])).toEqual([UNPINNED, UNPINNED]);
 
-  await pressed(page, `plate-${first}-name`, offBoth, (held) => pinned(CATALOGUE, held, first));
-  expect(await pinsWorn(page, [first, second])).toEqual([true, false]);
+  await pressed(page, `${medallion(first)}-round`, offBoth, (held) =>
+    pinned(CATALOGUE, held, first),
+  );
+  expect(await pinsWorn(page, [first, second])).toEqual([PINNED, UNPINNED]);
 
   expect(problems).toEqual([]);
 });

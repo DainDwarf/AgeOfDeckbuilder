@@ -43,7 +43,7 @@ import {
   firstSeed,
   freeGround,
   inspected,
-  nameOnScreen,
+  medallion,
   onDeer,
   onScreen,
   onTheBand,
@@ -432,30 +432,27 @@ test('a building marked at the foot of a building card’s window raises the fac
   expect(problems).toEqual([]);
 });
 
-test('a city section’s building named on a technology’s plate raises the city’s card small at a rest, and shows it large at a right click', async ({
+test('a right click on the round of a technology unlocking a city section’s building and no card shows the city’s card large, as the city section holding that building draws it', async ({
   page,
 }) => {
   const problems = watch(page);
   const technology = Object.keys(CATALOGUE.technologies).find(
-    (id) => CATALOGUE.technologies[id].unlocks.city !== undefined,
+    (id) =>
+      CATALOGUE.technologies[id].unlocks.city !== undefined &&
+      Object.keys(CATALOGUE.technologies[id].unlocks.cards).length === 0,
   );
-  if (technology === undefined) throw new Error('no technology of the catalogue unlocks a city');
-  const plate = `plate-${technology}`;
+  if (technology === undefined) {
+    throw new Error('no technology of the catalogue unlocks a city and no card');
+  }
   const building = CATALOGUE.technologies[technology].unlocks.city?.building;
   if (building === undefined) throw new Error(`${technology} unlocks no city`);
   const city = buildingFace(CATALOGUE, building);
 
   await openCampaign(page);
-  const at = (await reading(page, plate)).references.findIndex(
-    (named) => named.kind === 'building' && named.id === building,
-  );
-  const name = await nameOnScreen(page, plate, at);
-  await page.mouse.move(name.x, name.y);
-  await expect.poll(() => cardOnFace(page, 'small-card-0')).toBe(city.id);
-  expect((await reading(page, 'small-card-0')).art).toBe(faceDrawn(city).art);
-
-  await page.mouse.click(name.x, name.y, { button: 'right' });
+  const round = await onScreen(page, `${medallion(technology)}-round`);
+  await page.mouse.click(round.x, round.y, { button: 'right' });
   await expect.poll(() => cardOnFace(page, 'inspection')).toBe(city.id);
+  expect((await reading(page, 'inspection')).art).toBe(faceDrawn(city).art);
 
   expect(problems).toEqual([]);
 });

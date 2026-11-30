@@ -133,3 +133,16 @@ const CARD_ART: Readonly<Record<string, CardArt>> = {
 export function cardArtOf(card: string): CardArt | undefined {
   return Object.hasOwn(CARD_ART, card) ? CARD_ART[card] : undefined;
 }
+
+/**
+ * The picture of its own a technology's medallion wears, one of his icons by its file under the
+ * assets folder, for a technology that unlocks neither a card nor a city's building.
+ */
+export const TECHNOLOGY_ART: Readonly<Record<string, string>> = {
+  metalworking: `${GOODS_ICONS}/copper_ingots.png`,
+};
+
+/** The picture of its own a technology's medallion wears, and nothing for any other technology. */
+export function technologyArtOf(technology: string): string | undefined {
+  return Object.hasOwn(TECHNOLOGY_ART, technology) ? TECHNOLOGY_ART[technology] : undefined;
+}

@@ -137,6 +137,9 @@ export const COUNTER: Fitted = {
   height: 104,
 };
 
+/** The kit's red badge, drawn whole: its frame, and how wide its file of 88 pixels is inside its shadow. */
+export const KIT_BADGE = { frame: `${KIT}/badge_normal.png`, width: 88 - 2 * SHADOW_MARGIN };
+
 /** The kit's ribbon, a notched tail inside each of its side cuts. */
 export const RIBBON: Fitted = {
   frame: `${KIT}/ribbon_normal.png`,
@@ -309,6 +312,7 @@ export const CHROME_SHEET: Sheet = {
     ...BUTTON_FILES.map(({ file }) => file),
     INACTIVE_TAB.frame,
     COUNTER.frame,
+    KIT_BADGE.frame,
     RIBBON.frame,
     FIELD.frame,
     BANNER,

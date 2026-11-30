@@ -40,6 +40,7 @@ export type CastSymbol =
   | Faction
   | 'site'
   | 'played-by-nothing'
+  | 'unlocked-card'
   | PileKind
   | ButtonSign
   | LinkSign;
@@ -72,6 +73,7 @@ const GLYPH_FILES: Readonly<Record<CastSymbol, string>> = {
   enemy: 'material-design-icons/axe-battle.svg',
   site: 'material-design-icons/star-four-points.svg',
   'played-by-nothing': 'material-design-icons/block-helper.svg',
+  'unlocked-card': 'material-design-icons/cards.svg',
   'draw-pile': 'game-icons/stack.svg',
   'discard-pile': 'game-icons/card-discard.svg',
   'exhaust-pile': 'material-design-icons/archive.svg',

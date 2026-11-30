@@ -94,7 +94,7 @@ const WINDOWS = Object.keys(FRONTS) as FrontWindow[];
  * side, as a share of its smaller measure.
  */
 const TILE_SHARE = 0.9;
-const ICON_SHARE = 0.75;
+export const ICON_SHARE = 0.75;
 
 /**
  * How far above each window's middle the middle of what is painted of a building or an improvement

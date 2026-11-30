@@ -6,7 +6,7 @@ import { CARD_HEIGHT, createCardBack } from './card-face';
 import { blockLength, SHUFFLE, stopMotion, TURN_OVER, travel } from './card-motion';
 import { inRoundedBox } from './card-shape';
 import type { PileKind } from './cast';
-import { createChromeCounter, placeChromeCounter } from './chrome';
+import { createChromeCounter, createChromeRound, placeChromeCounter } from './chrome';
 import type { ChronicleFaces } from './chronicle-faces';
 import {
   addText,
@@ -16,7 +16,6 @@ import {
   onHover,
   onResize,
   ownBoxOf,
-  pressedWhere,
   reactsTo,
   type Stratum,
   UI_FONT,
@@ -345,30 +344,30 @@ function createPile(
   tooltip: Tooltip,
   presses: PilePresses,
 ): Pile {
-  const round = createChromeCounter(scene).setName(`${pile}-round`);
-  const veil = scene.add
-    .circle(0, 0, ROUND / 2, LOOK.underPointer.colour, LOOK.underPointer.strength)
-    .setVisible(false)
-    .setName(`${pile}-veil`);
   const sign = glyphMark(scene).setName(`${pile}-sign`);
   const count = createCount(scene, `${pile}-count`);
 
   /** Where the round's box and the count's chip stand. */
   let rounded: Box = { x: 0, y: 0, width: ROUND, height: ROUND };
   let counted: Box = { x: 0, y: 0, width: 0, height: 0 };
-  const press = pressedWhere(
-    scene.add.zone(0, 0, ROUND, ROUND).setName(pile),
-    (x, y) => inRoundedBox({ x, y }, rounded, ROUND / 2) || onCount(counted, x, y),
+  const {
+    round,
+    veil,
+    press,
+    place: placeRound,
+  } = createChromeRound(
+    scene,
+    ROUND,
+    { round: `${pile}-round`, veil: `${pile}-veil`, press: pile },
+    { lights: true, reaches: (x, y) => onCount(counted, x, y) },
   );
   on.layer.add([round, veil, sign, count.chip, count.number, press]);
 
   const place = (): void => {
     const { x, y } = trayNow().piles[pile];
     rounded = { x: x - ROUND / 2, y: y - ROUND / 2, width: ROUND, height: ROUND };
-    placeChromeCounter(round, rounded);
-    veil.setPosition(x, y);
+    placeRound(x, y);
     sign.setPosition(x, y);
-    press.setPosition(x, y);
     counted = count.lay(rounded, pile === 'draw-pile' ? 'left' : 'right');
   };
   onResize(scene, place);
@@ -377,11 +376,9 @@ function createPile(
   onHover(
     press,
     () => {
-      veil.setVisible(true);
       nameOver(tooltip, press, text(`tooltip.${pile}`), rounded, counted);
     },
     () => {
-      veil.setVisible(false);
       tooltip.hide();
     },
   );

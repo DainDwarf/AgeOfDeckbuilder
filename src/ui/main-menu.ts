@@ -202,11 +202,20 @@ function layMainMenu(scene: Phaser.Scene): void {
   scene.children.bringToTop(bubbles.layer);
 }
 
-/** The picture behind the main menu, its middle on the design's, under its wash. */
+/** The main menu's picture, its middle on the design's, named `name`. */
+export function layMainMenuPicture(scene: Phaser.Scene, name: string): Phaser.GameObjects.Image {
+  const { key, unitsPerPixel } = MAIN_MENU_PICTURE;
+  return scene.add
+    .image(DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2, key)
+    .setScale(unitsPerPixel)
+    .setName(name);
+}
+
+/** The picture behind the main menu, under its wash. */
 function layPicture(scene: Phaser.Scene): void {
-  const { key, width, height, unitsPerPixel } = MAIN_MENU_PICTURE;
+  const { width, height, unitsPerPixel } = MAIN_MENU_PICTURE;
   const middle = { x: DESIGN_WIDTH / 2, y: DESIGN_HEIGHT / 2 };
-  scene.add.image(middle.x, middle.y, key).setScale(unitsPerPixel).setName('main-menu-picture');
+  layMainMenuPicture(scene, 'main-menu-picture');
   scene.add
     .rectangle(
       middle.x,

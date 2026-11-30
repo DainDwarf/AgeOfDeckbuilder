@@ -1,46 +1,79 @@
 import { expect, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
+import { available } from '../src/rules/campaign';
 import {
-  achievementOf,
   ageOf,
   ageUnlockedBy,
+  earningOf,
   firstAge,
+  technologyOf,
   victoryTechnologyOf,
 } from '../src/rules/catalogue';
+import { freshCampaign } from '../src/rules/save';
 import { DEFAULTS } from '../src/ui/bindings';
+import { buildingFace, cardFaceAtStart, type Face } from '../src/ui/face';
+import { medallionFrameOf } from '../src/ui/medallion-picture';
 import { achievementGoal, technologyName, text } from '../src/ui/text';
+import { learnedWithNeeds } from '../tools/learned-with-needs';
 import {
   cardOnFace,
-  kindLabelOnScreen,
-  namedIn,
-  nameOnScreen,
+  medallion,
+  medallionReads,
+  onScreen,
   openCampaign,
-  plateReads,
   readings,
   rested,
-  rewardOf,
   standing,
+  unlocksRead,
   waitGameClock,
   watch,
   wonCampaign,
 } from './chronicle-screen';
 
-/** The first age of the catalogue, its first achievement, and the technology that achievement earns. */
+/** The first age of the catalogue, the technology its achievement earns, and the age that one unlocks. */
 const AGE = firstAge(CATALOGUE);
-const [[ACHIEVEMENT, EARNED]] = Object.entries(ageOf(CATALOGUE, AGE).achievements);
+const [EARNED] = Object.values(ageOf(CATALOGUE, AGE).achievements);
 const TECHNOLOGY = EARNED.technology;
-const PLATE = `plate-${TECHNOLOGY}`;
-
-/** The age the first age's technology unlocks. */
 const NEXT = ageUnlockedBy(CATALOGUE, TECHNOLOGY);
 
-/** The last age of the catalogue, its victory, the technology the victory earns, and its plate. */
+/** The last age of the catalogue, and the technology its victory earns. */
 const AGES = Object.keys(CATALOGUE.ages);
 const LAST = AGES[AGES.length - 1];
-const VICTORY = ageOf(CATALOGUE, LAST).victory;
 const VICTORY_TECHNOLOGY = victoryTechnologyOf(CATALOGUE, LAST);
-const VICTORY_PLATE = `plate-${VICTORY_TECHNOLOGY}`;
+
+/** The first technology of the catalogue unlocking more than one card, and the cards it unlocks. */
+const [SEVERAL, SEVERAL_CARDS] = (() => {
+  for (const [id, { unlocks }] of Object.entries(CATALOGUE.technologies)) {
+    const cards = Object.keys(unlocks.cards);
+    if (cards.length > 1) return [id, cards] as const;
+  }
+  throw new Error('no technology of the catalogue unlocks more than one card');
+})();
+
+/** A new campaign that has learned what `SEVERAL` needs, and so the first age's technology. */
+function severalAvailable() {
+  const campaign = learnedWithNeeds(
+    CATALOGUE,
+    freshCampaign(CATALOGUE),
+    technologyOf(CATALOGUE, SEVERAL).needs,
+  );
+  expect(available(CATALOGUE, SEVERAL, campaign.technologies)).toBe(true);
+  expect(campaign.technologies).toContain(TECHNOLOGY);
+  return campaign;
+}
+
+/** The frame a medallion picturing that face holds. */
+function picturing(face: Face): string {
+  return medallionFrameOf({ kind: 'face', face });
+}
+
+/** The building the first age's technology unlocks for the city. */
+function cityBuilding(): string {
+  const { city } = technologyOf(CATALOGUE, TECHNOLOGY).unlocks;
+  if (city === undefined) throw new Error(`${TECHNOLOGY} unlocks no city's building`);
+  return city.building;
+}
 
 /**
  * Where the tree's two ends stand, in design units: its left end, and its right end, where the
@@ -66,114 +99,160 @@ function roomEdges(page: Page): Promise<{ left: number; right: number }> {
   });
 }
 
-test('on a new campaign the first age’s technology stands available on the border between its age’s ground and the next age’s, reading its name, its goal and its reward, and the pointer resting on the name in its goal raises that card small', async ({
+test('a technology stands as a round holding the art of the first card it unlocks, its name under the round and its line under the name: the influence its achievement pays and a card’s sign for each card; a learned one’s round holds its city’s card’s art, the check mark before its name and its line crossed out, on the border between its age’s ground and the next; an unknown one’s round reads ? and ??? under it, and no line', async ({
   page,
 }) => {
   const problems = watch(page);
-  await openCampaign(page);
+  const campaign = severalAvailable();
+  const unknown = Object.keys(CATALOGUE.technologies).find(
+    (id) => !campaign.technologies.includes(id) && !available(CATALOGUE, id, campaign.technologies),
+  );
+  if (unknown === undefined) throw new Error('every technology stands learned or available');
+  const several = medallion(SEVERAL);
+  const learned = medallion(TECHNOLOGY);
+  const { influence } = earningOf(CATALOGUE, SEVERAL).achievement;
 
-  expect(await plateReads(page, PLATE)).toEqual({
+  await openCampaign(page, campaign);
+
+  expect(await medallionReads(page, SEVERAL)).toMatchObject({
     state: 'available',
-    name: technologyName(TECHNOLOGY),
-    goal: achievementGoal(ACHIEVEMENT, EARNED.need),
-    reward: rewardOf(TECHNOLOGY),
+    name: technologyName(SEVERAL),
+    line: { influence: influence > 0 ? String(influence) : undefined, cards: SEVERAL_CARDS.length },
   });
-  const seen = await readings(page, [`ground-${AGE}`, `ground-${NEXT}`, PLATE]);
-  const border = seen(`ground-${AGE}`).across.right;
-  expect(seen(`ground-${NEXT}`).across.left).toBe(border);
-  expect(seen(PLATE).across.left).toBeLessThan(border);
-  expect(seen(PLATE).across.right).toBeGreaterThan(border);
+  expect(await medallionReads(page, TECHNOLOGY)).toMatchObject({
+    state: 'learned',
+    name: text('medallion.learned', { technology: technologyName(TECHNOLOGY) }),
+  });
+  expect(await medallionReads(page, unknown)).toEqual({
+    state: 'unknown',
+    name: text('medallion.unknown'),
+    line: { influence: undefined, cards: 0 },
+    reading: undefined,
+  });
 
-  const [named] = namedIn(achievementGoal(ACHIEVEMENT, EARNED.need));
-  expect(named?.kind).toBe('card');
-  const name = await nameOnScreen(page, PLATE);
-  await page.mouse.move(name.x, name.y);
-  await expect.poll(() => cardOnFace(page, 'small-card-0')).toBe(named?.id);
+  const parts = (id: string): string[] =>
+    ['round', 'picture', 'name', 'line', 'crossed', 'unknown'].map((part) => `${id}-${part}`);
+  const seen = await readings(page, [
+    ...parts(several),
+    ...parts(learned),
+    ...parts(medallion(unknown)),
+    `ground-${AGE}`,
+    `ground-${NEXT}`,
+  ]);
+  expect(seen(`${several}-picture`).frame).toBe(
+    picturing(cardFaceAtStart(CATALOGUE, SEVERAL_CARDS[0], undefined)),
+  );
+  expect(seen(`${learned}-picture`).frame).toBe(picturing(buildingFace(CATALOGUE, cityBuilding())));
+  expect(seen(`${medallion(unknown)}-picture`).standing).toBe(false);
+  expect(seen(`${medallion(unknown)}-unknown`).text).toBe(text('medallion.unknown-round'));
+
+  for (const id of [several, learned]) {
+    const round = seen(`${id}-round`).onScreen;
+    const picture = seen(`${id}-picture`).onScreen;
+    const name = seen(`${id}-name`).onScreen;
+    const line = seen(`${id}-line`).boundsOnScreen;
+    expect(picture.x).toBeCloseTo(round.x, 0);
+    expect(picture.y).toBeCloseTo(round.y, 0);
+    expect(name.x).toBeCloseTo(round.x, 0);
+    expect(name.y).toBeGreaterThan(round.y);
+    expect(line.x + line.width / 2).toBeCloseTo(round.x, -1);
+    expect(line.y).toBeGreaterThan(name.y);
+  }
+  expect(seen(`${several}-crossed`).standing).toBe(false);
+  const crossed = seen(`${learned}-crossed`).across;
+  const struck = seen(`${learned}-line`).across;
+  expect(crossed.left).toBeCloseTo(struck.left, -1);
+  expect(crossed.right).toBeCloseTo(struck.right, -1);
+
+  const border = (seen(`ground-${AGE}`).across.right + seen(`ground-${NEXT}`).across.left) / 2;
+  expect(seen(`${learned}-round`).across.middle).toBeCloseTo(border);
 
   expect(problems).toEqual([]);
 });
 
-test('on a new campaign a right click on the name in the available plate’s goal shows that card large, the back key takes it down and raises no menu, and a right click on the small card the name raises shows it large again', async ({
+test('the pointer on a round raises its reading beside it at once, its name, its goal and what it unlocks, and takes it down as it leaves the round, onto the reading itself included', async ({
   page,
 }) => {
   const problems = watch(page);
-  await openCampaign(page);
-  const [named] = namedIn(achievementGoal(ACHIEVEMENT, EARNED.need));
-  expect(named?.kind).toBe('card');
+  const campaign = severalAvailable();
+  const several = medallion(SEVERAL);
+  const reading = `${several}-reading`;
+  const { id, achievement } = earningOf(CATALOGUE, SEVERAL);
 
-  const name = await nameOnScreen(page, PLATE);
-  await page.mouse.click(name.x, name.y, { button: 'right' });
-  await expect.poll(() => cardOnFace(page, 'inspection')).toBe(named?.id);
+  await openCampaign(page, campaign);
+  expect(await standing(page, reading)).toBe(false);
+
+  const round = await onScreen(page, `${several}-round`);
+  await page.mouse.move(round.x, round.y);
   await rested(page);
+  expect(await standing(page, reading)).toBe(true);
+  expect((await medallionReads(page, SEVERAL)).reading).toEqual({
+    name: technologyName(SEVERAL),
+    goal: achievementGoal(id, achievement.need),
+    unlocks: unlocksRead(SEVERAL),
+  });
+  const seen = await readings(page, [reading, `${several}-round`]);
+  const beside = seen(reading).boundsOnScreen;
+  const held = seen(`${several}-round`).boundsOnScreen;
+  expect(beside.x).toBeGreaterThan(held.x + held.width);
+  expect(beside.y + beside.height / 2).toBeCloseTo(round.y, 0);
+
+  await page.mouse.move(beside.x + beside.width / 2, beside.y + beside.height / 2);
+  await rested(page);
+  expect(await standing(page, reading)).toBe(false);
+
+  expect(problems).toEqual([]);
+});
+
+test('a right click on a round shows large the card its picture is of, taking its reading down, and the back key takes the card down and raises no menu', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = severalAvailable();
+  const several = medallion(SEVERAL);
+
+  await openCampaign(page, campaign);
+  const round = await onScreen(page, `${several}-round`);
+  await page.mouse.move(round.x, round.y);
+  await rested(page);
+  await page.mouse.click(round.x, round.y, { button: 'right' });
+  await expect.poll(() => cardOnFace(page, 'inspection')).toBe(SEVERAL_CARDS[0]);
+  await rested(page);
+  expect(await standing(page, `${several}-reading`)).toBe(false);
 
   await page.keyboard.press('Escape');
   await expect.poll(() => standing(page, 'inspection')).toBe(false);
   await rested(page);
   expect(await standing(page, 'menu')).toBe(false);
 
-  await expect.poll(() => cardOnFace(page, 'small-card-0')).toBe(named?.id);
-  await rested(page);
-  // A mark may stand on a card's middle: the card is right-clicked on its kind label, a name nowhere.
-  const small = await kindLabelOnScreen(page, 'small-card-0');
-  await page.mouse.move(small.x, small.y, { steps: 5 });
-  await rested(page);
-  await page.mouse.click(small.x, small.y, { button: 'right' });
-  await expect.poll(() => cardOnFace(page, 'inspection')).toBe(named?.id);
-
   expect(problems).toEqual([]);
 });
 
-test('on a campaign a won chronicle paid into, its technology stands learned, the check mark before its name', async ({
+test('on a campaign that learned the first age’s technology, the last age’s victory technology stands available on the border at its ground’s right end, past every other medallion of its age', async ({
   page,
 }) => {
   const problems = watch(page);
   const campaign = wonCampaign();
   expect(campaign.technologies).toContain(TECHNOLOGY);
+  const victory = medallion(VICTORY_TECHNOLOGY);
 
   await openCampaign(page, campaign);
 
-  expect(await plateReads(page, PLATE)).toEqual({
-    state: 'learned',
-    name: text('plate.learned', { technology: technologyName(TECHNOLOGY) }),
-    goal: achievementGoal(ACHIEVEMENT, EARNED.need),
-    reward: rewardOf(TECHNOLOGY),
-  });
-  expect(await page.evaluate((well) => window.named?.(well) !== undefined, `${PLATE}-well`)).toBe(
-    true,
-  );
-
-  expect(problems).toEqual([]);
-});
-
-test('on a campaign that learned the first age’s technology, the last age’s victory technology stands available on the border at its ground’s right end, past every other plate of its age, reading its name, its goal and its reward', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const campaign = wonCampaign();
-  expect(campaign.technologies).toContain(TECHNOLOGY);
-
-  await openCampaign(page, campaign);
-
-  expect(await plateReads(page, VICTORY_PLATE)).toEqual({
-    state: 'available',
-    name: technologyName(VICTORY_TECHNOLOGY),
-    goal: achievementGoal(VICTORY, achievementOf(CATALOGUE, LAST, VICTORY).need),
-    reward: rewardOf(VICTORY_TECHNOLOGY),
-  });
+  expect((await medallionReads(page, VICTORY_TECHNOLOGY)).state).toBe('available');
   const others = Object.values(ageOf(CATALOGUE, LAST).achievements)
-    .map(({ technology }) => `plate-${technology}`)
-    .filter((plate) => plate !== VICTORY_PLATE);
-  const seen = await readings(page, [`ground-${LAST}`, VICTORY_PLATE, ...others]);
-  const border = seen(`ground-${LAST}`).across.right;
-  const plate = seen(VICTORY_PLATE).across;
-  expect(plate.left).toBeLessThan(border);
-  expect(plate.right).toBeGreaterThan(border);
-  for (const other of others) expect(seen(other).across.right).toBeLessThan(plate.left);
+    .map(({ technology }) => medallion(technology))
+    .filter((other) => other !== victory);
+  const rounds = [victory, ...others].map((id) => `${id}-round`);
+  const seen = await readings(page, [`ground-${LAST}`, 'ground-to-come', ...rounds]);
+  const border = (seen(`ground-${LAST}`).across.right + seen('ground-to-come').across.left) / 2;
+  const round = seen(`${victory}-round`).across;
+  expect(round.middle).toBeCloseTo(border);
+  for (const other of others) expect(seen(`${other}-round`).across.right).toBeLessThan(round.left);
 
   expect(problems).toEqual([]);
 });
 
-test('a tree wider than the room moves under the two pan keys and a drag, stopping at its ends, and not under a wheel notch', async ({
+test('the Stone Age’s tree stands whole in the room from its left edge, and moves under neither pan key, a drag nor a wheel notch', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -182,47 +261,42 @@ test('a tree wider than the room moves under the two pan keys and a drag, stoppi
 
   const room = await roomEdges(page);
   const opened = await treeEnds(page);
-  const span = opened.right - opened.left;
-  expect(span).toBeGreaterThan(room.right - room.left);
-  /** Where the tree's left end stands with its right end on the room's right edge. */
-  const rightEnd = room.right - span;
-  /** The key held until the tree stands at that end, then held on past it, and let go. */
-  const heldPast = async (code: string, end: number): Promise<void> => {
-    await page.keyboard.down(code);
-    await expect.poll(async () => (await treeEnds(page)).left).toBeCloseTo(end);
-    await waitGameClock(page, 200);
-    await page.keyboard.up(code);
-    await rested(page);
-    expect((await treeEnds(page)).left).toBeCloseTo(end);
-  };
+  expect(opened.left).toBeCloseTo(room.left);
+  expect(opened.right).toBeLessThanOrEqual(room.right);
+  const rounds = Object.keys(CATALOGUE.technologies).map((id) => `${medallion(id)}-round`);
+  const seen = await readings(page, rounds);
+  for (const round of rounds) {
+    const { left, right } = seen(round).across;
+    expect(left).toBeGreaterThanOrEqual(room.left);
+    expect(right).toBeLessThanOrEqual(room.right);
+  }
 
-  const [first] = DEFAULTS['pan-left'];
-  if (first === undefined) throw new Error('pan-left holds no key by default');
-  await heldPast(first.code, room.left);
-  for (const [at, rightward] of DEFAULTS['pan-right'].entries()) {
-    const leftward = DEFAULTS['pan-left'][at];
-    if (rightward === undefined || leftward === undefined) continue;
-    await heldPast(rightward.code, rightEnd);
-    await heldPast(leftward.code, room.left);
+  for (const control of ['pan-left', 'pan-right'] as const) {
+    for (const bound of DEFAULTS[control]) {
+      if (bound === undefined) throw new Error(`${control} holds an empty slot by default`);
+      const { code } = bound;
+      await page.keyboard.down(code);
+      await waitGameClock(page, 200);
+      await page.keyboard.up(code);
+      await rested(page);
+      expect(await treeEnds(page)).toEqual(opened);
+    }
   }
 
   const press = await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
     const rect = canvas.getBoundingClientRect();
-    return { x: rect.left + rect.width * 0.8, y: rect.top + rect.height * 0.8 };
+    return { x: rect.left + rect.width * 0.8, y: rect.top + rect.height * 0.95 };
   });
   await page.mouse.move(press.x, press.y);
   await page.mouse.down();
   await page.mouse.move(press.x - 300, press.y, { steps: 10 });
   await rested(page);
-  const dragged = (await treeEnds(page)).left;
-  expect(dragged).toBeLessThan(room.left);
+  expect(await treeEnds(page)).toEqual(opened);
   await page.mouse.up();
-  await rested(page);
-  expect((await treeEnds(page)).left).toBe(dragged);
 
   await page.mouse.wheel(0, 100);
   await rested(page);
-  expect((await treeEnds(page)).left).toBe(dragged);
+  expect(await treeEnds(page)).toEqual(opened);
 
   expect(problems).toEqual([]);
 });

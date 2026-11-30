@@ -2,60 +2,110 @@ import type Phaser from 'phaser';
 import type { Campaign } from '../rules/campaign';
 import { ageUnlockedBy, type Catalogue, earningOf, technologyOf } from '../rules/catalogue';
 import { type Control, type Press, pressOf } from './bindings';
-import { createFootBubble, type Name, type Raiser } from './card-face';
+import {
+  createChromeCounter,
+  createChromePanel,
+  createChromeRound,
+  createRibbon,
+  PANEL_RIMS,
+  placeChromeCounter,
+  standChromePanel,
+  WINDOW_TITLE,
+} from './chrome';
+import { CHROME_SHEET_KEY, KIT_BADGE } from './chrome-kit';
 import {
   addText,
   CLICKS,
+  crossingLine,
   dragged,
+  faintRule,
   MARGIN,
   onClick,
+  onHover,
   onLetGoOffCanvas,
+  onResize,
+  RESTS,
   reactsTo,
+  resolutionAt,
+  type Stratum,
   tookHold,
   UI_FONT,
 } from './design-space';
-import { UNSIGNED } from './face';
+import type { Face } from './face';
 import { glyphOf } from './glyphs';
 import { onHeldKeys } from './keys';
-import { css, LOOK } from './look';
+import { css, cssWash, LOOK } from './look';
+import { layMainMenuPicture } from './main-menu';
+import { MAIN_MENU_PICTURE } from './main-menu-picture';
 import { groundColourOf } from './marks';
-import { ROOM, type Worn } from './navbar';
 import {
-  drawRun,
-  linesOf,
-  NAME_LINE,
-  NAME_STYLE,
-  PAD_X,
-  PAD_Y,
-  paperOf,
-  type RunNames,
-  TEXT_LINE,
-  TEXT_STYLE,
-} from './plate';
-import { SUNK } from './resource-bar';
+  MEDALLION_PIXELS,
+  MEDALLION_SHEET_KEY,
+  type MedallionPicture,
+  medallionFrameOf,
+  medallionPictureOf,
+} from './medallion-picture';
+import { ROOM } from './navbar';
+import { drawRun, NAME_LINE, NAME_STYLE, PAD_X, PAD_Y, TEXT_LINE, TEXT_STYLE } from './plate';
 import { PAN_SPEED } from './scroll';
-import { createSmallCards } from './small-card';
 import { achievementGoal, ageName, regionName, technologyName, text } from './text';
-import { layOutTree, PLATE_WIDTH, type Plate, stopped, WASH } from './tree-layout';
+import {
+  layOutTree,
+  type Medallion,
+  type Point,
+  ROUND,
+  readingAt,
+  stopped,
+  WASH,
+} from './tree-layout';
 
-const LABEL_STYLE = { fontFamily: UI_FONT, fontSize: '11px', color: css(LOOK.faintInk) };
-const UNKNOWN_STYLE = { ...NAME_STYLE, color: css(LOOK.unknownInk) };
-const AGE_STYLE = {
+/** How wide the picture inside a round stands, as a share of the round. */
+const PICTURE_SHARE = 0.9;
+
+/** How far under the round the name's middle stands, and under the name's the line's. */
+const NAME_DROP = 13;
+const LINE_DROP = 18;
+
+const MEDALLION_NAME_STYLE = {
   fontFamily: UI_FONT,
-  fontSize: '20px',
+  fontSize: '14px',
   fontStyle: 'bold',
-  color: css(LOOK.paleInk),
+  color: css(LOOK.charcoalInk),
+};
+const UNKNOWN_MARK_STYLE = {
+  fontFamily: UI_FONT,
+  fontSize: '30px',
+  fontStyle: 'bold',
+  color: css(LOOK.unknownTechnologyInk),
 };
 
-/** The gutter between a plate's labels and what they label. */
-const LABEL_GAP = 8;
-
-/** The influence's glyph, a side of its square, and how far the number stands off the start of its line. */
+/**
+ * The influence's glyph, a side of its square, how far the number's left edge stands off its middle,
+ * the gap between the number and the cards' signs, a side of a sign's square, and the gap between two.
+ */
 const INFLUENCE_GLYPH = 8 * Math.SQRT2;
-const GLYPH_TO_NUMBER = 14;
+const GLYPH_TO_NUMBER = 9;
+const NUMBER_TO_CARDS = 9;
+const CARD_SIGN = 16;
+const CARD_SIGN_GAP = 3;
 
-const LINK_WEIGHT = 2;
-const FAINT_LINK = 0.45;
+const RIBBON_HEIGHT = 30;
+const RIBBON_STYLE = { ...WINDOW_TITLE, fontSize: '16px' };
+/** How far the ribbon's left end stands from its ground's head, and its top under the room's. */
+const RIBBON_IN = 24;
+const RIBBON_TOP = 20;
+
+const LINK_WEIGHT = 3;
+const LINK_CORNER = 8;
+/** How many steps a link's corner is drawn in. */
+const CORNER_STEPS = 6;
+
+/** The pin's edge, the dark line under the pale, and how wide its badge stands. */
+const PIN_EDGE = 4;
+const PIN_LINE = 2;
+const BADGE = 18;
+
+const READING_WIDTH = 236;
 
 /** The two controls that move the tree, and the way each one carries it. */
 const PANS: readonly { control: Control; way: number }[] = [
@@ -63,62 +113,190 @@ const PANS: readonly { control: Control; way: number }[] = [
   { control: 'pan-right', way: 1 },
 ];
 
-/** One line of a reward: an entry read as a run, or the influence the achievement pays. */
-type RewardLine =
-  | { readonly kind: 'run'; readonly entry: string }
-  | { readonly kind: 'influence'; readonly amount: number };
+/** A name of a medallion laid over a soft dark shadow, re-cut with it whenever its resolution moves. */
+function shadowed(scene: Phaser.Scene, label: Phaser.GameObjects.Text): Phaser.GameObjects.Text {
+  const shadow = LOOK.technologyNameShadow;
+  const { blur, fall } = shadow;
+  const reach = blur + fall;
+  label.setPadding(reach, reach, reach, reach);
+  const shade = cssWash(shadow);
+  // A canvas draws a shadow in its own pixels, whatever the scale a Text's resolution sets on it.
+  onResize(scene, () => {
+    const resolution = resolutionAt(1);
+    label.setShadow(0, fall * resolution, shade, blur * resolution, false, true);
+  });
+  return label;
+}
 
-/** What a plate reads when it reads anything: the technology's name, its goal, and its reward. */
-type Reading = {
-  readonly name: string;
-  readonly goal: string;
-  readonly reward: readonly RewardLine[];
-};
-
-/** Every technology's reading, from the achievement that earns it. */
-function readingsOf(catalogue: Catalogue): Map<string, Reading> {
-  const readings = new Map<string, Reading>();
-  for (const technology of Object.keys(catalogue.technologies)) {
-    const earned = earningOf(catalogue, technology);
-    const { unlocks } = technologyOf(catalogue, technology);
-    const age = ageUnlockedBy(catalogue, technology);
-    const reward: RewardLine[] = [
-      ...Object.entries(unlocks.cards).map(
-        ([card, copies]): RewardLine => ({
-          kind: 'run',
-          entry: text('plate.cards', { copies, card }),
-        }),
+/** What a technology's reading reads: its name, its goal, and what it unlocks, one to a line. */
+function readingLinesOf(
+  catalogue: Catalogue,
+  technology: string,
+  learned: boolean,
+): { name: string; goal: string; unlocks: string[] } {
+  const earned = earningOf(catalogue, technology);
+  const { unlocks } = technologyOf(catalogue, technology);
+  const age = ageUnlockedBy(catalogue, technology);
+  const name = technologyName(technology);
+  return {
+    name: learned ? text('medallion.learned', { technology: name }) : name,
+    goal: achievementGoal(earned.id, earned.achievement.need),
+    unlocks: [
+      ...Object.entries(unlocks.cards).map(([card, copies]) =>
+        text('medallion.cards', { copies, card }),
       ),
       ...(unlocks.region === undefined
         ? []
-        : [
-            {
-              kind: 'run',
-              entry: text('plate.region', { region: regionName(unlocks.region) }),
-            } as const,
-          ]),
-      ...(age === undefined
-        ? []
-        : [{ kind: 'run', entry: text('plate.age', { age: ageName(age) }) } as const]),
+        : [text('medallion.region', { region: regionName(unlocks.region) })]),
+      ...(age === undefined ? [] : [text('medallion.age', { age: ageName(age) })]),
       ...(unlocks.city === undefined
         ? []
-        : [
-            {
-              kind: 'run',
-              entry: text('plate.building', { building: unlocks.city.building }),
-            } as const,
-          ]),
-      ...(earned.achievement.influence > 0
-        ? [{ kind: 'influence', amount: earned.achievement.influence } as const]
-        : []),
-    ];
-    readings.set(technology, {
-      name: technologyName(technology),
-      goal: achievementGoal(earned.id, earned.achievement.need),
-      reward,
-    });
+        : [text('medallion.building', { building: unlocks.city.building })]),
+    ],
+  };
+}
+
+/**
+ * A technology's reading, named `<id>-reading`, hidden: a panel as a tooltip's, the name bold, the
+ * goal under it, and under a faint rule what the technology unlocks; it takes no pointer. Answers the
+ * reading and how tall it stands.
+ */
+function createReading(
+  scene: Phaser.Scene,
+  catalogue: Catalogue,
+  { technology, state }: Medallion,
+  id: string,
+): { reading: Phaser.GameObjects.Container; height: number } {
+  const { name, goal, unlocks } = readingLinesOf(catalogue, technology, state === 'learned');
+  const reading = scene.add.container(0, 0).setName(`${id}-reading`).setVisible(false);
+  const panel = createChromePanel(scene, PANEL_RIMS.plate);
+  reading.add(panel);
+  reading.add(
+    addText(scene, PAD_X, PAD_Y + NAME_LINE / 2, name, {
+      ...NAME_STYLE,
+      color: css(LOOK.charcoalInk),
+    })
+      .setOrigin(0, 0.5)
+      .setName(`${id}-reading-name`),
+  );
+  const inner = READING_WIDTH - 2 * PAD_X;
+  const goalTop = PAD_Y + NAME_LINE;
+  const goalRun = drawRun(
+    scene,
+    reading,
+    goal,
+    { x: PAD_X, y: goalTop + TEXT_LINE / 2 },
+    inner,
+    LOOK.panelPalerInk,
+  );
+  goalRun.label.setName(`${id}-reading-goal`);
+  let bottom = goalTop + goalRun.lines * TEXT_LINE;
+  if (unlocks.length > 0) {
+    reading.add(faintRule(scene, PAD_X, bottom + PAD_Y / 2, inner).setName(`${id}-reading-rule`));
+    bottom += PAD_Y;
+    for (const [at, entry] of unlocks.entries()) {
+      const drawn = drawRun(
+        scene,
+        reading,
+        entry,
+        { x: PAD_X, y: bottom + TEXT_LINE / 2 },
+        Number.POSITIVE_INFINITY,
+        LOOK.panelPalerInk,
+      );
+      drawn.label.setName(`${id}-reading-reward-${at}`);
+      bottom += drawn.lines * TEXT_LINE;
+    }
   }
-  return readings;
+  const height = bottom + PAD_Y;
+  standChromePanel(panel, { x: 0, y: 0, width: READING_WIDTH, height });
+  return { reading, height };
+}
+
+/**
+ * A medallion's line, centred under its round at its middle: the influence the achievement pays, its
+ * glyph and the number, then a card's sign for each card the technology unlocks; a learned one's in
+ * fainter inks, crossed out from its first mark to its last.
+ */
+function createLine(
+  scene: Phaser.Scene,
+  catalogue: Catalogue,
+  { technology, state }: Medallion,
+  id: string,
+): Phaser.GameObjects.Container {
+  const learned = state === 'learned';
+  const line = scene.add.container(0, 0).setName(`${id}-line`);
+  const { influence } = earningOf(catalogue, technology).achievement;
+  const cards = Object.keys(technologyOf(catalogue, technology).unlocks.cards).length;
+  const ink = learned ? LOOK.learnedLineInk : LOOK.charcoalInk;
+  const marks: { part: Phaser.GameObjects.GameObject & { x: number }; at: number }[] = [];
+  let across = 0;
+  if (influence > 0) {
+    marks.push({
+      part: glyphOf(scene, 'influence', INFLUENCE_GLYPH, { grey: learned }),
+      at: INFLUENCE_GLYPH / 2,
+    });
+    const number = addText(scene, 0, 0, String(influence), { ...TEXT_STYLE, color: css(ink) })
+      .setOrigin(0, 0.5)
+      .setName(`${id}-influence`);
+    marks.push({ part: number, at: INFLUENCE_GLYPH / 2 + GLYPH_TO_NUMBER });
+    across = INFLUENCE_GLYPH / 2 + GLYPH_TO_NUMBER + number.width;
+  }
+  for (let card = 0; card < cards; card++) {
+    if (across > 0) across += card === 0 ? NUMBER_TO_CARDS : CARD_SIGN_GAP;
+    marks.push({
+      part: glyphOf(scene, 'unlocked-card', CARD_SIGN, { colour: ink }).setName(
+        `${id}-card-${card}`,
+      ),
+      at: across + CARD_SIGN / 2,
+    });
+    across += CARD_SIGN;
+  }
+  for (const { part, at } of marks) {
+    part.x = at - across / 2;
+    line.add(part);
+  }
+  if (learned && across > 0) {
+    line.add(crossingLine(scene, -across / 2, 0, across).setName(`${id}-crossed`));
+  }
+  return line;
+}
+
+/** A link drawn through its corners, each rounded as far as the corner and half its sides allow. */
+function strokeLink(links: Phaser.GameObjects.Graphics, points: readonly Point[]): void {
+  const [first, ...rest] = points;
+  links.beginPath();
+  links.moveTo(first.x, first.y);
+  for (const [at, corner] of rest.slice(0, -1).entries()) {
+    const before = points[at];
+    const after = rest[at + 1];
+    const toward = (to: Point): Point => {
+      const length = Math.hypot(to.x - corner.x, to.y - corner.y);
+      return { x: (to.x - corner.x) / length, y: (to.y - corner.y) / length };
+    };
+    const radius = Math.min(
+      LINK_CORNER,
+      Math.hypot(before.x - corner.x, before.y - corner.y) / 2,
+      Math.hypot(after.x - corner.x, after.y - corner.y) / 2,
+    );
+    const into = toward(before);
+    const out = toward(after);
+    const enter = { x: corner.x + into.x * radius, y: corner.y + into.y * radius };
+    const leave = { x: corner.x + out.x * radius, y: corner.y + out.y * radius };
+    links.lineTo(enter.x, enter.y);
+    for (let step = 1; step <= CORNER_STEPS; step++) {
+      const t = step / CORNER_STEPS;
+      const a = (1 - t) * (1 - t);
+      const b = 2 * (1 - t) * t;
+      const c = t * t;
+      links.lineTo(
+        a * enter.x + b * corner.x + c * leave.x,
+        a * enter.y + b * corner.y + c * leave.y,
+      );
+    }
+  }
+  const last = points[points.length - 1];
+  links.lineTo(last.x, last.y);
+  links.strokePath();
 }
 
 export type TreeView = {
@@ -126,278 +304,244 @@ export type TreeView = {
   cover(under: boolean): void;
 };
 
-/** A pinned plate's marking: its edge on the plate's own edge, and a disc over its top-left corner. */
-function pinMarking(scene: Phaser.Scene, height: number): Phaser.GameObjects.Graphics {
-  const marking = scene.add.graphics();
-  marking.lineStyle(4, LOOK.pinEdge);
-  marking.strokeRect(0, 0, PLATE_WIDTH, height);
-  marking.lineStyle(2, LOOK.pin);
-  marking.strokeRect(0, 0, PLATE_WIDTH, height);
-  marking.fillStyle(LOOK.pinMark);
-  marking.fillCircle(0, 0, 7);
-  marking.lineStyle(1, LOOK.ink);
-  marking.strokeCircle(0, 0, 7);
-  return marking;
-}
-
 /**
- * A well, named `<name>-well`: the floor what sits in it rests on, the edge it is cut into above and
- * to the left, and the light that catches below and to the right. Laid out by `placeWell`.
- */
-function createWell(scene: Phaser.Scene, name: string): Phaser.GameObjects.Container {
-  const parts = [LOOK.wellFill, LOOK.panelEdge, LOOK.panelEdge, LOOK.wellLight, LOOK.wellLight].map(
-    (colour) => scene.add.rectangle(0, 0, 1, 1, colour).setOrigin(0, 0),
-  );
-  return scene.add.container(0, 0, parts).setName(`${name}-well`);
-}
-
-/** The well's five rectangles laid over a rectangle: the floor, then the four edges. */
-function placeWell(
-  well: Phaser.GameObjects.Container,
-  { x, y, width, height }: { x: number; y: number; width: number; height: number },
-): void {
-  const [floor, top, left, bottom, right] = well.list as Phaser.GameObjects.Rectangle[];
-  floor.setPosition(x, y).setSize(width, height);
-  top.setPosition(x, y).setSize(width, 1);
-  left.setPosition(x, y).setSize(1, height);
-  bottom.setPosition(x, y + height - 1).setSize(width, 1);
-  right.setPosition(x + width - 1, y).setSize(1, height);
-}
-
-/**
- * The technology tree in the room the navbar leaves, for the campaign; a right click on a
- * name of a plate hands `inspect` what it names, and a left click on an available plate toggles its
- * pin and hands `pinToggled` the technology and whether it is pinned now.
+ * The technology tree in the room the navbar leaves, over the main menu's picture, for the campaign;
+ * a right click on a round hands `show` the face its picture is of, and a left click on an available
+ * round toggles its pin and hands `pinToggled` the technology and whether it is pinned now.
  */
 export function createTree(
   scene: Phaser.Scene,
-  { bubbles, tooltip }: Worn,
+  bubbles: Stratum,
   catalogue: Catalogue,
   { technologies: learned, pins }: Pick<Campaign, 'technologies' | 'pins'>,
-  inspect: (name: Name) => void,
+  show: (face: Face) => void,
   pinToggled: (technology: string, on: boolean) => void,
 ): TreeView {
-  const readings = readingsOf(catalogue);
-  const labelColumn = (() => {
-    const widths = (['plate.goal', 'plate.reward'] as const).map((key) => {
-      const probe = addText(scene, 0, 0, text(key).toUpperCase(), LABEL_STYLE);
-      const { width } = probe;
-      probe.destroy();
-      return width;
-    });
-    return Math.max(...widths) + LABEL_GAP;
-  })();
-  const goalWidth = PLATE_WIDTH - 2 * PAD_X - labelColumn;
-  /** How many lines a plate reads under the name: the goal's, then the reward's, one at least. */
-  const plateLines = ({ goal, reward }: Reading): number =>
-    linesOf(scene, goal, goalWidth) + Math.max(1, reward.length);
-  const plateHeight =
-    2 * PAD_Y + NAME_LINE + TEXT_LINE * Math.max(...[...readings.values()].map(plateLines));
-  const tree = layOutTree(catalogue, learned, plateHeight, { ...ROOM, margin: MARGIN });
+  const tree = layOutTree(catalogue, learned, { ...ROOM, margin: MARGIN });
 
   // Under the navbar, whose panel's shadow falls past its foot onto the room.
   const layer = scene.add.layer();
   scene.children.sendToBack(layer);
+  const { width, height, unitsPerPixel } = MAIN_MENU_PICTURE;
+  const picture = layMainMenuPicture(scene, 'tree-picture');
+  const pictureLeft = picture.x - (width * unitsPerPixel) / 2;
+  const pictureTop = picture.y - (height * unitsPerPixel) / 2;
+  picture.setCrop(
+    (ROOM.x - pictureLeft) / unitsPerPixel,
+    (ROOM.y - pictureTop) / unitsPerPixel,
+    ROOM.width / unitsPerPixel,
+    ROOM.height / unitsPerPixel,
+  );
+  const wash = scene.add
+    .rectangle(ROOM.x, ROOM.y, ROOM.width, ROOM.height, LOOK.scrim.colour, LOOK.treeWash)
+    .setOrigin(0, 0)
+    .setName('tree-wash');
   const root = scene.add.container(0, ROOM.y).setName('tree');
-  layer.add(root);
+  layer.add([picture, wash, root]);
 
-  for (const { age, from, to } of tree.grounds) {
+  const groundOf = (from: number, to: number, colour: number, name: string) =>
+    scene.add
+      .rectangle(from, 0, to - from, ROOM.height, colour, LOOK.groundOverWash)
+      .setOrigin(0, 0)
+      .setName(name);
+  for (const [at, { age, from, to }] of tree.grounds.entries()) {
     root.add(
-      scene.add
-        .rectangle(from, 0, to - from, ROOM.height, groundColourOf(age))
-        .setOrigin(0, 0)
-        .setName(`ground-${age}`),
+      groundOf(
+        at === 0 ? from : from + WASH / 2,
+        to - WASH / 2,
+        groundColourOf(age),
+        `ground-${age}`,
+      ),
     );
   }
-  root.add(
-    scene.add
-      .rectangle(tree.toCome, 0, tree.width - tree.toCome, ROOM.height, LOOK.groundToCome)
-      .setOrigin(0, 0)
-      .setName('ground-to-come'),
-  );
-  const washes = scene.add.graphics();
+  root.add(groundOf(tree.toCome, tree.width, LOOK.groundToCome, 'ground-to-come'));
+  const washes = scene.add.graphics().setName('ground-washes');
   for (const [at, { age, to }] of tree.grounds.entries()) {
     const next = tree.grounds[at + 1];
     const out = groundColourOf(age);
     const into = next === undefined ? LOOK.groundToCome : groundColourOf(next.age);
-    washes.fillGradientStyle(out, into, out, into, 1);
+    washes.fillGradientStyle(out, into, out, into, LOOK.groundOverWash);
     washes.fillRect(to - WASH / 2, 0, WASH, ROOM.height);
   }
   root.add(washes);
   for (const [at, { age, from }] of tree.grounds.entries()) {
-    const head = from + (at === 0 ? 0 : WASH / 2) + MARGIN;
-    root.add(
-      addText(scene, head, MARGIN, ageName(age).toUpperCase(), AGE_STYLE).setName(
-        `ground-${age}-name`,
-      ),
-    );
+    const head = from + (at === 0 ? 0 : WASH / 2);
+    const ribbon = createRibbon(scene, ageName(age), RIBBON_STYLE, RIBBON_HEIGHT, `ground-${age}`);
+    const { width: long } = ribbon.boxAt(0, 0);
+    ribbon.place(head + RIBBON_IN + long / 2, RIBBON_TOP + RIBBON_HEIGHT / 2);
+    root.add([ribbon.ribbon, ribbon.title]);
   }
 
-  const links = scene.add.graphics();
-  for (const { learned: pale, points } of tree.links) {
-    links.lineStyle(LINK_WEIGHT, pale ? LOOK.paleInk : LOOK.ink, pale ? 1 : FAINT_LINK);
-    const [first, ...rest] = points;
-    links.beginPath();
-    links.moveTo(first.x, first.y);
-    for (const { x, y } of rest) links.lineTo(x, y);
-    links.strokePath();
+  const links = scene.add.graphics().setName('tree-links');
+  for (const { learned: fromLearned, points } of tree.links) {
+    if (fromLearned) links.lineStyle(LINK_WEIGHT, LOOK.learnedLink, 1);
+    else links.lineStyle(LINK_WEIGHT, LOOK.link.colour, LOOK.link.strength);
+    strokeLink(links, points);
   }
   root.add(links);
 
-  const small = createSmallCards(
-    scene,
-    bubbles,
-    catalogue,
-    UNSIGNED,
-    createFootBubble(tooltip),
-    inspect,
-  );
-  /** The name the pointer is on, and whether the tree is being carried, which holds every rest off. */
-  let hovered: Raiser | undefined;
+  const readings = scene.add.container(0, 0).setName('tree-readings');
+
+  let scroll = tree.opening;
+  /** The reading standing, the medallion the pointer is on, and whether a press or a key carries the tree. */
+  let standing: Phaser.GameObjects.Container | undefined;
+  let hovered: (() => void) | undefined;
   let carrying = false;
+  let covered = false;
+  const lower = (): void => {
+    standing?.setVisible(false);
+    standing = undefined;
+  };
   const carry = (on: boolean): void => {
     if (on === carrying) return;
     carrying = on;
-    if (on) small.down();
-    else small.over(hovered);
+    if (on) lower();
+    else hovered?.();
   };
 
-  /**
-   * The plate's backing: sunk in a well, or its paper, which an available plate's press lands on; an
-   * available plate's press toggles its pin and the marking it wears while pinned.
-   */
-  const backingOf = (
-    plate: Plate,
-    id: string,
-  ): {
-    parts: Phaser.GameObjects.GameObject[];
-    pin?: { marking: Phaser.GameObjects.Graphics; press: () => void };
-  } => {
-    const { technology, state } = plate;
-    switch (state) {
-      case 'learned': {
-        const well = createWell(scene, id);
-        placeWell(well, { x: 0, y: 0, width: PLATE_WIDTH, height: plateHeight });
-        return { parts: [well] };
-      }
-      case 'available': {
-        let on = pins.includes(technology);
-        const marking = pinMarking(scene, plateHeight).setName(`${id}-pin`).setVisible(on);
-        const press = (): void => {
-          on = !on;
-          marking.setVisible(on);
-          pinToggled(technology, on);
-        };
-        const paper = reactsTo(
-          paperOf(scene, PLATE_WIDTH, plateHeight, LOOK.panelFill).setInteractive(),
-          () => CLICKS,
-        );
-        // The tree's drag begins on the scene's own press: one that dragged it ends on a plate.
-        onClick(paper, press, 'left', 'within slack');
-        return { parts: [paper], pin: { marking, press } };
-      }
-      case 'unknown':
-        return { parts: [paperOf(scene, PLATE_WIDTH, plateHeight, LOOK.unknownFill)] };
+  /** What the round of a learned or an available technology reacts to: its reading, and the right click. */
+  const pressOn = (
+    medallion: Medallion,
+    press: Phaser.GameObjects.Zone,
+    pictured: MedallionPicture,
+    reading: { reading: Phaser.GameObjects.Container; height: number },
+  ): void => {
+    const raise = (): void => {
+      if (carrying || covered) return;
+      lower();
+      const at = readingAt(
+        { x: medallion.x - scroll, y: medallion.y + ROUND / 2 },
+        { width: READING_WIDTH, height: reading.height },
+        ROOM,
+      );
+      reading.reading.setPosition(at.x + scroll, at.y).setVisible(true);
+      standing = reading.reading;
+    };
+    onHover(
+      press,
+      () => {
+        hovered = raise;
+        raise();
+      },
+      () => {
+        if (hovered === raise) hovered = undefined;
+        if (standing === reading.reading) lower();
+      },
+    );
+    if (pictured.kind === 'face') {
+      const { face } = pictured;
+      // The tree's drag begins on the scene's own press: one that dragged it ends on a round.
+      onClick(press, () => show(face), 'right', 'within slack');
     }
   };
 
-  const drawPlate = (plate: Plate): void => {
-    const { technology, state } = plate;
-    const id = `plate-${technology}`;
-    const face = scene.add.container(plate.x, plate.y).setName(id).setData('state', state);
-    root.add(face);
-    const names: Name[] = [];
-    face.setData('names', names);
+  /** An available technology's pin, a left click on its round toggling it. */
+  const pinnable = (
+    holder: Phaser.GameObjects.Container,
+    press: Phaser.GameObjects.Zone,
+    technology: string,
+    id: string,
+  ): void => {
+    const edge = scene.add.graphics().setName(`${id}-pin`);
+    edge.lineStyle(PIN_EDGE, LOOK.pinEdge);
+    edge.strokeCircle(0, ROUND / 2, ROUND / 2);
+    edge.lineStyle(PIN_LINE, LOOK.pin);
+    edge.strokeCircle(0, ROUND / 2, ROUND / 2);
+    const corner = (ROUND / 2) * Math.SQRT1_2;
+    const badge = scene.add
+      .image(corner, ROUND / 2 - corner, CHROME_SHEET_KEY, KIT_BADGE.frame)
+      .setScale(BADGE / KIT_BADGE.width)
+      .setName(`${id}-badge`);
+    holder.addAt([edge, badge], holder.list.indexOf(press));
+    let on = pins.includes(technology);
+    const wear = (): void => {
+      edge.setVisible(on);
+      badge.setVisible(on);
+    };
+    wear();
+    reactsTo(press, () => CLICKS);
+    onClick(
+      press,
+      () => {
+        on = !on;
+        wear();
+        pinToggled(technology, on);
+      },
+      'left',
+      'within slack',
+    );
+  };
 
-    const { parts, pin } = backingOf(plate, id);
-    face.add(parts);
+  const drawMedallion = (medallion: Medallion): void => {
+    const { technology, state } = medallion;
+    const id = `medallion-${technology}`;
+    const holder = scene.add
+      .container(medallion.x, medallion.y)
+      .setName(id)
+      .setData('state', state);
+    root.add(holder);
+    const nameAt = ROUND + NAME_DROP;
+
     if (state === 'unknown') {
-      face.add(
-        addText(scene, PLATE_WIDTH / 2, plateHeight / 2, text('plate.unknown'), UNKNOWN_STYLE)
+      const round = createChromeCounter(scene).setName(`${id}-round`);
+      placeChromeCounter(round, { x: -ROUND / 2, y: 0, width: ROUND, height: ROUND });
+      holder.add([
+        round,
+        addText(scene, 0, ROUND / 2, text('medallion.unknown-round'), UNKNOWN_MARK_STYLE)
           .setOrigin(0.5)
-          .setName(`${id}-name`),
-      );
+          .setName(`${id}-unknown`),
+        shadowed(
+          scene,
+          addText(scene, 0, nameAt, text('medallion.unknown'), {
+            ...MEDALLION_NAME_STYLE,
+            color: css(LOOK.unknownTechnologyInk),
+          })
+            .setOrigin(0.5)
+            .setName(`${id}-name`),
+        ),
+      ]);
       return;
     }
 
-    const reading = readings.get(technology);
-    if (reading === undefined) throw new Error(`the technology ${technology} reads nothing`);
-    const pressed = state === 'learned' ? SUNK : 0;
-    const left = PAD_X + pressed;
-    const values = left + labelColumn;
-    const lineMiddle = (line: number): number =>
-      pressed + PAD_Y + NAME_LINE + (line + 0.5) * TEXT_LINE;
-
-    const name =
-      state === 'learned' ? text('plate.learned', { technology: reading.name }) : reading.name;
-    face.add(
-      addText(scene, left, pressed + PAD_Y + NAME_LINE / 2, name, NAME_STYLE)
-        .setOrigin(0, 0.5)
-        .setName(`${id}-name`),
+    const pictured = medallionPictureOf(catalogue, technology);
+    const learnedOne = state === 'learned';
+    const { name } = readingLinesOf(catalogue, technology, learnedOne);
+    const reading = createReading(scene, catalogue, medallion, id);
+    readings.add(reading.reading);
+    const rounded = createChromeRound(
+      scene,
+      ROUND,
+      { round: `${id}-round`, veil: `${id}-veil`, press: `${id}-press` },
+      { lights: !learnedOne },
     );
-
-    const label = (key: 'plate.goal' | 'plate.reward', line: number, part: string): void => {
-      face.add(
-        addText(scene, left, lineMiddle(line), text(key).toUpperCase(), LABEL_STYLE)
-          .setOrigin(0, 0.5)
-          .setName(`${id}-${part}-label`),
-      );
-    };
-
-    const reactions: RunNames = {
-      over: (raiser, on) => {
-        if (on) hovered = raiser;
-        else if (hovered === raiser) hovered = undefined;
-        if (!carrying) small.over(on ? raiser : undefined);
-      },
-      inspect,
-      click: pin?.press,
-    };
-    /** An entry drawn as a run from that line down, wrapped at that width; how many lines it took. */
-    const run = (entry: string, line: number, named: string, width: number): number => {
-      const drawn = drawRun(
+    rounded.place(0, ROUND / 2);
+    const { round, veil, press } = rounded;
+    pressOn(medallion, press, pictured, reading);
+    holder.add([
+      round,
+      scene.add
+        .image(0, ROUND / 2, MEDALLION_SHEET_KEY, medallionFrameOf(pictured))
+        .setScale((PICTURE_SHARE * ROUND) / MEDALLION_PIXELS)
+        .setName(`${id}-picture`),
+      veil,
+      shadowed(
         scene,
-        face,
-        entry,
-        { x: values, y: lineMiddle(line) },
-        width,
-        LOOK.ink,
-        reactions,
-      );
-      drawn.label.setName(named);
-      names.push(...drawn.names);
-      return drawn.lines;
-    };
-
-    label('plate.goal', 0, 'goal');
-    const under = run(reading.goal, 0, `${id}-goal`, goalWidth);
-    label('plate.reward', under, 'reward');
-    const rewardLine = (line: RewardLine, at: number): void => {
-      const named = `${id}-reward-${at}`;
-      switch (line.kind) {
-        case 'run':
-          run(line.entry, under + at, named, Number.POSITIVE_INFINITY);
-          return;
-        case 'influence': {
-          const middle = lineMiddle(under + at);
-          face.add([
-            glyphOf(scene, 'influence', INFLUENCE_GLYPH).setPosition(values + 5, middle),
-            addText(scene, values + GLYPH_TO_NUMBER, middle, String(line.amount), TEXT_STYLE)
-              .setOrigin(0, 0.5)
-              .setName(named),
-          ]);
-          return;
-        }
-      }
-      const unlisted: never = line;
-      throw new Error(`no reward line is ${JSON.stringify(unlisted)}`);
-    };
-    for (const [at, line] of reading.reward.entries()) rewardLine(line, at);
-    if (pin !== undefined) face.add(pin.marking);
+        addText(scene, 0, nameAt, name, {
+          ...MEDALLION_NAME_STYLE,
+          color: css(learnedOne ? LOOK.panelPalerInk : LOOK.charcoalInk),
+        })
+          .setOrigin(0.5)
+          .setName(`${id}-name`),
+      ),
+      createLine(scene, catalogue, medallion, id).setY(nameAt + LINE_DROP),
+      press,
+    ]);
+    if (learnedOne) reactsTo(press, () => RESTS);
+    else pinnable(holder, press, technology, id);
   };
-  for (const plate of tree.plates) drawPlate(plate);
+  for (const medallion of tree.medallions) drawMedallion(medallion);
+  root.add(readings);
 
-  let scroll = tree.opening;
   const place = (): void => {
     root.setX(ROOM.x - scroll);
   };
@@ -443,7 +587,6 @@ export function createTree(
     if (drag?.press === press) letGo();
   });
 
-  let covered = false;
   onHeldKeys(scene, (pressing, delta) => {
     let way = 0;
     if (!covered) for (const pan of PANS) if (pressing(pan.control)) way += pan.way;
@@ -454,6 +597,8 @@ export function createTree(
   return {
     cover(under: boolean): void {
       covered = under;
+      if (under) lower();
+      else hovered?.();
     },
   };
 }

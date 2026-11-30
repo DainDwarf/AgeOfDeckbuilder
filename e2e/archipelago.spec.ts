@@ -11,12 +11,12 @@ import {
   click,
   launchedAs,
   launchedFromScreen,
+  medallionReads,
   openCampaign,
   optionsSelected,
-  plateReads,
   readsOf,
   rested,
-  rewardOf,
+  unlocksRead,
   watch,
 } from './chronicle-screen';
 
@@ -33,22 +33,23 @@ const AGE = Object.keys(CATALOGUE.ages).find((age) =>
   Object.hasOwn(CATALOGUE.ages[age].regions, ARCHIPELAGO),
 );
 
-const PLATE = `plate-${RAFT}`;
 const OPTION = `launch-region-${ARCHIPELAGO}`;
 
-/** What Raft's plate reads, its state aside: its name, its goal and its reward. */
+/** What Raft's medallion stands as, its name and its reading read. */
 function raftReads(state: 'available' | 'learned') {
   const { id, achievement } = earningOf(CATALOGUE, RAFT);
-  const name = technologyName(RAFT);
+  const name =
+    state === 'learned'
+      ? text('medallion.learned', { technology: technologyName(RAFT) })
+      : technologyName(RAFT);
   return {
     state,
-    name: state === 'learned' ? text('plate.learned', { technology: name }) : name,
-    goal: achievementGoal(id, achievement.need),
-    reward: rewardOf(RAFT),
+    name,
+    reading: { name, goal: achievementGoal(id, achievement.need), unlocks: unlocksRead(RAFT) },
   };
 }
 
-test('on a campaign Raft stands available to, its plate reads the region it unlocks among its reward, and that region stands on the launch row reading ???, a press on it leaving the region selected where it was', async ({
+test('on a campaign Raft stands available to, its reading reads the region it unlocks, and that region stands on the launch row reading ???, a press on it leaving the region selected where it was', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -62,7 +63,7 @@ test('on a campaign Raft stands available to, its plate reads the region it unlo
   expect(age).toBe(AGE);
 
   await openCampaign(page, campaign);
-  expect(await plateReads(page, PLATE)).toEqual(raftReads('available'));
+  expect(await medallionReads(page, RAFT)).toMatchObject(raftReads('available'));
 
   await chronicleButton(page);
   const options = [`launch-region-${region}`, OPTION];
@@ -76,7 +77,7 @@ test('on a campaign Raft stands available to, its plate reads the region it unlo
   expect(problems).toEqual([]);
 });
 
-test('on a campaign that has learned Raft, its plate stands learned reading the region among its reward; a press on that region on the launch row selects it, and Launch opens the chronicle the rules launch on that region', async ({
+test('on a campaign that has learned Raft, its medallion stands learned, its reading reading the region; a press on that region on the launch row selects it, and Launch opens the chronicle the rules launch on that region', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -86,7 +87,7 @@ test('on a campaign that has learned Raft, its plate stands learned reading the 
   expect(age).toBe(AGE);
 
   await openCampaign(page, campaign);
-  expect(await plateReads(page, PLATE)).toEqual(raftReads('learned'));
+  expect(await medallionReads(page, RAFT)).toMatchObject(raftReads('learned'));
 
   await chronicleButton(page);
   const options = [`launch-region-${region}`, OPTION];

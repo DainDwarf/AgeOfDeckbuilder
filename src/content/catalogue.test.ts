@@ -13,6 +13,7 @@ import {
   firstRegion,
   type Neutral,
   strikeOf,
+  technologyOf,
   unitCardOf,
   unitScript,
   workerAim,
@@ -34,6 +35,7 @@ import {
 import { followed, type Landed } from '../rules/stages';
 import { type Chronicle, keysDealt, type Rewards } from '../rules/state';
 import { yieldParts } from '../rules/yields';
+import { TECHNOLOGY_ART } from '../ui/art-box';
 import { artFrameOf, artSheet } from '../ui/art-sheet';
 import { CARDS_SHEET, frontOf } from '../ui/card-frames';
 import {
@@ -70,6 +72,7 @@ import {
   terrainColourOf,
   unitPaintingOf,
 } from '../ui/marks';
+import { medallionFrameOf, medallionPictureOf, medallionSheet } from '../ui/medallion-picture';
 import {
   achievementGoal,
   ageName,
@@ -277,6 +280,35 @@ test('every terrain and every feature of the catalogue, and the river, wears a f
     expect(painted).toContain(artFrameOf(face.art, frontWindowOf(face.front)));
     expect(made).toContain(frame);
     expect(made).toContain(shadow);
+  }
+});
+
+test('every technology of the catalogue wears a picture on its medallion: the art of a card or of a city’s card the art sheet paints, or a file of its own, cut round by the medallions sheet', () => {
+  const painted = new Set((artSheet(CATALOGUE).made ?? []).map(({ frame }) => frame));
+  const sheet = medallionSheet(CATALOGUE);
+  const made = new Set((sheet.made ?? []).map(({ frame }) => frame));
+  for (const technology of Object.keys(CATALOGUE.technologies)) {
+    const picture = medallionPictureOf(CATALOGUE, technology);
+    switch (picture.kind) {
+      case 'face': {
+        const { art } = picture.face;
+        if (art === undefined) throw new Error(`the face on ${technology}'s medallion holds none`);
+        expect(painted).toContain(artFrameOf(art, art.window));
+        break;
+      }
+      case 'own':
+        expect(sheet.files).toContain(picture.file);
+        break;
+    }
+    expect(made).toContain(medallionFrameOf(picture));
+  }
+});
+
+test('a picture of a technology’s own names a technology of the catalogue that unlocks neither a card nor a city’s building', () => {
+  for (const technology of Object.keys(TECHNOLOGY_ART)) {
+    const { unlocks } = technologyOf(CATALOGUE, technology);
+    expect(Object.keys(unlocks.cards)).toEqual([]);
+    expect(unlocks.city).toBeUndefined();
   }
 });
 

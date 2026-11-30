@@ -33,7 +33,6 @@ import {
   cardOf,
   costOf,
   type Entering,
-  earningOf,
   entered,
   type InfluenceCard,
   neutralOf,
@@ -1313,48 +1312,65 @@ export function readsOf(page: Page, names: readonly string[]): Promise<string[][
   );
 }
 
-/** What the technology's plate reads as its reward, line by line: what it unlocks, and the influence. */
-export function rewardOf(technology: string): string[] {
+/** The name a technology's medallion stands under on the campaign screen. */
+export function medallion(technology: string): string {
+  return `medallion-${technology}`;
+}
+
+/** What a technology's reading reads under its rule, line by line: what the technology unlocks. */
+export function unlocksRead(technology: string): string[] {
   const { unlocks } = technologyOf(CATALOGUE, technology);
-  const { influence } = earningOf(CATALOGUE, technology).achievement;
   const age = ageUnlockedBy(CATALOGUE, technology);
   return [
-    ...Object.entries(unlocks.cards).map(([card, copies]) => text('plate.cards', { copies, card })),
+    ...Object.entries(unlocks.cards).map(([card, copies]) =>
+      text('medallion.cards', { copies, card }),
+    ),
     ...(unlocks.region === undefined
       ? []
-      : [text('plate.region', { region: regionName(unlocks.region) })]),
-    ...(age === undefined ? [] : [text('plate.age', { age: ageName(age) })]),
+      : [text('medallion.region', { region: regionName(unlocks.region) })]),
+    ...(age === undefined ? [] : [text('medallion.age', { age: ageName(age) })]),
     ...(unlocks.city === undefined
       ? []
-      : [text('plate.building', { building: unlocks.city.building })]),
-    ...(influence > 0 ? [String(influence)] : []),
+      : [text('medallion.building', { building: unlocks.city.building })]),
   ];
 }
 
-/**
- * What a plate stands as and reads, in one question to the page: its state, its name, its goal, and
- * its reward's lines.
- */
-export function plateReads(
-  page: Page,
-  plate: string,
-): Promise<{ state: string; name: string; goal: string; reward: string[] }> {
+/** What a medallion stands as and reads, its reading's lines among them. */
+export type MedallionRead = {
+  state: string;
+  name: string;
+  /** What its line reads: the influence's number, where it reads one, and how many cards' signs. */
+  line: { influence: string | undefined; cards: number };
+  reading: { name: string; goal: string; unlocks: string[] } | undefined;
+};
+
+/** What a technology's medallion stands as and reads, in one question to the page. */
+export function medallionReads(page: Page, technology: string): Promise<MedallionRead> {
   return page.evaluate((named) => {
-    const face = window.named?.(named)?.object;
-    if (face === undefined) throw new Error(`there is no ${named}`);
-    const textOf = (name: string): string | undefined => window.readName?.(name).text;
-    const reward: string[] = [];
-    for (let line = textOf(`${named}-reward-0`); line !== undefined; ) {
-      reward.push(line);
-      line = textOf(`${named}-reward-${reward.length}`);
-    }
-    return {
-      state: face.getData('state') as string,
-      name: textOf(`${named}-name`) ?? '',
-      goal: textOf(`${named}-goal`) ?? '',
-      reward,
+    const holder = window.named?.(named)?.object;
+    if (holder === undefined) throw new Error(`there is no ${named}`);
+    const textOf = (name: string): string | undefined =>
+      window.named?.(name) === undefined ? undefined : window.readName?.(name).text;
+    const countOf = (prefix: string): number => {
+      let count = 0;
+      while (window.named?.(`${prefix}-${count}`) !== undefined) count++;
+      return count;
     };
-  }, plate);
+    const unlocks: string[] = [];
+    for (let at = 0; at < countOf(`${named}-reading-reward`); at++) {
+      unlocks.push(textOf(`${named}-reading-reward-${at}`) ?? '');
+    }
+    const readingName = textOf(`${named}-reading-name`);
+    return {
+      state: holder.getData('state') as string,
+      name: textOf(`${named}-name`) ?? '',
+      line: { influence: textOf(`${named}-influence`), cards: countOf(`${named}-card`) },
+      reading:
+        readingName === undefined
+          ? undefined
+          : { name: readingName, goal: textOf(`${named}-reading-goal`) ?? '', unlocks },
+    };
+  }, medallion(technology));
 }
 
 /** Opens the chronicle the save holds straight, as the address word `continue` does. */

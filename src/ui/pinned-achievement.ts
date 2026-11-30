@@ -293,7 +293,6 @@ function createRow(
     { x: PAD_X, y: PAD_Y + NAME_LINE + TEXT_LINE / 2 },
     inner,
     LOOK.charcoalInk,
-    undefined,
   );
   run.label.setName(`${plate}-goal`);
 

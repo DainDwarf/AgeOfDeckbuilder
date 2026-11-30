@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
+import type { Campaign } from '../src/rules/campaign';
 import { earningOf, technologyOf } from '../src/rules/catalogue';
 import { buildingKind } from '../src/rules/map-kinds';
 import { freshCampaign } from '../src/rules/save';
@@ -45,10 +46,10 @@ import {
   namedIn,
   nameOnScreen,
   onScreen,
-  openCampaign,
   openSaved,
   PAST_HANDOVER,
   pileStacks,
+  pinnedAchievement,
   type Reading,
   readings,
   rested,
@@ -404,20 +405,30 @@ test('a feature named on a card of the hand raises its own face small at a rest'
   expect(problems).toEqual([]);
 });
 
-test('an improvement named in a technology’s goal raises the face of the card whose play places it small at a rest', async ({
+/**
+ * A chronicle launched from a new campaign that has learned what the technology needs, which pins it:
+ * the campaign, and its first seed settled bare, whose ledger reads the technology's achievement.
+ */
+function pinning(technology: string): { campaign: Campaign; chronicle: Chronicle } {
+  const { needs } = technologyOf(CATALOGUE, technology);
+  const campaign = learnedWithNeeds(CATALOGUE, freshCampaign(CATALOGUE), needs);
+  expect(campaign.pins).toContain(technology);
+  return { campaign, chronicle: settledOn(1, [], campaign) };
+}
+
+test('an improvement named in a pinned technology’s goal on the ledger raises the face of the card whose play places it small at a rest', async ({
   page,
 }) => {
   const problems = watch(page);
-  const { needs } = technologyOf(CATALOGUE, TANNING);
-  const campaign = learnedWithNeeds(CATALOGUE, freshCampaign(CATALOGUE), needs);
+  const { campaign, chronicle } = pinning(TANNING);
   const { id, achievement } = earningOf(CATALOGUE, TANNING);
   const [named] = namedIn(achievementGoal(id, achievement.need));
   if (named?.kind !== 'improvement')
     throw new Error(`${TANNING}'s goal names no improvement first`);
   const { card, art } = faceRead(improvementFace(CATALOGUE, named.id));
 
-  await openCampaign(page, campaign);
-  const name = await nameOnScreen(page, `plate-${TANNING}`);
+  await openSaved(page, chronicle, campaign);
+  const name = await nameOnScreen(page, `${pinnedAchievement(TANNING)}-face`);
   await page.mouse.move(name.x, name.y);
   await expect.poll(() => cardOnFace(page, 'small-card-0')).toBe(card);
   expect((await readings(page, ['small-card-0']))('small-card-0').art).toBe(art);
@@ -425,19 +436,18 @@ test('an improvement named in a technology’s goal raises the face of the card 
   expect(problems).toEqual([]);
 });
 
-test('a unit kind of the player’s named in a technology’s goal raises the face of a unit fresh of that kind in the civilization’s halo small at a rest', async ({
+test('a unit kind of the player’s named in a pinned technology’s goal on the ledger raises the face of a unit fresh of that kind in the civilization’s halo small at a rest', async ({
   page,
 }) => {
   const problems = watch(page);
-  const { needs } = technologyOf(CATALOGUE, BOW_AND_ARROW);
-  const campaign = learnedWithNeeds(CATALOGUE, freshCampaign(CATALOGUE), needs);
+  const { campaign, chronicle } = pinning(BOW_AND_ARROW);
   const { id, achievement } = earningOf(CATALOGUE, BOW_AND_ARROW);
   const names = namedIn(achievementGoal(id, achievement.need));
   const naming = names.findIndex((reference) => reference.kind === 'player');
   if (naming === -1) throw new Error(`${BOW_AND_ARROW}'s goal names no unit kind of the player's`);
 
-  await openCampaign(page, campaign);
-  const name = await nameOnScreen(page, `plate-${BOW_AND_ARROW}`, naming);
+  await openSaved(page, chronicle, campaign);
+  const name = await nameOnScreen(page, `${pinnedAchievement(BOW_AND_ARROW)}-face`, naming);
   await page.mouse.move(name.x, name.y);
   await raisedFreshUnit(page, names[naming].id, 'player', LOOK.civilization);
 

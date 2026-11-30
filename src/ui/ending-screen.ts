@@ -8,6 +8,7 @@ import { createLargeRibbon } from './chrome';
 import { inCollectionOrder } from './collection-layout';
 import {
   addText,
+  crossingLine,
   DESIGN_HEIGHT,
   DESIGN_WIDTH,
   faintRule,
@@ -256,12 +257,7 @@ function ledgerOf(
       parts.push(glyph(number.x - number.width - 18, y), number);
     }
     if (row.unpaid) {
-      parts.push(
-        scene.add
-          .rectangle(left, y, width, 2, LOOK.unpaidInk)
-          .setOrigin(0, 0.5)
-          .setName(`ending-row-${at}-crossed`),
-      );
+      parts.push(crossingLine(scene, left, y, width).setName(`ending-row-${at}-crossed`));
     }
     y += pitch;
   });

@@ -58,10 +58,8 @@ export type Look = {
   /** The strength the dark edge under the log's ring rests at. */
   readonly logRingEdge: number;
   readonly pin: number;
-  /** The dark line on each side of a pinned plate's edge. */
+  /** The dark line on each side of a pinned medallion's edge. */
   readonly pinEdge: number;
-  /** The disc a pinned plate wears on its corner. */
-  readonly pinMark: number;
   readonly thresholdInk: number;
   /** The ink the population badge on the player's city's tile reads in. */
   readonly civilizationCityBadgeInk: number;
@@ -134,8 +132,6 @@ export type Look = {
   readonly unitHalo: number;
   readonly built: number;
   readonly population: number;
-  readonly wellFill: number;
-  readonly wellLight: number;
   readonly influence: number;
   readonly unknownFill: number;
   readonly unknownInk: number;
@@ -240,6 +236,19 @@ export type Look = {
   readonly ground: Readonly<Record<string, number>>;
   /** The ground of the age after the last the technology tree holds, which the tree ends on. */
   readonly groundToCome: number;
+  /** The strength the wash over the technology tree's picture rests at, in the scrim's colour. */
+  readonly treeWash: number;
+  /** The strength each age's ground rests at over the technology tree's wash. */
+  readonly groundOverWash: number;
+  /** A link of the technology tree out of a learned technology, and out of any other. */
+  readonly learnedLink: number;
+  readonly link: Wash;
+  /** The ink an unknown technology's round and its name's place read in. */
+  readonly unknownTechnologyInk: number;
+  /** The ink a learned technology's line reads its number and its signs in. */
+  readonly learnedLineInk: number;
+  /** The shadow a technology's name falls on the tree under it. */
+  readonly technologyNameShadow: Shadow;
 };
 
 // Roles that agree on a value today are still separate entries: one theme decision recolours one
@@ -267,7 +276,6 @@ export const LOOK: Look = {
   logRingEdge: 0.8,
   pin: 0xf2f6ff,
   pinEdge: 0x0d1014,
-  pinMark: 0xb4453c,
   thresholdInk: 0xf2f6ff,
   civilizationCityBadgeInk: 0x0d1014,
   neutralCityBadgeInk: 0xd4d7db,
@@ -309,8 +317,6 @@ export const LOOK: Look = {
   unitHalo: 0.9,
   built: 0xcfc6b4,
   population: 0xf092b5,
-  wellFill: 0xb4b9c0,
-  wellLight: 0xeef0f3,
   influence: 0xd9a441,
   unknownFill: 0x5c6068,
   unknownInk: 0x2a2e34,
@@ -398,11 +404,23 @@ export const LOOK: Look = {
     stone: 0x4b4f58,
   },
   groundToCome: 0x6b4a26,
+  treeWash: 0.8,
+  groundOverWash: 0.5,
+  learnedLink: 0xd9a441,
+  link: { colour: 0x7b828b, strength: 0.9 },
+  unknownTechnologyInk: 0x7b828b,
+  learnedLineInk: 0x9aa1a9,
+  technologyNameShadow: { colour: 0x000000, strength: 0.85, blur: 4, fall: 1 },
 };
 
 /** A colour in the notation a text style takes it in. */
 export function css(colour: number): string {
   return `#${colour.toString(16).padStart(6, '0')}`;
+}
+
+/** A colour at its strength in the notation a canvas takes it in. */
+export function cssWash({ colour, strength }: Wash): string {
+  return `rgba(${(colour >> 16) & 0xff}, ${(colour >> 8) & 0xff}, ${colour & 0xff}, ${strength})`;
 }
 
 /** A colour as it shows laid at this strength over the page's own colour. */

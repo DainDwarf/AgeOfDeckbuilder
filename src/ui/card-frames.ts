@@ -1,6 +1,6 @@
 import { CARD_KINDS } from '../rules/cards';
 import type { BadgeStat, CardFront, DecoratedColour, FrontColour, FrontWindow } from './face';
-import { type KindColour, LOOK } from './look';
+import { cssWash, type KindColour, LOOK } from './look';
 import { blankCanvas, type InSheet, type Made, type PaintingIn, type Sheet } from './sheet';
 
 /** The folder chicogames' pack stands in, under the assets folder. */
@@ -238,7 +238,7 @@ function shadowsMade(): Made[] {
         const from = paintingIn(CARDS_SHEET_KEY, file);
         // The front is drawn in the canvas's right half and its shadow cast into the left, the half kept.
         const on = blankCanvas(2 * across, down);
-        on.shadowColor = `rgba(${(colour >> 16) & 0xff}, ${(colour >> 8) & 0xff}, ${colour & 0xff}, ${strength})`;
+        on.shadowColor = cssWash({ colour, strength });
         on.shadowBlur = blur * SHADOW_UNIT;
         on.shadowOffsetX = -across;
         on.shadowOffsetY = fall * SHADOW_UNIT;

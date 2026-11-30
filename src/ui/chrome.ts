@@ -33,6 +33,7 @@ import {
   onHover,
   onLetGoOffCanvas,
   ownBoxOf,
+  pressedWhere,
   reactsTo,
   type SizedStyle,
   UI_FONT,
@@ -375,6 +376,60 @@ export function createChromeCounter(scene: Phaser.Scene): Phaser.GameObjects.Nin
 /** The counter chip over the box, fitted to it. */
 export function placeChromeCounter(chip: Phaser.GameObjects.NineSlice, box: Box): void {
   fit(chip, COUNTER, box);
+}
+
+/**
+ * A pile's button and anything drawn as one: the kit's counter chip as a round, the veil it wears under
+ * the pointer, and the zone a press lands on, taking the pointer on the round and wherever else
+ * `reaches` says, in the world's points.
+ */
+export type ChromeRound = {
+  readonly round: Phaser.GameObjects.NineSlice;
+  readonly veil: Phaser.GameObjects.Arc;
+  readonly press: Phaser.GameObjects.Zone;
+  /** The round laid with its middle on the point, in the space of what holds it. */
+  place(x: number, y: number): void;
+};
+
+/**
+ * A round `size` across, its parts named as `names` says, drawn nowhere until `place` lays it; lighter
+ * under the pointer where `lights` says, and wearing no pressed look.
+ */
+export function createChromeRound(
+  scene: Phaser.Scene,
+  size: number,
+  names: { readonly round: string; readonly veil: string; readonly press: string },
+  {
+    lights,
+    reaches,
+  }: { readonly lights: boolean; readonly reaches?: (x: number, y: number) => boolean },
+): ChromeRound {
+  const round = createChromeCounter(scene).setName(names.round);
+  const veil = scene.add
+    .circle(0, 0, size / 2, LOOK.underPointer.colour, LOOK.underPointer.strength)
+    .setVisible(false)
+    .setName(names.veil);
+  const press = pressedWhere(scene.add.zone(0, 0, size, size).setName(names.press), (x, y) => {
+    const middle = press.getWorldTransformMatrix();
+    return Math.hypot(x - middle.tx, y - middle.ty) <= size / 2 || reaches?.(x, y) === true;
+  });
+  if (lights) {
+    onHover(
+      press,
+      () => veil.setVisible(true),
+      () => veil.setVisible(false),
+    );
+  }
+  return {
+    round,
+    veil,
+    press,
+    place(x, y) {
+      placeChromeCounter(round, { x: x - size / 2, y: y - size / 2, width: size, height: size });
+      veil.setPosition(x, y);
+      press.setPosition(x, y);
+    },
+  };
 }
 
 /** A button of the kit: its face, which a press lands on, and the look it wears. */

@@ -1,9 +1,9 @@
 import { type Chronicle, type MadeCard, onSettlePhase } from '../rules/state';
 import type { Reference } from './text-run';
 
-// A `rules.`, `face.` or `goal.` entry, `plate.cards` and `plate.building`, and an answer's or a
+// A `rules.`, `face.` or `goal.` entry, `medallion.cards` and `medallion.building`, and an answer's or a
 // capstone's text (`event-text.ts`) may mark a glyph `[<CastSymbol>]` and a name `[<kind>:<id>]`, a
-// kind `REFERENCE_KINDS` lists, which only a card face, a plate and an answer draw: elsewhere it shows.
+// kind `REFERENCE_KINDS` lists, which only a run (`text-run.ts`) draws: elsewhere it shows.
 /**
  * Every player-facing sentence but the lore (`lore.ts`) and the events' (`event-text.ts`), one entry
  * each. English is the only language.
@@ -425,14 +425,13 @@ const TEXT = {
   'log.income': 'Income',
   'log.strikes': '{card} strikes',
   'log.grows': 'Your city grows',
-  'plate.learned': '✓ {technology}',
-  'plate.goal': 'Goal',
-  'plate.reward': 'Reward',
-  'plate.cards': '{copies} [card:{card}]',
-  'plate.region': '{region} region',
-  'plate.age': 'The {age}',
-  'plate.building': '[building:{building}]',
-  'plate.unknown': '???',
+  'medallion.learned': '✓ {technology}',
+  'medallion.cards': '{copies} [card:{card}]',
+  'medallion.region': '{region} region',
+  'medallion.age': 'The {age}',
+  'medallion.building': '[building:{building}]',
+  'medallion.unknown': '???',
+  'medallion.unknown-round': '?',
   'region.temperate': 'Temperate',
   'region.archipelago': 'Archipelago',
   'civilization.nomadic': 'Nomadic',

@@ -561,6 +561,16 @@ export function faintRule(
   return scene.add.rectangle(x, y, width, 1, LOOK.paleInk, LOOK.rowRule).setOrigin(0, 0);
 }
 
+/** The line crossing a row out: that wide in the unpaid ink, its left end and its middle at the point. */
+export function crossingLine(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  width: number,
+): Phaser.GameObjects.Rectangle {
+  return scene.add.rectangle(x, y, width, 2, LOOK.unpaidInk).setOrigin(0, 0.5);
+}
+
 /** A scrim risen over a scene, said of its input plugin; nothing inside Phaser listens to it. */
 export const COVERED = 'covered';
 

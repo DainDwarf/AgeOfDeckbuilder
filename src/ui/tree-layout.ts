@@ -1,39 +1,44 @@
 /**
- * Where the campaign screen stands the technology tree: every plate's column, place and state, the
- * links between them, each age's ground, and how far the tree moves. Horizontally everything is
- * measured from the tree's left end, vertically from the top of the room it stands in.
+ * Where the campaign screen stands the technology tree and a medallion's reading. Horizontally
+ * everything is measured from the tree's left end, vertically from the top of the room it stands in.
  */
 
 import { available } from '../rules/campaign';
 import { type Catalogue, technologyOf, victoryTechnologyOf } from '../rules/catalogue';
 
-export const PLATE_WIDTH = 236;
-const COLUMN_GAP = 70;
+/** How wide a medallion's round is. */
+export const ROUND = 76;
+
+/** How tall a medallion's row stands: its round, its name and its line. */
+export const ROW = 120;
 const ROW_GAP = 22;
+
+/** How far one column's middle stands from the next's. */
+export const PITCH = 190;
 
 /**
  * How far the first column's middle stands off the tree's left end, and the tree's right end off the
  * last column's middle.
  */
-const LEAD = 200;
+const LEAD = 114;
 
 /** How wide the wash out of a ground is, centred on where the ground ends. */
 export const WASH = 180;
 
-export type PlateState = 'learned' | 'available' | 'unknown';
+export type MedallionState = 'learned' | 'available' | 'unknown';
 
-export type Plate = {
+export type Medallion = {
   readonly technology: string;
-  readonly state: PlateState;
+  readonly state: MedallionState;
   readonly column: number;
-  /** Its top-left corner. */
+  /** Its middle across, and the top of its row. */
   readonly x: number;
   readonly y: number;
 };
 
 export type Point = { readonly x: number; readonly y: number };
 
-/** A link from a technology to one that needs it, drawn through its points in order. */
+/** A link from a technology to one that needs it, drawn through its corners in order. */
 export type Link = {
   readonly from: string;
   readonly to: string;
@@ -46,7 +51,7 @@ export type Link = {
 export type Ground = { readonly age: string; readonly from: number; readonly to: number };
 
 export type Tree = {
-  readonly plates: readonly Plate[];
+  readonly medallions: readonly Medallion[];
   readonly links: readonly Link[];
   /** In the order of history, each ending in the middle of its age's victory's column. */
   readonly grounds: readonly Ground[];
@@ -71,7 +76,7 @@ export type Room = {
 };
 
 function middleOf(column: number): number {
-  return LEAD + column * (PLATE_WIDTH + COLUMN_GAP);
+  return LEAD + column * PITCH;
 }
 
 /**
@@ -116,25 +121,40 @@ function columnsOf(catalogue: Catalogue): {
 
 /**
  * Where a link crosses the column between its two ends: in the gap nearest the straight line, the
- * gaps above and below the column included, and anywhere in a column with no plate.
+ * gaps above and below the column included, and anywhere in a column with no medallion.
  */
-function laneThrough(tops: readonly number[], height: number, straight: number): number {
+function laneThrough(tops: readonly number[], straight: number): number {
   if (tops.length === 0) return straight;
-  const lanes = [tops[0] - ROW_GAP / 2, ...tops.map((top) => top + height + ROW_GAP / 2)];
+  const lanes = [tops[0] - ROW_GAP / 2, ...tops.map((top) => top + ROW + ROW_GAP / 2)];
   return lanes.reduce((best, lane) =>
     Math.abs(lane - straight) < Math.abs(best - straight) ? lane : best,
   );
 }
 
-export function layOutTree(
-  catalogue: Catalogue,
-  learned: readonly string[],
-  plateHeight: number,
-  room: Room,
-): Tree {
+/** The corners of a path, a corner that turns nowhere left out. */
+function cornersOf(points: readonly Point[]): Point[] {
+  const kept: Point[] = [];
+  for (const point of points) {
+    const last = kept.at(-1);
+    if (last !== undefined && last.x === point.x && last.y === point.y) continue;
+    const before = kept.at(-2);
+    if (
+      before !== undefined &&
+      last !== undefined &&
+      ((before.x === last.x && last.x === point.x) || (before.y === last.y && last.y === point.y))
+    ) {
+      kept[kept.length - 1] = point;
+      continue;
+    }
+    kept.push(point);
+  }
+  return kept;
+}
+
+export function layOutTree(catalogue: Catalogue, learned: readonly string[], room: Room): Tree {
   const ages = Object.keys(catalogue.ages);
   const { columns, borders, victories } = columnsOf(catalogue);
-  const stateOf = (id: string): PlateState => {
+  const stateOf = (id: string): MedallionState => {
     if (learned.includes(id)) return 'learned';
     return available(catalogue, id, learned) ? 'available' : 'unknown';
   };
@@ -147,48 +167,56 @@ export function layOutTree(
   }
   const topsOf = (column: number): number[] => {
     const ids = byColumn.get(column) ?? [];
-    const tall = ids.length * plateHeight + (ids.length - 1) * ROW_GAP;
-    return ids.map((_, row) => room.height / 2 - tall / 2 + row * (plateHeight + ROW_GAP));
+    const tall = ids.length * ROW + (ids.length - 1) * ROW_GAP;
+    return ids.map((_, row) => room.height / 2 - tall / 2 + row * (ROW + ROW_GAP));
   };
 
-  const plates: Plate[] = [];
-  const placed = new Map<string, Plate>();
+  const medallions: Medallion[] = [];
+  const placed = new Map<string, Medallion>();
   for (const [column, ids] of byColumn) {
     const tops = topsOf(column);
     for (const [row, technology] of ids.entries()) {
-      const plate = {
+      const medallion = {
         technology,
         state: stateOf(technology),
         column,
-        x: middleOf(column) - PLATE_WIDTH / 2,
+        x: middleOf(column),
         y: tops[row],
       };
-      plates.push(plate);
-      placed.set(technology, plate);
+      medallions.push(medallion);
+      placed.set(technology, medallion);
     }
   }
 
-  const plateOf = (id: string): Plate => {
-    const plate = placed.get(id);
-    if (plate === undefined) throw new Error(`the technology ${id} stands on no plate`);
-    return plate;
+  const medallionOf = (id: string): Medallion => {
+    const medallion = placed.get(id);
+    if (medallion === undefined) throw new Error(`the technology ${id} stands on no medallion`);
+    return medallion;
   };
   const links: Link[] = [];
-  for (const to of plates) {
+  for (const to of medallions) {
     if (victories.includes(to.technology)) continue;
     for (const need of technologyOf(catalogue, to.technology).needs) {
-      const from = plateOf(need);
-      const start = { x: from.x + PLATE_WIDTH, y: from.y + plateHeight / 2 };
-      const end = { x: to.x, y: to.y + plateHeight / 2 };
+      const from = medallionOf(need);
+      const start = { x: from.x + ROUND / 2, y: from.y + ROUND / 2 };
+      const end = { x: to.x - ROUND / 2, y: to.y + ROUND / 2 };
       const points: Point[] = [start];
+      let level = start.y;
       for (let column = from.column + 1; column < to.column; column++) {
         const along = (middleOf(column) - start.x) / (end.x - start.x);
-        const y = laneThrough(topsOf(column), plateHeight, start.y + along * (end.y - start.y));
-        const left = middleOf(column) - PLATE_WIDTH / 2;
-        points.push({ x: left, y }, { x: left + PLATE_WIDTH, y });
+        const lane = laneThrough(topsOf(column), start.y + along * (end.y - start.y));
+        const between = middleOf(column) - PITCH / 2;
+        points.push({ x: between, y: level }, { x: between, y: lane });
+        level = lane;
       }
-      points.push(end);
-      links.push({ from: need, to: to.technology, learned: from.state === 'learned', points });
+      const between = middleOf(to.column) - PITCH / 2;
+      points.push({ x: between, y: level }, { x: between, y: end.y }, end);
+      links.push({
+        from: need,
+        to: to.technology,
+        learned: from.state === 'learned',
+        points: cornersOf(points),
+      });
     }
   }
 
@@ -203,17 +231,17 @@ export function layOutTree(
   const width = end + LEAD;
   const least = 0;
   const most = Math.max(least, width - room.width);
-  const availablePlates = plates.filter(({ state }) => state === 'available');
+  const availableMedallions = medallions.filter(({ state }) => state === 'available');
   const opening = (() => {
-    if (availablePlates.length === 0) return most;
-    const left = Math.min(...availablePlates.map(({ x }) => x));
-    const right = Math.max(...availablePlates.map(({ x }) => x + PLATE_WIDTH));
+    if (availableMedallions.length === 0) return most;
+    const left = Math.min(...availableMedallions.map(({ x }) => x - ROUND / 2));
+    const right = Math.max(...availableMedallions.map(({ x }) => x + ROUND / 2));
     if (right - left > room.width - 2 * room.margin) return left - room.margin;
     return (left + right) / 2 - room.width / 2;
   })();
 
   return {
-    plates,
+    medallions,
     links,
     grounds,
     toCome,
@@ -227,4 +255,29 @@ export function layOutTree(
 /** Where the tree stands moved to that point: stopped at whichever end it would pass. */
 export function stopped(tree: Pick<Tree, 'least' | 'most'>, at: number): number {
   return Math.min(Math.max(at, tree.least), tree.most);
+}
+
+/** How far a reading stands off its round, and how far inside the room's edges it is kept. */
+const READING_OFF = 14;
+const READING_INSIDE = 8;
+
+/**
+ * Where a reading that large stands for a round whose middle is at the point, both measured in the
+ * room: right of the round and level with its middle, left of it where the room's right edge would
+ * cut it, kept inside the room's top, foot and right edge; its top-left corner.
+ */
+export function readingAt(
+  round: Point,
+  reading: { readonly width: number; readonly height: number },
+  room: { readonly width: number; readonly height: number },
+): Point {
+  const right = round.x + ROUND / 2 + READING_OFF;
+  const x =
+    right + reading.width > room.width - READING_INSIDE
+      ? round.x - ROUND / 2 - READING_OFF - reading.width
+      : right;
+  const highest = READING_INSIDE;
+  const lowest = room.height - READING_INSIDE - reading.height;
+  const y = Math.min(Math.max(round.y - reading.height / 2, highest), lowest);
+  return { x, y };
 }

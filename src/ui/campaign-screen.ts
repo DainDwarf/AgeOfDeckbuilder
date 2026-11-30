@@ -20,7 +20,7 @@ export class CampaignScreen extends Phaser.Scene {
 
   create(): void {
     holdDesignSpace(this, this.cameras.main);
-    const worn = wearNavbar(this, 'campaign');
+    const { bubbles } = wearNavbar(this, 'campaign');
     backLeavesForMainMenu(this);
     const away = awayUnder(this);
     const overlay = overlayOf(this);
@@ -29,10 +29,10 @@ export class CampaignScreen extends Phaser.Scene {
     });
     const tree = createTree(
       this,
-      worn,
+      bubbles,
       CATALOGUE,
       campaignHeld(),
-      large.named,
+      large.show,
       (technology, on) => {
         const campaign = campaignHeld();
         keepCampaign(on ? pinned(CATALOGUE, campaign, technology) : unpinned(campaign, technology));
