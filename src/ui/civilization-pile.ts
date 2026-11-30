@@ -29,7 +29,7 @@ export const PILE_SPAN = CARD_WIDTH + PILE_BACKS * BACK_STEP;
 
 export type Pile = {
   readonly parts: readonly Phaser.GameObjects.GameObject[];
-  /** Over the whole pile and its counts. */
+  /** Over the whole pile and its counts as they now read. */
   readonly box: Box;
   /** Whether its card, its ring, its backs or its counts lie under a point of the surface. */
   liesUnder(x: number, y: number): boolean;
@@ -37,6 +37,8 @@ export type Pile = {
   readonly reactions: Reactions;
   /** Where its counts end. */
   readonly bottom: number;
+  /** Its counts read again off the civilization as it now stands. */
+  read(owned: CampaignCivilization): void;
 };
 
 /**
@@ -104,15 +106,23 @@ export function createPile(
   )
     .setOrigin(0.5, 0)
     .setName(`${name}-counts`);
-  const bounds = Phaser.Geom.Rectangle.Union(
-    new Phaser.Geom.Rectangle(
-      left,
-      top - lift,
-      PILE_SPAN,
-      CARD_HEIGHT + lift + PILE_BACKS * BACK_STEP,
-    ),
-    counts.getBounds(),
-  );
+  // Read off the counts' own place and size: once the pile joins a panel, `getBounds` would read the
+  // panel's scroll into it.
+  const bounds = (): Phaser.Geom.Rectangle =>
+    Phaser.Geom.Rectangle.Union(
+      new Phaser.Geom.Rectangle(
+        left,
+        top - lift,
+        PILE_SPAN,
+        CARD_HEIGHT + lift + PILE_BACKS * BACK_STEP,
+      ),
+      new Phaser.Geom.Rectangle(
+        counts.x - counts.displayWidth * counts.originX,
+        counts.y - counts.displayHeight * counts.originY,
+        counts.displayWidth,
+        counts.displayHeight,
+      ),
+    );
   const ringReach = cardGrown(RING_STANDOFF + RING_EDGE / 2);
   const ringed = (at: { x: number; y: number }): boolean =>
     selected && inRoundedBox(at, ringReach.box, ringReach.radius);
@@ -120,13 +130,20 @@ export function createPile(
     at.x >= 0 && at.y >= 0 && at.x <= counts.width && at.y <= counts.height;
   return {
     parts: [...backs.map(({ root }) => root), face, counts],
-    box: bounds,
+    get box() {
+      return bounds();
+    },
     liesUnder: (atX, atY) =>
       card.cardAt(atX, atY) ||
       ringed(face.getLocalPoint(atX, atY)) ||
       backs.some((back) => back.cardAt(atX, atY)) ||
       counted(counts.getLocalPoint(atX, atY)),
     reactions: reactionsAround(card, inspecting, browse),
-    bottom: bounds.bottom,
+    get bottom() {
+      return bounds().bottom;
+    },
+    read(now) {
+      counts.setText(text('pile.counts', countsOf(now)));
+    },
   };
 }

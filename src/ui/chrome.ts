@@ -491,6 +491,10 @@ export function createChromeButton(
 export type DrawnButton = {
   readonly face: Phaser.GameObjects.NineSlice;
   point(on: boolean): void;
+  /** The button live, or dead. */
+  live(on: boolean): void;
+  /** The button laid on another box. */
+  place(box: Box): void;
 };
 
 /**
@@ -501,25 +505,31 @@ export type DrawnButton = {
 export function createDrawnButton(
   scene: Phaser.Scene,
   piece: ButtonPiece,
-  box: Box,
+  laidOn: Box,
   name: string,
-  live: boolean,
+  liveFirst: boolean,
 ): DrawnButton {
-  const worn = live ? buttonIn(piece, 'normal') : STEEL;
-  const face = sliceOf(scene, worn).setName(name);
-  fit(face, worn, box);
-  if (!live) {
-    face.setTint(darkeningOf(LOOK.greyedButton));
-    return { face, point() {} };
-  }
+  let box = laidOn;
+  let live = liveFirst;
   let hovered = false;
   let held = false;
+  const worn = (): Fitted => (live ? buttonIn(piece, lookOf(true, hovered, held)) : STEEL);
+  const face = sliceOf(scene, worn()).setName(name);
+  const stand = (): void => {
+    fit(face, worn(), box);
+  };
+  const ink = (): void => {
+    if (live) face.clearTint();
+    else face.setTint(darkeningOf(LOOK.greyedButton));
+  };
+  stand();
+  ink();
   const dress = (): void => {
-    const { frame } = buttonIn(piece, lookOf(true, hovered, held));
+    const { frame } = worn();
     if (face.frame.name !== frame) face.setFrame(frame);
   };
   const pressedOn = (pointer: Phaser.Input.Pointer): void => {
-    if (!hovered || pressOf(pointer) !== 'left') return;
+    if (!live || !hovered || pressOf(pointer) !== 'left') return;
     held = true;
     dress();
   };
@@ -536,6 +546,17 @@ export function createDrawnButton(
     point(on) {
       hovered = on;
       dress();
+    },
+    live(on) {
+      if (on === live) return;
+      live = on;
+      held = false;
+      stand();
+      ink();
+    },
+    place(next) {
+      box = next;
+      stand();
     },
   };
 }

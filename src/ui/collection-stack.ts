@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { NO_REFUSAL, type Refusal } from '../rules/state';
+import { type CardId, NO_REFUSAL, type Refusal } from '../rules/state';
 import {
   addFront,
   CARD_HEIGHT,
@@ -7,16 +7,17 @@ import {
   type CardFace,
   createCardFace,
   frontAt,
+  toneFront,
 } from './card-face';
 import { CARD_WIDTH } from './card-frames';
 import { createDrawnButton, type DrawnButton } from './chrome';
-import type { CollectionStack } from './collection-layout';
-import { addText, type Box, ownBoxOf, UI_FONT } from './design-space';
-import { cardFaceAtStart, type Face } from './face';
+import { addText, type Box, inked, ownBoxOf, UI_FONT } from './design-space';
+import { type CardFront, cardFaceAtStart, type Face } from './face';
+import { asGlyph, type GlyphPaint } from './glyphs';
 import { css, dimmedTo, LOOK, type Tone, untoned } from './look';
-import type { Filled, Held } from './panel';
+import type { Held } from './panel';
 import { chipAt, READING_GLYPH } from './resource-bar';
-import { type Laying, type Reactions, reactionsOf } from './stack';
+import { type Laying, type Reactions, reactionsAround } from './stack';
 import { text } from './text';
 
 const UNDER_MOST = 3;
@@ -30,26 +31,32 @@ const CHIP_TO_PRICE = 11;
 const BUY_PAD = 3;
 
 const COPIES_STYLE = { fontFamily: UI_FONT, fontSize: '14px', color: css(LOOK.deckCounts) };
-const BUTTON_STYLE = {
-  fontFamily: UI_FONT,
-  fontSize: '13px',
-  fontStyle: 'bold',
-  color: css(LOOK.metalInk),
-};
-const GREYED_BUTTON_STYLE = { ...BUTTON_STYLE, color: css(LOOK.greyedButtonInk) };
+
+/** The type a button's words on a reading line are set in, in the ink of a live button or a greyed one. */
+function buttonStyle(live: boolean) {
+  return { fontFamily: UI_FONT, fontSize: '13px', fontStyle: 'bold', color: css(buttonInk(live)) };
+}
+
+function buttonInk(live: boolean): number {
+  return live ? LOOK.metalInk : LOOK.greyedButtonInk;
+}
+
+/** How a price's glyph is drawn on a live button, in influence's colours, or on a greyed one. */
+function chipPaint(live: boolean): GlyphPaint {
+  return live ? {} : { colour: LOOK.greyedButtonInk };
+}
 
 /** What a stack reads under it, and whether it stands dimmed. */
 export type Reading = { readonly reads: string; readonly dimmed: boolean };
 
-/** What a cell of a line draws, the things in it that react, and where it ends. */
-export type Drawn = {
-  readonly parts: readonly Phaser.GameObjects.GameObject[];
-  readonly held: readonly Held[];
-  readonly bottom: number;
-};
+/** What a cell of a line stands: the things in it that react, and where it ends. */
+export type InLine = { readonly held: readonly Held[]; readonly bottom: number };
 
-/** A cell of a line, drawn from the left and the top handed. */
-export type Cell = (at: { readonly left: number; readonly top: number }) => Drawn;
+/** A cell of a line, stood from the left and the top handed. */
+export type Cell<Laid extends InLine = InLine> = (at: {
+  readonly left: number;
+  readonly top: number;
+}) => Laid;
 
 /** What a button on a reading line reacts to: the pointer on it, and no rest and no right click. */
 function buttonReactionsOf(button: DrawnButton): Reactions {
@@ -71,47 +78,58 @@ export function spanOf(across: number): number {
 
 /**
  * The cells of stacks, `across` to a line from the left and under the top handed by the room a card's
- * rising parts take, each line under the foot of the one before.
+ * rising parts take, each line under the foot of the one before: what each stood, in order, the
+ * things in them that react, and where the last line ends.
  */
-export function linesOf(
-  cells: readonly Cell[],
+export function linesOf<Laid extends InLine>(
+  cells: readonly Cell<Laid>[],
   { left, top, across }: { left: number; top: number; across: number },
-): Filled {
-  const parts: Phaser.GameObjects.GameObject[] = [];
-  const held: Held[] = [];
+): { readonly laid: readonly Laid[]; readonly held: readonly Held[]; readonly foot: number } {
+  const laid: Laid[] = [];
   let lineTop = top + CARD_RISE;
   let foot = top;
   for (let from = 0; from < cells.length; from += across) {
     for (const [column, cell] of cells.slice(from, from + across).entries()) {
-      const drawn = cell({
+      const stood = cell({
         left: left + column * (CARD_WIDTH + UNDER_REACH + STACKS_APART),
         top: lineTop,
       });
-      parts.push(...drawn.parts);
-      held.push(...drawn.held);
-      foot = Math.max(foot, drawn.bottom);
+      laid.push(stood);
+      foot = Math.max(foot, stood.bottom);
     }
     lineTop = foot + LINES_APART;
   }
-  return { parts, held, foot };
+  return { laid, held: laid.flatMap(({ held }) => held), foot };
 }
 
-/** A stack laid: its container, its face's reactions where its cards stand, its reading line, and its foot. */
-export type LaidStack = {
-  /** What a piece laid on the stack joins. */
-  readonly root: Phaser.GameObjects.Container;
-  readonly face: Held;
-  /** What the stack reads, standing at the reading line's left end. */
-  readonly reading: Phaser.GameObjects.Text;
-  /** The reading line's top and middle, and its two ends, the front card's. */
-  readonly line: {
-    readonly top: number;
-    readonly middle: number;
-    readonly left: number;
-    readonly right: number;
-  };
-  readonly bottom: number;
-};
+/** How many cards stand under the face of a stack of this many copies. */
+function undersOf(copies: number): number {
+  return Math.max(0, Math.min(copies - 1, UNDER_MOST));
+}
+
+/** The first `under` cards under a stack's face stood stepped right and down from its top left, the first furthest. */
+function standUnders(
+  unders: readonly Phaser.GameObjects.Image[],
+  under: number,
+  left: number,
+  top: number,
+): void {
+  for (const [at, drawn] of unders.slice(0, under).entries()) {
+    const step = (under - at) * UNDER_STEP;
+    drawn.setPosition(left + step, top + step);
+  }
+}
+
+/** Whether a stack's face, or one of the cards under it handed, lies under a point of the surface. */
+function stackAt(
+  card: CardFace,
+  unders: readonly Phaser.GameObjects.Image[],
+  front: CardFront,
+  x: number,
+  y: number,
+): boolean {
+  return card.cardAt(x, y) || unders.some((drawn) => frontAt(drawn, front, x, y));
+}
 
 /**
  * A stack's cards laid: the cards under its face, its face drawn and its box, the box they cover
@@ -152,11 +170,9 @@ export function stackedCardsOf(
     readonly tone?: Tone;
   },
 ): StackedCards {
-  const under = Math.min(copies - 1, UNDER_MOST);
-  const unders = Array.from({ length: under }, (_, at) => {
-    const step = (under - at) * UNDER_STEP;
-    return addFront(scene, shown.front, tone).setPosition(left + step, top + step);
-  });
+  const under = undersOf(copies);
+  const unders = Array.from({ length: under }, () => addFront(scene, shown.front, tone));
+  standUnders(unders, under, left, top);
   const card = createCardFace(scene, shown, refusal, { tone });
   card.root.setPosition(left + CARD_WIDTH / 2, top + CARD_HEIGHT).setName(name);
   const reach = under * UNDER_STEP;
@@ -166,57 +182,174 @@ export function stackedCardsOf(
     shown,
     face: { x: left, y: top, width: CARD_WIDTH, height: CARD_HEIGHT },
     box: { x: left, y: top, width: CARD_WIDTH + reach, height: CARD_HEIGHT + reach },
-    liesUnder: (x, y) =>
-      card.cardAt(x, y) || unders.some((drawn) => frontAt(drawn, shown.front, x, y)),
+    liesUnder: (x, y) => stackAt(card, unders, shown.front, x, y),
     foot: top + CARD_HEIGHT + UNDER_REACH,
   };
 }
 
+/** A stack's face's box, in the stack's own room. */
+const FACE: Box = { x: 0, y: 0, width: CARD_WIDTH, height: CARD_HEIGHT };
+
 /**
- * One stack, its parts named from `name`, its reading under its cards, its faces drawn under the city
- * section of the civilization it stands in, where it stands in one.
+ * A stack laid once, its top left at its container's origin: it holds and reads what it is handed
+ * again, and stands wherever it is stood.
+ */
+export type LaidStack = {
+  /** What a piece laid on the stack joins. */
+  readonly root: Phaser.GameObjects.Container;
+  /** What the stack reads, standing at the reading line's left end. */
+  readonly reading: Phaser.GameObjects.Text;
+  /** The reading line's top and middle, and its two ends, the front card's, in the stack's own room. */
+  readonly line: {
+    readonly top: number;
+    readonly middle: number;
+    readonly left: number;
+    readonly right: number;
+  };
+  /** Where the stack ends, in its own room. */
+  readonly bottom: number;
+  /** The stack holding that many copies, its faces drawn under the city section handed, reading as handed. */
+  read(of: {
+    readonly copies: number;
+    readonly city: string | undefined;
+    readonly reading: Reading;
+  }): void;
+  /** The stack's top left stood at that point. */
+  stand(left: number, top: number): void;
+  /** A box of the stack's own room where the stack now stands. */
+  placed(box: Box): Box;
+  /** Its face's reactions where its cards now stand. */
+  face(): Held;
+};
+
+/**
+ * One stack of the card, its parts named from `name`, holding the copies handed and reading under its
+ * cards as handed, its faces drawn under the city section handed, where it stands in one.
  */
 export function stackOf(
   { scene, catalogue, inspecting }: Laying,
   {
-    stack,
-    city,
-    left,
-    top,
+    id,
     name,
-    reading,
+    ...first
   }: {
-    readonly stack: CollectionStack;
-    readonly city: string | undefined;
-    readonly left: number;
-    readonly top: number;
+    readonly id: CardId;
     readonly name: string;
+    readonly copies: number;
+    readonly city: string | undefined;
     readonly reading: Reading;
   },
 ): LaidStack {
-  const { id } = stack;
-  const { unders, card, shown, face, liesUnder, foot } = stackedCardsOf(scene, {
-    shown: cardFaceAtStart(catalogue, id, city),
-    copies: stack.copies,
-    left,
-    top,
-    name: `${name}-card-${id}`,
-    tone: reading.dimmed ? dimmedTo(LOOK.whollyHeld) : undefined,
-  });
-  const lineTop = foot + COPIES_GAP;
+  let { city } = first;
+  let shown = cardFaceAtStart(catalogue, id, city);
+  let { dimmed } = first.reading;
+  const toneOf = (): Tone => (dimmed ? dimmedTo(LOOK.whollyHeld) : untoned);
+  const card = createCardFace(scene, shown, NO_REFUSAL, { tone: toneOf() });
+  card.root.setPosition(CARD_WIDTH / 2, CARD_HEIGHT).setName(`${name}-card-${id}`);
+  const lineTop = CARD_HEIGHT + UNDER_REACH + COPIES_GAP;
   const middle = lineTop + LINE_HEIGHT / 2;
-  const count = addText(scene, left, middle, reading.reads, COPIES_STYLE)
+  const count = addText(scene, 0, middle, first.reading.reads, COPIES_STYLE)
     .setOrigin(0, 0.5)
     .setName(`${name}-card-${id}-copies`);
+  const root = scene.add
+    .container(0, 0, [card.root, count])
+    .setName(`${name}-stack-${id}`)
+    .setData('dimmed', dimmed);
+
+  const unders: Phaser.GameObjects.Image[] = [];
+  let under = 0;
+  const hold = (copies: number): void => {
+    const next = undersOf(copies);
+    if (next === under) return;
+    under = next;
+    for (let made = unders.length; made < under; made++) {
+      const drawn = addFront(scene, shown.front, toneOf());
+      root.addAt(drawn, made);
+      unders.push(drawn);
+    }
+    for (const [at, drawn] of unders.entries()) drawn.setVisible(at < under);
+    standUnders(unders, under, 0, 0);
+  };
+  hold(first.copies);
+
+  const reactions = reactionsAround(card, inspecting, () => {
+    inspecting.large.show(shown);
+  });
+  const placed = ({ x, y, width, height }: Box): Box => ({
+    x: x + root.x,
+    y: y + root.y,
+    width,
+    height,
+  });
+
   return {
-    root: scene.add
-      .container(0, 0, [...unders, card.root, count])
-      .setName(`${name}-stack-${id}`)
-      .setData('dimmed', reading.dimmed),
-    face: { box: face, liesUnder, reactions: reactionsOf(card, shown, inspecting) },
+    root,
     reading: count,
-    line: { top: lineTop, middle, left, right: left + CARD_WIDTH },
+    line: { top: lineTop, middle, left: 0, right: CARD_WIDTH },
     bottom: lineTop + LINE_HEIGHT,
+    read(of) {
+      const cityMoved = of.city !== city;
+      const toneMoved = of.reading.dimmed !== dimmed;
+      if (cityMoved) {
+        city = of.city;
+        shown = cardFaceAtStart(catalogue, id, city);
+      }
+      if (toneMoved) {
+        dimmed = of.reading.dimmed;
+        root.setData('dimmed', dimmed);
+        for (const drawn of unders) toneFront(drawn, toneOf());
+      }
+      if (cityMoved || toneMoved) card.read(shown, NO_REFUSAL, toneOf());
+      hold(of.copies);
+      count.setText(of.reading.reads);
+    },
+    stand(left, top) {
+      if (root.x !== left || root.y !== top) root.setPosition(left, top);
+    },
+    placed,
+    face: () => ({
+      box: placed(FACE),
+      liesUnder: (x, y) => stackAt(card, unders.slice(0, under), shown.front, x, y),
+      reactions,
+    }),
+  };
+}
+
+/** A button on a stack's reading line, joining the stack. */
+export type LineButton = {
+  /** Its box in the stack's own room. */
+  box(): Box;
+  /** What the panel holds of it where the stack now stands, a press on it running what it was last handed. */
+  held(): Held;
+  /** Shown, or hidden where it stands. */
+  show(on: boolean): void;
+};
+
+/** A button bearing a sign, greyed while it is handed no press. */
+export type LineSign = LineButton & { read(press: (() => void) | undefined): void };
+
+/** A button bearing a price, greyed while it is handed no buy, a press on it running the buy. */
+export type LinePrice = LineButton & {
+  read(price: number, buy: (() => void) | undefined): void;
+};
+
+/** What a button on a stack's reading line drawn as these parts holds of itself, its box and its press as they now stand. */
+function lineButtonOf(
+  { placed }: LaidStack,
+  drawn: DrawnButton,
+  parts: readonly (Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible)[],
+  { box, press }: { readonly box: () => Box; readonly press: () => (() => void) | undefined },
+): LineButton {
+  const reactions = buttonReactionsOf(drawn);
+  let shown = true;
+  return {
+    box,
+    held: () => ({ box: placed(box()), reactions, press: press() }),
+    show(on) {
+      if (on === shown) return;
+      shown = on;
+      for (const part of parts) part.setVisible(on);
+    },
   };
 }
 
@@ -227,19 +360,20 @@ export function stackOf(
  */
 export function signButtonOf(
   scene: Phaser.Scene,
-  { root, line, bottom }: LaidStack,
+  stack: LaidStack,
   {
     name,
     sign,
     end,
-    press,
+    press: first,
   }: {
     readonly name: string;
     readonly sign: string;
     readonly end: 'left' | 'right';
     readonly press: (() => void) | undefined;
   },
-): Held {
+): LineSign {
+  const { root, line, bottom } = stack;
   const side = bottom - line.top;
   const x = ((): number => {
     switch (end) {
@@ -249,60 +383,117 @@ export function signButtonOf(
         return line.right - side;
     }
   })();
-  const button: Box = { x, y: line.top, width: side, height: side };
-  const drawn = createDrawnButton(scene, 'silver', button, name, press !== undefined);
-  const signed = addText(
-    scene,
-    x + side / 2,
-    line.middle,
-    sign,
-    press === undefined ? GREYED_BUTTON_STYLE : BUTTON_STYLE,
-  )
+  const box: Box = { x, y: line.top, width: side, height: side };
+  let press = first;
+  const drawn = createDrawnButton(scene, 'silver', box, name, press !== undefined);
+  const signed = addText(scene, x + side / 2, line.middle, sign, buttonStyle(press !== undefined))
     .setOrigin(0.5)
     .setName(`${name}-sign`);
   root.add([drawn.face, signed]);
-  return { box: button, reactions: buttonReactionsOf(drawn), press };
+  const button = lineButtonOf(stack, drawn, [drawn.face, signed], {
+    box: () => box,
+    press: () => press,
+  });
+  return {
+    box: button.box,
+    held: button.held,
+    show: button.show,
+    read(next) {
+      press = next;
+      const live = press !== undefined;
+      drawn.live(live);
+      inked(signed, buttonInk(live));
+    },
+  };
 }
 
 /**
- * The price as a button of the kit's bright silver on the stack's reading line at its right end,
- * joining the stack, its parts named from `name`: greyed where no buy is handed, and a press on it
- * runs the buy.
+ * The price as a button of the kit's bright silver on the stack's reading line at its right end, as
+ * wide as its glyph, its number and their margins, joining the stack, its parts named from `name`:
+ * greyed where no buy is handed, and a press on it runs the buy.
  */
 export function priceButtonOf(
   scene: Phaser.Scene,
-  { root, line, bottom }: LaidStack,
+  stack: LaidStack,
   {
     name,
     price,
-    buy,
+    buy: first,
   }: { readonly name: string; readonly price: number; readonly buy: (() => void) | undefined },
-): Held {
+): LinePrice {
+  const { root, line, bottom } = stack;
+  let buy = first;
+  let live = buy !== undefined;
   const priced = addText(
     scene,
     0,
     line.middle,
     text('collection.price', { price }),
-    buy === undefined ? GREYED_BUTTON_STYLE : BUTTON_STYLE,
+    buttonStyle(live),
   )
     .setOrigin(1, 0.5)
     .setName(`${name}-price`);
   const unplaced = ownBoxOf(priced);
   priced.setX(line.right - BUY_PAD - (unplaced.x + unplaced.width));
-  const chip = chipAt(
-    scene,
-    { x: ownBoxOf(priced).x - CHIP_TO_PRICE, y: line.middle },
-    'influence',
-    buy === undefined ? { colour: LOOK.greyedButtonInk } : {},
-  ).setName(`${name}-price-chip`);
-  const buyLeft = chip.x - READING_GLYPH / 2 - BUY_PAD;
-  const button: Box = {
-    x: buyLeft,
-    y: line.top,
-    width: line.right - buyLeft,
-    height: bottom - line.top,
+  const chip = chipAt(scene, { x: 0, y: line.middle }, 'influence', chipPaint(live)).setName(
+    `${name}-price-chip`,
+  );
+  /** The glyph stood left of the number as it now reads, and the button's box round both. */
+  const fitted = (): Box => {
+    chip.setX(ownBoxOf(priced).x - CHIP_TO_PRICE);
+    const buyLeft = chip.x - READING_GLYPH / 2 - BUY_PAD;
+    return { x: buyLeft, y: line.top, width: line.right - buyLeft, height: bottom - line.top };
   };
-  const drawn = createDrawnButton(scene, 'silver', button, `${name}-buy`, buy !== undefined);
+  let box = fitted();
+  const drawn = createDrawnButton(scene, 'silver', box, `${name}-buy`, live);
   root.add([drawn.face, chip, priced]);
-  return { box: button, reactions: buttonReactionsOf(drawn), press: buy };
+  const button = lineButtonOf(stack, drawn, [drawn.face, chip, priced], {
+    box: () => box,
+    press: () => buy,
+  });
+  return {
+    box: button.box,
+    held: button.held,
+    show: button.show,
+    read(next, buying) {
+      buy = buying;
+      const reads = text('collection.price', { price: next });
+      if (reads !== priced.text) {
+        priced.setText(reads);
+        box = fitted();
+        drawn.place(box);
+      }
+      if ((buy !== undefined) === live) return;
+      live = buy !== undefined;
+      drawn.live(live);
+      inked(priced, buttonInk(live));
+      asGlyph(chip, 'influence', READING_GLYPH, chipPaint(live));
+    },
+  };
+}
+
+/**
+ * Things of a panel made once each, by card: the things of the cards handed shown, in their order,
+ * each made by `make` from its place among them the first time its card is handed, and every other
+ * one hidden.
+ */
+export function keptIn<Kept extends { readonly root: Phaser.GameObjects.Container }>(
+  holder: Phaser.GameObjects.Container,
+): (cards: readonly CardId[], make: (at: number) => Kept) => readonly Kept[] {
+  const kept = new Map<CardId, Kept>();
+  return (cards, make) => {
+    const shown = cards.map((card, at) => {
+      const known = kept.get(card);
+      if (known !== undefined) return known;
+      const made = make(at);
+      holder.add(made.root);
+      kept.set(card, made);
+      return made;
+    });
+    for (const thing of kept.values()) {
+      const on = shown.includes(thing);
+      if (thing.root.visible !== on) thing.root.setVisible(on);
+    }
+    return shown;
+  };
 }

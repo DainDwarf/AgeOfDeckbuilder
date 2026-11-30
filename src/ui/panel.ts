@@ -208,6 +208,8 @@ export type Panel = {
   place(frame: Box, across: number, foot?: number, held?: readonly Held[]): void;
   /** Stands at its last line, a fling running on it stopped. */
   toFoot(): void;
+  /** Stands at its first line, a fling running on it stopped. */
+  toTop(): void;
   /**
    * Whether the pointer is on it. Read from the game loop alone: a hit test inside an input handler
    * refills the list Phaser's dispatch is walking (docs/PHASER.md).
@@ -311,8 +313,11 @@ export function createPanel(
     };
   });
 
-  /** The thing the pointer was last read on, and nothing while it is on none. */
-  let pointed: Held | undefined;
+  /**
+   * What the thing the pointer was last read on reacts with, and nothing while it is on none: a thing
+   * handed again in a new place keeps its reactions, and stays pointed at.
+   */
+  let pointed: Reactions | undefined;
   /** Whether a card was carried at the last frame. */
   let paused = false;
   /** The thing under the pointer told it is pointed at; none while the panel is dragged or a card carried. */
@@ -321,10 +326,10 @@ export function createPanel(
       pointer === undefined || scroll.dragged || carrier?.carrying === true
         ? undefined
         : on.at(pointer.x, pointer.y);
-    const under = at === undefined ? undefined : heldAt(frame, root, held, at.x, at.y);
-    if (pointed !== under) pointed?.reactions.point(undefined);
+    const under = at === undefined ? undefined : heldAt(frame, root, held, at.x, at.y)?.reactions;
+    if (pointed !== under) pointed?.point(undefined);
     pointed = under;
-    under?.reactions.point(at);
+    under?.point(at);
   };
 
   zone.on('pointerdown', () => {
@@ -406,11 +411,21 @@ export function createPanel(
     place(at, across, to = foot, holding = held) {
       foot = to;
       held = holding;
-      root.setX(across);
-      cut(at);
+      if (root.x !== across) root.setX(across);
+      const still =
+        at.x === frame.x &&
+        at.y === frame.y &&
+        at.width === frame.width &&
+        at.height === frame.height &&
+        reachOf(at.height, foot - at.y) === overflow;
+      if (still) moved = true;
+      else cut(at);
     },
     toFoot() {
       scroll.stand(Number.POSITIVE_INFINITY);
+    },
+    toTop() {
+      scroll.stand(0);
     },
     get pointed() {
       return thingUnder(scene.game) === zone;

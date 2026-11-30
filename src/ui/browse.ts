@@ -7,7 +7,14 @@ import { createFootBubble } from './card-face';
 import { ended, stopMotion } from './card-motion';
 import { createRibbon, WINDOW_TITLE } from './chrome';
 import { browseOf } from './collection-layout';
-import { type Cell, linesOf, type StackedCards, spanOf, stackedCardsOf } from './collection-stack';
+import {
+  type Cell,
+  type InLine,
+  linesOf,
+  type StackedCards,
+  spanOf,
+  stackedCardsOf,
+} from './collection-stack';
 import { cityEdgeOf } from './deck-panel';
 import {
   BAR_HEIGHT,
@@ -114,12 +121,15 @@ export function countedStackOf(
   };
 }
 
+/** What a cell of a browse's lines draws, beside what it stands. */
+type DrawnCell = InLine & { readonly parts: readonly Phaser.GameObjects.GameObject[] };
+
 /** The stack in the `name` browse's `at`th place, its copies on its count. */
 function stackCellOf(
   browser: Browser,
   name: string,
   { stack, at }: { readonly stack: BrowseStack; readonly at: number },
-): Cell {
+): Cell<DrawnCell> {
   const { scene } = browser;
   return ({ left, top }) => {
     const { stacked, root, box, liesUnder, reactions } = countedStackOf(browser, {
@@ -372,11 +382,12 @@ export function standBrowser(
       standAt(titleTop + title.height / 2);
       const top = titleTop + title.height + MARGIN;
       const cells = stacks.map((stack, at) => stackCellOf(browser, name, { stack, at }));
-      browser.lay({
-        name,
+      const { laid, held, foot } = linesOf(cells, {
+        left: (DESIGN_WIDTH - spanOf(ACROSS)) / 2,
         top,
-        ...linesOf(cells, { left: (DESIGN_WIDTH - spanOf(ACROSS)) / 2, top, across: ACROSS }),
+        across: ACROSS,
       });
+      browser.lay({ name, top, parts: laid.flatMap(({ parts }) => parts), held, foot });
     },
     close() {
       wipe();

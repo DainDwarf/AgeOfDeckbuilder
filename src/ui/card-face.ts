@@ -437,9 +437,12 @@ export function addFront(
   front: CardFront,
   tone: Tone,
 ): Phaser.GameObjects.Image {
-  return wearFront(scene.add.image(0, 0, CARDS_SHEET_KEY), front, CARD_WIDTH).setTint(
-    tone(0xffffff),
-  );
+  return toneFront(wearFront(scene.add.image(0, 0, CARDS_SHEET_KEY), front, CARD_WIDTH), tone);
+}
+
+/** A front `addFront` drew, every colour of it through the tone. */
+export function toneFront(image: Phaser.GameObjects.Image, tone: Tone): Phaser.GameObjects.Image {
+  return image.setTint(tone(0xffffff));
 }
 
 /** Whether a front `addFront` drew lies under a point of the surface it is drawn on. */
