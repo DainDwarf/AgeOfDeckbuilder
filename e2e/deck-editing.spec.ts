@@ -39,7 +39,7 @@ const DECK = civilizationIn(CATALOGUE, CAMPAIGN, CIVILIZATION);
 const STACKS = stacksOf(CATALOGUE, CAMPAIGN.collection, cardName);
 
 /** How many stacks a line holds in the deck editing mode. */
-const ACROSS = 4;
+const ACROSS = 5;
 
 /** How far sideways a press held on a stack moves, in design units: past the drag slack, and then some. */
 const SIDEWAYS = 40;
@@ -158,7 +158,7 @@ test('on the collection screen the pointer on a civilization’s pile is the poi
   expect(problems).toEqual([]);
 });
 
-test('a press on a civilization’s pile opens the deck editing mode on it: its name, its settle section under its count with the city section’s card at its head, its deck under its count, each card a row reading its copies in the collection’s order, and the collection four stacks to a line reading the copies the deck holds, dimmed where it holds them all', async ({
+test('a press on a civilization’s pile opens the deck editing mode on it: its name, its settle section under its count with the city section’s card at its head, its deck under its count, each card a row reading its copies in the collection’s order, and the collection five stacks to a line reading the copies the deck holds, dimmed where it holds them all', async ({
   page,
 }) => {
   const problems = watch(page);

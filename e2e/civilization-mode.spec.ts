@@ -12,7 +12,6 @@ import {
 import { freshCampaign } from '../src/rules/save';
 import type { CardId } from '../src/rules/state';
 import { deckRowsOf } from '../src/ui/collection-layout';
-import { LOOK } from '../src/ui/look';
 import { cardName, civilizationName, text } from '../src/ui/text';
 import {
   cardOnFace,
@@ -24,6 +23,7 @@ import {
   mainMenuShown,
   onScreen,
   openCollection,
+  pieceWornOf,
   pilePressed,
   plantCampaign,
   pressed,
@@ -38,7 +38,7 @@ import {
 } from './chronicle-screen';
 
 /** How many stacks a line holds in the civilization mode. */
-const ACROSS = 6;
+const ACROSS = 8;
 
 /** How far sideways a press held on a stack moves, in design units: past the drag slack, and then some. */
 const SIDEWAYS = 40;
@@ -110,7 +110,7 @@ async function openCivilization(page: Page, campaign: Campaign = PLANTED.campaig
   await civilizationPressed(page);
 }
 
-test('in the deck editing mode « Civilization opens the civilization mode on its civilization: the name over the room, neither the collection nor the rows standing, each section’s count beside its word, the city section’s card at the head of the settle section, each card the deck holds a stack reading its copies held over owned in the collection’s order, six to a line, and a card it holds no copy of not standing', async ({
+test('in the deck editing mode « Civilization opens the civilization mode on its civilization: the name at the panel’s head, neither the collection nor the rows standing, each section’s count beside its word, the city section’s card at the head of the settle section, each card the deck holds a stack reading its copies held over owned in the collection’s order, eight to a line, and a card it holds no copy of not standing', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -328,8 +328,8 @@ test('in the civilization mode each stack’s reading stands centred between its
   }
   const emptied = await readings(page, [stack, `${face}-remove`, `${face}-add`]);
   expect(emptied(stack).dimmed).toBe(true);
-  expect(emptied(`${face}-remove`).fill).toBe(LOOK.greyedFill);
-  expect(emptied(`${face}-add`).fill).toBe(LOOK.panelFill);
+  expect(pieceWornOf(emptied(`${face}-remove`))).toEqual({ piece: 'steel' });
+  expect(pieceWornOf(emptied(`${face}-add`))).toEqual({ piece: 'silver', look: 'normal' });
   expect(await cursorAt(page, emptied(`${face}-remove`).onScreen)).toBe('arrow');
   expect(await cursorAt(page, await onScreen(page, `${face}-add`))).toBe('pointing hand');
 
@@ -346,7 +346,7 @@ test('in the civilization mode each stack’s reading stands centred between its
   );
   expect(added(sectionCount).text).toBe(cardsCount(campaign));
   expect(added(stack).dimmed).toBe(false);
-  expect(added(`${face}-remove`).fill).toBe(LOOK.panelFill);
+  expect(pieceWornOf(added(`${face}-remove`))).toEqual({ piece: 'silver', look: 'normal' });
 
   campaign = await pressed(page, `${face}-remove`, campaign, (from) =>
     removedFrom(CATALOGUE, from, CIVILIZATION, id),
@@ -389,7 +389,7 @@ test('in the civilization mode, on a campaign a won chronicle paid into, under a
   const opened = await readings(page, ['reading-influence-value', `${face}-price`, `${face}-buy`]);
   expect(opened('reading-influence-value').text).toBe(String(campaign.influence));
   expect(opened(`${face}-price`).text).toBe(text('collection.price', { price }));
-  expect(opened(`${face}-buy`).fill).toBe(LOOK.panelFill);
+  expect(pieceWornOf(opened(`${face}-buy`))).toEqual({ piece: 'silver', look: 'normal' });
   expect(await cursorAt(page, opened(`${face}-buy`).onScreen)).toBe('pointing hand');
 
   await pressed(page, `${face}-buy`, campaign, () => after);
@@ -411,7 +411,7 @@ test('in the civilization mode, on a campaign a won chronicle paid into, under a
     text('collection.price', { price: priceOf(CATALOGUE, after, card.id) }),
   );
 
-  expect(afterBuy(unaffordable).fill).toBe(LOOK.greyedFill);
+  expect(pieceWornOf(afterBuy(unaffordable))).toEqual({ piece: 'steel' });
   expect(await cursorAt(page, afterBuy(unaffordable).onScreen)).toBe('arrow');
   await click(page, unaffordable);
   await rested(page);

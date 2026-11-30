@@ -59,7 +59,7 @@ const LINE_STYLE: SizedStyle = {
   fontStyle: 'bold',
   color: css(LOOK.metalInk),
 };
-const GREYED_STYLE = { ...WINDOW_BUTTON_STYLE, color: css(LOOK.greyedContinueInk) };
+const GREYED_STYLE = { ...WINDOW_BUTTON_STYLE, color: css(LOOK.greyedButtonInk) };
 
 /** The windows of the menu the row lists, left to right. */
 const ROW: readonly MainMenuWindow[] = ['manage-save', 'settings', 'credits'];
@@ -104,7 +104,7 @@ function continueOf(scene: Phaser.Scene, saved: ReturnType<typeof savedOpening>)
   )
     .setOrigin(0.5, 0)
     .setName('main-menu-continue-label');
-  if (saved === undefined) button.face.setTint(darkeningOf(LOOK.greyedContinue));
+  if (saved === undefined) button.face.setTint(darkeningOf(LOOK.greyedButton));
   else onClick(button.face, () => openChronicle(scene.scene, saved));
   return {
     parts: [button.face, word, line],

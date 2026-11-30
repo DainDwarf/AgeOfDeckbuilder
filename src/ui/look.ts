@@ -18,12 +18,6 @@ export type BarReading = Resource | 'idle';
 /** A colour laid over what is under it, at the strength it rests at. */
 export type Wash = { readonly colour: number; readonly strength: number };
 
-/** A grey paper and the ink on it. */
-export type Paper = {
-  readonly face: number;
-  readonly ink: number;
-};
-
 /** A shadow in a colour at its strength, blurred over `blur` units and falling `fall` units under what casts it. */
 export type Shadow = Wash & { readonly blur: number; readonly fall: number };
 
@@ -147,9 +141,12 @@ export type Look = {
   readonly unknownInk: number;
   readonly greyedFill: number;
   readonly greyedInk: number;
-  /** The strength the main menu's greyed Continue darkens the kit's steel by, and the ink its word reads in there. */
-  readonly greyedContinue: number;
-  readonly greyedContinueInk: number;
+  /**
+   * The strength a button that can do nothing darkens the kit's steel by where it wears it darkened,
+   * and the ink its words and its glyphs read in there.
+   */
+  readonly greyedButton: number;
+  readonly greyedButtonInk: number;
   /**
    * The ink a row of the ending screen's ledger reads in for a card kept that this ending does not
    * pay, and the line that crosses that row out.
@@ -162,16 +159,14 @@ export type Look = {
   readonly arrowEdge: number;
   readonly regionEdge: number;
   readonly deckCounts: number;
-  /** The edge between the two panels of the collection screen. */
-  readonly panelDivide: number;
+  /** The strength a row of a civilization's deck reads its kind and its copies at, in the charcoal's ink. */
+  readonly deckRowFaint: number;
   readonly scrollbarTrack: number;
   readonly scrollbarThumb: number;
   /** The strength a stack of the collection stands at whose every copy the deck holds. */
   readonly whollyHeld: number;
   /** The edge around the city section's row of a deck. */
   readonly cityRowEdge: number;
-  /** The edge of a button that changes the collection screen's mode. */
-  readonly modeButtonEdge: number;
   readonly cardEdge: number;
   /** Each front's colour: a card kind's on the frame of every card of that kind, and a terrain's face's. */
   readonly cardFront: Readonly<Record<FrontColour, KindColour>>;
@@ -213,7 +208,6 @@ export type Look = {
   /** The pill a stock ending the turn takes past nothing reads on, and the population it takes; and the ink on it. */
   readonly takenPastNothing: number;
   readonly takenPastNothingInk: number;
-  readonly affordableCard: Paper;
   /** The strength an answer the player's city cannot pay for, or one refused, is darkened by, its panel, its words and its glyphs alike. */
   readonly refusedAnswer: number;
   /** The dark under a tile's yield glyphs, at its strength over its middle. */
@@ -322,20 +316,19 @@ export const LOOK: Look = {
   unknownInk: 0x2a2e34,
   greyedFill: 0x5c6068,
   greyedInk: 0x2a2e34,
-  greyedContinue: 0.45,
-  greyedContinueInk: 0x9aa1a9,
+  greyedButton: 0.45,
+  greyedButtonInk: 0x9aa1a9,
   unpaidInk: 0x9aa1a9,
   unselected: 0.5,
   waitingUnder: 0.7,
   arrowEdge: 0x0d1117,
   regionEdge: 0x0d1014,
   deckCounts: 0x9aa1a9,
-  panelDivide: 0x2c3340,
+  deckRowFaint: 0.62,
   scrollbarTrack: 0x2c3340,
   scrollbarThumb: 0x9aa1a9,
   whollyHeld: 0.5,
   cityRowEdge: 0xd4d7db,
-  modeButtonEdge: 0x5c6068,
   cardEdge: 0x6f757d,
   cardFront: {
     settle: { hue: 210, saturation: 0.06, darkness: 0.72 },
@@ -369,7 +362,6 @@ export const LOOK: Look = {
   lossOnGold: 0x7d1309,
   takenPastNothing: 0xc0392b,
   takenPastNothingInk: 0xffffff,
-  affordableCard: { face: 0xd4d7db, ink: 0x0d1014 },
   refusedAnswer: 0.21,
   yieldPatch: { colour: 0x0d1014, strength: 0.7 },
   unitsInCityMode: 0.5,

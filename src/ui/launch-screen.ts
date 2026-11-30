@@ -265,7 +265,11 @@ function pilesOf(
     const pile = createPile(
       laying,
       owned,
-      { left: PILE_FIRST + at * PILE_APART, top: PILE_TOP, selected },
+      {
+        left: PILE_FIRST + at * PILE_APART,
+        top: PILE_TOP,
+        stands: selected ? 'selected' : 'unselected',
+      },
       `launch-civilization-${id}`,
       () => {
         browse(id);

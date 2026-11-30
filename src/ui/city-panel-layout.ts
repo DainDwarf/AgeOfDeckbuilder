@@ -7,14 +7,14 @@ const PAD_Y = 8;
 /** How far under the first line the second stands. */
 const BETWEEN_LINES = 4;
 
+/** How tall Close stands, and how far its word stands off its ends. */
+export const CLOSE = { height: 26, room: 11 };
+
 /** How tall the first line stands: Close's height. */
-const FIRST_LINE = 26;
+const FIRST_LINE = CLOSE.height;
 
 /** How wide the civilization's disc is. */
 export const DISC = 20;
-
-/** How far Close's word stands off its ends. */
-const CLOSE_ROOM = 11;
 
 /**
  * The second line: how tall its readings' row stands, how far under it the bars' top stands, how thick
@@ -94,7 +94,7 @@ export function layOutCityPanel(measured: CityPanelMeasured): CityPanelLayout {
     counts.push(x + count / 2);
     x += count;
   }
-  const closeWidth = measured.close + 2 * CLOSE_ROOM;
+  const closeWidth = measured.close + 2 * CLOSE.room;
   const besideName = Math.max(DISC, closeWidth) + APART;
   const width = Math.max(x + PAD_X, 2 * (PAD_X + besideName) + measured.name);
 

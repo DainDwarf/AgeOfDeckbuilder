@@ -77,7 +77,8 @@ export const HUNG_NAME_STYLE = {
   fontStyle: 'bold',
   color: css(LOOK.charcoalInk),
 };
-const CLOSE_STYLE = {
+/** The type and the ink Close's word reads in. */
+export const CLOSE_STYLE = {
   fontFamily: UI_FONT,
   fontSize: '14px',
   fontStyle: 'bold',

@@ -3,7 +3,9 @@ import { CATALOGUE } from '../src/content/catalogue';
 import { bought, type Campaign, priceOf, unaffordableIn } from '../src/rules/campaign';
 import { freshCampaign } from '../src/rules/save';
 import { DEFAULTS } from '../src/ui/bindings';
-import { browseOf, stacksOf } from '../src/ui/collection-layout';
+import { PANEL } from '../src/ui/chrome-kit';
+import { browseOf, SCROLLBAR_ROOM, stacksOf } from '../src/ui/collection-layout';
+import { css, darkeningOf, LOOK } from '../src/ui/look';
 import { cardName, civilizationName, text } from '../src/ui/text';
 import { learnedWithNeeds, technologiesEarnedIn } from '../tools/learned-with-needs';
 import {
@@ -17,6 +19,7 @@ import {
   openCollection,
   panKeys,
   pannedToEndsThenTapped,
+  pieceWorn,
   pieceWornOf,
   plantCampaign,
   reading,
@@ -41,7 +44,7 @@ const CAMPAIGN = freshCampaign(CATALOGUE);
 const STACKS = stacksOf(CATALOGUE, CAMPAIGN.collection, cardName);
 
 /** How many stacks a line holds. */
-const ACROSS = 5;
+const ACROSS = 7;
 
 /** The collection mode's two panels, and the frames they are cut at. */
 const COLLECTION_PANEL = 'collection-panel';
@@ -60,7 +63,7 @@ function stoneAgeLearned(): Campaign {
   return learnedWithNeeds(CATALOGUE, CAMPAIGN, technologiesEarnedIn(CATALOGUE, stoneAge));
 }
 
-test('the navbar’s Collection opens the collection screen on a new campaign, Collection sunk: each card owned stands once reading its copies and its price, five to a line in the collection’s order, and each civilization’s pile reads its two counts, the city section’s card among its settle cards', async ({
+test('the navbar’s Collection opens the collection screen on a new campaign, Collection sunk, each panel on the kit’s panel: each card owned stands once reading its copies and its price, seven to a line in the collection’s order, and each civilization’s pile stands at rest, neither ringed nor dimmed, in the middle of the room its panel’s scrollbar leaves, and reads its two counts, the city section’s card among its settle cards', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -69,15 +72,21 @@ test('the navbar’s Collection opens the collection screen on a new campaign, C
   const owned = new Set(CAMPAIGN.collection.map(({ id }) => id));
   const seen = await readings(page, [
     'navbar-collection',
+    `${COLLECTION_PANEL}-paper`,
+    `${CIVILIZATIONS_PANEL}-paper`,
+    CIVILIZATIONS_FRAME,
     ...Object.keys(CATALOGUE.cards).map((id) => `collection-card-${id}`),
     ...STACKS.flatMap(({ id }) => [`collection-card-${id}-copies`, `collection-card-${id}-price`]),
     ...Object.keys(CAMPAIGN.civilizations).flatMap((id) => [
+      `collection-civilization-${id}`,
       `collection-civilization-${id}-card`,
       `collection-civilization-${id}-counts`,
     ]),
   ]);
 
   expect(pieceWornOf(seen('navbar-collection'))).toEqual({ piece: 'inactive-tab' });
+  expect(seen(`${COLLECTION_PANEL}-paper`).frame).toBe(PANEL.frame);
+  expect(seen(`${CIVILIZATIONS_PANEL}-paper`).frame).toBe(PANEL.frame);
 
   expect(STACKS.map(({ id }) => id).sort()).toEqual([...owned].sort());
   expect(STACKS.length).toBeGreaterThan(ACROSS);
@@ -101,6 +110,7 @@ test('the navbar’s Collection opens the collection screen on a new campaign, C
   expect(read.filter(({ at }) => at.y === first.at.y)).toHaveLength(ACROSS);
 
   const rightmost = Math.max(...placed.map(({ at }) => at.x));
+  const frame = seen(CIVILIZATIONS_FRAME).across;
   for (const [id, civilization] of Object.entries(CAMPAIGN.civilizations)) {
     const pile = `collection-civilization-${id}`;
     expect(seen(`${pile}-card`).card).toBe(civilization.city.card.id);
@@ -111,37 +121,48 @@ test('the navbar’s Collection opens the collection screen on a new campaign, C
       }),
     );
     expect(seen(`${pile}-card`).place.x).toBeGreaterThan(rightmost);
+    expect(seen(`${pile}-card`).ringed).toBe(false);
+    expect(seen(`${pile}-counts`).ink).toBe(css(LOOK.deckCounts));
+    const { left, right } = seen(pile).across;
+    expect(left - frame.left).toBeCloseTo(frame.right - SCROLLBAR_ROOM - right, 0);
   }
 
   expect(problems).toEqual([]);
 });
 
-test('on a campaign a won chronicle paid into, a press on the price of an affordable card buys a copy of it: the navbar reads the influence less the price, the stack one copy more and its price doubled, and the save the campaign the buy makes; the price of an unaffordable card stands greyed, the arrow over it, and a press on it buys nothing', async ({
+test('on a campaign a won chronicle paid into, the price of a card still affordable once a copy of it is bought is a button of the kit’s bright silver, its hover look under the pointer, and a press on it buys a copy of it: the navbar reads the influence less the price, the stack one copy more and its price doubled, the save the campaign the buy makes, and the price laid again under the pointer holding still wears its hover look; the price of an unaffordable card stands greyed on the kit’s steel darkened, the arrow over it, and a press on it buys nothing', async ({
   page,
 }) => {
   const problems = watch(page);
   const campaign = wonCampaign();
   const firstLines = stacksOf(CATALOGUE, campaign.collection, cardName).slice(0, 2 * ACROSS);
-  const card = firstLines.find(({ id }) => !unaffordableIn(CATALOGUE, campaign, id));
+  const card = firstLines.find(
+    ({ id }) => !unaffordableIn(CATALOGUE, bought(CATALOGUE, campaign, id), id),
+  );
   const greyed = firstLines.find(({ id }) => unaffordableIn(CATALOGUE, campaign, id));
   if (card === undefined || greyed === undefined) {
-    throw new Error('the won campaign’s first lines hold no affordable and unaffordable card both');
+    throw new Error(
+      'the won campaign’s first lines hold no card affordable after a buy and no unaffordable card',
+    );
   }
   const price = priceOf(CATALOGUE, campaign, card.id);
   const after = bought(CATALOGUE, campaign, card.id);
 
   await plantCampaign(page, campaign);
   await openCollection(page);
-  const opened = await readings(page, [
-    'reading-influence-value',
-    `collection-card-${card.id}-buy`,
-  ]);
+  const buy = `collection-card-${card.id}-buy`;
+  const greyedBuy = `collection-card-${greyed.id}-buy`;
+  const opened = await readings(page, ['reading-influence-value', buy, greyedBuy]);
   expect(opened('reading-influence-value').text).toBe(String(campaign.influence));
+  expect(pieceWornOf(opened(buy))).toEqual({ piece: 'silver', look: 'normal' });
+  expect(pieceWornOf(opened(greyedBuy))).toEqual({ piece: 'steel' });
+  expect(opened(greyedBuy).tint).toBe(darkeningOf(LOOK.greyedButton));
 
-  const button = opened(`collection-card-${card.id}-buy`).onScreen;
+  const button = opened(buy).onScreen;
   await page.mouse.move(button.x, button.y);
   await rested(page);
   expect(await cursorOverCanvas(page)).toBe('pointing hand');
+  expect(await pieceWorn(page, buy)).toEqual({ piece: 'silver', look: 'hover' });
 
   await page.mouse.click(button.x, button.y);
   await expect.poll(async () => (await heldSave(page)).campaign).toEqual(after);
@@ -150,7 +171,8 @@ test('on a campaign a won chronicle paid into, a press on the price of an afford
     'reading-influence-value',
     `collection-card-${card.id}-copies`,
     `collection-card-${card.id}-price`,
-    `collection-card-${greyed.id}-buy`,
+    buy,
+    greyedBuy,
   ]);
   expect(afterBuy('reading-influence-value').text).toBe(String(campaign.influence - price));
   expect(afterBuy(`collection-card-${card.id}-copies`).text).toBe(
@@ -159,8 +181,9 @@ test('on a campaign a won chronicle paid into, a press on the price of an afford
   expect(afterBuy(`collection-card-${card.id}-price`).text).toBe(
     text('collection.price', { price: priceOf(CATALOGUE, after, card.id) }),
   );
+  expect(pieceWornOf(afterBuy(buy))).toEqual({ piece: 'silver', look: 'hover' });
 
-  const unaffordable = afterBuy(`collection-card-${greyed.id}-buy`).onScreen;
+  const unaffordable = afterBuy(greyedBuy).onScreen;
   await page.mouse.move(unaffordable.x, unaffordable.y);
   await rested(page);
   expect(await cursorOverCanvas(page)).toBe('arrow');

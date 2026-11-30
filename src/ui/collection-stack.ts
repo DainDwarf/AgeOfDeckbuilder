@@ -9,6 +9,7 @@ import {
   frontAt,
 } from './card-face';
 import { CARD_WIDTH } from './card-frames';
+import { createDrawnButton, type DrawnButton } from './chrome';
 import type { CollectionStack } from './collection-layout';
 import { addText, type Box, ownBoxOf, UI_FONT } from './design-space';
 import { cardFaceAtStart, type Face } from './face';
@@ -33,9 +34,9 @@ const BUTTON_STYLE = {
   fontFamily: UI_FONT,
   fontSize: '13px',
   fontStyle: 'bold',
-  color: css(LOOK.ink),
+  color: css(LOOK.metalInk),
 };
-const GREYED_BUTTON_STYLE = { ...BUTTON_STYLE, color: css(LOOK.greyedInk) };
+const GREYED_BUTTON_STYLE = { ...BUTTON_STYLE, color: css(LOOK.greyedButtonInk) };
 
 /** What a stack reads under it, and whether it stands dimmed. */
 export type Reading = { readonly reads: string; readonly dimmed: boolean };
@@ -50,14 +51,18 @@ export type Drawn = {
 /** A cell of a line, drawn from the left and the top handed. */
 export type Cell = (at: { readonly left: number; readonly top: number }) => Drawn;
 
-/** What a button on a reading line reacts to: no rest and no right click. */
-const REACTS_TO_NOTHING: Reactions = {
-  point() {},
-  rests() {
-    return false;
-  },
-  inspect() {},
-};
+/** What a button on a reading line reacts to: the pointer on it, and no rest and no right click. */
+function buttonReactionsOf(button: DrawnButton): Reactions {
+  return {
+    point(at) {
+      button.point(at !== undefined);
+    },
+    rests() {
+      return false;
+    },
+    inspect() {},
+  };
+}
 
 /** How wide this many stacks stand side by side. */
 export function spanOf(across: number): number {
@@ -98,7 +103,7 @@ export type LaidStack = {
   readonly face: Held;
   /** What the stack reads, standing at the reading line's left end. */
   readonly reading: Phaser.GameObjects.Text;
-  /** The reading line's top and middle, and the stack's two ends. */
+  /** The reading line's top and middle, and its two ends, the front card's. */
   readonly line: {
     readonly top: number;
     readonly middle: number;
@@ -210,14 +215,15 @@ export function stackOf(
       .setData('dimmed', reading.dimmed),
     face: { box: face, liesUnder, reactions: reactionsOf(card, shown, inspecting) },
     reading: count,
-    line: { top: lineTop, middle, left, right: left + CARD_WIDTH + UNDER_REACH },
+    line: { top: lineTop, middle, left, right: left + CARD_WIDTH },
     bottom: lineTop + LINE_HEIGHT,
   };
 }
 
 /**
- * A button as wide as the stack's reading line is tall, at the line's left or right end, joining the
- * stack, its parts named from `name`, its sign centred in it: greyed where no press is handed.
+ * A button of the kit's bright silver as wide as the stack's reading line is tall, at the line's left
+ * or right end, joining the stack, its parts named from `name`, its sign centred in it: greyed where
+ * no press is handed.
  */
 export function signButtonOf(
   scene: Phaser.Scene,
@@ -244,10 +250,7 @@ export function signButtonOf(
     }
   })();
   const button: Box = { x, y: line.top, width: side, height: side };
-  const ground = scene.add
-    .rectangle(x, line.top, side, side, press === undefined ? LOOK.greyedFill : LOOK.panelFill)
-    .setOrigin(0, 0)
-    .setName(name);
+  const drawn = createDrawnButton(scene, 'silver', button, name, press !== undefined);
   const signed = addText(
     scene,
     x + side / 2,
@@ -257,13 +260,14 @@ export function signButtonOf(
   )
     .setOrigin(0.5)
     .setName(`${name}-sign`);
-  root.add([ground, signed]);
-  return { box: button, reactions: REACTS_TO_NOTHING, press };
+  root.add([drawn.face, signed]);
+  return { box: button, reactions: buttonReactionsOf(drawn), press };
 }
 
 /**
- * The price as a button on the stack's reading line at its right end, joining the stack, its parts
- * named from `name`: greyed where no buy is handed, and a press on it runs the buy.
+ * The price as a button of the kit's bright silver on the stack's reading line at its right end,
+ * joining the stack, its parts named from `name`: greyed where no buy is handed, and a press on it
+ * runs the buy.
  */
 export function priceButtonOf(
   scene: Phaser.Scene,
@@ -289,7 +293,7 @@ export function priceButtonOf(
     scene,
     { x: ownBoxOf(priced).x - CHIP_TO_PRICE, y: line.middle },
     'influence',
-    buy === undefined ? { colour: LOOK.greyedInk } : {},
+    buy === undefined ? { colour: LOOK.greyedButtonInk } : {},
   ).setName(`${name}-price-chip`);
   const buyLeft = chip.x - READING_GLYPH / 2 - BUY_PAD;
   const button: Box = {
@@ -298,16 +302,7 @@ export function priceButtonOf(
     width: line.right - buyLeft,
     height: bottom - line.top,
   };
-  const ground = scene.add
-    .rectangle(
-      button.x,
-      button.y,
-      button.width,
-      button.height,
-      buy === undefined ? LOOK.greyedFill : LOOK.panelFill,
-    )
-    .setOrigin(0, 0)
-    .setName(`${name}-buy`);
-  root.add([ground, chip, priced]);
-  return { box: button, reactions: REACTS_TO_NOTHING, press: buy };
+  const drawn = createDrawnButton(scene, 'silver', button, `${name}-buy`, buy !== undefined);
+  root.add([drawn.face, chip, priced]);
+  return { box: button, reactions: buttonReactionsOf(drawn), press: buy };
 }

@@ -7,7 +7,7 @@ import { inRoundedBox } from './card-shape';
 import { countsOf } from './collection-layout';
 import { addText, type Box, UI_FONT } from './design-space';
 import { cardFaceAtStart } from './face';
-import { css, dimmedTo, LOOK, untoned } from './look';
+import { css, dimmedTo, LOOK, type Tone, untoned } from './look';
 import { type Laying, type Reactions, reactionsAround } from './stack';
 import { text } from './text';
 
@@ -39,6 +39,12 @@ export type Pile = {
   readonly bottom: number;
 };
 
+/**
+ * How a pile stands: selected among others, one of the others while another is selected, or at rest
+ * where nothing is selected.
+ */
+export type PileStanding = 'selected' | 'unselected' | 'at rest';
+
 /** The ring round a card of the hand's size, about the card's bottom centre, hidden. */
 function ringOf(scene: Phaser.Scene): Phaser.GameObjects.Graphics {
   const ring = scene.add.graphics().setName('ring').setVisible(false);
@@ -55,17 +61,26 @@ function ringOf(scene: Phaser.Scene): Phaser.GameObjects.Graphics {
 
 /**
  * A civilization's pile from the left and the top handed: card backs under its city section's card,
- * face up, and under them its counts; raised, its card ringed under the frame, where it is selected,
- * and dimmed as one where it is not. A right click on it runs `browse`, a name on its card excepted.
+ * face up, its counts under them; selected, raised and its card ringed, unselected, dimmed as one. A
+ * right click on it runs `browse`, a name on its card excepted.
  */
 export function createPile(
   { scene, catalogue, inspecting }: Laying,
   owned: CampaignCivilization,
-  { left, top, selected }: { left: number; top: number; selected: boolean },
+  { left, top, stands }: { left: number; top: number; stands: PileStanding },
   name: string,
   browse: () => void,
 ): Pile {
-  const tone = selected ? untoned : dimmedTo(LOOK.unselected);
+  const selected = stands === 'selected';
+  const tone = ((): Tone => {
+    switch (stands) {
+      case 'selected':
+      case 'at rest':
+        return untoned;
+      case 'unselected':
+        return dimmedTo(LOOK.unselected);
+    }
+  })();
   const x = left + CARD_WIDTH / 2;
   const foot = top + CARD_HEIGHT;
   const backs = Array.from({ length: PILE_BACKS }, (_, under) => {

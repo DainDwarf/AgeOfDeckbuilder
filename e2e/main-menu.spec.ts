@@ -69,10 +69,10 @@ test('the bare address with no save boots the main menu: the game’s name over 
   ]);
   expect(seen('main-menu-title').text).toBe(text('main-menu.title'));
   expect(seen('main-menu-continue-label').text).toBe(text('launch.continue'));
-  expect(seen('main-menu-continue-label').ink).toBe(css(LOOK.greyedContinueInk));
+  expect(seen('main-menu-continue-label').ink).toBe(css(LOOK.greyedButtonInk));
   expect(seen('main-menu-continue-line').standing).toBe(false);
   expect(pieceWornOf(seen('main-menu-continue'))).toEqual({ piece: 'steel' });
-  expect(seen('main-menu-continue').tint).toBe(darkeningOf(LOOK.greyedContinue));
+  expect(seen('main-menu-continue').tint).toBe(darkeningOf(LOOK.greyedButton));
   expect(ENTRIES.map((entry) => seen(`main-menu-${entry}-label`).text)).toEqual([
     text('navbar.campaign'),
     text('navbar.chronicle'),

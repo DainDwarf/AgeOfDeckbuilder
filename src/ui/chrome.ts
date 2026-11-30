@@ -38,7 +38,7 @@ import {
   UI_FONT,
 } from './design-space';
 import { asGlyph, glyphMark, SIGN_SHARE } from './glyphs';
-import { css, LOOK } from './look';
+import { css, darkeningOf, LOOK } from './look';
 
 /**
  * How many design units a pixel of the kit's files is drawn across on each kind of panel, which sets
@@ -400,6 +400,34 @@ export type ButtonReach = {
 };
 
 /**
+ * The look a button wears: live, the pressed look while a left press that landed on it is held on
+ * it, the hover look under the pointer.
+ */
+function lookOf(live: boolean, hovered: boolean, held: boolean): ButtonLook {
+  return !live || !hovered ? 'normal' : held ? 'pressed' : 'hover';
+}
+
+/** The left button's release, on the canvas or off it, heard while the face stands. */
+function onLeftLetGo(
+  scene: Phaser.Scene,
+  face: Phaser.GameObjects.GameObject,
+  letGo: () => void,
+): void {
+  const released = (pointer: Phaser.Input.Pointer): void => {
+    if (pressOf(pointer) === 'left') letGo();
+  };
+  scene.input.on('pointerup', released);
+  const unheard = onLetGoOffCanvas(scene, (press) => {
+    if (press === 'left') letGo();
+  });
+  // The scene outlives the face: a window of the menu is laid again at every step.
+  face.once('destroy', () => {
+    scene.input.off('pointerup', released);
+    unheard();
+  });
+}
+
+/**
  * A button of the kit on the box, its face named `name`, fitted to the box. Live, it reacts to a left
  * click, wears the hover look under the pointer, and the pressed look while a left press that landed
  * on it is held on it; dead, it wears neither, and the pointer on it is the arrow whatever a rest raises.
@@ -417,10 +445,9 @@ export function createChromeButton(
   let latched = false;
   let held = false;
 
-  const worn = (): ButtonLook =>
-    !live() || !hover.hovered ? 'normal' : held ? 'pressed' : 'hover';
   /** The piece the button stands as out of its well: the steel, or its piece in the look worn. */
-  const wornPiece = (): Fitted => (steel() ? STEEL : buttonIn(piece, worn()));
+  const wornPiece = (): Fitted =>
+    steel() ? STEEL : buttonIn(piece, lookOf(live(), hover.hovered, held));
   // A look swaps the frame and lays nothing: a screen moves a face after it is made (`drawEnding`),
   // and laying it again would put it back on the box it was made on.
   const dress = (): void => {
@@ -435,21 +462,9 @@ export function createChromeButton(
     held = true;
     dress();
   });
-  const letGo = (): void => {
+  onLeftLetGo(scene, face, () => {
     held = false;
     dress();
-  };
-  const released = (pointer: Phaser.Input.Pointer): void => {
-    if (pressOf(pointer) === 'left') letGo();
-  };
-  scene.input.on('pointerup', released);
-  const unheard = onLetGoOffCanvas(scene, (press) => {
-    if (press === 'left') letGo();
-  });
-  // The scene outlives the face: a window of the menu is laid again at every step.
-  face.once('destroy', () => {
-    scene.input.off('pointerup', released);
-    unheard();
   });
 
   const stand = (): void => {
@@ -468,6 +483,59 @@ export function createChromeButton(
     place(next: Box): void {
       box = next;
       stand();
+    },
+  };
+}
+
+/** A button of the kit taking no pointer of its own: its face, and the pointer on it or off it, told by what holds it. */
+export type DrawnButton = {
+  readonly face: Phaser.GameObjects.NineSlice;
+  point(on: boolean): void;
+};
+
+/**
+ * A button of the kit on the box, its face named `name`, fitted to the box and taking no pointer.
+ * Live, it wears the hover look while it is told the pointer is on it, and the pressed look while a
+ * left press made there is held; dead, it wears the kit's steel darkened, and no look.
+ */
+export function createDrawnButton(
+  scene: Phaser.Scene,
+  piece: ButtonPiece,
+  box: Box,
+  name: string,
+  live: boolean,
+): DrawnButton {
+  const worn = live ? buttonIn(piece, 'normal') : STEEL;
+  const face = sliceOf(scene, worn).setName(name);
+  fit(face, worn, box);
+  if (!live) {
+    face.setTint(darkeningOf(LOOK.greyedButton));
+    return { face, point() {} };
+  }
+  let hovered = false;
+  let held = false;
+  const dress = (): void => {
+    const { frame } = buttonIn(piece, lookOf(true, hovered, held));
+    if (face.frame.name !== frame) face.setFrame(frame);
+  };
+  const pressedOn = (pointer: Phaser.Input.Pointer): void => {
+    if (!hovered || pressOf(pointer) !== 'left') return;
+    held = true;
+    dress();
+  };
+  scene.input.on('pointerdown', pressedOn);
+  face.once('destroy', () => {
+    scene.input.off('pointerdown', pressedOn);
+  });
+  onLeftLetGo(scene, face, () => {
+    held = false;
+    dress();
+  });
+  return {
+    face,
+    point(on) {
+      hovered = on;
+      dress();
     },
   };
 }

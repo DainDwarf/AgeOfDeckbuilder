@@ -6,6 +6,7 @@ import {
   unaffordableIn,
 } from '../rules/campaign';
 import { type CardId, NO_REFUSAL } from '../rules/state';
+import { createLitPanel, LIT_PANEL_CORNER } from './answer-plate';
 import { CARD_HEIGHT, CARD_RADIUS, createCardFace, dashAlong } from './card-face';
 import { CARD_WIDTH } from './card-frames';
 import { type CollectionStack, copiesIn, type DeckRows, stacksOf } from './collection-layout';
@@ -20,8 +21,8 @@ import {
 import { addText, type Box, ownBoxOf, UI_FONT } from './design-space';
 import { cardFaceAtStart, type Face, kindLabel } from './face';
 import { glyphOf } from './glyphs';
-import { css, LOOK } from './look';
-import type { Filled, Held } from './panel';
+import { css, darkeningOf, LOOK } from './look';
+import type { Filled, Held, Landing } from './panel';
 import { type Inspecting, type Laying, type Reactions, reactionsOf } from './stack';
 import { cardName, type TextKey, text } from './text';
 
@@ -58,21 +59,30 @@ const COUNT_STYLE = {
   fontSize: `${SECTION_SIZE}px`,
   color: css(LOOK.deckCounts),
 };
-const INK = css(LOOK.affordableCard.ink);
+const INK = css(LOOK.charcoalInk);
 const COST_STYLE = { fontFamily: UI_FONT, fontSize: '13px', fontStyle: 'bold', color: INK };
 const NAME_STYLE = { fontFamily: UI_FONT, fontSize: '14px', fontStyle: 'bold', color: INK };
 const KIND_SIZE = 11;
 const KIND_STYLE = {
   fontFamily: UI_FONT,
   fontSize: `${KIND_SIZE}px`,
-  color: css(LOOK.faintInk),
+  color: INK,
   letterSpacing: 0.12 * KIND_SIZE,
 };
 
-/** What a row reacts to: the right click shows its card large, and it raises nothing small. */
-function rowReactionsOf(face: Face, { large }: Inspecting): Reactions {
+/**
+ * What a row reacts to: the pointer on it lights it where it lights, the right click shows its card
+ * large, and it raises nothing small.
+ */
+function rowReactionsOf(
+  face: Face,
+  veil: Phaser.GameObjects.Rectangle | undefined,
+  { large }: Inspecting,
+): Reactions {
   return {
-    point() {},
+    point(at) {
+      veil?.setVisible(at !== undefined);
+    },
     rests() {
       return false;
     },
@@ -82,9 +92,15 @@ function rowReactionsOf(face: Face, { large }: Inspecting): Reactions {
   };
 }
 
+/** A row laid: its container, and the veil that lights it under the pointer. */
+type Row = {
+  readonly root: Phaser.GameObjects.Container;
+  readonly veil: Phaser.GameObjects.Rectangle;
+};
+
 /**
- * One card as a row in the box, in a card's colours and roundness: its cost, its name, its kind and
- * the copies the section holds, where it counts them.
+ * One card as a row in the box, on a plate of its own at an answer's rim: its cost, its name, its
+ * kind and the copies the section holds, where it counts them.
  */
 function rowOf(
   scene: Phaser.Scene,
@@ -92,15 +108,10 @@ function rowOf(
   copies: number | undefined,
   { x, y, width }: Box,
   name: string,
-): Phaser.GameObjects.Container {
-  const radius = CARD_RADIUS;
+): Row {
   const middle = ROW_HEIGHT / 2;
-  const surface = scene.add
-    .graphics()
-    .fillStyle(LOOK.affordableCard.face)
-    .fillRoundedRect(0, 0, width, ROW_HEIGHT, radius)
-    .lineStyle(1, LOOK.cardEdge)
-    .strokeRoundedRect(0.5, 0.5, width - 1, ROW_HEIGHT - 1, radius);
+  const plate = createLitPanel(scene, darkeningOf(0));
+  plate.stand({ x: 0, y: 0, width, height: ROW_HEIGHT });
   const costs: Phaser.GameObjects.GameObject[] = [];
   let at = ROW_PAD;
   for (const { resource, amount } of face.costs) {
@@ -125,7 +136,9 @@ function rowOf(
     middle,
     kindLabel(face.kind).toUpperCase(),
     KIND_STYLE,
-  ).setOrigin(1, 0.5);
+  )
+    .setOrigin(1, 0.5)
+    .setAlpha(LOOK.deckRowFaint);
   const counted =
     copies === undefined
       ? []
@@ -138,12 +151,16 @@ function rowOf(
             NAME_STYLE,
           )
             .setOrigin(1, 0.5)
+            .setAlpha(LOOK.deckRowFaint)
             .setName(`${name}-copies`),
         ];
-  return scene.add
-    .container(x, y, [surface, ...costs, named, kind, ...counted])
-    .setName(name)
-    .setData('card', face.id);
+  return {
+    root: scene.add
+      .container(x, y, [plate.panel, plate.veil, ...costs, named, kind, ...counted])
+      .setName(name)
+      .setData('card', face.id),
+    veil: plate.veil,
+  };
 }
 
 /** A section's word from the left and the top handed, and the count of its cards on its line, unplaced sideways. */
@@ -161,8 +178,12 @@ function sectionOf(
   return { label, count, bottom: top + Math.max(label.height, count.height) };
 }
 
-/** The pale edge around the city section's card, standing in the box. */
-export function cityEdgeOf(scene: Phaser.Scene, box: Box): Phaser.GameObjects.Graphics {
+/** The pale edge around the city section's card, round the box, its corners rounded as the corner handed or a card's. */
+export function cityEdgeOf(
+  scene: Phaser.Scene,
+  box: Box,
+  corner = CARD_RADIUS,
+): Phaser.GameObjects.Graphics {
   const off = CITY_EDGE_OFF + CITY_EDGE / 2;
   return scene.add
     .graphics()
@@ -172,7 +193,7 @@ export function cityEdgeOf(scene: Phaser.Scene, box: Box): Phaser.GameObjects.Gr
       box.y - off,
       box.width + 2 * off,
       box.height + 2 * off,
-      CARD_RADIUS + off,
+      corner + off,
     );
 }
 
@@ -213,13 +234,13 @@ export function deckPanelOf(
     deck,
     counts,
     remove,
-    lands,
+    landing,
   }: {
     readonly city: CampaignCivilization['city'];
     readonly deck: DeckRows;
     readonly counts: { readonly cards: number; readonly settle: number };
     readonly remove: (card: CardId) => void;
-    readonly lands: Box;
+    readonly landing: Landing;
   },
   { left, right, top }: { readonly left: number; readonly right: number; readonly top: number },
 ): Filled {
@@ -241,12 +262,13 @@ export function deckPanelOf(
     name: string,
     press?: () => void,
   ): void => {
-    parts.push(rowOf(scene, face, copies, box, name));
+    const { root, veil } = rowOf(scene, face, copies, box, name);
+    parts.push(root);
     held.push({
       box,
-      reactions: rowReactionsOf(face, inspecting),
+      reactions: rowReactionsOf(face, press === undefined ? undefined : veil, inspecting),
       press,
-      carry: { copy: () => rowOf(scene, face, copies, box, 'carried-card'), lands },
+      carry: { copy: () => rowOf(scene, face, copies, box, 'carried-card').root, ...landing },
     });
   };
 
@@ -268,13 +290,8 @@ export function deckPanelOf(
 
   let y = section('collection.settle', counts.settle, top + SECTION_TOP, 'deck-section-settle');
   const cityTop = y + UNDER_SECTION + CITY_MARGIN;
-  const cityBox = {
-    x: left + CITY_MARGIN,
-    y: cityTop,
-    width: width - 2 * CITY_MARGIN,
-    height: ROW_HEIGHT,
-  };
-  parts.push(cityEdgeOf(scene, cityBox));
+  const cityBox = { x: left, y: cityTop, width, height: ROW_HEIGHT };
+  parts.push(cityEdgeOf(scene, cityBox, LIT_PANEL_CORNER));
   row(cardFaceAtStart(catalogue, city.card.id, city.building), undefined, cityBox, 'deck-city');
   y = cityTop + ROW_HEIGHT + CITY_MARGIN;
   if (deck.settle.length > 0) y = rows(deck.settle, y + ROWS_APART);

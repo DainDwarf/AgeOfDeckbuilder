@@ -16,7 +16,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The collection screen** — the collection screen laid out again on the kit: a panel's paper under each of its panels, each panel's head on its paper over a faint rule, seven, five and eight stacks to a line, the civilizations' panel wide enough for its scrollbar, the kit's buttons and plates in place of its flat grey pieces, and the issues found at the intake fixed. Done when the three modes stand as `docs/META-SCREENS.md` and `docs/LOOK.md` say, `e2e/collection.spec.ts` passes on it, and `npm run check`, `npm test` and `npm run lint` pass. Doc-impact: `docs/META-SCREENS.md`, `docs/LOOK.md`. [board/the-collection-screen.md](board/the-collection-screen.md)
 - **The collection screen made once** — the collection screen makes every panel again at each press and each mode change; its content is made once and changed in place, as the make-once dogma asks.
 - **The tree** — the campaign screen on the kit: the ages' grounds, Stone's among them, the plates, a sign per technology, and an age's name cut at the room's left edge.
 - **What an abandoned chronicle loses** — changing what is lost or not when abandoning a chronicle, ahead of the launch screen's line since it changes the abandoning warning.

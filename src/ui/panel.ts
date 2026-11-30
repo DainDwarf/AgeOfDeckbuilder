@@ -16,17 +16,25 @@ import {
   whileUp,
 } from './design-space';
 import { LOOK } from './look';
-import { createScroll, heldAt, pointInBox, reachOf, type Thumb, thumbOf } from './scroll';
+import {
+  createScroll,
+  heldAt,
+  pointInBox,
+  reachOf,
+  SCROLLBAR_WIDTH,
+  type Thumb,
+  thumbOf,
+} from './scroll';
 import type { Point, Reactions } from './stack';
 
 /**
- * What a press held on a thing carries: its copy, drawn where the thing was laid, and the box of the
- * design space a release lands it in, where it does what a left click on the thing does.
+ * Where a carried copy lands: the box of the design space a release lands it in, where it does what a
+ * left click on the thing does, and the box the dashed edge stands inside while the copy is over it.
  */
-export type Carry = {
-  readonly copy: () => Phaser.GameObjects.Container;
-  readonly lands: Box;
-};
+export type Landing = { readonly lands: Box; readonly edge: Box };
+
+/** What a press held on a thing carries: its copy, drawn where the thing was laid, and where it lands. */
+export type Carry = Landing & { readonly copy: () => Phaser.GameObjects.Container };
 
 /**
  * A thing a panel holds that reacts to the pointer, its box as it was laid. One that reacts to no
@@ -125,8 +133,8 @@ export function createCarrier(scene: Phaser.Scene, on: Stratum): Carrier {
     },
     lift(carry, press, moved, from, at) {
       const copy = carry.copy();
-      const { x, y, width, height } = carry.lands;
-      const off = 6 + 2 / 2;
+      const { x, y, width, height } = carry.edge;
+      const off = 2 / 2;
       const edge = scene.add.graphics().lineStyle(2, LOOK.paleInk).setName('landing-edge');
       dashAlong(edge, [
         { x: x + off, y: y + off },
@@ -166,13 +174,15 @@ export type Filled = {
 };
 
 /**
- * What a panel is made of: its name, the frame it is cut at, what it holds, and what a press of
- * either button beside what it holds does, where it does anything.
+ * What a panel is made of: its name, the frame it is cut at, what it holds, what a press of either
+ * button beside what it holds does, where it does anything, and how far inside the frame's right edge
+ * its scrollbar stands, 4 where it says nothing.
  */
 export type PanelOf = {
   readonly name: string;
   readonly frame: Box;
   readonly beside?: () => void;
+  readonly scrollbarInset?: number;
 } & Filled;
 
 /**
@@ -225,7 +235,7 @@ export type Panel = {
  */
 export function createPanel(
   { scene, on, follow, carrier }: Surface,
-  { name, frame: laidIn, parts, held: laidHeld, foot: laidTo, beside }: PanelOf,
+  { name, frame: laidIn, parts, held: laidHeld, foot: laidTo, beside, scrollbarInset = 4 }: PanelOf,
   offset = 0,
 ): Panel {
   let frame = laidIn;
@@ -254,7 +264,7 @@ export function createPanel(
   let moved = true;
   /** How far the panel scrolls, as it was last cut. */
   let overflow = 0;
-  const bar = createScrollbar(scene, on, name);
+  const bar = createScrollbar(scene, on, name, scrollbarInset);
   const scroll = createScroll((offset) => {
     root.setY(-offset);
     bar.stand(offset);
@@ -451,9 +461,9 @@ type Scrollbar = {
   down(): void;
 };
 
-/** The scrollbar of a panel, drawn over the panel and reacting to no press. */
-function createScrollbar(scene: Phaser.Scene, on: Stratum, name: string): Scrollbar {
-  const width = 8;
+/** The scrollbar of a panel, `inset` inside its frame's right edge, drawn over the panel and reacting to no press. */
+function createScrollbar(scene: Phaser.Scene, on: Stratum, name: string, inset: number): Scrollbar {
+  const width = SCROLLBAR_WIDTH;
   const track = scene.add.graphics().setName(`${name}-track`);
   const thumb = scene.add.graphics().setName(`${name}-thumb`);
   on.layer.add([track, thumb]);
@@ -469,7 +479,7 @@ function createScrollbar(scene: Phaser.Scene, on: Stratum, name: string): Scroll
       track.clear();
       thumb.clear();
       if (thumbAt !== undefined) {
-        const x = frame.x + frame.width - 4 - width;
+        const x = frame.x + frame.width - inset - width;
         track
           .setPosition(x, frame.y)
           .fillStyle(LOOK.scrollbarTrack)

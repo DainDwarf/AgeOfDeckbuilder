@@ -109,6 +109,9 @@ export function createAnswerColumn(
   };
 }
 
+/** How far a panel at an answer's rim rounds its corners. */
+export const LIT_PANEL_CORNER = PANEL.corner * PANEL_RIMS.plate;
+
 /** A panel at an answer's rim, and the veil it wears under the pointer, made standing nowhere. */
 export type LitPanel = {
   readonly panel: Phaser.GameObjects.NineSlice;
@@ -126,7 +129,7 @@ export function createLitPanel(scene: Phaser.Scene, darkening: number): LitPanel
     veil,
     stand(box) {
       standChromePanel(panel, box);
-      veilOver(veil, box, PANEL.corner * PANEL_RIMS.plate);
+      veilOver(veil, box, LIT_PANEL_CORNER);
     },
   };
 }

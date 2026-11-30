@@ -1,9 +1,21 @@
-/** What is computed before cards stand in the collection's order, and what a civilization counts. */
+/**
+ * What is computed before cards stand in the collection's order, what a civilization counts, and the
+ * room a scrollbar of the collection screen takes.
+ */
 
 import { type Campaign, type CampaignCivilization, civilizationIn } from '../rules/campaign';
 import { CARD_KINDS } from '../rules/cards';
 import { type Catalogue, cardAge, cardOf } from '../rules/catalogue';
 import type { CardId, MadeCard } from '../rules/state';
+import { SCROLLBAR_WIDTH } from './scroll';
+
+// Here and not beside the screen's other measures in `collection-screen.ts`: a spec reads them, and cannot import Phaser (docs/PHASER.md).
+/**
+ * How far inside the right edge of a panel's cards on the collection screen its scrollbar stands, and
+ * how wide a strip at that edge the scrollbar takes, a clearance left of the bar among it.
+ */
+export const SCROLLBAR_INSET = 2;
+export const SCROLLBAR_ROOM = SCROLLBAR_INSET + SCROLLBAR_WIDTH + 4;
 
 /** A card standing once, and how many copies of it are held where it stands. */
 export type CollectionStack = { readonly id: CardId; readonly copies: number };
