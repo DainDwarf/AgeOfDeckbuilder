@@ -21,6 +21,7 @@ import {
   heldAt,
   pointInBox,
   reachOf,
+  SCROLLBAR_INSET,
   SCROLLBAR_WIDTH,
   type Thumb,
   thumbOf,
@@ -175,14 +176,12 @@ export type Filled = {
 
 /**
  * What a panel is made of: its name, the frame it is cut at, what it holds, what a press of either
- * button beside what it holds does, where it does anything, and how far inside the frame's right edge
- * its scrollbar stands, 4 where it says nothing.
+ * button beside what it holds does, where it does anything.
  */
 export type PanelOf = {
   readonly name: string;
   readonly frame: Box;
   readonly beside?: () => void;
-  readonly scrollbarInset?: number;
 } & Filled;
 
 /**
@@ -235,7 +234,7 @@ export type Panel = {
  */
 export function createPanel(
   { scene, on, follow, carrier }: Surface,
-  { name, frame: laidIn, parts, held: laidHeld, foot: laidTo, beside, scrollbarInset = 4 }: PanelOf,
+  { name, frame: laidIn, parts, held: laidHeld, foot: laidTo, beside }: PanelOf,
   offset = 0,
 ): Panel {
   let frame = laidIn;
@@ -264,7 +263,7 @@ export function createPanel(
   let moved = true;
   /** How far the panel scrolls, as it was last cut. */
   let overflow = 0;
-  const bar = createScrollbar(scene, on, name, scrollbarInset);
+  const bar = createScrollbar(scene, on, name);
   const scroll = createScroll((offset) => {
     root.setY(-offset);
     bar.stand(offset);
@@ -461,8 +460,8 @@ type Scrollbar = {
   down(): void;
 };
 
-/** The scrollbar of a panel, `inset` inside its frame's right edge, drawn over the panel and reacting to no press. */
-function createScrollbar(scene: Phaser.Scene, on: Stratum, name: string, inset: number): Scrollbar {
+/** The scrollbar of a panel, inside its frame's right edge, drawn over the panel and reacting to no press. */
+function createScrollbar(scene: Phaser.Scene, on: Stratum, name: string): Scrollbar {
   const width = SCROLLBAR_WIDTH;
   const track = scene.add.graphics().setName(`${name}-track`);
   const thumb = scene.add.graphics().setName(`${name}-thumb`);
@@ -479,7 +478,7 @@ function createScrollbar(scene: Phaser.Scene, on: Stratum, name: string, inset: 
       track.clear();
       thumb.clear();
       if (thumbAt !== undefined) {
-        const x = frame.x + frame.width - inset - width;
+        const x = frame.x + frame.width - SCROLLBAR_INSET - width;
         track
           .setPosition(x, frame.y)
           .fillStyle(LOOK.scrollbarTrack)

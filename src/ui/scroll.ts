@@ -25,8 +25,9 @@ export function reachOf(room: number, holds: number): number {
   return Math.max(0, holds - room);
 }
 
-/** How wide a scrollbar stands. */
+/** How wide a scrollbar stands, and how far inside its panel's right edge. */
 export const SCROLLBAR_WIDTH = 8;
+export const SCROLLBAR_INSET = 4;
 
 /** A scrollbar's thumb on a track as tall as its frame: how long it is, and where its top stands at an offset. */
 export type Thumb = { readonly length: number; top(offset: number): number };

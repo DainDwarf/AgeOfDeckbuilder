@@ -22,7 +22,6 @@ import {
   type DeckRows,
   deckRowsOf,
   heldIn,
-  SCROLLBAR_INSET,
   SCROLLBAR_ROOM,
   stacksOf,
   standingIn,
@@ -182,14 +181,14 @@ function paperOf(
   ];
 }
 
-/** A panel cut at its place's cards, its scrollbar standing where the screen's do. */
+/** A panel cut at its place's cards. */
 function panelOn(
   screen: Screen,
   { cards }: Place,
-  of: Omit<PanelOf, 'frame' | 'scrollbarInset'>,
+  of: Omit<PanelOf, 'frame'>,
   offset: number | undefined,
 ): Panel {
-  return createPanel(screen, { ...of, frame: cards, scrollbarInset: SCROLLBAR_INSET }, offset);
+  return createPanel(screen, { ...of, frame: cards }, offset);
 }
 
 /** Where a card carried onto a place's side of the room lands, its dashed edge inside its cards, clear of its scrollbar. */
