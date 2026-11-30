@@ -250,7 +250,10 @@ export function createPanel(
     stencil.destroy();
   });
   root.enableFilters().filters?.external.addMask(stencil, false, on.camera);
-  filtersFollow(root, on.camera);
+  // The mask's source is drawn without its camera's place (docs/PHASER.md).
+  filtersFollow(root, on.camera, (x, y) => {
+    stencil.setPosition(frame.x + frame.width / 2 + x, frame.y + frame.height / 2 + y);
+  });
 
   const zone = scene.add
     .zone(0, 0, 1, 1)
@@ -276,7 +279,7 @@ export function createPanel(
   const cut = (at: Box): void => {
     frame = at;
     const middle = { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 };
-    stencil.setPosition(middle.x, middle.y).setSize(frame.width, frame.height);
+    stencil.setSize(frame.width, frame.height);
     zone.setPosition(middle.x, middle.y).setSize(frame.width, frame.height);
     const reach = reachOf(frame.height, foot - frame.y);
     overflow = reach;

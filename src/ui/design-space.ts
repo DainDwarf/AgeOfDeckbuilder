@@ -280,14 +280,19 @@ export function placedWhileUp<T extends Phaser.GameObjects.GameObject>(
 // A filter camera takes the scroll and the zoom of the camera drawing its object and not its place
 // (`Filters.js:536-554`), and lays its sheet down at its own (`renderNodes/Camera.js:143-150`):
 // copied ahead of every draw (`Systems.js:380-382`), wherever the camera was cut.
-/** The object's filters laid down where the camera drawing it is cut, for as long as it stands. */
+/**
+ * The object's filters laid down where the camera drawing it is cut, and `moved` told that place in
+ * the camera's units, ahead of every draw for as long as it stands.
+ */
 export function filtersFollow(
   object: Phaser.GameObjects.Layer | Phaser.GameObjects.Container,
   camera: Phaser.Cameras.Scene2D.Camera,
+  moved?: (x: number, y: number) => void,
 ): void {
   const { scene } = object;
   const off = whileUp(scene, scene.events, Phaser.Scenes.Events.PRE_RENDER, () => {
     object.filterCamera.setPosition(camera.x, camera.y);
+    moved?.(camera.x / camera.zoomX, camera.y / camera.zoomY);
   });
   object.once(Phaser.GameObjects.Events.DESTROY, off);
 }
