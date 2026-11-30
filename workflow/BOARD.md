@@ -16,10 +16,11 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The collection screen** — the kit's paper and buttons alone, its layout kept until v0.0.7, the graphical issues the user saw on it inspected first.
+- **The collection screen** — the collection screen laid out again on the kit: a panel's paper under each of its panels, each panel's head on its paper over a faint rule, seven, five and eight stacks to a line, the civilizations' panel wide enough for its scrollbar, the kit's buttons and plates in place of its flat grey pieces, and the issues found at the intake fixed. Done when the three modes stand as `docs/META-SCREENS.md` and `docs/LOOK.md` say, `e2e/collection.spec.ts` passes on it, and `npm run check`, `npm test` and `npm run lint` pass. Doc-impact: `docs/META-SCREENS.md`, `docs/LOOK.md`. [board/the-collection-screen.md](board/the-collection-screen.md)
 - **The tree** — the campaign screen on the kit: the ages' grounds, Stone's among them, the plates, a sign per technology, and an age's name cut at the room's left edge.
 - **What an abandoned chronicle loses** — changing what is lost or not when abandoning a chronicle, ahead of the launch screen's line since it changes the abandoning warning.
 - **The launch screen** — the launch screen on the kit: the regions as stills, the age's arrow, the piles and whether one keeps its city section's card face up, Launch and whether Continue stays beside it now that the main menu holds one, the counts at the bottom edge, its words saying that each chronicle is a new colony, and the kind label's tooltip that rises under the browse's scrim.
 - **The pointer's home** — half of `src/ui/design-space.ts` is pointer handling, the clicks, the drags, the hovers and which cursor shows, under a name that promises the design space's layout facts; it gets a home of its own.
 - **End turn out of the scene** — the End turn button, a whole widget living inside the chronicle scene with four helpers made only for it, becomes a piece of its own.
 - **The card face's strangers** — `src/ui/card-face.ts` houses two things that are not about a card, the general text layout the plates, the answer plates and the summary read, and the dashed-line drawer two panels read; each gets a home that says what it is.
+- **The collection screen made once** — the collection screen makes every panel again at each press and each mode change; its content is made once and changed in place, as the make-once dogma asks.
