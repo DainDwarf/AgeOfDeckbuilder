@@ -16,7 +16,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The tree** — the campaign screen on the kit: the ages' grounds, Stone's among them, the plates, a sign per technology, and an age's name cut at the room's left edge.
+- **The tree** — the campaign screen stands on the kit as medallions over the main menu's picture: `e2e/tree.spec.ts` proves that a technology stands as a round holding its picture with its name and its line under it, that the pointer on a round raises its reading at once and takes it down on leaving, that a right click on a round shows its card large, and that the Stone Age's tree stands whole in the room; `docs/META-SCREENS.md` → _The campaign screen_ and `docs/LOOK.md` → _The chrome_ say so. Doc-impact: `docs/META-SCREENS.md`, `docs/LOOK.md`, `docs/CHRONICLE-SCREEN.md`. [board/the-tree.md](board/the-tree.md)
 - **What an abandoned chronicle loses** — changing what is lost or not when abandoning a chronicle, ahead of the launch screen's line since it changes the abandoning warning.
 - **The launch screen** — the launch screen on the kit: the regions as stills, the age's arrow, the piles and whether one keeps its city section's card face up, Launch and whether Continue stays beside it now that the main menu holds one, the counts at the bottom edge, its words saying that each chronicle is a new colony, and the kind label's tooltip that rises under the browse's scrim.
 - **The pointer's home** — half of `src/ui/design-space.ts` is pointer handling, the clicks, the drags, the hovers and which cursor shows, under a name that promises the design space's layout facts; it gets a home of its own.
