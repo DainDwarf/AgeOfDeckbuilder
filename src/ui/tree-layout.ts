@@ -57,9 +57,10 @@ export type Tree = {
   readonly grounds: readonly Ground[];
   /**
    * Where the last ground's wash ends, from which the ground of the age after it runs to the tree's
-   * right end.
+   * right end, or to the room's where the room is wider than the tree.
    */
   readonly toCome: number;
+  readonly toComeEnd: number;
   readonly width: number;
   /** How far the tree may be moved, as the tree's point standing on the room's left edge. */
   readonly least: number;
@@ -245,6 +246,7 @@ export function layOutTree(catalogue: Catalogue, learned: readonly string[], roo
     links,
     grounds,
     toCome,
+    toComeEnd: Math.max(width, room.width),
     width,
     least,
     most,

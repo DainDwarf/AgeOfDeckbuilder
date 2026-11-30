@@ -354,7 +354,7 @@ export function createTree(
       ),
     );
   }
-  root.add(groundOf(tree.toCome, tree.width, LOOK.groundToCome, 'ground-to-come'));
+  root.add(groundOf(tree.toCome, tree.toComeEnd, LOOK.groundToCome, 'ground-to-come'));
   const washes = scene.add.graphics().setName('ground-washes');
   for (const [at, { age, to }] of tree.grounds.entries()) {
     const next = tree.grounds[at + 1];

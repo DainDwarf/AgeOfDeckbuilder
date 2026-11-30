@@ -261,6 +261,16 @@ test('a link runs square from the middle of a round’s right side to the middle
   }
 });
 
+test('the ground of the age after the last fills the tree to its right end, and the room beyond it where the room is wider than the tree', () => {
+  const tree = laid();
+  expect(tree.width).toBeGreaterThan(ROOM.width);
+  expect(tree.toComeEnd).toBe(tree.width);
+
+  const whole = laid([], { ...ROOM, width: tree.width + 100 });
+  expect(whole.toComeEnd).toBe(tree.width + 100);
+  expect(whole.toCome).toBeLessThan(whole.width);
+});
+
 test('the tree stops at its ends, and a tree the room holds whole does not move and stands from the room’s left edge', () => {
   const tree = laid();
   expect(tree.width).toBeGreaterThan(ROOM.width);

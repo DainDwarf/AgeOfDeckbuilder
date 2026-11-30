@@ -75,10 +75,7 @@ function cityBuilding(): string {
   return city.building;
 }
 
-/**
- * Where the tree's two ends stand, in design units: its left end, and its right end, where the
- * ground of the age to come ends.
- */
+/** Where the tree stands, in design units: its left end, and where the ground of the age to come ends. */
 function treeEnds(page: Page): Promise<{ left: number; right: number }> {
   return page.evaluate(() => {
     const tree = window.named?.('tree')?.object as Phaser.GameObjects.Container | undefined;
@@ -252,7 +249,7 @@ test('on a campaign that learned the first age’s technology, the last age’s 
   expect(problems).toEqual([]);
 });
 
-test('the Stone Age’s tree stands whole in the room from its left edge, and moves under neither pan key, a drag nor a wheel notch', async ({
+test('the Stone Age’s tree stands whole in the room from its left edge, the ground of the age to come filling the room past its right end, and moves under neither pan key, a drag nor a wheel notch', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -262,7 +259,7 @@ test('the Stone Age’s tree stands whole in the room from its left edge, and mo
   const room = await roomEdges(page);
   const opened = await treeEnds(page);
   expect(opened.left).toBeCloseTo(room.left);
-  expect(opened.right).toBeLessThanOrEqual(room.right);
+  expect(opened.right).toBeCloseTo(room.right);
   const rounds = Object.keys(CATALOGUE.technologies).map((id) => `${medallion(id)}-round`);
   const seen = await readings(page, rounds);
   for (const round of rounds) {
