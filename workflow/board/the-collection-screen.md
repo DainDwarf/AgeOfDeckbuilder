@@ -40,7 +40,7 @@ The look's measures; they stand in the code and on no page:
 - In: the issues read at the intake. The pile no longer dimmed. The cards cut at a drawn edge, top and foot. The line under a stack as wide as its card, in every mode. The city section's row as wide as the others. The thin speckled lines round a row gone with the flat rows, the city's pale edge drawn clean. The dashed landing edge clear of the scrollbar. The scrollbar inside the paper's rim.
 - In: a live button a press makes again under a pointer holding still wears its hover look at once.
 - In: the specs and the `e2e/` helpers that read the stacks to a line, the pieces worn and the places moved.
-- Out: the screen's content made once and changed in place. The screen keeps making its panels again at each edit and each mode change; that is the line **The collection screen made once**, at the board's end.
+- Out: the screen's content made once and changed in place. The screen keeps making its panels again at each edit and each mode change; that is the line **The collection screen made once**, the next on the board.
 - Out: every press, every drag, every scroll and every key of the screen, and what a card shown large does. All as shipped.
 - Out: anything of v0.0.7. Several civilizations take a pile each down the right panel, which this line widens for its scrollbar; the starting city's points would stand at the right of the settle section's cards in the civilization mode; a sticker is the card's everywhere and is put on from a tray v0.0.7 designs. Nothing is drawn or kept for the last two.
 - Out: the pile's look beyond its rest state: whether it keeps its card face up is the launch screen's line.
