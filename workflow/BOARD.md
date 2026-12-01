@@ -17,6 +17,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 ## Lines
 
 - **The launch screen** — the launch screen on the kit: the regions as stills, the age's arrow, the piles and whether one keeps its city section's card face up, Launch and whether Continue stays beside it now that the main menu holds one, the counts at the bottom edge, its words saying that each chronicle is a new colony, and the kind label's tooltip that rises under the browse's scrim.
+- **The campaign screen's paintings** — the campaign screen is revised to use the same pictures as background as the launch screen, each age's painting behind its ground in place of the main menu's picture; the main menu stays unchanged.
 - **The pointer's home** — half of `src/ui/design-space.ts` is pointer handling, the clicks, the drags, the hovers and which cursor shows, under a name that promises the design space's layout facts; it gets a home of its own.
 - **End turn out of the scene** — the End turn button, a whole widget living inside the chronicle scene with four helpers made only for it, becomes a piece of its own.
 - **The card face's strangers** — `src/ui/card-face.ts` houses two things that are not about a card, the general text layout the plates, the answer plates and the summary read, and the dashed-line drawer two panels read; each gets a home that says what it is.
