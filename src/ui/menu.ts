@@ -33,17 +33,13 @@ import {
   addText,
   BAR_HEIGHT,
   type Box,
-  CLICKS,
   DESIGN_HEIGHT,
   DESIGN_WIDTH,
   faintRule,
   MARGIN,
   offMiddle,
-  onClick,
-  onHover,
   ownBoxOf,
   placedWhileUp,
-  reactsTo,
   type SizedStyle,
   type Stratum,
   screenSize,
@@ -54,6 +50,7 @@ import { asGlyph, glyphMark, SIGN_SHARE } from './glyphs';
 import { interfaceSize, pressInterfaceSize, sizeRead } from './interface-size';
 import { css, LOOK } from './look';
 import { drawPaymentLedger, type PaymentLedger, type PaymentLedgerLook } from './payment-ledger';
+import { CLICKS, onClick, onHover, reactsTo } from './pointer';
 import { type TextKey, text } from './text';
 import { STANDOFF, type Tooltip } from './tooltip';
 

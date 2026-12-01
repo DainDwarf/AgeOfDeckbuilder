@@ -28,22 +28,20 @@ import {
 import { CARD_WIDTH } from './card-frames';
 import { ended, SLIDE_HOME, STAGGER, stopMotion, travel, turnOver } from './card-motion';
 import type { ChronicleFaces } from './chronicle-faces';
+import { onResize, type Stratum, whileUp } from './design-space';
+import { cardFace } from './face';
+import { LOOK } from './look';
+import { atPile, pileOf } from './piles';
 import {
   type Hover,
   NO_REACTION,
   onClick,
   onHover,
   onLetGoOffCanvas,
-  onResize,
   type Pointing,
   reactsTo,
-  type Stratum,
   tookHold,
-  whileUp,
-} from './design-space';
-import { cardFace } from './face';
-import { LOOK } from './look';
-import { atPile, pileOf } from './piles';
+} from './pointer';
 import { asPainted, poolOf } from './pool';
 import { refused } from './refusal-lines';
 import { createRefusalNote } from './refusal-note';

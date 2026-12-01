@@ -17,7 +17,7 @@ import {
 } from './card-face';
 import { CARD_WIDTH } from './card-frames';
 import { stopMotion } from './card-motion';
-import { pressedWhere, type Stratum } from './design-space';
+import type { Stratum } from './design-space';
 import {
   buildingFace,
   type Face,
@@ -29,6 +29,7 @@ import {
 } from './face';
 import { dimmedTo, LOOK } from './look';
 import type { Drawn, TileFace } from './map';
+import { pressedWhere } from './pointer';
 import { rootedPoolOf } from './pool';
 import type { Tooltip } from './tooltip';
 

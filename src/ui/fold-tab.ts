@@ -1,17 +1,10 @@
 import type Phaser from 'phaser';
 import { createChromeButton } from './chrome';
-import {
-  addText,
-  type Box,
-  onClick,
-  onHover,
-  ownBoxOf,
-  type Stratum,
-  UI_FONT,
-} from './design-space';
+import { addText, type Box, ownBoxOf, type Stratum, UI_FONT } from './design-space';
 import { glyphOf } from './glyphs';
 import { css, LOOK } from './look';
 import { LEDGER } from './pinned-layout';
+import { onClick, onHover } from './pointer';
 import { STANDOFF, type Tooltip } from './tooltip';
 
 /**

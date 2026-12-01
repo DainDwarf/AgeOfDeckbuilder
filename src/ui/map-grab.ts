@@ -4,9 +4,10 @@ import type { TileCoords } from '../rules/map';
 import { assignedTo, type Chronicle } from '../rules/state';
 import { unitAt, unitOf } from '../rules/units';
 import { EASE, SLIDE_HOME } from './card-motion';
-import { dragged, type Stratum, thingUnder, tookHold } from './design-space';
+import type { Stratum } from './design-space';
 import type { MapCamera } from './map-camera';
 import { heldMarkAt, positionOf } from './map-marks';
+import { dragged, thingUnder, tookHold } from './pointer';
 
 /**
  * What one left press has hold of on the map — a unit by the number it is named by, or population

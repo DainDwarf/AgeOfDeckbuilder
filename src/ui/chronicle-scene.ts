@@ -39,20 +39,12 @@ import { createChronicleFaces } from './chronicle-faces';
 import { createCityPanel } from './city-panel';
 import { offerEntries, resetConsole } from './debug-console';
 import {
-  awayUnder,
   type Box,
-  COVERED,
   holdDesignSpace,
-  onClick,
-  onHover,
-  onLetGoOffCanvas,
   onResize,
-  type Scrim,
   type Stratum,
   screenSize,
-  stopsThePointer,
   stratumOf,
-  thingUnder,
 } from './design-space';
 import { createDisplayButton } from './display-button';
 import { createHand } from './hand';
@@ -68,6 +60,16 @@ import { type MetaScreen, openMetaScreen, overlayAhead, overlayOf } from './over
 import { abandonLedgerOf, type PaymentLedger } from './payment-ledger';
 import { countText, createCount, createPiles, nameOver, onCount } from './piles';
 import { createPinnedAchievements } from './pinned-achievement';
+import {
+  awayUnder,
+  COVERED,
+  onClick,
+  onHover,
+  onLetGoOffCanvas,
+  type Scrim,
+  stopsThePointer,
+  thingUnder,
+} from './pointer';
 import { refused, refusedAim } from './refusal-lines';
 import { createRefusalNote } from './refusal-note';
 import { createResourceBar } from './resource-bar';

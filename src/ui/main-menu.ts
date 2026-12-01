@@ -13,12 +13,10 @@ import { CORNER_SQUARE } from './corner-layout';
 import { offerEntries } from './debug-console';
 import {
   addText,
-  awayUnder,
   type Box,
   DESIGN_HEIGHT,
   DESIGN_WIDTH,
   holdDesignSpace,
-  onClick,
   type SizedStyle,
   stratumOf,
   UI_FONT,
@@ -44,6 +42,7 @@ import {
 import { type MainMenuWindow, openTab, raiseWindow, resetMenu } from './menu-scene';
 import { NAVBAR_SCREENS, SCREEN_WORDS } from './navbar';
 import { openMetaScreen } from './overlay-scene';
+import { awayUnder, onClick } from './pointer';
 import { savedOpening } from './save-entry';
 import { text, whereChronicleStands } from './text';
 import { createTooltip } from './tooltip';

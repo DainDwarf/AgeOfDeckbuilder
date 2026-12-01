@@ -1,18 +1,10 @@
 import type Phaser from 'phaser';
 import { type Press, pressOf } from './bindings';
 import { createChromePanel, PANEL_RIMS, standChromePanel } from './chrome';
-import {
-  addText,
-  dragged,
-  MARGIN,
-  onLetGoOffCanvas,
-  onResize,
-  type Stratum,
-  screenSize,
-  UI_FONT,
-} from './design-space';
+import { addText, MARGIN, onResize, type Stratum, screenSize, UI_FONT } from './design-space';
 import { css, LOOK } from './look';
 import type { TileFace } from './map';
+import { dragged, onLetGoOffCanvas } from './pointer';
 import type { Said } from './refusal-lines';
 
 /** The clear water between the note and what it points at. */

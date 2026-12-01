@@ -1,17 +1,10 @@
 import type Phaser from 'phaser';
 import { WINDOW_RIBBON } from './browse';
 import { createRibbon, takesThePointer, WINDOW_TITLE } from './chrome';
-import {
-  type Box,
-  CLICKS,
-  onClick,
-  onResize,
-  reactsTo,
-  type Stratum,
-  screenSize,
-} from './design-space';
+import { type Box, onResize, type Stratum, screenSize } from './design-space';
 import { sink } from './display-button';
 import { createSquareButton, type SquareButton } from './menu';
+import { CLICKS, onClick, reactsTo } from './pointer';
 import { text } from './text';
 import type { Tooltip } from './tooltip';
 

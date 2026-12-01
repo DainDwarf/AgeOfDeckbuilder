@@ -24,22 +24,18 @@ import {
   WINDOW_BAND_FOOT,
   WINDOW_RIM,
 } from './chrome-kit';
+import { addText, type Box, ownBoxOf, type SizedStyle, UI_FONT } from './design-space';
+import { asGlyph, glyphMark, SIGN_SHARE } from './glyphs';
+import { css, darkeningOf, LOOK } from './look';
 import {
-  addText,
-  type Box,
   CLICKS,
   hitPointInWorld,
   NO_REACTION,
   onHover,
   onLetGoOffCanvas,
-  ownBoxOf,
   pressedWhere,
   reactsTo,
-  type SizedStyle,
-  UI_FONT,
-} from './design-space';
-import { asGlyph, glyphMark, SIGN_SHARE } from './glyphs';
-import { css, darkeningOf, LOOK } from './look';
+} from './pointer';
 import { text } from './text';
 
 /**

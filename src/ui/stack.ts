@@ -13,18 +13,10 @@ import {
 } from './card-face';
 import { LARGE_WIDTH } from './card-frames';
 import { heightOf } from './card-shape';
-import {
-  type Box,
-  createScrim,
-  onClick,
-  onHover,
-  onResize,
-  pressedWhere,
-  type Stratum,
-  screenSize,
-} from './design-space';
+import { type Box, onResize, type Stratum, screenSize } from './design-space';
 import { type Face, namedFace, type SignsRead } from './face';
 import type { OverlayScene } from './overlay-scene';
+import { createScrim, onClick, onHover, pressedWhere } from './pointer';
 import { createSmallCards, raiserOf } from './small-card';
 import { createTooltip } from './tooltip';
 

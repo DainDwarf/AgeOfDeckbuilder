@@ -1,14 +1,8 @@
 import Phaser from 'phaser';
 import { type Bind, keyPressed } from './bindings';
-import {
-  holdDesignSpace,
-  type Shape,
-  type Stratum,
-  shapeScreen,
-  stopsThePointer,
-  stratumOf,
-} from './design-space';
+import { holdDesignSpace, type Shape, type Stratum, shapeScreen, stratumOf } from './design-space';
 import { onScrollKeys, onWheel, readsKeys, takesMouseKeys } from './keys';
+import { stopsThePointer } from './pointer';
 
 /** What the overlay asks of the menu scene, and all it ever holds of it: whether a window of it stands. */
 export type CoversOverlay = Phaser.Scene & { covered(): boolean };

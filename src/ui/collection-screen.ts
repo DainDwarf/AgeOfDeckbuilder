@@ -45,12 +45,9 @@ import {
 } from './deck-panel';
 import {
   addText,
-  awayUnder,
   type Box,
-  COVERED,
   faintRule,
   holdDesignSpace,
-  onClick,
   ownBoxOf,
   stratumOf,
   UI_FONT,
@@ -70,6 +67,7 @@ import {
   type Panel,
   type Surface,
 } from './panel';
+import { awayUnder, COVERED, onClick } from './pointer';
 import { campaignHeld, keepCampaign } from './save-entry';
 import { type Laying, layingOf } from './stack';
 import { cardName, civilizationName, text } from './text';

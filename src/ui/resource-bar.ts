@@ -23,11 +23,8 @@ import {
   BAR_HEIGHT,
   type Box,
   inked,
-  onClick,
-  onHover,
   onResize,
   ownBoxOf,
-  reactsTo,
   type SizedStyle,
   type Stratum,
   screenSize,
@@ -36,6 +33,7 @@ import {
 import { type GlyphPaint, glyphOf } from './glyphs';
 import { type BarReading, css, LOOK } from './look';
 import { asThresholdBar, type ThresholdBarSize, thresholdBarMarker } from './map-marks';
+import { onClick, onHover, reactsTo } from './pointer';
 import { text } from './text';
 import { STANDOFF, type Tooltip } from './tooltip';
 

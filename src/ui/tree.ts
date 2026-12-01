@@ -15,20 +15,12 @@ import {
 import { CHROME_SHEET_KEY, KIT_BADGE } from './chrome-kit';
 import {
   addText,
-  CLICKS,
   crossingLine,
-  dragged,
   faintRule,
   MARGIN,
-  onClick,
-  onHover,
-  onLetGoOffCanvas,
   onResize,
-  RESTS,
-  reactsTo,
   type Stratum,
   shadowedBy,
-  tookHold,
   UI_FONT,
 } from './design-space';
 import type { Face } from './face';
@@ -46,6 +38,16 @@ import {
 } from './medallion-picture';
 import { groundBox, ROOM } from './navbar';
 import { drawRun, NAME_LINE, NAME_STYLE, PAD_X, PAD_Y, TEXT_LINE, TEXT_STYLE } from './plate';
+import {
+  CLICKS,
+  dragged,
+  onClick,
+  onHover,
+  onLetGoOffCanvas,
+  RESTS,
+  reactsTo,
+  tookHold,
+} from './pointer';
 import { PAN_SPEED } from './scroll';
 import { achievementGoal, ageName, regionName, technologyName, text } from './text';
 import {

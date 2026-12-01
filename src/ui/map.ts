@@ -65,18 +65,7 @@ import { tileYield } from '../rules/yields';
 import type { Press } from './bindings';
 import { stopMotion } from './card-motion';
 import { CITY_BAR_STOCKS, type CityBarStock, cityBarOf } from './city-bar';
-import {
-  type Commanded,
-  cutTexts,
-  filtersFollow,
-  NO_REACTION,
-  onResize,
-  type Pointing,
-  reactsTo,
-  type Stratum,
-  thingUnder,
-  whileUp,
-} from './design-space';
+import { cutTexts, filtersFollow, onResize, type Stratum, whileUp } from './design-space';
 import { glyphMark } from './glyphs';
 import { type HealthBar, healthBarOf } from './health-bar';
 import { createLogRings, type Ringed } from './log-rings';
@@ -169,6 +158,7 @@ import {
   SQUASH,
   TILE_SIZE,
 } from './marks';
+import { type Commanded, NO_REACTION, type Pointing, reactsTo, thingUnder } from './pointer';
 import { asPainted, poolOf, rootedPoolOf } from './pool';
 import { VEILS_ON, type Veils } from './veils';
 

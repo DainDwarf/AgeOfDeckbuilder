@@ -28,17 +28,10 @@ import { countsOf } from './collection-layout';
 import { offerEntries } from './debug-console';
 import {
   addText,
-  awayUnder,
-  CLICKS,
-  COVERED,
   faintRule,
   holdDesignSpace,
   inked,
-  NO_REACTION,
-  onClick,
   onResize,
-  RESTS,
-  reactsTo,
   type SizedStyle,
   shadowedBy,
   UI_FONT,
@@ -66,6 +59,7 @@ import { resetMenu, warnOfLaunch } from './menu-scene';
 import { groundBox, wearNavbar } from './navbar';
 import { overlayOf } from './overlay-scene';
 import { abandonLedgerOf } from './payment-ledger';
+import { awayUnder, CLICKS, COVERED, NO_REACTION, onClick, RESTS, reactsTo } from './pointer';
 import { REGION_PIXELS, REGION_SHEET_KEY, ROUND_PIXELS, regionFramesOf } from './region-pictures';
 import { campaignHeld, type Opening, savedOpening } from './save-entry';
 import { type Made, mipmappedSide, paintMade, type Sheet } from './sheet';

@@ -30,14 +30,8 @@ import {
   addText,
   BAR_HEIGHT,
   inked,
-  NO_REACTION,
-  onClick,
-  onHover,
   onResize,
   ownBoxOf,
-  type Pointing,
-  RESTS,
-  reactsTo,
   type Stratum,
   screenSize,
   UI_FONT,
@@ -51,6 +45,7 @@ import {
   UNDARKENED,
   unitDiscMarker,
 } from './map-marks';
+import { NO_REACTION, onClick, onHover, type Pointing, RESTS, reactsTo } from './pointer';
 import {
   BAR_GLYPH,
   createReckoning,

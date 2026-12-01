@@ -2,20 +2,17 @@ import Phaser from 'phaser';
 import { pressOf } from './bindings';
 import { dashAlong } from './card-face';
 import { SLIDE_HOME, stopMotion, travel } from './card-motion';
+import { type Box, filtersFollow, type Stratum, whileUp } from './design-space';
+import { LOOK } from './look';
 import {
-  type Box,
-  filtersFollow,
   NO_REACTION,
   onClick,
   onHover,
   onLetGoOffCanvas,
   reactsTo,
-  type Stratum,
   thingUnder,
   tookHold,
-  whileUp,
-} from './design-space';
-import { LOOK } from './look';
+} from './pointer';
 import {
   createScroll,
   heldAt,

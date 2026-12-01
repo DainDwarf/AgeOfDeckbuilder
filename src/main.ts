@@ -12,14 +12,7 @@ import { ChronicleScene, openChronicle } from './ui/chronicle-scene';
 import { CollectionScreen } from './ui/collection-screen';
 import { fetchCursors } from './ui/cursor';
 import { DebugConsole } from './ui/debug-console';
-import {
-  backingSize,
-  followPixelRatio,
-  followPointer,
-  followWindow,
-  releaseOnBlur,
-  UI_FAMILY,
-} from './ui/design-space';
+import { backingSize, followPixelRatio, followWindow, UI_FAMILY } from './ui/design-space';
 import { readMouseKeys } from './ui/keys';
 import { LaunchScreen } from './ui/launch-screen';
 import { css, LOOK } from './ui/look';
@@ -37,6 +30,7 @@ import {
 import { medallionSheet } from './ui/medallion-picture';
 import { MenuScene } from './ui/menu-scene';
 import { OverlayScene, openMetaScreen } from './ui/overlay-scene';
+import { followPointer, releaseOnBlur } from './ui/pointer';
 import { regionSheet } from './ui/region-pictures';
 import { type Opening, savedOpening } from './ui/save-entry';
 import { assetAt, decodedFiles, drawSheets, type Sheet, type WholeFile } from './ui/sheet';

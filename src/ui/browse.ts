@@ -19,7 +19,6 @@ import { cityEdgeOf } from './deck-panel';
 import {
   BAR_HEIGHT,
   type Box,
-  createScrim,
   DESIGN_WIDTH,
   MARGIN,
   offMiddle,
@@ -31,6 +30,7 @@ import { cardFaceAtStart, type Face, type SignsRead, UNSIGNED } from './face';
 import type { OverlayScene } from './overlay-scene';
 import { createPanel, type Panel, type PanelOf, type Surface } from './panel';
 import { createCount, onCount } from './piles';
+import { createScrim } from './pointer';
 import {
   type Inspecting,
   layingOf,

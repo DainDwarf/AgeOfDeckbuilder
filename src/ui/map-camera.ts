@@ -5,19 +5,17 @@ import { trayNow } from './band';
 import { boundTo, type Control, type Press, pressOf } from './bindings';
 import { EASE, ended } from './card-motion';
 import {
-  dragged,
-  onLetGoOffCanvas,
   onResize,
   renderFactor,
   resolutionAt,
   type Stratum,
   screenOnCanvas,
   screenSize,
-  tookHold,
 } from './design-space';
 import { onHeldKeys, onKeyDown } from './keys';
 import { positionOf } from './map-marks';
 import { TILE_SIZE } from './marks';
+import { dragged, onLetGoOffCanvas, tookHold } from './pointer';
 import { PAN_SPEED } from './scroll';
 
 /** How close the map comes and how far it goes, on top of the factor the design space renders at. */

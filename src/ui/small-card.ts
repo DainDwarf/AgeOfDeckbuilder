@@ -12,17 +12,9 @@ import {
   type SmallCards,
 } from './card-face';
 import { CARD_WIDTH } from './card-frames';
-import {
-  afterResize,
-  COVERED,
-  MARGIN,
-  onClick,
-  onHover,
-  reactsTo,
-  type Stratum,
-  screenSize,
-} from './design-space';
+import { afterResize, MARGIN, type Stratum, screenSize } from './design-space';
 import { type Face, namedFace, type SignsRead } from './face';
+import { COVERED, onClick, onHover, reactsTo } from './pointer';
 import { HANDOVER_MS, JITTER, REST_MS } from './tooltip';
 
 /** The clear water between a small card and the line of the name that raised it. */

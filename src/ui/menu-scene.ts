@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { Command } from '../rules/chronicle';
 import { saveFileName } from '../rules/save-file';
 import { type Bind, boundTo, keyPressed } from './bindings';
-import { createScrim, holdDesignSpace, stopsThePointer, stratumOf, whileUp } from './design-space';
+import { holdDesignSpace, stratumOf, whileUp } from './design-space';
 import { readsKeys, takesMouseKeys } from './keys';
 import {
   behind,
@@ -19,6 +19,7 @@ import {
 } from './menu';
 import { type CoversOverlay, META_SCREENS, type MetaScreen, openMetaScreen } from './overlay-scene';
 import type { PaymentLedger } from './payment-ledger';
+import { createScrim, stopsThePointer } from './pointer';
 import { clearSave, keepSave, readSaveFileText, saveFileText } from './save-entry';
 import { onRefused } from './storage';
 import { createTooltip } from './tooltip';

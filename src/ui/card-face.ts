@@ -36,11 +36,7 @@ import {
   type Box,
   cutTexts,
   inked,
-  onClick,
-  onHover,
   ownBoxOf,
-  RESTS,
-  reactsTo,
   resolutionAt,
   type SizedStyle,
   TYPE_FLOOR,
@@ -74,6 +70,7 @@ import {
   showGoesOn,
   showNumbers,
 } from './placed-marks';
+import { onClick, onHover, RESTS, reactsTo } from './pointer';
 import { poolOf, rootedPoolOf, zonePoolOf } from './pool';
 import { paintingsIn } from './sheet';
 import { referenceName } from './text';

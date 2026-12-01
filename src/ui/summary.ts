@@ -7,16 +7,7 @@ import { addRun, centredMarks, GLYPH_SHARE } from './card-face';
 import type { CastSymbol } from './cast';
 import { createChromePanel, PANEL_RIMS, standChromePanel, takesThePointer } from './chrome';
 import { SUMMARY_HEIGHT, SUMMARY_PAD_Y, SUMMARY_ROW } from './corner-layout';
-import {
-  addText,
-  onHover,
-  onResize,
-  ownBoxOf,
-  RESTS,
-  reactsTo,
-  type Stratum,
-  UI_FONT,
-} from './design-space';
+import { addText, onResize, ownBoxOf, type Stratum, UI_FONT } from './design-space';
 import {
   type CardStat,
   damageReading,
@@ -32,6 +23,7 @@ import type { Card } from './infopanel';
 import { css, LOOK } from './look';
 import { asFactionDisc, UNDARKENED, unitDiscMarker } from './map-marks';
 import { cornerNow } from './menu';
+import { onHover, RESTS, reactsTo } from './pointer';
 import { poolOf } from './pool';
 import { buildingName, terrainName, text, unitName } from './text';
 import { STANDOFF, type Tooltip } from './tooltip';

@@ -8,20 +8,10 @@ import { inRoundedBox } from './card-shape';
 import type { PileKind } from './cast';
 import { createChromeCounter, createChromeRound, placeChromeCounter } from './chrome';
 import type { ChronicleFaces } from './chronicle-faces';
-import {
-  addText,
-  type Box,
-  CLICKS,
-  onClick,
-  onHover,
-  onResize,
-  ownBoxOf,
-  reactsTo,
-  type Stratum,
-  UI_FONT,
-} from './design-space';
+import { addText, type Box, onResize, ownBoxOf, type Stratum, UI_FONT } from './design-space';
 import { asGlyph, glyphMark, SIGN_SHARE } from './glyphs';
 import { css, darkeningOf, LOOK, multiplied, untoned } from './look';
+import { CLICKS, onClick, onHover, reactsTo } from './pointer';
 import { asPainted } from './pool';
 import { text } from './text';
 import { STANDOFF, type Tooltip } from './tooltip';
