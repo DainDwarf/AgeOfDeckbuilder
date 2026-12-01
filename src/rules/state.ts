@@ -5,9 +5,9 @@ import type { Relations, ScriptedFaction, Unit } from './units';
 
 /**
  * What ended the chronicle in defeat: an enemy captured the city, it was left without population, its
- * building was removed, or the capstone's trial was failed.
+ * building was removed, the capstone's trial was failed, or it was given up where it stood.
  */
-export type DefeatCause = 'capture' | 'population' | 'removal' | 'capstone';
+export type DefeatCause = 'capture' | 'population' | 'removal' | 'capstone' | 'given-up';
 
 /**
  * Who or what took the neutral's city: the player's capture, the enemies', its population reaching

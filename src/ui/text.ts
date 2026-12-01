@@ -444,9 +444,8 @@ const TEXT = {
   'launch.continue': 'Continue',
   'chronicle.turn': 'Turn {turn}',
   'launch.settle-phase': 'Settle phase',
-  'launch.warning':
-    'Launching ends the chronicle in progress, and its achievements and influence cards are not paid. This cannot be undone.',
-  'launch.unpaid': 'What you will lose:',
+  'launch.warning': 'Launching ends the chronicle in progress as a defeat. This cannot be undone.',
+  'launch.pays': 'What it pays:',
   'declare-war.title': 'Declare War',
   'declare-war.warning':
     'Are you sure you want to declare war? Their band will answer in kind: its warriors will hunt yours and come for your city, and there will be no peace again.',

@@ -53,6 +53,7 @@ import {
 import { asGlyph, glyphMark, SIGN_SHARE } from './glyphs';
 import { interfaceSize, pressInterfaceSize, sizeRead } from './interface-size';
 import { css, LOOK } from './look';
+import { drawPaymentLedger, type PaymentLedger, type PaymentLedgerLook } from './payment-ledger';
 import { type TextKey, text } from './text';
 import { STANDOFF, type Tooltip } from './tooltip';
 
@@ -168,51 +169,18 @@ const WINDOWS: Record<
   'attack-warning': { title: 'declare-war.title', lines: ['declare-war.warning'] },
 };
 
-/** A line read, and the copies of a card it names, read after it where they are several. */
-export type CountedLine = { readonly reads: string; readonly copies?: number };
-
-/** A counted line laid: its texts, how wide and how tall it stands, and where its top left stands. */
-export type LaidLine = {
-  readonly parts: readonly Phaser.GameObjects.Text[];
-  readonly width: number;
-  readonly height: number;
-  place(left: number, top: number): void;
-};
-
-/** The line laid, named `name`, and its copies, where several, `${name}-copies`. */
-export function laidLine(
-  scene: Phaser.Scene,
-  { reads, copies }: CountedLine,
-  style: SizedStyle,
-  name: string,
-): LaidLine {
-  const gap = 8;
-  const read = addText(scene, 0, 0, reads, style).setName(name);
-  const after =
-    copies !== undefined && copies > 1
-      ? addText(scene, 0, 0, text('collection.row-copies', { copies }), style).setName(
-          `${name}-copies`,
-        )
-      : undefined;
-  return {
-    parts: after === undefined ? [read] : [read, after],
-    width: read.width + (after === undefined ? 0 : gap + after.width),
-    height: read.height,
-    place(left, top) {
-      read.setPosition(left, top);
-      after?.setPosition(left + read.width + gap, top);
-    },
-  };
-}
-
-/** Lines stacked tight under the line heading them. */
-export type Listed = { readonly heading: TextKey; readonly lines: readonly CountedLine[] };
+/** A payment's ledger under the line heading it. */
+export type HeadedLedger = { readonly heading: TextKey; readonly ledger: PaymentLedger };
 
 /**
- * What a window reads besides what it always does: a line after its own, a list after that, and a
+ * What a window reads besides what it always does: a line after its own, a ledger after that, and a
  * line under its buttons.
  */
-export type Said = { readonly over?: TextKey; readonly listed?: Listed; readonly under?: TextKey };
+export type Said = {
+  readonly over?: TextKey;
+  readonly ledger?: HeadedLedger;
+  readonly under?: TextKey;
+};
 
 /** The window this one closes back to; nothing for one that closes onto the screen standing. */
 export function behind(which: MenuWindow): Opens | undefined {
@@ -315,6 +283,13 @@ const LINE_STYLE: SizedStyle = {
   align: 'center',
   wordWrap: balancedWrap(ROOM),
 };
+
+/** A payment's ledger in a window: in the ink of the window's lines, its rows close. */
+const PAYMENT_LEDGER_LOOK: PaymentLedgerLook = {
+  style: { fontFamily: UI_FONT, fontSize: '18px', color: INK },
+  pitch: 24,
+};
+
 const CREDITS_HEADING_STYLE: SizedStyle = {
   fontFamily: UI_FONT,
   fontSize: '14px',
@@ -885,6 +860,26 @@ function creditsLaid(scene: Phaser.Scene, on: Presses): CentredRead {
   };
 }
 
+/** A payment's ledger under its heading, half a row of room under its total. */
+function headedLedgerLaid(
+  scene: Phaser.Scene,
+  which: MenuWindow,
+  { heading, ledger }: HeadedLedger,
+): CentredRead {
+  const line = entryLine(scene, heading);
+  const drawn = drawPaymentLedger(scene, ledger, PAYMENT_LEDGER_LOOK, which, line.height + 4);
+  let placed = 0;
+  return {
+    parts: [line, ...drawn.parts],
+    height: drawn.totalMiddle + PAYMENT_LEDGER_LOOK.pitch / 2,
+    place(top) {
+      line.setPosition(DESIGN_WIDTH / 2, top);
+      for (const part of drawn.parts) part.y += top - placed;
+      placed = top;
+    },
+  };
+}
+
 /** The version the build was made at, named after the panel it stands at the foot of. */
 export function versionLine(scene: Phaser.Scene, owner: string): Phaser.GameObjects.Text {
   return addText(scene, 0, 0, import.meta.env.BUILD_VERSION, VERSION_STYLE)
@@ -954,7 +949,7 @@ export function linksRow(
 }
 
 /**
- * One window: its panel with the gold band, its title on the gold, its lines, the list said or the
+ * One window: its panel with the gold band, its title on the gold, its lines, the ledger said or the
  * Credits list, its buttons, the links, the line said under them, and the version at its foot. The
  * caller takes the window down.
  */
@@ -972,14 +967,9 @@ function layWindow(
   const over = [...(shape.lines ?? []), ...(said.over === undefined ? [] : [said.over])].map(
     (key) => entryLine(scene, key),
   );
-  const heading = said.listed === undefined ? undefined : entryLine(scene, said.listed.heading);
-  const list = (said.listed?.lines ?? []).map((line, index) =>
-    laidLine(scene, line, LINE_STYLE, `${which}-listed-${index}`),
-  );
-  const listHeight =
-    heading === undefined
-      ? 0
-      : PADDING + heading.height + list.reduce((sum, line) => sum + line.height, 0);
+  const ledger =
+    said.ledger === undefined ? undefined : headedLedgerLaid(scene, which, said.ledger);
+  const ledgerHeight = ledger === undefined ? 0 : PADDING + ledger.height;
   const credits = which === 'credits' ? creditsLaid(scene, on) : undefined;
   const creditsHeight = credits === undefined ? 0 : PADDING + credits.height;
   const linksHeight = shape.linked === undefined ? 0 : LINKS_HEIGHT;
@@ -990,7 +980,7 @@ function layWindow(
   const height =
     READ_FROM +
     linesHeight(over) +
-    listHeight +
+    ledgerHeight +
     creditsHeight +
     bodyHeight(which, laid) +
     linksHeight +
@@ -1006,14 +996,8 @@ function layWindow(
     line.setPosition(middle, y + PADDING);
     y += PADDING + line.height;
   }
-  if (heading !== undefined) {
-    heading.setPosition(middle, y + PADDING);
-    y += PADDING + heading.height;
-  }
-  for (const line of list) {
-    line.place(middle - line.width / 2, y);
-    y += line.height;
-  }
+  ledger?.place(y + PADDING);
+  y += ledgerHeight;
   credits?.place(y + PADDING);
   y += creditsHeight;
   const body = y + PADDING;
@@ -1031,8 +1015,7 @@ function layWindow(
       ...chrome,
       title,
       ...over,
-      ...(heading === undefined ? [] : [heading]),
-      ...list.flatMap(({ parts }) => parts),
+      ...(ledger?.parts ?? []),
       ...(credits?.parts ?? []),
       ...under,
       ...(version === undefined ? [] : [version]),

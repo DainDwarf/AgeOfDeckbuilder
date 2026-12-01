@@ -9,7 +9,6 @@ import {
   type Command,
   chartedAndRead,
   declaresWar,
-  launchedFromCampaign,
   outcome,
   refusalOf,
   type UnitCommand,
@@ -71,7 +70,7 @@ import { createPinnedAchievements } from './pinned-achievement';
 import { refused, refusedAim } from './refusal-lines';
 import { createRefusalNote } from './refusal-note';
 import { createResourceBar } from './resource-bar';
-import { campaignHeld, keepChronicle, type Opening } from './save-entry';
+import { campaignHeld, keepChronicle, keepLaunched, type Opening } from './save-entry';
 import { createSmallCards } from './small-card';
 import { createModeFrame, createSettlePanel } from './standing';
 import { createSummary } from './summary';
@@ -208,19 +207,14 @@ export class ChronicleScene extends Phaser.Scene implements LeavesChronicles {
   }
 
   /**
-   * A chronicle on the choices, from the seed typed or else a fresh one, kept as the save. The fresh
-   * seed is the one place entropy enters the game: `src/rules/` draws only from the seed it is handed.
+   * A chronicle on the choices, from the seed typed or else a fresh one, kept as the save in place of
+   * the one it held. The fresh seed is the one place entropy enters the game: `src/rules/` draws only
+   * from the seed it is handed.
    */
   private begin(typed: number | undefined): Chronicle {
     const seed = typed === undefined ? (Math.random() * 2 ** 32) | 0 : typed;
-    const { stages, chronicle } = launchedFromCampaign(
-      CATALOGUE,
-      campaignHeld(),
-      this.choices,
-      seed,
-    );
+    const { stages, chronicle } = keepLaunched(this.choices, seed);
     logRuntimeErrors(stages);
-    keepChronicle(this.choices, chronicle);
     return chronicle;
   }
 

@@ -6,8 +6,7 @@ import { achievementOf } from '../src/rules/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { type TileCoords, tileKey } from '../src/rules/map';
 import { freshCampaign } from '../src/rules/save';
-import { addedToDrawPileTop } from '../src/rules/schedule';
-import type { CardId, Chronicle } from '../src/rules/state';
+import type { Chronicle } from '../src/rules/state';
 import { inCollectionOrder } from '../src/ui/collection-layout';
 import { css, LOOK } from '../src/ui/look';
 import { cardName, technologyName, text } from '../src/ui/text';
@@ -34,6 +33,7 @@ import {
   textOf,
   victoryShown,
   watch,
+  withOnTop,
 } from './chronicle-screen';
 
 /** The chronicle opened and the play that wins it made: the ending screen rises from here. */
@@ -54,11 +54,6 @@ function victoryAlpha(page: Page): Promise<number | undefined> {
   return page.evaluate(
     () => (window.named?.('victory')?.object as Phaser.GameObjects.Container | undefined)?.alpha,
   );
-}
-
-/** The chronicle with each card added to the top of its draw pile, in turn. */
-function withOnTop(chronicle: Chronicle, ids: readonly CardId[]): Chronicle {
-  return ids.reduce((held, id) => addedToDrawPileTop(CATALOGUE, held, id).chronicle, chronicle);
 }
 
 test('the play that ends the chronicle pays it into the campaign: the ending screen reads what it paid, its achievements then the trophies it kept that carry influence, the save holds the campaign paid into and no chronicle, and the campaign screen its End chronicle opens reads the influence paid', async ({

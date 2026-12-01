@@ -7,6 +7,7 @@ import {
   type Choices,
   influenceCardsIn,
   openingChoices,
+  paidGivenUp,
 } from '../rules/campaign';
 import type { Catalogue } from '../rules/catalogue';
 import { biomeKind } from '../rules/map-kinds';
@@ -30,16 +31,15 @@ import {
   reactsTo,
   UI_FONT,
 } from './design-space';
-import { ledgerRowsOf } from './ending-screen';
 import { UNSIGNED } from './face';
 import { clustersOf, withAge } from './launch-layout';
 import { css, LOOK } from './look';
 import { backLeavesForMainMenu } from './main-menu';
 import { groundColourOf, terrainColourOf } from './marks';
-import { type CountedLine, laidLine } from './menu';
 import { resetMenu, warnOfLaunch } from './menu-scene';
 import { ROOM, wearNavbar } from './navbar';
 import { overlayOf } from './overlay-scene';
+import { type CountedLine, laidLine, ledgerRowsOf, paymentLedgerOf } from './payment-ledger';
 import { campaignHeld, type Opening, savedOpening } from './save-entry';
 import { inspectedThrough, type Laying, layingOf } from './stack';
 import { ageName, regionName, type TextKey, text, whereChronicleStands } from './text';
@@ -94,11 +94,11 @@ type Option = {
 };
 
 /**
- * What the chronicle would pay at its ending, read as its ending screen's ledger reads it without
- * the influence: each achievement it has reached under its technology's name, then each influence
- * card it holds that carries influence, in the collection's order.
+ * What Continue reads under where the chronicle stands, as the ending screen's ledger reads it
+ * without the influence: each achievement it has reached under its technology's name, then each
+ * influence card it holds that carries influence, in the collection's order.
  */
-function unpaidOf(catalogue: Catalogue, chronicle: Chronicle): CountedLine[] {
+function heldReadingsOf(catalogue: Catalogue, chronicle: Chronicle): CountedLine[] {
   const reached = chronicle.achievements.filter(({ reached }) => reached).map(({ id }) => id);
   const held = influenceCardsIn(catalogue, chronicle).map(({ id, copies, influence }) => ({
     id,
@@ -109,9 +109,9 @@ function unpaidOf(catalogue: Catalogue, chronicle: Chronicle): CountedLine[] {
   return ledgerRowsOf(catalogue, chronicle.age, reached, held);
 }
 
-/** What Continue reads under its label: where the chronicle stands, then what it would pay. */
+/** What Continue reads under its label: where the chronicle stands, then what it holds. */
 function readingsOf(catalogue: Catalogue, chronicle: Chronicle): CountedLine[] {
-  return [{ reads: whereChronicleStands(chronicle) }, ...unpaidOf(catalogue, chronicle)];
+  return [{ reads: whereChronicleStands(chronicle) }, ...heldReadingsOf(catalogue, chronicle)];
 }
 
 /** A polygon standing on these corners, placed where they are. */
@@ -421,9 +421,14 @@ function buttonsOf(
   reactsTo(launch, () => CLICKS);
   onClick(launch, () => {
     const held = savedOpening();
-    const unpaid = held === undefined ? [] : unpaidOf(catalogue, held.resumed);
-    if (unpaid.length === 0) open(choices());
-    else warnOfLaunch(scene, unpaid, () => open(choices()));
+    if (held === undefined || heldReadingsOf(catalogue, held.resumed).length === 0) {
+      open(choices());
+      return;
+    }
+    const { resumed } = held;
+    const paid = paidGivenUp(catalogue, campaignHeld(), resumed);
+    const pays = paymentLedgerOf(catalogue, resumed.age, paid);
+    warnOfLaunch(scene, pays, () => open(choices()));
   });
   const launchLabel = addText(scene, middle, launchY, text('launch.button'), LABEL_STYLE)
     .setOrigin(0.5)

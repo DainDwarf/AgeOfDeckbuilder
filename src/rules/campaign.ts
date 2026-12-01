@@ -16,6 +16,7 @@ import {
   technologyOf,
 } from './catalogue';
 import { refuse } from './map-kinds';
+import { fall } from './stages';
 import { type CardId, type Chronicle, type CitySection, cardsInPiles, type Ending } from './state';
 
 /**
@@ -479,4 +480,16 @@ export function paidInto(catalogue: Catalogue, campaign: Campaign, chronicle: Ch
     entered: paid.collection.slice(campaign.collection.length),
     cards,
   };
+}
+
+/**
+ * The chronicle in progress given up and paid into the campaign: ended as a defeat on the turn it
+ * stood at, outside any command, reaching nothing on the way, and paid as any ending is.
+ */
+export function paidGivenUp(
+  catalogue: Catalogue,
+  campaign: Campaign,
+  chronicle: Chronicle,
+): Payment {
+  return paidInto(catalogue, campaign, fall(chronicle, 'given-up').chronicle);
 }

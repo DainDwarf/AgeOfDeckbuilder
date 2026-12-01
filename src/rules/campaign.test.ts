@@ -11,6 +11,7 @@ import {
   learnedInto,
   newCampaign,
   openingChoices,
+  paidGivenUp,
   paidInto,
   pinned,
   priceOf,
@@ -18,6 +19,7 @@ import {
   removedFrom,
   unpinned,
 } from './campaign';
+import { gained } from './cards';
 import {
   achievementOf,
   ageOf,
@@ -172,20 +174,22 @@ function removedAlone(alone: Chronicle): Chronicle {
 
 /**
  * A first-age chronicle of one population holding its city's tile alone, its food stock at `HOARD`'s
- * need, that falls on its building removed and reaches `HOARD` on the removal, keeping the cards
- * `kept` lays in its piles besides.
+ * need and `HOARD` not yet reached, keeping the cards `kept` lays in its piles besides.
  */
+function hoarding(kept: Pick<Carrying, ChroniclePile> = {}): Chronicle {
+  return reaching([], {
+    ...kept,
+    tiles: field(2),
+    held: [CITY],
+    population: 1,
+    assigned: [CITY],
+    resources: { food: HOARD_NEED, production: 0, military: 0, money: 0, science: 0, culture: 0 },
+  });
+}
+
+/** `hoarding`'s chronicle fallen on its building removed, reaching `HOARD` on the removal. */
 function hoardedDefeat(kept: Pick<Carrying, ChroniclePile> = {}): Chronicle {
-  return removedAlone(
-    reaching([], {
-      ...kept,
-      tiles: field(2),
-      held: [CITY],
-      population: 1,
-      assigned: [CITY],
-      resources: { food: HOARD_NEED, production: 0, military: 0, money: 0, science: 0, culture: 0 },
-    }),
-  );
+  return removedAlone(hoarding(kept));
 }
 
 test('a defeat pays as a victory does: the achievements it reached', () => {
@@ -284,6 +288,36 @@ test('a chronicle that has not ended is refused its payment', () => {
   expect(() => paidInto(CATALOGUE, newCampaign(CATALOGUE, CIVILIZATION_ID), running)).toThrow(
     'fixture: a chronicle that has not ended pays nothing',
   );
+});
+
+test('a chronicle in progress given up pays what a defeat pays: the achievements it reached, every trophy it kept and no challenge', () => {
+  const opened = newCampaign(CATALOGUE, CIVILIZATION_ID);
+  const kept = hoarding(KEPT);
+  const standing = outcome(chartedAndRead(CATALOGUE, kept, gained(kept, { production: 1 }).stages));
+  const fallen = hoardedDefeat(KEPT);
+
+  const paid = paidGivenUp(CATALOGUE, opened, standing);
+
+  expect(standing.ending).toBeUndefined();
+  expect(standing.achievements).toEqual(fallen.achievements);
+  expect(everyCard(standing)).toEqual(everyCard(fallen));
+  expect(fallen.ending?.outcome).toBe('defeat');
+  expect(paid).toEqual(paidInto(CATALOGUE, opened, fallen));
+});
+
+test('a chronicle in progress given up reaches nothing on the way: having reached nothing, its food stock at an achievement’s need, it leaves the campaign as it was', () => {
+  const opened = newCampaign(CATALOGUE, CIVILIZATION_ID);
+  const standing = hoarding();
+
+  expect(standing.achievements.some(({ reached }) => reached)).toBe(false);
+  expect(paidGivenUp(CATALOGUE, opened, standing)).toEqual({
+    campaign: opened,
+    influence: 0,
+    achievements: [],
+    technologies: [],
+    entered: [],
+    cards: [],
+  });
 });
 
 /** An available technology of the campaign other than `GRANARY`, which `HOARD` earns. */

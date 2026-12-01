@@ -1,17 +1,27 @@
 import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
-import { type Choices, openingChoices } from '../src/rules/campaign';
+import {
+  type Campaign,
+  type Choices,
+  openingChoices,
+  type Payment,
+  paidGivenUp,
+} from '../src/rules/campaign';
 import { achievementOf, firstAge } from '../src/rules/catalogue';
 import { freshCampaign } from '../src/rules/save';
 import { addedToDrawPileTop } from '../src/rules/schedule';
 import type { Chronicle } from '../src/rules/state';
+import { inCollectionOrder } from '../src/ui/collection-layout';
 import { withAge } from '../src/ui/launch-layout';
+import { css, LOOK } from '../src/ui/look';
 import { SAVE_ENTRY } from '../src/ui/save-entry';
-import { technologyName, text } from '../src/ui/text';
+import { cardName, technologyName, text } from '../src/ui/text';
 import {
   chronicleOf,
   chronicleRaised,
   click,
+  consoleKey,
+  enter,
   heldSave,
   influenceCardGaining,
   launchedAs,
@@ -25,20 +35,60 @@ import {
   standing,
   storedUnder,
   watch,
+  withOnTop,
   wonCampaign,
 } from './chronicle-screen';
 
 const WARNING = 'launch-warning';
 
-/** Each achievement the chronicle has reached, as the rules read it, under its technology's name. */
-function reachedIn(chronicle: Chronicle): string[] {
-  return chronicle.achievements
-    .filter(({ reached }) => reached)
-    .map(({ id }) =>
-      text('achievement.reached', {
-        achievement: technologyName(achievementOf(CATALOGUE, chronicle.age, id).technology),
-      }),
-    );
+/** A row of the warning's ledger as it reads: its words, copies, influence and ink, and whether it is struck. */
+type RowRead = {
+  reads: string | undefined;
+  copies: string | undefined;
+  influence: string | undefined;
+  ink: string | undefined;
+  crossed: boolean;
+};
+
+/**
+ * The rows the ledger of the payment reads, the achievements of the age then the influence cards that
+ * carry influence in the collection's order, in the window's ink, a card the payment did not pay
+ * struck in the unpaid ink.
+ */
+function rowsOf(payment: Payment, age: string): RowRead[] {
+  const ink = css(LOOK.charcoalInk);
+  const reached = payment.achievements.map((id): RowRead => {
+    const { technology, influence } = achievementOf(CATALOGUE, age, id);
+    return {
+      reads: text('achievement.reached', { achievement: technologyName(technology) }),
+      copies: undefined,
+      influence: influence > 0 ? String(influence) : undefined,
+      ink,
+      crossed: false,
+    };
+  });
+  const carrying = payment.cards.filter(({ influence }) => influence > 0);
+  const kept = inCollectionOrder(CATALOGUE, carrying, cardName).map(
+    ({ id, copies, influence, paid }): RowRead => ({
+      reads: cardName(id),
+      copies: copies > 1 ? text('collection.row-copies', { copies }) : undefined,
+      influence: String(influence),
+      ink: paid ? ink : css(LOOK.unpaidInk),
+      crossed: !paid,
+    }),
+  );
+  return [...reached, ...kept];
+}
+
+/**
+ * A chronicle launched from the campaign that has reached an achievement, a trophy and a challenge
+ * that gain influence laid on top of its draw pile.
+ */
+function holdingEverything(campaign: Campaign): Chronicle {
+  return withOnTop(reachedByClaims(campaign), [
+    influenceCardGaining('trophy', (influence) => influence > 0),
+    influenceCardGaining('challenge', (influence) => influence > 0),
+  ]);
 }
 
 /** Launch pressed on the launch screen, and the warning it raises waited for and rested on. */
@@ -67,17 +117,37 @@ async function takenDown(page: Page, choices: Choices, kept: string | null): Pro
   expect(await storedUnder(page, SAVE_ENTRY)).toBe(kept);
 }
 
-test('Launch over a saved chronicle that has reached an achievement raises the warning listing what it reached as Continue reads it; Back, the back key and a press on the scrim each take it down onto the choices and the save as they were, and Launch gone through opens a new chronicle on those choices', async ({
+/** The save's campaign and its chronicle, waited for until they are the ones handed. */
+async function keptAs(
+  page: Page,
+  campaign: Campaign,
+  chronicle: Chronicle,
+  civilization: string,
+): Promise<void> {
+  await expect
+    .poll(async () => {
+      const held = await heldSave(page);
+      return { campaign: held.campaign, chronicle: held.chronicle };
+    })
+    .toEqual({ campaign, chronicle: { chronicle, civilization } });
+}
+
+test('Launch over a saved chronicle that has reached an achievement and holds a trophy and a challenge raises the warning reading the ledger of what that defeat pays, each row’s influence, the challenge’s row struck and the influence paid in all; Back, the back key and a press on the scrim each take it down onto the choices and the save as they were, and Launch gone through opens the new chronicle on those choices and the campaign so paid', async ({
   page,
 }) => {
   const problems = watch(page);
   const campaign = wonCampaign();
-  const saved = reachedByClaims(campaign);
-  const reached = reachedIn(saved);
-  expect(reached).not.toEqual([]);
+  const saved = holdingEverything(campaign);
+  const paid = paidGivenUp(CATALOGUE, campaign, saved);
+  const rows = rowsOf(paid, saved.age);
   const first = firstAge(CATALOGUE);
   expect(first).not.toBe(saved.age);
   const choices = withAge(CATALOGUE, campaign, openingChoices(CATALOGUE, campaign), first);
+
+  expect(paid.achievements).not.toEqual([]);
+  expect(paid.cards.filter(({ influence }) => influence > 0).map(({ paid }) => paid)).toEqual(
+    expect.arrayContaining([true, false]),
+  );
 
   await launchScreenOver(page, saved, campaign);
   await click(page, `launch-age-${first}`);
@@ -85,24 +155,40 @@ test('Launch over a saved chronicle that has reached an achievement raises the w
   const kept = await storedUnder(page, SAVE_ENTRY);
 
   await warned(page);
-  const listed = reached.map((_, at) => `${WARNING}-listed-${at}`);
-  const continued = reached.map((_, at) => `launch-continue-line-${at + 1}`);
+  const named = rows.map((_, at) => `${WARNING}-row-${at}`);
   const seen = await readings(page, [
     `${WARNING}-title`,
     'launch.warning',
-    'launch.unpaid',
-    ...listed,
-    `${WARNING}-listed-${reached.length}`,
-    ...continued,
+    'launch.pays',
+    ...named.flatMap((row) => [row, `${row}-copies`, `${row}-influence`, `${row}-crossed`]),
+    `${WARNING}-row-${rows.length}`,
+    `${WARNING}-total-label`,
+    `${WARNING}-total`,
     `${WARNING}-through-label`,
     `${WARNING}-back-label`,
   ]);
   expect(seen(`${WARNING}-title`).text).toBe(text('navbar.chronicle'));
   expect(seen('launch.warning').text).toBe(text('launch.warning'));
-  expect(seen('launch.unpaid').text).toBe(text('launch.unpaid'));
-  expect(listed.map((name) => seen(name).text)).toEqual(reached);
-  expect(seen(`${WARNING}-listed-${reached.length}`).standing).toBe(false);
-  expect(continued.map((name) => seen(name).text)).toEqual(reached);
+  expect(seen('launch.pays').text).toBe(text('launch.pays'));
+  expect(
+    named.map(
+      (row): RowRead => ({
+        reads: seen(row).text,
+        copies: seen(`${row}-copies`).text,
+        influence: seen(`${row}-influence`).text,
+        ink: seen(row).ink,
+        crossed: seen(`${row}-crossed`).standing,
+      }),
+    ),
+  ).toEqual(rows);
+  expect(
+    named
+      .filter((row) => seen(`${row}-influence`).standing)
+      .map((row) => seen(`${row}-influence`).ink),
+  ).toEqual(rows.filter(({ influence }) => influence !== undefined).map(({ ink }) => ink));
+  expect(seen(`${WARNING}-row-${rows.length}`).standing).toBe(false);
+  expect(seen(`${WARNING}-total-label`).text).toBe(text('label.influence'));
+  expect(seen(`${WARNING}-total`).text).toBe(String(paid.influence));
   expect(seen(`${WARNING}-through-label`).text).toBe(text('launch.button'));
   expect(seen(`${WARNING}-back-label`).text).toBe(text('control.back'));
 
@@ -123,10 +209,8 @@ test('Launch over a saved chronicle that has reached an achievement raises the w
   await click(page, `${WARNING}-through`);
   await chronicleRaised(page);
   const chronicle = await chronicleOf(page);
-  expect(chronicle).toEqual(launchedAs(chronicle.seed, campaign, choices));
-  await expect
-    .poll(async () => (await heldSave(page)).chronicle)
-    .toEqual({ chronicle, civilization: choices.civilization });
+  expect(chronicle).toEqual(launchedAs(chronicle.seed, paid.campaign, choices));
+  await keptAs(page, paid.campaign, chronicle, choices.civilization);
   expect(await standing(page, WARNING)).toBe(false);
 
   expect(problems).toEqual([]);
@@ -142,7 +226,7 @@ test('Launch over a saved chronicle that has reached no achievement and holds on
     settledOn(1),
     influenceCardGaining('trophy', (influence) => influence === 0),
   ).chronicle;
-  expect(reachedIn(saved)).toEqual([]);
+  expect(saved.achievements.filter(({ reached }) => reached)).toEqual([]);
 
   await launchScreenOver(page, saved, campaign);
   await rested(page);
@@ -151,6 +235,29 @@ test('Launch over a saved chronicle that has reached no achievement and holds on
   await chronicleRaised(page);
   const chronicle = await chronicleOf(page);
   expect(chronicle).toEqual(launchedAs(chronicle.seed, campaign));
+
+  expect(problems).toEqual([]);
+});
+
+test('the console’s seed with a number on the launch screen, over a saved chronicle that has reached an achievement and holds a trophy and a challenge, raises no warning and pays that chronicle as Launch does, the new chronicle launched on the campaign so paid', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = wonCampaign();
+  const saved = holdingEverything(campaign);
+  const paid = paidGivenUp(CATALOGUE, campaign, saved);
+  const choices = openingChoices(CATALOGUE, campaign);
+  const seed = 90210;
+  expect(paid.campaign).not.toEqual(campaign);
+
+  await launchScreenOver(page, saved, campaign);
+  await consoleKey(page);
+  await enter(page, `seed ${seed}`);
+  await chronicleRaised(page);
+  expect(await standing(page, WARNING)).toBe(false);
+  const chronicle = await chronicleOf(page);
+  expect(chronicle).toEqual(launchedAs(seed, paid.campaign, choices));
+  await keptAs(page, paid.campaign, chronicle, choices.civilization);
 
   expect(problems).toEqual([]);
 });

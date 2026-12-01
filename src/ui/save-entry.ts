@@ -1,5 +1,6 @@
 import { CATALOGUE } from '../content/catalogue';
-import type { Campaign, Choices, Payment } from '../rules/campaign';
+import { type Campaign, type Choices, type Payment, paidGivenUp } from '../rules/campaign';
+import { launchedFromCampaign } from '../rules/chronicle';
 import {
   type ChronicleSave,
   freshCampaign,
@@ -9,6 +10,7 @@ import {
   writeSave,
 } from '../rules/save';
 import { readSaveFile, type SaveFileRead, writeSaveFile } from '../rules/save-file';
+import type { Sequence } from '../rules/stages';
 import type { Chronicle } from '../rules/state';
 import { store, stored, unstore } from './storage';
 
@@ -81,6 +83,24 @@ export function keepChronicle(
   const after = keptAfter(CATALOGUE, read().campaign, { chronicle, civilization });
   keepSave(after);
   return after.payment;
+}
+
+/**
+ * A chronicle launched on the choices and the seed and kept as the save, in one write with the
+ * chronicle the save held given up and paid: the new one is launched on the campaign so paid.
+ */
+export function keepLaunched(choices: Choices, seed: number): Sequence {
+  const { campaign, opening } = read();
+  const paid =
+    opening === undefined ? campaign : paidGivenUp(CATALOGUE, campaign, opening.resumed).campaign;
+  const launch = launchedFromCampaign(CATALOGUE, paid, choices, seed);
+  keepSave(
+    keptAfter(CATALOGUE, paid, {
+      chronicle: launch.chronicle,
+      civilization: choices.civilization,
+    }),
+  );
+  return launch;
 }
 
 /** The save as the game holds it now, as a save file's text. */

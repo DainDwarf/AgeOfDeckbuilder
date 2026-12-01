@@ -1,26 +1,23 @@
 import type Phaser from 'phaser';
-import type { HeldCopies, Payment } from '../rules/campaign';
-import { achievementOf, type Catalogue } from '../rules/catalogue';
+import type { Payment } from '../rules/campaign';
+import type { Catalogue } from '../rules/catalogue';
 import type { Chronicle, DefeatCause, Ending } from '../rules/state';
 import type { Browser } from './browse';
 import { EASE, ended, stopMotion } from './card-motion';
 import { createLargeRibbon } from './chrome';
-import { inCollectionOrder } from './collection-layout';
 import {
   addText,
-  crossingLine,
   DESIGN_HEIGHT,
   DESIGN_WIDTH,
-  faintRule,
   offMiddle,
   placedWhileUp,
   type SizedStyle,
   UI_FONT,
 } from './design-space';
 import { css, LOOK } from './look';
-import { BUTTON_HEIGHT, type CountedLine, createButton, laidLine } from './menu';
-import { chipAt } from './resource-bar';
-import { cardName, defeatLine, technologyName, text, victoryLine } from './text';
+import { BUTTON_HEIGHT, createButton } from './menu';
+import { drawPaymentLedger, type Positioned, paymentLedgerOf } from './payment-ledger';
+import { defeatLine, text, victoryLine } from './text';
 
 /** What the ending screen is handed: what the chronicle paid once it has ended, and the way out. */
 export type EndingOf = {
@@ -55,8 +52,6 @@ type Drawn = {
   readonly screen: Phaser.GameObjects.Container;
   readonly button: Phaser.GameObjects.NineSlice;
 };
-
-type Part = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform;
 
 /** The ending screen on the browser: its button dead until it has risen. */
 export function standEnding(
@@ -123,12 +118,12 @@ export function standEnding(
   };
 }
 
-const style = (bold: boolean): SizedStyle => ({
+const STYLE: SizedStyle = {
   fontFamily: UI_FONT,
   fontSize: '22px',
-  fontStyle: bold ? 'bold' : 'normal',
+  fontStyle: 'normal',
   color: css(LOOK.paleInk),
-});
+};
 
 /** How tall the room the outcome stands in is, its ribbon centred in it. */
 const OUTCOME_ROOM = 82;
@@ -147,11 +142,17 @@ function drawEnding(
   const gap = 44;
   const outcome = createLargeRibbon(scene, said.title, 'ending');
   outcome.place(DESIGN_WIDTH / 2, OUTCOME_ROOM / 2);
-  const line = addText(scene, DESIGN_WIDTH / 2, OUTCOME_ROOM + 24, said.line, style(false));
+  const line = addText(scene, DESIGN_WIDTH / 2, OUTCOME_ROOM + 24, said.line, STYLE);
   line.setOrigin(0.5, 0).setName('ending-line');
-  const ledger = ledgerOf(scene, catalogue, on, line.y + line.height + gap);
+  const ledger = drawPaymentLedger(
+    scene,
+    paymentLedgerOf(catalogue, on.age, on.payment),
+    { style: STYLE, pitch: 34 },
+    'ending',
+    line.y + line.height + gap,
+  );
 
-  const buttonY = ledger.bottom + gap + BUTTON_HEIGHT / 2;
+  const buttonY = ledger.totalBottom + gap + BUTTON_HEIGHT / 2;
   const button = createButton(
     scene,
     'gold',
@@ -162,7 +163,7 @@ function drawEnding(
     leave,
   );
   button.face.disableInteractive();
-  const parts: Part[] = [
+  const parts: Positioned[] = [
     outcome.ribbon,
     outcome.title,
     line,
@@ -175,107 +176,6 @@ function drawEnding(
   for (const part of parts) part.y += lowered;
   const screen = scene.add.container(0, 0, parts).setName(on.ending.outcome);
   return { screen, button: button.face };
-}
-
-/**
- * One row of the ledger: what it reads, the influence it reads, and whether it was kept to an ending
- * that did not pay it.
- */
-export type LedgerRow = CountedLine & { readonly influence: number; readonly unpaid: boolean };
-
-/**
- * An influence card a ledger row reads: its copies, the influence they carry, and, on a chronicle
- * that has ended, whether that ending paid it.
- */
-export type LedgerCard = HeldCopies & { readonly influence: number } & (
-    | { readonly ended: false }
-    | { readonly ended: true; readonly paid: boolean }
-  );
-
-/**
- * The ledger's rows: one per achievement of the age reached, then one per influence card kept that
- * carries influence, in the collection's order.
- */
-export function ledgerRowsOf(
-  catalogue: Catalogue,
-  age: string,
-  achievements: readonly string[],
-  cards: readonly LedgerCard[],
-): LedgerRow[] {
-  const reached = achievements.map((id): LedgerRow => {
-    const { technology, influence } = achievementOf(catalogue, age, id);
-    const achievement = technologyName(technology);
-    return { reads: text('achievement.reached', { achievement }), influence, unpaid: false };
-  });
-  const carrying = cards.filter(({ influence }) => influence > 0);
-  const kept = inCollectionOrder(catalogue, carrying, cardName).map(
-    (card): LedgerRow => ({
-      reads: cardName(card.id),
-      copies: card.copies,
-      influence: card.influence,
-      unpaid: card.ended && !card.paid,
-    }),
-  );
-  return [...reached, ...kept];
-}
-
-/**
- * The ledger of what the chronicle paid, from `top` down: its rows, each with its influence at its
- * end where it reads any, a row kept unpaid greyed and crossed out end to end, then the influence
- * paid in all, under a rule where a row stands over it.
- */
-function ledgerOf(
-  scene: Phaser.Scene,
-  catalogue: Catalogue,
-  on: Ended,
-  top: number,
-): { parts: Part[]; bottom: number } {
-  const rows = ledgerRowsOf(
-    catalogue,
-    on.age,
-    on.payment.achievements,
-    on.payment.cards.map((card) => ({ ...card, ended: true as const })),
-  );
-  const width = 340;
-  const pitch = 34;
-  const left = (DESIGN_WIDTH - width) / 2;
-  const right = left + width;
-  const glyph = (x: number, y: number): Phaser.GameObjects.Container =>
-    chipAt(scene, { x, y }, 'influence');
-  const parts: Part[] = [];
-  let y = top + pitch / 2;
-  rows.forEach((row, at) => {
-    const ink = row.unpaid ? { ...style(false), color: css(LOOK.unpaidInk) } : style(false);
-    const line = laidLine(scene, row, ink, `ending-row-${at}`);
-    line.place(left, y - line.height / 2);
-    parts.push(...line.parts);
-    const { influence } = row;
-    if (influence > 0) {
-      const number = addText(scene, right, y, String(influence), ink)
-        .setOrigin(1, 0.5)
-        .setName(`ending-row-${at}-influence`);
-      parts.push(glyph(number.x - number.width - 18, y), number);
-    }
-    if (row.unpaid) {
-      parts.push(crossingLine(scene, left, y, width).setName(`ending-row-${at}-crossed`));
-    }
-    y += pitch;
-  });
-  if (rows.length > 0) {
-    parts.push(faintRule(scene, left, y - pitch / 2 + 4, width));
-    y += 0.4 * pitch;
-  }
-  const total = addText(scene, left + 22, y, text('label.influence'), style(true))
-    .setOrigin(0, 0.5)
-    .setName('ending-total-label');
-  parts.push(
-    glyph(left + 7, y),
-    total,
-    addText(scene, right, y, String(on.payment.influence), style(true))
-      .setOrigin(1, 0.5)
-      .setName('ending-total'),
-  );
-  return { parts, bottom: y + total.height / 2 };
 }
 
 /** What the ending screen reads: its outcome, and the one line under it. */
@@ -300,5 +200,7 @@ function defeatSaid(
       return text(`defeat.${cause}`, { turn });
     case 'capstone':
       return defeatLine(capstone, turn);
+    case 'given-up':
+      throw new Error('no ending screen stands on a chronicle given up');
   }
 }

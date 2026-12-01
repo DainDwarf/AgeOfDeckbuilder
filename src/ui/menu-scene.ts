@@ -6,7 +6,6 @@ import { createScrim, holdDesignSpace, stopsThePointer, stratumOf, whileUp } fro
 import { readsKeys, takesMouseKeys } from './keys';
 import {
   behind,
-  type CountedLine,
   createRefusedSaveWindow,
   createWarning,
   createWindow,
@@ -19,6 +18,7 @@ import {
   type Warning,
 } from './menu';
 import { type CoversOverlay, META_SCREENS, type MetaScreen, openMetaScreen } from './overlay-scene';
+import type { PaymentLedger } from './payment-ledger';
 import { clearSave, keepSave, readSaveFileText, saveFileText } from './save-entry';
 import { onRefused } from './storage';
 import { createTooltip } from './tooltip';
@@ -56,8 +56,11 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
   /** A window of the menu raised on its own, over whatever stands, closing back onto it. */
   raiseWindow!: (which: MainMenuWindow) => void;
 
-  /** The launch warning raised over the launch screen, listing what goes unpaid; going through launches. */
-  warnOfLaunch!: (unpaid: readonly CountedLine[], launch: () => void) => void;
+  /**
+   * The launch warning raised over the launch screen, reading the ledger of what launching pays;
+   * going through launches.
+   */
+  warnOfLaunch!: (pays: PaymentLedger, launch: () => void) => void;
 
   /** The warning that a press declares war, raised over the chronicle screen; going through lands it. */
   warnOfWar!: (press: WarPress, declare: () => void) => void;
@@ -250,8 +253,8 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
     this.raiseWindow = (which) => {
       raise(which);
     };
-    this.warnOfLaunch = (unpaid, launch) => {
-      warn('launch-warning', launch, { listed: { heading: 'launch.unpaid', lines: unpaid } });
+    this.warnOfLaunch = (pays, launch) => {
+      warn('launch-warning', launch, { ledger: { heading: 'launch.pays', ledger: pays } });
     };
     this.warnOfWar = (press, declare) => {
       warn(WAR_WARNINGS[press], () => {
@@ -296,12 +299,8 @@ export function openTab(address: string): void {
 }
 
 /** The launch warning raised over the launch screen, for the scene standing it. */
-export function warnOfLaunch(
-  scene: Phaser.Scene,
-  unpaid: readonly CountedLine[],
-  launch: () => void,
-): void {
-  scene.game.scene.getScene<MenuScene>('menu').warnOfLaunch(unpaid, launch);
+export function warnOfLaunch(scene: Phaser.Scene, pays: PaymentLedger, launch: () => void): void {
+  scene.game.scene.getScene<MenuScene>('menu').warnOfLaunch(pays, launch);
 }
 
 /** The warning that the command declares war raised over the chronicle screen; going through lands it. */

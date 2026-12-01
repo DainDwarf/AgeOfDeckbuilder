@@ -231,6 +231,11 @@ export function influenceCardGaining(
   return found[0];
 }
 
+/** The chronicle with each card added to the top of its draw pile, in turn. */
+export function withOnTop(chronicle: Chronicle, ids: readonly CardId[]): Chronicle {
+  return ids.reduce((held, id) => addedToDrawPileTop(CATALOGUE, held, id).chronicle, chronicle);
+}
+
 /** The technology whose achievement counts what the city holds, which claims alone reach. */
 export const HOLDING = 'agriculture';
 
