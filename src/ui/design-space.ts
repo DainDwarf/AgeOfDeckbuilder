@@ -301,9 +301,6 @@ export function cutTexts(
   }
 }
 
-/** How far a press travels before it is a drag and no longer a click, in design units. */
-const DRAG_SLACK = 8;
-
 /**
  * The conversions read the camera as it stands, which neither `pointer.worldX` nor `getWorldPoint`
  * does: the pointer carries whichever camera its last hit test found it over, and a camera's matrix
@@ -360,7 +357,7 @@ export function stratumOf(
 export function followFactor(scene: Phaser.Scene): void {
   onResize(scene, () => {
     // Phaser measures the drag threshold between raw pointer positions, in device pixels.
-    scene.input.dragDistanceThreshold = DRAG_SLACK * renderFactor();
+    scene.input.dragDistanceThreshold = 8 * renderFactor();
     cutTexts(scene.children.list, resolutionAt(1));
   });
 }
