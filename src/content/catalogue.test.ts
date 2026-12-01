@@ -22,7 +22,6 @@ import { admitted, apply, launched, refusalOf } from '../rules/chronicle';
 import { claimable } from '../rules/city';
 import { settledLaunch } from '../rules/fixtures';
 import { tileAt, tileKey, tilesBeside } from '../rules/map';
-import { biomeKind } from '../rules/map-kinds';
 import { seedRng } from '../rules/rng';
 import { writeSave } from '../rules/save';
 import {
@@ -35,6 +34,7 @@ import {
 import { followed, type Landed } from '../rules/stages';
 import { type Chronicle, keysDealt, type Rewards } from '../rules/state';
 import { yieldParts } from '../rules/yields';
+import { paintingOf } from '../ui/age-paintings';
 import { TECHNOLOGY_ART } from '../ui/art-box';
 import { artFrameOf, artSheet } from '../ui/art-sheet';
 import { CARDS_SHEET, frontOf } from '../ui/card-frames';
@@ -60,7 +60,6 @@ import {
   terrainFace,
   unitFace,
 } from '../ui/face';
-import { clustersOf } from '../ui/launch-layout';
 import { capstoneLore, captureLore, eventLore } from '../ui/lore';
 import {
   buildingPaintingsOf,
@@ -69,10 +68,10 @@ import {
   improvementLookOf,
   liesOf,
   paintingsOf,
-  terrainColourOf,
   unitPaintingOf,
 } from '../ui/marks';
 import { medallionFrameOf, medallionPictureOf, medallionSheet } from '../ui/medallion-picture';
+import { regionPictureOf } from '../ui/region-pictures';
 import {
   achievementGoal,
   ageName,
@@ -638,10 +637,11 @@ test('every answer of every event of a region’s schedule costs, answers what b
   }
 });
 
-test('every age of the catalogue has a name and a ground colour on the screen, every achievement it owns a goal, and every technology a name', () => {
+test('every age of the catalogue has a name, a ground colour and a painting on the screen, every achievement it owns a goal, and every technology a name', () => {
   for (const age of AGES) {
     expect(() => ageName(age)).not.toThrow();
     expect(() => groundColourOf(age)).not.toThrow();
+    expect(() => paintingOf(age)).not.toThrow();
     for (const [id, { need }] of Object.entries(ageOf(CATALOGUE, age).achievements)) {
       expect(() => achievementGoal(id, need)).not.toThrow();
     }
@@ -651,14 +651,11 @@ test('every age of the catalogue has a name and a ground colour on the screen, e
   }
 });
 
-test('every region of every age has a name on the screen, and a colour for its middle hexagon and each around it', () => {
-  const campaign = newCampaign(CATALOGUE, firstCivilization(CATALOGUE));
+test('every region of every age has a name and a picture on the screen', () => {
   for (const age of AGES) {
-    for (const { region, biomes } of clustersOf(CATALOGUE, campaign, age)) {
+    for (const region of Object.keys(ageOf(CATALOGUE, age).regions)) {
       expect(() => regionName(region)).not.toThrow();
-      for (const biome of biomes) {
-        expect(() => terrainColourOf(biomeKind(CATALOGUE, biome).origin)).not.toThrow();
-      }
+      expect(() => regionPictureOf(region)).not.toThrow();
     }
   }
 });

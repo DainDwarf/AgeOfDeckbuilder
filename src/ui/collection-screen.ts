@@ -437,9 +437,16 @@ function collectionViewOf(
   let pileTop = cards.y + CARD_RISE;
   for (const [id, owned] of Object.entries(campaign.civilizations)) {
     const name = `collection-civilization-${id}`;
-    const pile = createPile(screen, owned, { left, top: pileTop, stands: 'at rest' }, name, () => {
-      screen.browse(id);
-    });
+    const pile = createPile(
+      scene,
+      id,
+      owned,
+      { left, top: pileTop, stands: 'at rest' },
+      name,
+      () => {
+        screen.browse(id);
+      },
+    );
     holder.add(scene.add.container(0, 0, [...pile.parts]).setName(name));
     piles.push({ id, pile });
     pileTop = pile.bottom + PILES_APART;

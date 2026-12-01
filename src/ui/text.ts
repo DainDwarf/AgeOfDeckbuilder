@@ -446,6 +446,9 @@ const TEXT = {
   'launch.unknown-region': '???',
   'launch.civilization': 'Civilization',
   'launch.button': 'Launch',
+  'launch.counts': 'Cards: {cards} · Settle: {settle}',
+  'launch.colony':
+    'Each chronicle is a new colony. Whether it stands or falls, the campaign keeps what it reaches',
   'launch.continue': 'Continue',
   'chronicle.turn': 'Turn {turn}',
   'launch.settle-phase': 'Settle phase',

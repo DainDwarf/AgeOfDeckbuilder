@@ -3,290 +3,521 @@ import { CATALOGUE } from '../content/catalogue';
 import {
   agesReached,
   type Campaign,
-  type CampaignCivilization,
   type Choices,
-  influenceCardsIn,
   openingChoices,
+  regionsReached,
 } from '../rules/campaign';
-import type { Catalogue } from '../rules/catalogue';
-import { biomeKind } from '../rules/map-kinds';
-import type { Chronicle } from '../rules/state';
+import { ageOf, type Catalogue } from '../rules/catalogue';
+import { NO_REFUSAL } from '../rules/state';
+import { paintingOf } from './age-paintings';
+import { balancedWrap } from './balanced-wrap';
 import { standBrowse } from './browse';
-import { createFootBubble } from './card-face';
+import { CARD_HEIGHT, createCardFace, createFootBubble } from './card-face';
+import { CARD_WIDTH } from './card-frames';
+import {
+  createChromePanel,
+  createPictureRound,
+  createUnknownRound,
+  PANEL_RIMS,
+  showInRound,
+  standChromePanel,
+} from './chrome';
 import { openChronicle } from './chronicle-scene';
-import { createPile } from './civilization-pile';
+import { createPile, type Pile, selectionRing } from './civilization-pile';
+import { countsOf } from './collection-layout';
 import { offerEntries } from './debug-console';
 import {
   addText,
   awayUnder,
+  type Box,
   CLICKS,
   COVERED,
-  corners,
-  DESIGN_WIDTH,
-  hexagon,
+  faintRule,
+  heldByCamera,
   holdDesignSpace,
-  MARGIN,
+  inked,
+  NO_REACTION,
   onClick,
+  onResize,
+  RESTS,
   reactsTo,
+  type SizedStyle,
+  shadowedBy,
   UI_FONT,
 } from './design-space';
-import { UNSIGNED } from './face';
-import { clustersOf, withAge } from './launch-layout';
-import { css, LOOK } from './look';
-import { backLeavesForMainMenu } from './main-menu';
-import { groundColourOf, terrainColourOf } from './marks';
+import { cardFaceAtStart, type Face, UNSIGNED } from './face';
+import {
+  BANDS,
+  boxRound,
+  CHOICES,
+  PANEL_BOX,
+  PANEL_PICTURE,
+  paintingLaid,
+  pileAt,
+  ROUND_GROWTH,
+  ROUND_SIZE,
+  roundAt,
+  segmentOf,
+  withAge,
+} from './launch-layout';
+import { css, cssWash, dimmedTo, LOOK } from './look';
+import { backLeavesForMainMenu, createGroundPicture } from './main-menu';
+import { groundColourOf } from './marks';
+import { BUTTON_HEIGHT, createButton } from './menu';
 import { resetMenu, warnOfLaunch } from './menu-scene';
 import { ROOM, wearNavbar } from './navbar';
 import { overlayOf } from './overlay-scene';
-import { abandonLedgerOf, type CountedLine, laidLine, ledgerRowsOf } from './payment-ledger';
+import { abandonLedgerOf } from './payment-ledger';
+import { REGION_PIXELS, REGION_SHEET_KEY, ROUND_PIXELS, regionFramesOf } from './region-pictures';
 import { campaignHeld, type Opening, savedOpening } from './save-entry';
-import { inspectedThrough, type Laying, layingOf } from './stack';
-import { ageName, regionName, type TextKey, text, whereChronicleStands } from './text';
+import { type Made, mipmappedSide, paintMade, type Sheet } from './sheet';
+import { inspectedThrough, type Laying, layingOf, type Point, reactionsAround } from './stack';
+import { ageName, civilizationName, regionName, type TextKey, text } from './text';
 
-const LEFT = ROOM.x + MARGIN;
-const RIGHT = DESIGN_WIDTH - MARGIN;
+/** The key of the texture the time arrow's segments are painted into, and how many pixels a unit of it is. */
+const ARROW_KEY = 'launch-arrow';
+const ARROW_PIXELS = 2;
 
-const ARROW_TOP = 110;
-const ARROW_HEIGHT = 64;
-const NOTCH = 0.4 * ARROW_HEIGHT;
-const ARROW_GROWTH = 0.14 * ARROW_HEIGHT;
-
-const CLUSTER_Y = 310;
-const CLUSTER_FIRST = LEFT + 70;
-const CLUSTER_APART = 170;
-const HEX_RADIUS = 21;
-const CLUSTER_GROWTH = 1.15;
-const REGION_NAME_Y = 390;
-
-const PILE_FIRST = LEFT + 30;
-const PILE_APART = 190;
-const PILE_TOP = 476;
-
-const BUTTON_WIDTH = 300;
-const BUTTON_HEIGHT = 44;
-const BUTTON_GAP = 24;
-const LAUNCH_BOTTOM = 696;
-
+/** How wide a segment's edge is stroked. */
 const EDGE = 2;
 
-const INK = css(LOOK.ink);
-const PALE = css(LOOK.paleInk);
-const LABEL_STYLE = { fontFamily: UI_FONT, fontSize: '18px', fontStyle: 'bold', color: INK };
-const PALE_STYLE = { ...LABEL_STYLE, color: PALE };
-const UNKNOWN_STYLE = { ...LABEL_STYLE, color: css(LOOK.unknownInk) };
-const GREYED_STYLE = { ...LABEL_STYLE, color: css(LOOK.greyedInk) };
-const LINE_STYLE = { fontFamily: UI_FONT, fontSize: '16px', fontStyle: 'bold', color: INK };
+/** How a segment of the time arrow stands: an age not selected, the selected one grown, an age not reached. */
+type SegmentLook = 'shown' | 'grown' | 'unknown';
 
-type Row = 'age' | 'region' | 'civilization';
+const SEGMENT_LOOKS: readonly SegmentLook[] = ['shown', 'grown', 'unknown'];
 
-/**
- * An option's drawing, the parts of it a press lands on, how a press on it selects, and whether it
- * fades by its container's strength while unselected, which an option that dims itself does not.
- */
-type Option = {
-  readonly row: Row;
-  readonly option: string;
-  readonly selected: boolean;
-  readonly parts: readonly Phaser.GameObjects.GameObject[];
-  readonly hits: readonly Phaser.GameObjects.GameObject[];
-  readonly fades: boolean;
+/** The tint everything not selected is darkened by as one. */
+const UNSELECTED_TINT = dimmedTo(LOOK.unselected)(0xffffff);
+
+const WORD_STYLE: SizedStyle = {
+  fontFamily: UI_FONT,
+  fontSize: '18px',
+  fontStyle: 'bold',
+  color: css(LOOK.panelPalerInk),
+};
+const CHOICE_WORD_STYLE: SizedStyle = {
+  fontFamily: UI_FONT,
+  fontSize: '14px',
+  color: css(LOOK.choiceWordInk),
+};
+const CHOICE_STYLE: SizedStyle = {
+  fontFamily: UI_FONT,
+  fontSize: '16px',
+  fontStyle: 'bold',
+  color: css(LOOK.charcoalInk),
+};
+const COUNTS_STYLE: SizedStyle = {
+  fontFamily: UI_FONT,
+  fontSize: '14px',
+  color: css(LOOK.deckCounts),
 };
 
+/** How wide the colony's sentence wraps. */
+const SENTENCE_WIDTH = 344;
+
 /**
- * What Continue reads under where the chronicle stands, as the ending screen's ledger reads it
- * without the influence: each achievement it has reached under its technology's name, then each
- * influence card it holds that carries influence, in the collection's order.
+ * How far under the panel's picture its card stands, right of the card its words, under the card the
+ * rule, under the rule the sentence's top, and over the panel's foot Launch.
  */
-function heldReadingsOf(catalogue: Catalogue, chronicle: Chronicle): CountedLine[] {
-  const reached = chronicle.achievements.filter(({ reached }) => reached).map(({ id }) => id);
-  const held = influenceCardsIn(catalogue, chronicle).map(({ id, copies, influence }) => ({
-    id,
-    copies,
-    influence,
-    ended: false as const,
-  }));
-  return ledgerRowsOf(catalogue, chronicle.age, reached, held);
-}
+const CARD_UNDER_PICTURE = 14;
+const WORDS_RIGHT_OF_CARD = 18;
+const RULE_UNDER_CARD = 18;
+const SENTENCE_UNDER_RULE = 12;
+const LAUNCH_OVER_FOOT = 22;
 
-/** What Continue reads under its label: where the chronicle stands, then what it holds. */
-function readingsOf(catalogue: Catalogue, chronicle: Chronicle): CountedLine[] {
-  return [{ reads: whereChronicleStands(chronicle) }, ...heldReadingsOf(catalogue, chronicle)];
-}
+/** How far under the card's top the first choice's word stands, its value under it, and the next word under that. */
+const FIRST_WORD = 16;
+const WORD_TO_VALUE = 21;
+const VALUE_TO_WORD = 30;
 
-/** A polygon standing on these corners, placed where they are. */
-function polygonOn(
-  scene: Phaser.Scene,
-  raw: readonly (readonly [number, number])[],
-  fill: number,
-): Phaser.GameObjects.Polygon {
-  const xs = raw.map(([x]) => x);
-  const ys = raw.map(([, y]) => y);
-  const x = (Math.min(...xs) + Math.max(...xs)) / 2;
-  const y = (Math.min(...ys) + Math.max(...ys)) / 2;
-  return scene.add.polygon(x, y, corners(raw.flat()), fill);
-}
+/** How far a rule stands inside the panel's sides. */
+const RULE_IN = 3;
 
-/** A polygon reacting to a press on its own shape, not on the box around it. */
-function pressedOnShape(polygon: Phaser.GameObjects.Polygon): Phaser.GameObjects.Polygon {
-  return polygon.setInteractive(polygon.geom, Phaser.Geom.Polygon.Contains);
-}
-
-/** The time arrow: one segment per age in the order of history, each age not reached unknown. */
-function arrowOf(
-  { scene, catalogue }: Laying,
-  reached: readonly string[],
+/** The time arrow's segment of the age at that place among `count`, standing so, painted onto the arrow's texture. */
+function segmentMade(
+  textures: Phaser.Textures.TextureManager,
   age: string,
-): { options: Option[]; unknownAges: Phaser.GameObjects.Container[] } {
-  const ages = Object.keys(catalogue.ages);
-  const each = (RIGHT - LEFT - NOTCH) / ages.length;
-  const options: Option[] = [];
-  const unknownAges: Phaser.GameObjects.Container[] = [];
-  for (const [at, id] of ages.entries()) {
-    const known = reached.includes(id);
-    const selected = id === age;
-    const grow = selected ? ARROW_GROWTH : 0;
-    const from = LEFT + at * each;
-    const to = from + each;
-    const top = ARROW_TOP - grow;
-    const bottom = ARROW_TOP + ARROW_HEIGHT + grow;
-    const middle = ARROW_TOP + ARROW_HEIGHT / 2;
-    const raw: [number, number][] = [
-      [from, top],
-      [to, top],
-      [to + NOTCH, middle],
-      [to, bottom],
-      [from, bottom],
-      ...(at > 0 ? [[from + NOTCH, middle] as [number, number]] : []),
-    ];
-    const segment = polygonOn(scene, raw, known ? groundColourOf(id) : LOOK.unknownFill);
-    const x = from + each / 2 + NOTCH / 2;
-    if (!known) {
-      segment.setStrokeStyle(EDGE, LOOK.arrowEdge);
-      const label = addText(scene, x, middle, text('launch.unknown-age'), UNKNOWN_STYLE).setOrigin(
-        0.5,
-      );
-      unknownAges.push(
-        scene.add
-          .container(0, 0, [segment, label])
-          .setName(`launch-age-${id}`)
-          .setData('selected', false),
-      );
-      continue;
-    }
-    segment.setStrokeStyle(EDGE, selected ? LOOK.selected : LOOK.arrowEdge);
-    const name = addText(scene, x, middle, ageName(id), PALE_STYLE).setOrigin(0.5);
-    options.push({
-      row: 'age',
-      option: id,
-      selected,
-      parts: [segment, name],
-      hits: [pressedOnShape(segment)],
-      fades: true,
+  at: number,
+  count: number,
+  look: SegmentLook,
+): Made {
+  const corners = segmentOf(at, count, look === 'grown');
+  const area = boxRound(corners);
+  const pad = EDGE / 2;
+  return {
+    frame: `${age}-${look}`,
+    width: Math.ceil((area.width + 2 * pad) * ARROW_PIXELS),
+    height: Math.ceil((area.height + 2 * pad) * ARROW_PIXELS),
+    paint(context) {
+      context.save();
+      context.scale(ARROW_PIXELS, ARROW_PIXELS);
+      context.translate(pad - area.x, pad - area.y);
+      const outline = (): void => {
+        context.beginPath();
+        for (const { x, y } of corners) context.lineTo(x, y);
+        context.closePath();
+      };
+      outline();
+      if (look === 'unknown') {
+        context.fillStyle = css(LOOK.unknownAge);
+        context.fill();
+      } else {
+        context.save();
+        context.clip();
+        const painting = paintingOf(age);
+        const laid = paintingLaid(painting, area);
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(
+          textures.get(painting.key).getSourceImage() as CanvasImageSource,
+          laid.x,
+          laid.y,
+          laid.width,
+          laid.height,
+        );
+        context.fillStyle = cssWash({ colour: LOOK.scrim.colour, strength: LOOK.arrowWash });
+        context.fillRect(area.x, area.y, area.width, area.height);
+        context.fillStyle = cssWash({ colour: groundColourOf(age), strength: LOOK.arrowGround });
+        context.fillRect(area.x, area.y, area.width, area.height);
+        context.restore();
+      }
+      outline();
+      context.lineJoin = 'miter';
+      context.lineWidth = EDGE;
+      context.strokeStyle = look === 'grown' ? css(LOOK.selected) : cssWash(LOOK.arrowEdge);
+      context.stroke();
+      context.restore();
+    },
+  };
+}
+
+/**
+ * The texture every segment of the time arrow stands in, each age's in every look, painted off the
+ * ages' paintings the first time a launch screen asks for it and kept for the game.
+ */
+function arrowTexture(textures: Phaser.Textures.TextureManager, ages: readonly string[]): void {
+  if (textures.exists(ARROW_KEY)) return;
+  const made = ages.flatMap((age, at) =>
+    SEGMENT_LOOKS.map((look) => segmentMade(textures, age, at, ages.length, look)),
+  );
+  const widest = Math.max(...made.map(({ width }) => width));
+  const tallest = made.reduce((sum, { height }) => sum + height + 4, 0);
+  const sheet: Sheet = {
+    key: ARROW_KEY,
+    files: [],
+    side: mipmappedSide(Math.max(widest, tallest)),
+    rowGap: 4,
+    columnGap: 4,
+  };
+  const texture = textures.createCanvas(ARROW_KEY, sheet.side, sheet.side);
+  if (texture === null) throw new Error(`a texture stands under ${ARROW_KEY} already`);
+  for (const one of made) paintMade(textures, sheet, texture, one);
+  texture.refresh();
+}
+
+/** Where a segment's frame stands: its box's top left, the edge's room round it. */
+function segmentCorner(at: number, count: number, grown: boolean): Point {
+  const area = boxRound(segmentOf(at, count, grown));
+  return { x: area.x - EDGE / 2, y: area.y - EDGE / 2 };
+}
+
+/** An age's segment of the time arrow: what stands it as selected or not. */
+type AgeSegment = { readonly root: Phaser.GameObjects.Container; stand(selected: boolean): void };
+
+/** The segment of the age at that place on the time arrow, an age not reached reading ??? alone and reacting to no press. */
+function segmentOn(
+  scene: Phaser.Scene,
+  age: string,
+  at: number,
+  count: number,
+  known: boolean,
+  select: () => void,
+): AgeSegment {
+  const shown = segmentOf(at, count, false);
+  const area = boxRound(shown);
+  const corner = segmentCorner(at, count, false);
+  const image = scene.add
+    .image(corner.x, corner.y, ARROW_KEY, `${age}-${known ? 'shown' : 'unknown'}`)
+    .setOrigin(0, 0)
+    .setScale(1 / ARROW_PIXELS);
+  const middle = { x: area.x + area.width / 2, y: area.y + area.height / 2 };
+  const name = shadowedBy(
+    scene,
+    addText(scene, middle.x, middle.y, known ? ageName(age) : text('launch.unknown-age'), {
+      ...WORD_STYLE,
+      color: css(known ? LOOK.panelPalerInk : LOOK.unknownInk),
+    }).setOrigin(0.5),
+    LOOK.ageNameShadow,
+  );
+  const root = scene.add
+    .container(0, 0, [image, name])
+    .setName(`launch-age-${age}`)
+    .setData('selected', false);
+  if (!known) return { root, stand() {} };
+  const press = scene.add
+    .zone(area.x, area.y, area.width, area.height)
+    .setOrigin(0, 0)
+    .setInteractive(
+      new Phaser.Geom.Polygon(
+        shown.map(({ x, y }) => new Phaser.Math.Vector2(x - area.x, y - area.y)),
+      ),
+      Phaser.Geom.Polygon.Contains,
+    );
+  reactsTo(press, () => CLICKS);
+  onClick(press, select);
+  root.add(press);
+  return {
+    root,
+    stand(selected) {
+      const look = selected ? 'grown' : 'shown';
+      const placed = segmentCorner(at, count, selected);
+      image.setFrame(`${age}-${look}`).setPosition(placed.x, placed.y);
+      inked(name, selected ? LOOK.charcoalInk : LOOK.panelPalerInk);
+      for (const part of [image, name]) {
+        if (selected) part.clearTint();
+        else part.setTint(UNSELECTED_TINT);
+      }
+      root.setData('selected', selected);
+    },
+  };
+}
+
+/** A place of the regions' row, dressed as whichever region of the selected age stands there. */
+type RegionSlot = {
+  readonly root: Phaser.GameObjects.Container;
+  /** The region standing here, whether the campaign has reached it and whether it is selected; or nothing. */
+  dress(region: { id: string; reached: boolean; selected: boolean } | undefined): void;
+};
+
+/** The place of the regions' row at that place: a round over a name, a press on either selecting its region. */
+function regionSlotOn(
+  scene: Phaser.Scene,
+  at: number,
+  firstFrame: string,
+  select: (region: string) => void,
+): RegionSlot {
+  const id = `launch-round-${at}`;
+  let standing: { id: string; reached: boolean; selected: boolean } | undefined;
+  const live = (): boolean => standing?.reached === true && !standing.selected;
+  const rounded = createPictureRound(
+    scene,
+    ROUND_SIZE,
+    { round: id, picture: `${id}-picture`, veil: `${id}-veil`, press: `${id}-press` },
+    { key: REGION_SHEET_KEY, frame: firstFrame, pixels: ROUND_PIXELS },
+    live,
+  );
+  rounded.place(0, 0);
+  const unknown = createUnknownRound(scene, ROUND_SIZE, {
+    round: `${id}-unknown-round`,
+    mark: `${id}-unknown`,
+  });
+  unknown.place(0, 0);
+  const holder = scene.add.container(0, BANDS.roundMiddle, [
+    unknown.round,
+    unknown.mark,
+    rounded.round,
+    rounded.picture,
+    rounded.veil,
+    rounded.press,
+  ]);
+  const ring = selectionRing(scene, (drawn, standoff) => {
+    drawn.strokeCircle(0, 0, (ROUND_SIZE * ROUND_GROWTH) / 2 + standoff);
+  }).setY(BANDS.roundMiddle);
+  const name = shadowedBy(
+    scene,
+    addText(scene, 0, BANDS.regionName, '', WORD_STYLE).setOrigin(0.5).setName(`${id}-name`),
+    LOOK.launchWordShadow,
+  ).setInteractive();
+  for (const pressed of [rounded.press, name]) {
+    reactsTo(pressed, () => (standing?.reached === true ? CLICKS : NO_REACTION));
+    onClick(pressed, () => {
+      if (standing?.reached === true) select(standing.id);
     });
   }
-  return { options, unknownAges };
+  const root = scene.add.container(roundAt(at), 0, [ring, holder, name]);
+  return {
+    root,
+    dress(region) {
+      standing = region;
+      if (region === undefined) {
+        root.setVisible(false).setName('').setData('selected', false);
+        rounded.press.disableInteractive();
+        name.disableInteractive();
+        return;
+      }
+      const { reached, selected } = region;
+      root.setVisible(true).setName(`launch-region-${region.id}`).setData('selected', selected);
+      holder.setScale(selected ? ROUND_GROWTH : 1);
+      ring.setVisible(selected);
+      for (const part of [rounded.round, rounded.picture]) part.setVisible(reached);
+      for (const part of [unknown.round, unknown.mark]) part.setVisible(!reached);
+      if (reached) {
+        showInRound(rounded.picture, ROUND_SIZE, {
+          key: REGION_SHEET_KEY,
+          frame: regionFramesOf(region.id).round,
+          pixels: ROUND_PIXELS,
+        });
+        rounded.press.setInteractive();
+        name.setInteractive();
+      } else {
+        rounded.press.disableInteractive();
+        name.disableInteractive();
+      }
+      name.setText(reached ? regionName(region.id) : text('launch.unknown-region'));
+      inked(name, !reached ? LOOK.unknownInk : selected ? LOOK.charcoalInk : LOOK.panelPalerInk);
+      for (const part of [rounded.round, rounded.picture, name]) {
+        if (!reached || selected) part.clearTint();
+        else part.setTint(UNSELECTED_TINT);
+      }
+      rounded.light();
+    },
+  };
 }
 
+/** The panel at the room's right reading what is launched, read again by `read` as the choices move. */
+type LaunchPanel = { readonly root: Phaser.GameObjects.Container; read(choices: Choices): void };
+
 /**
- * The selected age's regions in a row, each a cluster of seven hexagons over its name, each region the
- * campaign has not reached unknown.
+ * The panel on its kit's panel: the selected region's picture, the city section's card beside the
+ * choices in words and the counts, the colony's sentence under a rule, and Launch, which runs `press`.
  */
-function regionsOf(
-  { scene, catalogue }: Laying,
+function panelOn(
+  { scene, catalogue, inspecting }: Laying,
+  campaign: Campaign,
+  choices: Choices,
+  press: () => void,
+): LaunchPanel {
+  const paper = standChromePanel(createChromePanel(scene, PANEL_RIMS.strip), PANEL_BOX).setName(
+    'launch-panel',
+  );
+  const picture = scene.add
+    .image(PANEL_PICTURE.x, PANEL_PICTURE.y, REGION_SHEET_KEY, regionFramesOf(choices.region).panel)
+    .setOrigin(0, 0)
+    .setScale(1 / REGION_PIXELS)
+    .setName('launch-panel-picture');
+
+  const cityOf = (civilization: string): Face => {
+    const { card, building } = campaign.civilizations[civilization].city;
+    return cardFaceAtStart(catalogue, card.id, building);
+  };
+  let shown = cityOf(choices.civilization);
+  const cardTop = PANEL_PICTURE.y + PANEL_PICTURE.height + CARD_UNDER_PICTURE;
+  const cardLeft = PANEL_PICTURE.x;
+  const card = createCardFace(scene, shown, NO_REFUSAL);
+  card.root.setPosition(cardLeft + CARD_WIDTH / 2, cardTop + CARD_HEIGHT).setName('launch-card');
+  const reactions = reactionsAround(card, inspecting, () => {
+    inspecting.large.show(shown);
+  });
+  const cardPress = inspectedThrough(
+    scene,
+    {
+      box: { x: cardLeft, y: cardTop, width: CARD_WIDTH, height: CARD_HEIGHT },
+      liesUnder: card.cardAt,
+      reactions,
+    },
+    inspecting.on,
+  );
+  reactsTo(cardPress, (pointer) =>
+    reactions.rests(inspecting.on.at(pointer.x, pointer.y)) ? RESTS : NO_REACTION,
+  );
+
+  const wordsX = cardLeft + CARD_WIDTH + WORDS_RIGHT_OF_CARD;
+  const choiceWords: readonly TextKey[] = ['launch.age', 'launch.region', 'launch.civilization'];
+  const values = choiceWords.map((word, at) => {
+    const y = cardTop + FIRST_WORD + at * (WORD_TO_VALUE + VALUE_TO_WORD);
+    const shownWord = addText(scene, wordsX, y, text(word), CHOICE_WORD_STYLE).setOrigin(0, 0.5);
+    const value = addText(scene, wordsX, y + WORD_TO_VALUE, '', CHOICE_STYLE)
+      .setOrigin(0, 0.5)
+      .setName(`launch-panel-${word.slice('launch.'.length)}`);
+    return { word: shownWord, value };
+  });
+  const counts = addText(
+    scene,
+    wordsX,
+    cardTop + FIRST_WORD + choiceWords.length * (WORD_TO_VALUE + VALUE_TO_WORD),
+    '',
+    COUNTS_STYLE,
+  )
+    .setOrigin(0, 0.5)
+    .setName('launch-panel-counts');
+
+  const ruleY = cardTop + CARD_HEIGHT + RULE_UNDER_CARD;
+  const rule = faintRule(scene, PANEL_BOX.x + RULE_IN, ruleY, PANEL_BOX.width - 2 * RULE_IN);
+  const middle = PANEL_BOX.x + PANEL_BOX.width / 2;
+  const sentence = addText(scene, middle, ruleY + SENTENCE_UNDER_RULE, text('launch.colony'), {
+    fontFamily: UI_FONT,
+    fontSize: '16px',
+    color: css(LOOK.panelPalerInk),
+    align: 'center',
+    wordWrap: balancedWrap(SENTENCE_WIDTH),
+  })
+    .setOrigin(0.5, 0)
+    .setName('launch-colony');
+  const launch = createButton(
+    scene,
+    'gold',
+    middle,
+    PANEL_BOX.y + PANEL_BOX.height - LAUNCH_OVER_FOOT - BUTTON_HEIGHT / 2,
+    'launch-button',
+    text('launch.button'),
+    press,
+  );
+
+  const root = scene.add.container(0, 0, [
+    paper,
+    picture,
+    card.root,
+    cardPress,
+    ...values.flatMap(({ word, value }) => [word, value]),
+    counts,
+    rule,
+    sentence,
+    launch.face,
+    launch.label,
+  ]);
+
+  let city = choices.civilization;
+  const read = (now: Choices): void => {
+    const frame = regionFramesOf(now.region).panel;
+    if (picture.frame.name !== frame) picture.setFrame(frame);
+    if (now.civilization !== city) {
+      city = now.civilization;
+      shown = cityOf(city);
+      card.read(shown, NO_REFUSAL);
+    }
+    const [age, region, civilization] = values;
+    age.value.setText(ageName(now.age));
+    region.value.setText(regionName(now.region));
+    civilization.value.setText(civilizationName(now.civilization));
+    counts.setText(text('launch.counts', countsOf(campaign.civilizations[now.civilization])));
+  };
+  read(choices);
+  return { root, read };
+}
+
+/** The room the launch screen's painting covers: under the navbar, to the window's edges. */
+function groundRoom(game: Phaser.Game): Box {
+  const shown = heldByCamera(game).shown;
+  return { x: shown.x, y: ROOM.y, width: shown.width, height: shown.y + shown.height - ROOM.y };
+}
+
+/** The regions of an age in its row, each with whether the campaign has reached it. */
+function regionsOfAge(
+  catalogue: Catalogue,
   campaign: Campaign,
   age: string,
-  region: string,
-): { options: Option[]; unknownRegions: Phaser.GameObjects.Container[] } {
-  const touching = Math.sqrt(3) * HEX_RADIUS;
-  const colourOf = (biome: string): number => terrainColourOf(biomeKind(catalogue, biome).origin);
-  const options: Option[] = [];
-  const unknownRegions: Phaser.GameObjects.Container[] = [];
-  const clusters = clustersOf(catalogue, campaign, age);
-  for (const [at, { region: id, reached, biomes }] of clusters.entries()) {
-    const selected = id === region;
-    const x = CLUSTER_FIRST + at * CLUSTER_APART;
-    const hexagons = biomes.map((biome, place) => {
-      const angle = (Math.PI / 3) * (place - 1);
-      const away = place === 0 ? 0 : touching;
-      return scene.add.polygon(
-        away * Math.cos(angle),
-        away * Math.sin(angle),
-        hexagon(HEX_RADIUS),
-        reached ? colourOf(biome) : LOOK.unknownFill,
-      );
-    });
-    if (!reached) {
-      for (const shape of hexagons) shape.setStrokeStyle(1, LOOK.regionEdge);
-      const label = addText(scene, 0, 0, text('launch.unknown-region'), UNKNOWN_STYLE).setOrigin(
-        0.5,
-      );
-      unknownRegions.push(
-        scene.add
-          .container(x, CLUSTER_Y, [...hexagons, label])
-          .setName(`launch-region-${id}`)
-          .setData('selected', false),
-      );
-      continue;
-    }
-    for (const shape of hexagons) {
-      pressedOnShape(
-        shape.setStrokeStyle(selected ? EDGE : 1, selected ? LOOK.selected : LOOK.regionEdge),
-      );
-    }
-    const cluster = scene.add
-      .container(x, CLUSTER_Y, hexagons)
-      .setScale(selected ? CLUSTER_GROWTH : 1);
-    const name = addText(scene, x, REGION_NAME_Y, regionName(id), PALE_STYLE)
-      .setOrigin(0.5)
-      .setInteractive();
-    options.push({
-      row: 'region',
-      option: id,
-      selected,
-      parts: [cluster, name],
-      hits: [...hexagons, name],
-      fades: true,
-    });
-  }
-  return { options, unknownRegions };
+): { id: string; reached: boolean }[] {
+  const reached = regionsReached(catalogue, campaign, age);
+  return Object.keys(ageOf(catalogue, age).regions).map((id) => ({
+    id,
+    reached: reached.includes(id),
+  }));
 }
 
-/** The campaign's civilizations in a row, each its pile, a right click on it raising its browse. */
-function pilesOf(
-  laying: Laying,
-  civilizations: Readonly<Record<string, CampaignCivilization>>,
-  civilization: string,
-  browse: (civilization: string) => void,
-): Option[] {
-  const { scene, inspecting } = laying;
-  return Object.entries(civilizations).map(([id, owned], at): Option => {
-    const selected = id === civilization;
-    const pile = createPile(
-      laying,
-      owned,
-      {
-        left: PILE_FIRST + at * PILE_APART,
-        top: PILE_TOP,
-        stands: selected ? 'selected' : 'unselected',
-      },
-      `launch-civilization-${id}`,
-      () => {
-        browse(id);
-      },
-    );
-    const zone = inspectedThrough(scene, pile, inspecting.on);
-    return {
-      row: 'civilization',
-      option: id,
-      selected,
-      parts: [...pile.parts, zone],
-      hits: [zone],
-      fades: false,
-    };
-  });
-}
-
-/** The launch screen: the three choices in bands under their words, and Continue over Launch. */
+/**
+ * The launch screen: on the selected age's painting, the three choices in bands under their words at
+ * the left and the panel reading what is launched at the right, every part made once and stood again
+ * as a choice is selected.
+ */
 export class LaunchScreen extends Phaser.Scene {
   constructor() {
     super('launch');
@@ -313,8 +544,8 @@ export class LaunchScreen extends Phaser.Scene {
     });
     const campaign = campaignHeld();
     const reached = agesReached(CATALOGUE, campaign);
+    const ages = Object.keys(CATALOGUE.ages);
     let chosen: Choices = openingChoices(CATALOGUE, campaign);
-    let root: Phaser.GameObjects.Container | undefined;
 
     const open = (opening: Opening): void => {
       openChronicle(this.scene, opening);
@@ -330,143 +561,114 @@ export class LaunchScreen extends Phaser.Scene {
       unit: undefined,
     });
 
-    const select = (row: Row, option: string): void => {
-      switch (row) {
-        case 'age':
-          chosen = withAge(CATALOGUE, campaign, chosen, option);
-          lay();
-          return;
-        case 'region':
-          chosen = { ...chosen, region: option };
-          lay();
-          return;
-        case 'civilization':
-          chosen = { ...chosen, civilization: option };
-          lay();
-          return;
-      }
-      const unlisted: never = row;
-      throw new Error(`no launch row is ${JSON.stringify(unlisted)}`);
-    };
-
-    const drawn = ({
-      row,
-      option,
-      selected,
-      parts,
-      hits,
-      fades,
-    }: Option): Phaser.GameObjects.Container => {
-      for (const hit of hits) {
-        reactsTo(hit, () => CLICKS);
-        onClick(hit, () => select(row, option));
-      }
-      return this.add
-        .container(0, 0, [...parts])
-        .setName(`launch-${row}-${option}`)
-        .setData('selected', selected)
-        .setAlpha(fades && !selected ? LOOK.unselected : 1);
-    };
-
-    const word = (key: TextKey, y: number): Phaser.GameObjects.Text =>
-      addText(this, LEFT, y, text(key), PALE_STYLE).setOrigin(0, 0.5);
-
-    const lay = (): void => {
+    const select = (next: Choices): void => {
       laying.inspecting.small.down();
-      root?.destroy();
-      root = this.add.container(0, 0).setName('launch');
-      content.add(root);
-
-      const arrow = arrowOf(laying, reached, chosen.age);
-      const regions = regionsOf(laying, campaign, chosen.age, chosen.region);
-      const lastSelected = (options: Option[]): Option[] => [
-        ...options.filter(({ selected }) => !selected),
-        ...options.filter(({ selected }) => selected),
-      ];
-      root.add([
-        word('launch.age', 84),
-        ...arrow.unknownAges,
-        ...lastSelected(arrow.options).map(drawn),
-        word('launch.region', 222),
-        ...regions.unknownRegions,
-        ...regions.options.map(drawn),
-        word('launch.civilization', 450),
-        ...pilesOf(laying, campaign.civilizations, chosen.civilization, (civilization) => {
-          browse(campaignHeld(), civilization);
-        }).map(drawn),
-        ...buttonsOf(laying, open, () => chosen),
-      ]);
+      chosen = next;
+      show();
     };
 
-    lay();
-  }
-}
+    // Under the navbar, whose panel's shadow falls past its foot onto the room.
+    const ground = this.add.layer();
+    this.children.sendToBack(ground);
+    const painting = createGroundPicture(this, paintingOf(chosen.age).key, LOOK.treeWash, 'launch');
+    ground.add([painting.picture, painting.wash]);
+    const layGround = (): void => {
+      const shown = paintingOf(chosen.age);
+      painting.lay(shown.key, paintingLaid(shown, groundRoom(this.game)));
+    };
+    onResize(this, layGround);
 
-/**
- * Continue over Launch at the room's bottom right: Launch through the launch warning while the save
- * holds a chronicle, Continue greyed while it holds none.
- */
-function buttonsOf(
-  { scene, catalogue }: Laying,
-  open: (opening: Opening) => void,
-  choices: () => Choices,
-): Phaser.GameObjects.GameObject[] {
-  const middle = RIGHT - BUTTON_WIDTH / 2;
-  const launchY = LAUNCH_BOTTOM - BUTTON_HEIGHT / 2;
-  const launch = scene.add
-    .rectangle(middle, launchY, BUTTON_WIDTH, BUTTON_HEIGHT, LOOK.button)
-    .setName('launch-button')
-    .setInteractive();
-  reactsTo(launch, () => CLICKS);
-  onClick(launch, () => {
-    const held = savedOpening();
-    if (held === undefined) {
-      open(choices());
-      return;
-    }
-    warnOfLaunch(scene, abandonLedgerOf(catalogue, campaignHeld(), held.resumed), () =>
-      open(choices()),
+    arrowTexture(this.textures, ages);
+    const word = (key: TextKey, y: number): Phaser.GameObjects.Text =>
+      shadowedBy(
+        this,
+        addText(this, CHOICES.left, y, text(key), WORD_STYLE)
+          .setOrigin(0, 0.5)
+          .setName(`launch-word-${key.slice('launch.'.length)}`),
+        LOOK.launchWordShadow,
+      );
+    const arrow = this.add.container(0, 0);
+    const segments = ages.map((age, at) => {
+      const segment = segmentOn(this, age, at, ages.length, reached.includes(age), () => {
+        select(withAge(CATALOGUE, campaign, chosen, age));
+      });
+      arrow.add(segment.root);
+      return { age, segment };
+    });
+
+    const slotCount = Math.max(
+      ...ages.map((age) => Object.keys(ageOf(CATALOGUE, age).regions).length),
     );
-  });
-  const launchLabel = addText(scene, middle, launchY, text('launch.button'), LABEL_STYLE)
-    .setOrigin(0.5)
-    .setName('launch-button-label');
+    const firstFrame = regionFramesOf(chosen.region).round;
+    const slots = Array.from({ length: slotCount }, (_, at) =>
+      regionSlotOn(this, at, firstFrame, (region) => {
+        select({ ...chosen, region });
+      }),
+    );
 
-  const saved = savedOpening();
-  const label = addText(
-    scene,
-    middle,
-    0,
-    text('launch.continue'),
-    saved === undefined ? GREYED_STYLE : LABEL_STYLE,
-  )
-    .setOrigin(0.5, 0)
-    .setName('launch-continue-label');
-  const lines = (saved === undefined ? [] : readingsOf(catalogue, saved.resumed)).map(
-    (reading, index) => laidLine(scene, reading, LINE_STYLE, `launch-continue-line-${index}`),
-  );
-  const height = BUTTON_HEIGHT + lines.reduce((sum, line) => sum + line.height, 0);
-  const top = LAUNCH_BOTTOM - BUTTON_HEIGHT - BUTTON_GAP - height;
-  const face = scene.add
-    .rectangle(
-      middle,
-      top + height / 2,
-      BUTTON_WIDTH,
-      height,
-      saved === undefined ? LOOK.greyedFill : LOOK.button,
-    )
-    .setName('launch-continue');
-  if (saved !== undefined) {
-    face.setInteractive();
-    reactsTo(face, () => CLICKS);
-    onClick(face, () => open(saved));
+    const piles = Object.entries(campaign.civilizations).map(([id, owned], at) => {
+      const name = `launch-civilization-${id}`;
+      const pile: Pile = createPile(
+        this,
+        id,
+        owned,
+        { left: pileAt(at), top: BANDS.pileTop, stands: 'unselected' },
+        name,
+        () => {
+          browse(campaignHeld(), id);
+        },
+      );
+      const press = inspectedThrough(this, pile, laying.inspecting.on);
+      reactsTo(press, () => CLICKS);
+      onClick(press, () => {
+        select({ ...chosen, civilization: id });
+      });
+      const root = this.add.container(0, 0, [...pile.parts, press]).setName(name);
+      return { id, pile, root };
+    });
+
+    const panel = panelOn(laying, campaign, chosen, () => {
+      const held = savedOpening();
+      if (held === undefined) {
+        open(chosen);
+        return;
+      }
+      warnOfLaunch(this, abandonLedgerOf(CATALOGUE, campaignHeld(), held.resumed), () =>
+        open(chosen),
+      );
+    });
+
+    content.add([
+      word('launch.age', BANDS.ageWord),
+      arrow,
+      word('launch.region', BANDS.regionWord),
+      ...slots.map(({ root }) => root),
+      word('launch.civilization', BANDS.civilizationWord),
+      ...piles.map(({ root }) => root),
+      panel.root,
+    ]);
+
+    const show = (): void => {
+      layGround();
+      for (const { age, segment } of segments) {
+        const selected = age === chosen.age;
+        segment.stand(selected);
+        if (selected) arrow.bringToTop(segment.root);
+      }
+      const regions = regionsOfAge(CATALOGUE, campaign, chosen.age);
+      slots.forEach((slot, at) => {
+        const region = regions[at];
+        slot.dress(
+          region === undefined ? undefined : { ...region, selected: region.id === chosen.region },
+        );
+      });
+      for (const { id, pile, root } of piles) {
+        const selected = id === chosen.civilization;
+        pile.stand(selected ? 'selected' : 'unselected');
+        root.setData('selected', selected);
+      }
+      panel.read(chosen);
+    };
+    show();
   }
-  let y = top + (BUTTON_HEIGHT - label.height) / 2;
-  label.setY(y);
-  y += label.height;
-  for (const line of lines) {
-    line.place(middle - line.width / 2, y);
-    y += line.height;
-  }
-  return [launch, launchLabel, face, label, ...lines.flatMap(({ parts }) => parts)];
 }

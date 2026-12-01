@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { newCampaign } from '../rules/campaign';
-import { ageOf, firstRegion, merged, type Region } from '../rules/catalogue';
+import { firstRegion } from '../rules/catalogue';
 import {
   AGE,
   CATALOGUE,
@@ -9,19 +9,10 @@ import {
   GRANARY,
   QUIET,
   REGION,
-  REGIONS,
   regionsUnlocked,
   SLICES,
 } from '../rules/fixtures';
-import { clustersOf, RING, ringOf, withAge } from './launch-layout';
-
-/** A fixture region whose shares are these, in this order. */
-function sharing(...shares: [string, number][]): Region {
-  return {
-    ...ageOf(CATALOGUE, AGE).regions[REGION],
-    biomeShares: shares.map(([biome, share]) => ({ biome, share })),
-  };
-}
+import { ARROW, boxRound, CHOICES, paintingLaid, segmentOf, withAge } from './launch-layout';
 
 test('selecting another age keeps the region where that age holds one of its name', () => {
   const choices = { age: AGE, region: CLEARING, civilization: CIVILIZATION_ID };
@@ -53,102 +44,34 @@ test('selecting another age takes the first region of it the campaign has reache
   });
 });
 
-test('the row stands every region of the age in the order listed, each read as reached or not', () => {
-  const catalogue = regionsUnlocked({ [GRANARY]: REGION });
-  const campaign = newCampaign(catalogue, CIVILIZATION_ID);
+test('a painting covers a room wider than its shape across its whole width, the share of the height that does not fit cut off its top and the rest off its foot', () => {
+  const painting = { width: 200, height: 100, cutOffTop: 0.6 };
+  const room = { x: 10, y: 20, width: 400, height: 150 };
 
-  expect(
-    clustersOf(catalogue, campaign, AGE).map(({ region, reached }) => [region, reached]),
-  ).toEqual([
-    [REGION, false],
-    [CLEARING, true],
-  ]);
+  expect(paintingLaid(painting, room)).toEqual({ x: 10, y: -10, width: 400, height: 200 });
 });
 
-test('a region’s cluster is drawn from the region of its name in the first age holding one, whichever age is selected', () => {
-  const [first, second, ...rest] = SLICES;
-  const reshared = sharing(['mountain', 0.3], ['sea', 0.1]);
-  const later = merged('fixture', [
-    first,
-    {
-      ...second,
-      owns: { ...second.owns, regions: { ...second.owns.regions, [REGION]: reshared } },
-    },
-    ...rest,
-  ]);
-  const firstAges = Object.entries(REGIONS).map(([region, held]) => ({
-    region,
-    reached: true,
-    biomes: [held.centreBiome, ...ringOf(held)],
-  }));
-  const campaign = newCampaign(later, CIVILIZATION_ID);
+test('a painting covers a room taller than its shape down its whole height, its middle on the room’s middle across', () => {
+  const painting = { width: 200, height: 100, cutOffTop: 0.6 };
+  const room = { x: 0, y: 30, width: 100, height: 100 };
 
-  expect(ringOf(reshared)).not.toEqual(ringOf(REGIONS[REGION]));
-  expect(clustersOf(later, campaign, first.id)).toEqual(firstAges);
-  expect(clustersOf(later, campaign, second.id)).toEqual(firstAges);
+  expect(paintingLaid(painting, room)).toEqual({ x: -50, y: 30, width: 200, height: 100 });
 });
 
-test('each biome a region’s shares name stands on one hexagon around the middle one, the rest go to the largest share, and one biome’s stand side by side in the order named', () => {
-  const ring = ringOf(sharing(['low', 0.1], ['high', 0.5], ['mid', 0.15], ['wide', 0.25]));
+test('the time arrow’s segments run across the choices’ width, each from where the one before it ends and notched there, the last one’s point on the right edge; a grown one reaches as far above as below', () => {
+  const count = 3;
+  const segments = Array.from({ length: count }, (_, at) => segmentOf(at, count, false));
 
-  expect(ring).toEqual(['low', 'high', 'high', 'high', 'mid', 'wide']);
-});
+  expect(segments[0][0].x).toBe(CHOICES.left);
+  expect(segments[0]).toHaveLength(5);
+  for (let at = 1; at < count; at++) {
+    expect(segments[at][0].x).toBeCloseTo(segments[at - 1][1].x);
+    expect(segments[at]).toHaveLength(6);
+  }
+  expect(segments[count - 1][2].x).toBeCloseTo(CHOICES.right);
 
-test('a hexagon left goes to the share largest for the hexagons it would hold, not to the largest share alone', () => {
-  const ring = ringOf(sharing(['big', 0.5], ['small', 0.4], ['tiny', 0.1]));
-
-  expect(ring).toEqual(['big', 'big', 'big', 'small', 'small', 'tiny']);
-});
-
-test('a tie for a hexagon goes to the larger share, and between equal shares to the biome named first', () => {
-  expect(ringOf(sharing(['small', 0.3], ['large', 0.6], ['tiny', 0.05]))).toEqual([
-    'small',
-    'large',
-    'large',
-    'large',
-    'large',
-    'tiny',
-  ]);
-  expect(ringOf(sharing(['first', 0.4], ['second', 0.4], ['third', 0.2]))).toEqual([
-    'first',
-    'first',
-    'first',
-    'second',
-    'second',
-    'third',
-  ]);
-});
-
-test('a region naming more than six biomes draws its six largest, a tie going to the biome named first', () => {
-  const ring = ringOf(
-    sharing(
-      ['a', 0.1],
-      ['b', 0.2],
-      ['c', 0.1],
-      ['d', 0.2],
-      ['e', 0.1],
-      ['f', 0.1],
-      ['g', 0.1],
-      ['h', 0.1],
-    ),
-  );
-
-  expect(ring).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
-});
-
-test('a biome the shares name twice stands as one, on the two shares together', () => {
-  expect(ringOf(sharing(['sea', 0.25], ['land', 0.5], ['sea', 0.25]))).toEqual([
-    'sea',
-    'sea',
-    'sea',
-    'land',
-    'land',
-    'land',
-  ]);
-});
-
-test('a region whose shares name no biome stands its centre’s biome all around', () => {
-  const region = sharing();
-
-  expect(ringOf(region)).toEqual(Array(RING).fill(region.centreBiome));
+  const shown = boxRound(segmentOf(1, count, false));
+  const grown = boxRound(segmentOf(1, count, true));
+  expect(grown.height).toBeCloseTo(shown.height + 2 * ARROW.growth);
+  expect(grown.y + grown.height / 2).toBeCloseTo(shown.y + shown.height / 2);
 });

@@ -359,7 +359,7 @@ function createPile(
     scene,
     ROUND,
     { round: `${pile}-round`, veil: `${pile}-veil`, press: pile },
-    { lights: true, reaches: (x, y) => onCount(counted, x, y) },
+    { lights: () => true, reaches: (x, y) => onCount(counted, x, y) },
   );
   on.layer.add([round, veil, sign, count.chip, count.number, press]);
 

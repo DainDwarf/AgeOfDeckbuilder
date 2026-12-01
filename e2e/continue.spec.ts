@@ -1,89 +1,35 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { onSettlePhase } from '../src/rules/state';
-import { LOOK } from '../src/ui/look';
 import { text } from '../src/ui/text';
 import {
   capstoneClosed,
   chronicleOf,
   click,
   failedWords,
-  fillOf,
   fromMainMenu,
   launchedAs,
   launchedFromScreen,
-  launchScreenOver,
   mainMenuShown,
+  plantSaved,
   pressContinue,
   readNames,
   rested,
-  settledOn,
   standing,
   textOf,
   watch,
 } from './chronicle-screen';
 
-/** What Continue reads on the launch screen: its label, then every line under it in order. */
-async function continueReads(page: Page): Promise<string[]> {
-  const lines: string[] = [];
-  const label = await textOf(page, 'launch-continue-label');
-  if (label !== undefined) lines.push(label);
-  for (let at = 0; ; at++) {
-    const line = await textOf(page, `launch-continue-line-${at}`);
-    if (line === undefined) return lines;
-    lines.push(line);
-  }
-}
-
-test('on a save holding a chronicle the bare address lands on the main menu, Continue on the launch screen reads its turn, and the press opens it where it stood', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const saved = settledOn(1);
-
-  expect(onSettlePhase(saved)).toBe(false);
-
-  await launchScreenOver(page, saved);
-  expect(await page.evaluate(() => window.game?.scene.isActive('ui'))).toBe(false);
-  expect(await continueReads(page)).toEqual([
-    text('launch.continue'),
-    text('chronicle.turn', { turn: saved.turn }),
-  ]);
-
-  await pressContinue(page);
-  await expect.poll(() => standing(page, 'capstone')).toBe(true);
-  expect(await chronicleOf(page)).toEqual(saved);
-
-  expect(problems).toEqual([]);
-});
-
-test('on a save holding a chronicle still on its settle phase, Continue reads the settle phase', async ({
+test('on a save holding a chronicle still on its settle phase, the main menu’s Continue reads the settle phase', async ({
   page,
 }) => {
   const problems = watch(page);
   const saved = launchedAs(1);
   expect(onSettlePhase(saved)).toBe(true);
 
-  await launchScreenOver(page, saved);
-  expect(await continueReads(page)).toEqual([text('launch.continue'), text('launch.settle-phase')]);
-
-  expect(problems).toEqual([]);
-});
-
-test('with no save Continue stands greyed, reads its word alone, and a press on it opens nothing', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  await readNames(page);
-
+  await plantSaved(page, saved);
   await page.goto('/');
-  await fromMainMenu(page, 'launch');
-  expect(await fillOf(page, 'launch-continue')).toBe(LOOK.greyedFill);
-  expect(await continueReads(page)).toEqual([text('launch.continue')]);
-
-  await click(page, 'launch-continue');
-  await rested(page);
-  expect(await page.evaluate(() => window.game?.scene.isActive('ui'))).toBe(false);
-  expect(await standing(page, 'launch-button')).toBe(true);
+  await mainMenuShown(page);
+  expect(await textOf(page, 'main-menu-continue-line')).toBe(text('launch.settle-phase'));
 
   expect(problems).toEqual([]);
 });
@@ -96,8 +42,6 @@ test('the menu’s Main menu leaves the chronicle launched on the launch screen 
 
   await page.goto('/');
   await fromMainMenu(page, 'launch');
-  expect(await fillOf(page, 'launch-continue')).toBe(LOOK.greyedFill);
-  expect(await continueReads(page)).toEqual([text('launch.continue')]);
   await launchedFromScreen(page);
   const launched = await chronicleOf(page);
   expect(onSettlePhase(launched)).toBe(true);
@@ -111,8 +55,7 @@ test('the menu’s Main menu leaves the chronicle launched on the launch screen 
   await click(page, 'menu-main-menu');
   await mainMenuShown(page);
   expect(await standing(page, 'menu')).toBe(false);
-  await fromMainMenu(page, 'launch');
-  expect(await continueReads(page)).toEqual([text('launch.continue'), text('launch.settle-phase')]);
+  expect(await textOf(page, 'main-menu-continue-line')).toBe(text('launch.settle-phase'));
 
   await pressContinue(page);
   await expect.poll(() => standing(page, 'capstone')).toBe(true);

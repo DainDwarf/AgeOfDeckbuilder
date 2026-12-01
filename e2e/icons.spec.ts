@@ -7,14 +7,13 @@ import {
   capstoneClosed,
   click,
   HUNT,
-  mainMenuThenChronicle,
+  mainMenuThenContinue,
   onDeer,
   onFeature,
   openSaved,
   paidOnGround,
   pieceWornOf,
   playerCityTile,
-  pressContinue,
   readings,
   standing,
   TRAPPING,
@@ -123,8 +122,7 @@ test('a chronicle left with its discs hidden opens again on them, Continue openi
 
   await click(page, 'menu-button');
   await expect.poll(() => standing(page, 'menu')).toBe(true);
-  await mainMenuThenChronicle(page);
-  await pressContinue(page);
+  await mainMenuThenContinue(page);
   await expect.poll(() => standing(page, 'capstone')).toBe(true);
   await capstoneClosed(page);
   expect(await shown(page)).toEqual(DISCS_SHOWN);

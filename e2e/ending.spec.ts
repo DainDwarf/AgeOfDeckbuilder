@@ -14,7 +14,6 @@ import {
   aimed,
   beforeTheFall,
   campaignShown,
-  chronicleButton,
   click,
   cursorOverCanvas,
   defeatShown,
@@ -22,6 +21,7 @@ import {
   heldSave,
   influenceCardGaining,
   landed,
+  mainMenuShown,
   onDesignedSpeed,
   onScreen,
   openSaved,
@@ -29,6 +29,7 @@ import {
   playedOut,
   readings,
   rested,
+  standing,
   stoppedTurn,
   textOf,
   victoryShown,
@@ -116,9 +117,9 @@ test('the play that ends the chronicle pays it into the campaign: the ending scr
   await click(page, 'end-chronicle');
   await campaignShown(page);
   expect(await textOf(page, 'reading-influence-value')).toBe(String(paid.campaign.influence));
-  await chronicleButton(page);
-  expect(await textOf(page, 'launch-continue-label')).toBe(text('launch.continue'));
-  expect(await textOf(page, 'launch-continue-line-0')).toBeUndefined();
+  await page.keyboard.press('Escape');
+  await mainMenuShown(page);
+  expect(await standing(page, 'main-menu-continue-line')).toBe(false);
 
   expect(problems).toEqual([]);
 });

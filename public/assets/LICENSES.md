@@ -84,6 +84,13 @@ Every pack in this folder is recorded here the moment it enters the repository, 
 - **From:** the game itself, shot on 2026-12-01; a later shot replaces a file.
 - **Licence:** the terms of the packs it shows, each recorded in this file and credited by its own entry. The files sit in the store, never in this repository, as the main menu's picture does.
 
+## The ages' paintings
+
+- **What:** one painting to an age, in `paintings/`, behind the launch screen and on its time arrow: _The Course of Empire: The Savage State_ by Thomas Cole (1834) for the Nomadic Age, and _Stonehenge_ by John Constable (1835, Victoria and Albert Museum) for the Stone Age, the mount round Constable's sheet cut off.
+- **From:** Wikimedia Commons, `File:Cole_Thomas_The_Course_of_Empire_The_Savage_State_1836.jpg` and `File:Constable_-_Stonehenge,_1629-1888,_2006AK8142.jpg`, fetched on 2026-12-01, Cole's at 2560 pixels wide and Constable's at its full 2500.
+- **Licence:** public domain: both painters died before 1852 and both works were published before 1931.
+- **Credit:** Paintings: Thomas Cole and John Constable, from [Wikimedia Commons](https://commons.wikimedia.org)
+
 ## game-icons.net
 
 - **What:** ten glyphs, white on nothing, in `game-icons/`: Fire by sbed, Death skull by sbed, Two coins by Delapouite, Stack by Delapouite, Hamburger menu by Delapouite, Village by Delapouite, Fist by Skoll, Crossed axes by Lorc, Hourglass by Lorc and Card discard by Faithtoken.

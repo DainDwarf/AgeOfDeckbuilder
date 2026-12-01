@@ -1121,11 +1121,6 @@ export function pickOf(one: number, other: number, count: number): number {
   return (hash >>> 0) % count;
 }
 
-/** The flat colour a terrain is known by; a terrain with no colour is refused. */
-export function terrainColourOf(terrain: string): number {
-  return drawn(LOOK.terrain, terrain, 'no colour paints the terrain');
-}
-
 /** The colour an age's ground in the technology tree is painted in; an age with no colour is refused. */
 export function groundColourOf(age: string): number {
   return drawn(LOOK.ground, age, 'no colour paints the ground of the age');

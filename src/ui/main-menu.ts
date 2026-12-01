@@ -14,6 +14,7 @@ import { offerEntries } from './debug-console';
 import {
   addText,
   awayUnder,
+  type Box,
   DESIGN_HEIGHT,
   DESIGN_WIDTH,
   holdDesignSpace,
@@ -202,30 +203,67 @@ function layMainMenu(scene: Phaser.Scene): void {
   scene.children.bringToTop(bubbles.layer);
 }
 
-/** The main menu's picture, its middle on the design's, named `name`. */
+/** The box the main menu's picture stands on: its middle on the design's. */
+function mainMenuPictureBox(): Box {
+  const { width, height, unitsPerPixel } = MAIN_MENU_PICTURE;
+  const across = width * unitsPerPixel;
+  const tall = height * unitsPerPixel;
+  return {
+    x: (DESIGN_WIDTH - across) / 2,
+    y: (DESIGN_HEIGHT - tall) / 2,
+    width: across,
+    height: tall,
+  };
+}
+
+/** The main menu's picture on its box, its top left corner its place, named `name`. */
 export function layMainMenuPicture(scene: Phaser.Scene, name: string): Phaser.GameObjects.Image {
-  const { key, unitsPerPixel } = MAIN_MENU_PICTURE;
+  const { x, y, width, height } = mainMenuPictureBox();
   return scene.add
-    .image(DESIGN_WIDTH / 2, DESIGN_HEIGHT / 2, key)
-    .setScale(unitsPerPixel)
+    .image(x, y, MAIN_MENU_PICTURE.key)
+    .setOrigin(0, 0)
+    .setDisplaySize(width, height)
     .setName(name);
 }
 
-/** The picture behind the main menu, under its wash. */
+/** A picture a screen stands on, under its wash, laid on a box by `lay`. */
+export type GroundPicture = {
+  readonly picture: Phaser.GameObjects.Image;
+  readonly wash: Phaser.GameObjects.Rectangle;
+  /** The picture of that texture stood on the box, its wash over it. */
+  lay(key: string, box: Box): void;
+};
+
+/**
+ * A picture a screen stands on, as the main menu's stands, under a wash of the scrim's colour at that
+ * strength, named `${name}-picture` and `${name}-wash`; nothing is drawn until `lay` lays it.
+ */
+export function createGroundPicture(
+  scene: Phaser.Scene,
+  key: string,
+  strength: number,
+  name: string,
+): GroundPicture {
+  const picture = scene.add.image(0, 0, key).setOrigin(0, 0).setName(`${name}-picture`);
+  const wash = scene.add
+    .rectangle(0, 0, 1, 1, LOOK.scrim.colour, strength)
+    .setOrigin(0, 0)
+    .setName(`${name}-wash`);
+  return {
+    picture,
+    wash,
+    lay(shown, { x, y, width, height }) {
+      if (picture.texture.key !== shown) picture.setTexture(shown);
+      picture.setPosition(x, y).setDisplaySize(width, height);
+      wash.setPosition(x, y).setSize(width, height);
+    },
+  };
+}
+
+/** The picture behind the main menu, under its wash, its middle on the design's. */
 function layPicture(scene: Phaser.Scene): void {
-  const { width, height, unitsPerPixel } = MAIN_MENU_PICTURE;
-  const middle = { x: DESIGN_WIDTH / 2, y: DESIGN_HEIGHT / 2 };
-  layMainMenuPicture(scene, 'main-menu-picture');
-  scene.add
-    .rectangle(
-      middle.x,
-      middle.y,
-      width * unitsPerPixel,
-      height * unitsPerPixel,
-      LOOK.scrim.colour,
-      LOOK.mainMenuWash,
-    )
-    .setName('main-menu-wash');
+  const { key } = MAIN_MENU_PICTURE;
+  createGroundPicture(scene, key, LOOK.mainMenuWash, 'main-menu').lay(key, mainMenuPictureBox());
 }
 
 /** The main menu: the screen the game boots on, which hears no key. */

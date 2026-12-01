@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { PRESSES, type Press, pressOf } from './bindings';
 import { type Cursor, cursorStyle, dense } from './cursor';
 import { interfaceSize, pixelsAt } from './interface-size';
-import { css, LOOK } from './look';
+import { css, cssWash, LOOK, type Shadow } from './look';
 import { assetAt } from './sheet';
 
 export const DESIGN_WIDTH = 1280;
@@ -47,9 +47,9 @@ export function hexagon(size: number): number[] {
 }
 
 /**
- * How the screen standing is laid out: on a design space of the window's shape, the chronicle
- * screen's; as the one 1280 by 720 design of a meta screen; or as that design painted by cameras
- * holding the whole window, the main menu's, whose picture and scrims reach the window's edges.
+ * How the screen standing is laid out: on a design space of the window's shape; as the one 1280 by
+ * 720 design; or as that design painted by cameras holding the whole window, its ground reaching
+ * the window's edges.
  */
 export type Shape = 'window' | 'design' | 'design to the edges';
 
@@ -806,6 +806,24 @@ export function addText(
     resolution: resolutionAt(1),
     padding: TEXT_INSET,
   });
+}
+
+/** A label laid over a soft shadow, re-cut with it whenever its resolution moves. */
+export function shadowedBy(
+  scene: Phaser.Scene,
+  label: Phaser.GameObjects.Text,
+  shadow: Shadow,
+): Phaser.GameObjects.Text {
+  const { blur, fall } = shadow;
+  const reach = blur + fall;
+  label.setPadding(reach, reach, reach, reach);
+  const shade = cssWash(shadow);
+  // A canvas draws a shadow in its own pixels, whatever the scale a Text's resolution sets on it.
+  onResize(scene, () => {
+    const resolution = resolutionAt(1);
+    label.setShadow(0, fall * resolution, shade, blur * resolution, false, true);
+  });
+  return label;
 }
 
 /** A Text's ink, written where it moved: `setColor` redraws the Text whatever it is handed. */

@@ -12,8 +12,10 @@ import {
   BAR_HEIGHT,
   DESIGN_HEIGHT,
   DESIGN_WIDTH,
+  heldByCamera,
   inked,
   ownBoxOf,
+  placedWhileUp,
   type Stratum,
   stratumOf,
 } from './design-space';
@@ -75,18 +77,24 @@ export type Worn = {
 };
 
 /**
- * The navbar along the top: the three screens' buttons in its middle, the one of the screen standing
- * sunk in its well, and at its right end the influence and the Menu button.
+ * The navbar along the top, its panel reaching the window's edges on a screen painted to them: the
+ * three screens' buttons in its middle, the one of the screen standing sunk in its well, and at its
+ * right end the influence and the Menu button.
  */
 export function wearNavbar(scene: Phaser.Scene, standing: NavbarScreen): Worn {
-  standChromePanel(createChromePanel(scene, PANEL_RIMS.strip).setName('navbar-panel'), {
-    x: -PAST_THE_EDGE,
-    y: -PAST_THE_EDGE,
-    width: DESIGN_WIDTH + 2 * PAST_THE_EDGE,
-    height: BAR_HEIGHT + PAST_THE_EDGE,
-  });
+  const panel = createChromePanel(scene, PANEL_RIMS.strip).setName('navbar-panel');
   // Interactive so that it is what the pointer is on over anything the screen slides under it.
-  scene.add.zone(0, 0, DESIGN_WIDTH, BAR_HEIGHT).setOrigin(0, 0).setName('navbar').setInteractive();
+  const zone = scene.add.zone(0, 0, 1, 1).setOrigin(0, 0).setName('navbar').setInteractive();
+  placedWhileUp(panel, () => {
+    const shown = heldByCamera(scene.game).shown;
+    standChromePanel(panel, {
+      x: shown.x - PAST_THE_EDGE,
+      y: shown.y - PAST_THE_EDGE,
+      width: shown.width + 2 * PAST_THE_EDGE,
+      height: BAR_HEIGHT - shown.y + PAST_THE_EDGE,
+    });
+    zone.setPosition(shown.x, shown.y).setSize(shown.width, BAR_HEIGHT - shown.y);
+  });
 
   const across = NAVBAR_SCREENS.length * BUTTON_WIDTH + (NAVBAR_SCREENS.length - 1) * BUTTON_GAP;
   NAVBAR_SCREENS.forEach((screen, index) => {

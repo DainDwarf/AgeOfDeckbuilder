@@ -40,6 +40,7 @@ import {
 } from './design-space';
 import { asGlyph, glyphMark, SIGN_SHARE } from './glyphs';
 import { css, darkeningOf, LOOK } from './look';
+import { text } from './text';
 
 /**
  * How many design units a pixel of the kit's files is drawn across on each kind of panel, which sets
@@ -389,11 +390,13 @@ export type ChromeRound = {
   readonly press: Phaser.GameObjects.Zone;
   /** The round laid with its middle on the point, in the space of what holds it. */
   place(x: number, y: number): void;
+  /** Whether it lights under the pointer read again, for a round whose answer has moved. */
+  light(): void;
 };
 
 /**
  * A round `size` across, its parts named as `names` says, drawn nowhere until `place` lays it; lighter
- * under the pointer where `lights` says, and wearing no pressed look.
+ * under the pointer while `lights` says so, and wearing no pressed look.
  */
 export function createChromeRound(
   scene: Phaser.Scene,
@@ -402,7 +405,7 @@ export function createChromeRound(
   {
     lights,
     reaches,
-  }: { readonly lights: boolean; readonly reaches?: (x: number, y: number) => boolean },
+  }: { readonly lights: () => boolean; readonly reaches?: (x: number, y: number) => boolean },
 ): ChromeRound {
   const round = createChromeCounter(scene).setName(names.round);
   const veil = scene.add
@@ -413,13 +416,10 @@ export function createChromeRound(
     const middle = press.getWorldTransformMatrix();
     return Math.hypot(x - middle.tx, y - middle.ty) <= size / 2 || reaches?.(x, y) === true;
   });
-  if (lights) {
-    onHover(
-      press,
-      () => veil.setVisible(true),
-      () => veil.setVisible(false),
-    );
-  }
+  const light = (): void => {
+    veil.setVisible(hover.hovered && lights());
+  };
+  const hover = onHover(press, light, light);
   return {
     round,
     veil,
@@ -428,6 +428,89 @@ export function createChromeRound(
       placeChromeCounter(round, { x: x - size / 2, y: y - size / 2, width: size, height: size });
       veil.setPosition(x, y);
       press.setPosition(x, y);
+    },
+    light,
+  };
+}
+
+/** How wide the picture inside a medallion's round stands, and its question mark where it is unknown, as shares of the round. */
+const PICTURE_SHARE = 0.9;
+const UNKNOWN_MARK_SHARE = 0.4;
+
+/** A picture of a sheet: its key, its frame, and how many pixels across the frame is. */
+export type RoundPicture = {
+  readonly key: string;
+  readonly frame: string;
+  readonly pixels: number;
+};
+
+/**
+ * A medallion's round `size` across, holding a picture inside the chip's rim, its parts named as
+ * `names` says; laid by `place` as a round is.
+ */
+export function createPictureRound(
+  scene: Phaser.Scene,
+  size: number,
+  names: {
+    readonly round: string;
+    readonly picture: string;
+    readonly veil: string;
+    readonly press: string;
+  },
+  shown: RoundPicture,
+  lights: () => boolean,
+): ChromeRound & { readonly picture: Phaser.GameObjects.Image } {
+  const rounded = createChromeRound(scene, size, names, { lights });
+  const picture = scene.add.image(0, 0, shown.key, shown.frame).setName(names.picture);
+  showInRound(picture, size, shown);
+  return {
+    ...rounded,
+    picture,
+    place(x, y) {
+      rounded.place(x, y);
+      picture.setPosition(x, y);
+    },
+  };
+}
+
+/** The picture a medallion's round holds, its frame of the sheet changed in place. */
+export function showInRound(
+  picture: Phaser.GameObjects.Image,
+  size: number,
+  { key, frame, pixels }: RoundPicture,
+): void {
+  if (picture.texture.key !== key || picture.frame.name !== frame) picture.setTexture(key, frame);
+  picture.setScale((PICTURE_SHARE * size) / pixels);
+}
+
+/**
+ * An unknown medallion's round `size` across: the chip holding a dark and a question mark in the
+ * unknown ink, `mark`, its middle laid on the point `place` is handed.
+ */
+export function createUnknownRound(
+  scene: Phaser.Scene,
+  size: number,
+  names: { readonly round: string; readonly mark: string },
+): {
+  readonly round: Phaser.GameObjects.NineSlice;
+  readonly mark: Phaser.GameObjects.Text;
+  place(x: number, y: number): void;
+} {
+  const round = createChromeCounter(scene).setName(names.round);
+  const mark = addText(scene, 0, 0, text('medallion.unknown-round'), {
+    fontFamily: UI_FONT,
+    fontSize: `${Math.round(UNKNOWN_MARK_SHARE * size)}px`,
+    fontStyle: 'bold',
+    color: css(LOOK.unknownInk),
+  })
+    .setOrigin(0.5)
+    .setName(names.mark);
+  return {
+    round,
+    mark,
+    place(x, y) {
+      placeChromeCounter(round, { x: x - size / 2, y: y - size / 2, width: size, height: size });
+      mark.setPosition(x, y);
     },
   };
 }

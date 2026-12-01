@@ -19,7 +19,7 @@ import {
   fromMainMenu,
   HOLDING,
   HUNT,
-  mainMenuThenChronicle,
+  mainMenuThenContinue,
   mapFrame,
   medallion,
   onScreen,
@@ -30,7 +30,6 @@ import {
   plantCampaign,
   playedOn,
   playedOut,
-  pressContinue,
   pressed,
   reachedByClaims,
   readings,
@@ -379,8 +378,7 @@ test('a left click on the tab folds the ledger into the screen’s edge and lets
   await expect.poll(async () => (await laidOut()).ledger).toBe(false);
   await click(page, 'menu-button');
   await expect.poll(() => standing(page, 'menu')).toBe(true);
-  await mainMenuThenChronicle(page);
-  await pressContinue(page);
+  await mainMenuThenContinue(page);
   await expect.poll(() => standing(page, 'capstone')).toBe(true);
   await capstoneClosed(page);
   expect(await laidOut()).toMatchObject(unfolded);

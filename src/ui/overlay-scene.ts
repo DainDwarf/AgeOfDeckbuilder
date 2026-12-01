@@ -112,11 +112,14 @@ export const META_SCREENS = ['main-menu', 'campaign', 'launch', 'collection'] as
 
 export type MetaScreen = (typeof META_SCREENS)[number];
 
-/** The shape each screen of the meta is laid out on: the main menu's picture reaches the window's edges. */
+/**
+ * The shape each screen of the meta is laid out on: the main menu's picture and the launch screen's
+ * painting reach the window's edges.
+ */
 const META_SHAPES: Readonly<Record<MetaScreen, Shape>> = {
   'main-menu': 'design to the edges',
   campaign: 'design',
-  launch: 'design',
+  launch: 'design to the edges',
   collection: 'design',
 };
 

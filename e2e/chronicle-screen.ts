@@ -172,6 +172,7 @@ type PageReading = {
   names: Answer<DrawnName[]>;
   onScreen: Answer<OnScreen>;
   frame: Answer<string>;
+  texture: Answer<string>;
   kindLabelOnScreen: Answer<Spot>;
   windowOnScreen: Answer<OnScreen>;
   art: Answer<string>;
@@ -901,7 +902,7 @@ export async function readNames(page: Page): Promise<void> {
           return scaled;
         }),
         ringed: answer(() => {
-          const ring = part('ring', `${name} is no launch pile's card`);
+          const ring = part('ring', `${name} wears no selection's ring`);
           return (ring as Phaser.GameObjects.GameObject & { visible: boolean }).visible;
         }),
         rules: answer(
@@ -962,6 +963,11 @@ export async function readNames(page: Page): Promise<void> {
           const drawn = (found().object as Partial<Phaser.GameObjects.Image>).frame;
           if (drawn === undefined) throw new Error(`${name} draws no frame`);
           return drawn.name;
+        }),
+        texture: answer(() => {
+          const drawn = (found().object as Partial<Phaser.GameObjects.Image>).texture;
+          if (drawn === undefined) throw new Error(`${name} draws no texture`);
+          return drawn.key;
         }),
         kindLabelOnScreen: answer(() => partOnScreen('kind-label', `${name} wears no kind label`)),
         // The marks of what a card goes on stand at the foot of its window: the upper quarter of its
@@ -1238,11 +1244,22 @@ export async function mainMenuThenChronicle(page: Page): Promise<void> {
   await fromMainMenu(page, 'launch');
 }
 
-/** Continue pressed on the launch screen standing, and the chronicle screen it opens waited for. */
+/** Continue pressed on the main menu standing, and the chronicle screen it opens waited for. */
 export async function pressContinue(page: Page): Promise<void> {
   await rested(page);
-  await click(page, 'launch-continue');
+  await click(page, 'main-menu-continue');
   await page.waitForFunction(() => window.game?.scene.isActive('ui') === true);
+}
+
+/**
+ * Main menu pressed on the menu standing, and Continue pressed on the main menu it opens, the
+ * chronicle screen it opens waited for.
+ */
+export async function mainMenuThenContinue(page: Page): Promise<void> {
+  await rested(page);
+  await click(page, 'menu-main-menu');
+  await mainMenuShown(page);
+  await pressContinue(page);
 }
 
 /**
@@ -2137,6 +2154,8 @@ export type Reading = {
   readonly onScreen: OnScreen;
   /** The frame of its texture the object draws, by name. */
   readonly frame: string;
+  /** The texture the object draws, by its key. */
+  readonly texture: string;
   readonly nameOnScreen: Spot;
   readonly kindLabelOnScreen: Spot;
   /** A point of a face's window, off every name and every hover of the face. */
@@ -2245,6 +2264,9 @@ function readingOf(name: string, answered: PageReading | undefined): Reading {
     },
     get frame() {
       return owed(name, answered?.frame);
+    },
+    get texture() {
+      return owed(name, answered?.texture);
     },
     get nameOnScreen() {
       return nameAt(name, answered, 0);
@@ -4122,11 +4144,6 @@ export function endTurnWornOf(read: (name: string) => Reading): EndTurnWorn {
 export async function endTurnChip(page: Page): Promise<string | undefined> {
   const count = (await readings(page, ['end-turn-count']))('end-turn-count');
   return count.standing ? count.text : undefined;
-}
-
-/** What the named rectangle is painted. */
-export async function fillOf(page: Page, name: string): Promise<number | undefined> {
-  return (await reading(page, name)).fill;
 }
 
 /** Whether the named stack stands dimmed, and nothing where no stack of that name stands. */

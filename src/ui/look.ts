@@ -23,7 +23,6 @@ export type Shadow = Wash & { readonly blur: number; readonly fall: number };
 
 /** Every colour of the screen, by the role it paints. */
 export type Look = {
-  readonly button: number;
   readonly cityMode: number;
   readonly civilization: number;
   readonly enemy: number;
@@ -133,9 +132,6 @@ export type Look = {
   readonly built: number;
   readonly population: number;
   readonly influence: number;
-  readonly unknownFill: number;
-  readonly unknownInk: number;
-  readonly greyedFill: number;
   readonly greyedInk: number;
   /**
    * The strength a button that can do nothing darkens the kit's steel by where it wears it darkened,
@@ -148,12 +144,29 @@ export type Look = {
    * pay, and the line that crosses that row out.
    */
   readonly unpaidInk: number;
-  /** The strength an option of the launch screen rests at while another of its row is selected. */
+  /**
+   * The strength an age, a region and a pile of the launch screen are darkened toward the page at
+   * while another of their row is selected.
+   */
   readonly unselected: number;
   /** The strength the backs waiting under the infopanel's card rest at. */
   readonly waitingUnder: number;
-  readonly arrowEdge: number;
-  readonly regionEdge: number;
+  /** The edge a segment of the launch screen's time arrow wears while it is not selected. */
+  readonly arrowEdge: Wash;
+  /**
+   * The strength the scrim's colour lies at over an age's painting on the time arrow, and the
+   * strength the age's ground lies at over that.
+   */
+  readonly arrowWash: number;
+  readonly arrowGround: number;
+  /** The dark the time arrow's segment of an age not reached reads on. */
+  readonly unknownAge: number;
+  /** The shadow a band's word and a region's name of the launch screen fall on its painting. */
+  readonly launchWordShadow: Shadow;
+  /** The shadow an age's name falls on its segment of the time arrow. */
+  readonly ageNameShadow: Shadow;
+  /** The fainter ink a choice's word reads in on the launch screen's panel, over its value. */
+  readonly choiceWordInk: number;
   readonly deckCounts: number;
   /** The strength a row of a civilization's deck reads its kind and its copies at, in the charcoal's ink. */
   readonly deckRowFaint: number;
@@ -231,7 +244,6 @@ export type Look = {
   readonly mainMenuWash: number;
   readonly consolePanel: Wash;
   readonly reading: Readonly<Record<Resource, number>>;
-  readonly terrain: Readonly<Record<string, number>>;
   /** The ground each age stands on in the technology tree, by the age's id. */
   readonly ground: Readonly<Record<string, number>>;
   /** The ground of the age after the last the technology tree holds, which the tree ends on. */
@@ -243,8 +255,11 @@ export type Look = {
   /** A link of the technology tree out of a learned technology, and out of any other. */
   readonly learnedLink: number;
   readonly link: Wash;
-  /** The ink an unknown technology's round and its name's place read in. */
-  readonly unknownTechnologyInk: number;
+  /**
+   * The ink of what is not known yet: an unknown technology's round and its name's place, and the
+   * launch screen's age and region not reached.
+   */
+  readonly unknownInk: number;
   /** The ink a learned technology's line reads its number and its signs in. */
   readonly learnedLineInk: number;
   /** The shadow a technology's name falls on the tree under it. */
@@ -254,7 +269,6 @@ export type Look = {
 // Roles that agree on a value today are still separate entries: one theme decision recolours one
 // role, and a merge here would drag the others with it.
 export const LOOK: Look = {
-  button: 0xd9a441,
   cityMode: 0xd9a441,
   civilization: 0xd9a441,
   enemy: 0xb4453c,
@@ -318,17 +332,19 @@ export const LOOK: Look = {
   built: 0xcfc6b4,
   population: 0xf092b5,
   influence: 0xd9a441,
-  unknownFill: 0x5c6068,
-  unknownInk: 0x2a2e34,
-  greyedFill: 0x5c6068,
   greyedInk: 0x2a2e34,
   greyedButton: 0.45,
   greyedButtonInk: 0x9aa1a9,
   unpaidInk: 0x9aa1a9,
   unselected: 0.5,
   waitingUnder: 0.7,
-  arrowEdge: 0x0d1117,
-  regionEdge: 0x0d1014,
+  arrowEdge: { colour: 0x7b828b, strength: 0.7 },
+  arrowWash: 0.3,
+  arrowGround: 0.2,
+  unknownAge: 0x171a20,
+  launchWordShadow: { colour: 0x000000, strength: 0.9, blur: 3, fall: 0 },
+  ageNameShadow: { colour: 0x000000, strength: 0.95, blur: 5, fall: 0 },
+  choiceWordInk: 0x9aa1a9,
   deckCounts: 0x9aa1a9,
   deckRowFaint: 0.62,
   scrollbarTrack: 0x2c3340,
@@ -390,15 +406,6 @@ export const LOOK: Look = {
     science: 0x5093d8,
     culture: 0x9a6fb8,
   },
-  terrain: {
-    plain: 0x7d9c55,
-    forest: 0x2f6f4e,
-    hills: 0x9a8555,
-    mountain: 0x6b5f57,
-    coast: 0x3d6d9e,
-    ocean: 0x2b4f7a,
-    desert: 0xd6c08a,
-  },
   ground: {
     nomadic: 0x2a5a41,
     stone: 0x4b4f58,
@@ -408,7 +415,7 @@ export const LOOK: Look = {
   groundOverWash: 0.5,
   learnedLink: 0xd9a441,
   link: { colour: 0x7b828b, strength: 0.9 },
-  unknownTechnologyInk: 0x7b828b,
+  unknownInk: 0x7b828b,
   learnedLineInk: 0x9aa1a9,
   technologyNameShadow: { colour: 0x000000, strength: 0.85, blur: 4, fall: 1 },
 };

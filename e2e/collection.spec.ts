@@ -63,7 +63,7 @@ function stoneAgeLearned(): Campaign {
   return learnedWithNeeds(CATALOGUE, CAMPAIGN, technologiesEarnedIn(CATALOGUE, stoneAge));
 }
 
-test('the navbar’s Collection opens the collection screen on a new campaign, Collection sunk, each panel on the kit’s panel: each card owned stands once reading its copies and its price, seven to a line in the collection’s order, and each civilization’s pile stands at rest, neither ringed nor dimmed, in the middle of the room its panel’s scrollbar leaves, and reads its two counts, the city section’s card among its settle cards', async ({
+test('the navbar’s Collection opens the collection screen on a new campaign, Collection sunk, each panel on the kit’s panel: each card owned stands once reading its copies and its price, seven to a line in the collection’s order, and each civilization’s pile stands face down at rest, neither ringed nor dimmed, in the middle of the room its panel’s scrollbar leaves, its civilization’s name under it over its two counts, the city section’s card among its settle cards', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -80,6 +80,7 @@ test('the navbar’s Collection opens the collection screen on a new campaign, C
     ...Object.keys(CAMPAIGN.civilizations).flatMap((id) => [
       `collection-civilization-${id}`,
       `collection-civilization-${id}-card`,
+      `collection-civilization-${id}-name`,
       `collection-civilization-${id}-counts`,
     ]),
   ]);
@@ -113,7 +114,10 @@ test('the navbar’s Collection opens the collection screen on a new campaign, C
   const frame = seen(CIVILIZATIONS_FRAME).across;
   for (const [id, civilization] of Object.entries(CAMPAIGN.civilizations)) {
     const pile = `collection-civilization-${id}`;
-    expect(seen(`${pile}-card`).card).toBe(civilization.city.card.id);
+    expect(seen(`${pile}-card`).card).toBeUndefined();
+    expect(seen(`${pile}-name`).text).toBe(civilizationName(id));
+    expect(seen(`${pile}-name`).ink).toBe(css(LOOK.charcoalInk));
+    expect(seen(`${pile}-counts`).onScreen.y).toBeGreaterThan(seen(`${pile}-name`).onScreen.y);
     expect(seen(`${pile}-counts`).text).toBe(
       text('pile.counts', {
         cards: civilization.cards.length,

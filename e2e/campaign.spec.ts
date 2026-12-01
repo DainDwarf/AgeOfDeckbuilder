@@ -19,6 +19,7 @@ import {
   type PieceWorn,
   pieceWornOf,
   plantCampaign,
+  pressContinue,
   readings,
   readNames,
   rested,
@@ -178,9 +179,7 @@ test('over a chronicle the menu lists Main menu, and Main menu leaves the chroni
   expect(await page.evaluate(() => window.game?.scene.isActive('ui'))).toBe(false);
   expect(await standing(page, 'menu')).toBe(false);
 
-  await fromMainMenu(page, 'launch');
-  await click(page, 'launch-continue');
-  await page.waitForFunction(() => window.game?.scene.isActive('ui') === true);
+  await pressContinue(page);
   await expect.poll(() => standing(page, 'capstone')).toBe(true);
   expect(await chronicleOf(page)).toEqual(saved);
 

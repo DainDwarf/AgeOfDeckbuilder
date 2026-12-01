@@ -21,7 +21,7 @@ import {
   enemyBesideCity,
   freeGround,
   inspected,
-  mainMenuThenChronicle,
+  mainMenuThenContinue,
   namedIn,
   nameOnScreen,
   neutralAge,
@@ -33,7 +33,6 @@ import {
   pieceWorn,
   pinnedAchievement,
   playerCityTile,
-  pressContinue,
   readings,
   type SignsShown,
   settledOn,
@@ -242,8 +241,7 @@ test('a chronicle screen opens with nothing wearing a sign and the button standi
   await pressedTo(page, signed.tiles, signed.worn);
   await click(page, 'menu-button');
   await expect.poll(() => standing(page, 'menu')).toBe(true);
-  await mainMenuThenChronicle(page);
-  await pressContinue(page);
+  await mainMenuThenContinue(page);
   await expect.poll(() => standing(page, 'capstone')).toBe(true);
   await capstoneClosed(page);
   expect(await signsOn(page, signed.tiles)).toEqual(bare(signed));

@@ -16,7 +16,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The launch screen** — the launch screen stands on the selected age's painting and wears the kit: the three choices at the left (the time arrow showing each age's painting, the regions as rounds holding their pictures, the piles face down under their names), a panel at the right reading what is launched (the region's picture, the city section's card, the choices in words, the colony sentence, Launch), no Continue; the collection screen's piles are face down under their names too; the screen is made once and changed in place; `e2e/launch.spec.ts` passes and `docs/META-SCREENS.md`, `docs/LOOK.md` and `docs/INTERFACE.md` say so. Doc-impact: `docs/META-SCREENS.md`, `docs/LOOK.md`, `docs/INTERFACE.md`, `public/assets/LICENSES.md`. [board/the-launch-screen.md](board/the-launch-screen.md)
 - **The campaign screen's paintings** — the campaign screen is revised to use the same pictures as background as the launch screen, each age's painting behind its ground in place of the main menu's picture; the main menu stays unchanged.
 - **The pointer's home** — half of `src/ui/design-space.ts` is pointer handling, the clicks, the drags, the hovers and which cursor shows, under a name that promises the design space's layout facts; it gets a home of its own.
 - **End turn out of the scene** — the End turn button, a whole widget living inside the chronicle scene with four helpers made only for it, becomes a piece of its own.

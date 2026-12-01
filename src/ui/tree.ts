@@ -3,12 +3,11 @@ import type { Campaign } from '../rules/campaign';
 import { ageUnlockedBy, type Catalogue, earningOf, technologyOf } from '../rules/catalogue';
 import { type Control, type Press, pressOf } from './bindings';
 import {
-  createChromeCounter,
   createChromePanel,
-  createChromeRound,
+  createPictureRound,
   createRibbon,
+  createUnknownRound,
   PANEL_RIMS,
-  placeChromeCounter,
   standChromePanel,
   WINDOW_TITLE,
 } from './chrome';
@@ -23,18 +22,17 @@ import {
   onClick,
   onHover,
   onLetGoOffCanvas,
-  onResize,
   RESTS,
   reactsTo,
-  resolutionAt,
   type Stratum,
+  shadowedBy,
   tookHold,
   UI_FONT,
 } from './design-space';
 import type { Face } from './face';
 import { glyphOf } from './glyphs';
 import { onHeldKeys } from './keys';
-import { css, cssWash, LOOK } from './look';
+import { css, LOOK } from './look';
 import { layMainMenuPicture } from './main-menu';
 import { MAIN_MENU_PICTURE } from './main-menu-picture';
 import { groundColourOf } from './marks';
@@ -59,9 +57,6 @@ import {
   WASH,
 } from './tree-layout';
 
-/** How wide the picture inside a round stands, as a share of the round. */
-const PICTURE_SHARE = 0.9;
-
 /** How far under the round the name's middle stands, and under the name's the line's. */
 const NAME_DROP = 13;
 const LINE_DROP = 18;
@@ -71,12 +66,6 @@ const MEDALLION_NAME_STYLE = {
   fontSize: '14px',
   fontStyle: 'bold',
   color: css(LOOK.charcoalInk),
-};
-const UNKNOWN_MARK_STYLE = {
-  fontFamily: UI_FONT,
-  fontSize: '30px',
-  fontStyle: 'bold',
-  color: css(LOOK.unknownTechnologyInk),
 };
 
 /**
@@ -113,19 +102,9 @@ const PANS: readonly { control: Control; way: number }[] = [
   { control: 'pan-right', way: 1 },
 ];
 
-/** A name of a medallion laid over a soft dark shadow, re-cut with it whenever its resolution moves. */
+/** A name of a medallion laid over a soft dark shadow. */
 function shadowed(scene: Phaser.Scene, label: Phaser.GameObjects.Text): Phaser.GameObjects.Text {
-  const shadow = LOOK.technologyNameShadow;
-  const { blur, fall } = shadow;
-  const reach = blur + fall;
-  label.setPadding(reach, reach, reach, reach);
-  const shade = cssWash(shadow);
-  // A canvas draws a shadow in its own pixels, whatever the scale a Text's resolution sets on it.
-  onResize(scene, () => {
-    const resolution = resolutionAt(1);
-    label.setShadow(0, fall * resolution, shade, blur * resolution, false, true);
-  });
-  return label;
+  return shadowedBy(scene, label, LOOK.technologyNameShadow);
 }
 
 /** What a technology's reading reads: its name, its goal, and what it unlocks, one to a line. */
@@ -322,13 +301,11 @@ export function createTree(
   // Under the navbar, whose panel's shadow falls past its foot onto the room.
   const layer = scene.add.layer();
   scene.children.sendToBack(layer);
-  const { width, height, unitsPerPixel } = MAIN_MENU_PICTURE;
+  const { unitsPerPixel } = MAIN_MENU_PICTURE;
   const picture = layMainMenuPicture(scene, 'tree-picture');
-  const pictureLeft = picture.x - (width * unitsPerPixel) / 2;
-  const pictureTop = picture.y - (height * unitsPerPixel) / 2;
   picture.setCrop(
-    (ROOM.x - pictureLeft) / unitsPerPixel,
-    (ROOM.y - pictureTop) / unitsPerPixel,
+    (ROOM.x - picture.x) / unitsPerPixel,
+    (ROOM.y - picture.y) / unitsPerPixel,
     ROOM.width / unitsPerPixel,
     ROOM.height / unitsPerPixel,
   );
@@ -483,18 +460,19 @@ export function createTree(
     const nameAt = ROUND + NAME_DROP;
 
     if (state === 'unknown') {
-      const round = createChromeCounter(scene).setName(`${id}-round`);
-      placeChromeCounter(round, { x: -ROUND / 2, y: 0, width: ROUND, height: ROUND });
+      const unknown = createUnknownRound(scene, ROUND, {
+        round: `${id}-round`,
+        mark: `${id}-unknown`,
+      });
+      unknown.place(0, ROUND / 2);
       holder.add([
-        round,
-        addText(scene, 0, ROUND / 2, text('medallion.unknown-round'), UNKNOWN_MARK_STYLE)
-          .setOrigin(0.5)
-          .setName(`${id}-unknown`),
+        unknown.round,
+        unknown.mark,
         shadowed(
           scene,
           addText(scene, 0, nameAt, text('medallion.unknown'), {
             ...MEDALLION_NAME_STYLE,
-            color: css(LOOK.unknownTechnologyInk),
+            color: css(LOOK.unknownInk),
           })
             .setOrigin(0.5)
             .setName(`${id}-name`),
@@ -508,21 +486,24 @@ export function createTree(
     const { name } = readingLinesOf(catalogue, technology, learnedOne);
     const reading = createReading(scene, catalogue, medallion, id);
     readings.add(reading.reading);
-    const rounded = createChromeRound(
+    const rounded = createPictureRound(
       scene,
       ROUND,
-      { round: `${id}-round`, veil: `${id}-veil`, press: `${id}-press` },
-      { lights: !learnedOne },
+      {
+        round: `${id}-round`,
+        picture: `${id}-picture`,
+        veil: `${id}-veil`,
+        press: `${id}-press`,
+      },
+      { key: MEDALLION_SHEET_KEY, frame: medallionFrameOf(pictured), pixels: MEDALLION_PIXELS },
+      () => !learnedOne,
     );
     rounded.place(0, ROUND / 2);
-    const { round, veil, press } = rounded;
+    const { round, picture, veil, press } = rounded;
     pressOn(medallion, press, pictured, reading);
     holder.add([
       round,
-      scene.add
-        .image(0, ROUND / 2, MEDALLION_SHEET_KEY, medallionFrameOf(pictured))
-        .setScale((PICTURE_SHARE * ROUND) / MEDALLION_PIXELS)
-        .setName(`${id}-picture`),
+      picture,
       veil,
       shadowed(
         scene,

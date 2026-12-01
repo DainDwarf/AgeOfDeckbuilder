@@ -20,7 +20,7 @@ import { freshCampaign } from '../src/rules/save';
 import { type Chronicle, onSettlePhase } from '../src/rules/state';
 import type { Point } from '../src/ui/border-loops';
 import { MAIN_MENU_PICTURE } from '../src/ui/main-menu-picture';
-import { REGION_PICTURE, REGION_PICTURES } from '../src/ui/region-pictures';
+import { REGION_PICTURE, regionPictureOf } from '../src/ui/region-pictures';
 import { ranked, tileOrder } from './builder';
 import { civilizationHandedIn, type FlagValues, readFlags, stringFlag, wholeFlag } from './flags';
 import { learnedWithNeeds, technologiesReaching, technologyUnlocking } from './learned-with-needs';
@@ -165,12 +165,8 @@ async function regionPicture(values: FlagValues, region: string): Promise<void> 
     const held = new Set(ages.flatMap((id) => Object.keys(ageOf(CATALOGUE, id).regions)));
     throw new Error(`no age holds a region ${region}; the regions: ${[...held].join(', ')}`);
   }
-  if (!Object.hasOwn(REGION_PICTURES, region)) {
-    throw new Error(`src/ui/region-pictures.ts names no picture for the region ${region}`);
-  }
-  const out = resolve(
-    stringFlag(values, 'out', USAGE) ?? `public/assets/${REGION_PICTURES[region].file}`,
-  );
+  const { file } = regionPictureOf(region);
+  const out = resolve(stringFlag(values, 'out', USAGE) ?? `public/assets/${file}`);
 
   const unlocking = technologyUnlocking(CATALOGUE, region);
   const campaign = learnedWithNeeds(CATALOGUE, freshCampaign(CATALOGUE), [

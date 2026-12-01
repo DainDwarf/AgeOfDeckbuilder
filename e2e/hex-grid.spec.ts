@@ -14,14 +14,13 @@ import {
   type HexGridFill,
   hexGridFills,
   type MapGroup,
-  mainMenuThenChronicle,
+  mainMenuThenContinue,
   mapOrder,
   nearestUncharted,
   onScreen,
   openSaved,
   pieceOnScreen,
   pieceWorn,
-  pressContinue,
   readings,
   standing,
   tooltipLines,
@@ -152,8 +151,7 @@ test('a press on the Hex grid button lets the card being aimed go and shows the 
 
   await click(page, 'menu-button');
   await expect.poll(() => standing(page, 'menu')).toBe(true);
-  await mainMenuThenChronicle(page);
-  await pressContinue(page);
+  await mainMenuThenContinue(page);
   await expect.poll(() => standing(page, 'capstone')).toBe(true);
   await capstoneClosed(page);
   expect(await hexGridFills(page)).toEqual([]);

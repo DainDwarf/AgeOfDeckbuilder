@@ -37,7 +37,6 @@ import {
   tooltipUp,
   waitGameClock,
   watch,
-  windowOnScreen,
 } from './chronicle-screen';
 
 /** Every card the chronicle holds, wherever it stands: the cards of the civilization it was begun on. */
@@ -260,7 +259,7 @@ test('under a card shown large on the chronicle screen and a civilization’s br
 
   await openLaunch(page);
   const { civilization } = openingChoices(CATALOGUE, freshCampaign(CATALOGUE));
-  const pile = await windowOnScreen(page, `launch-civilization-${civilization}-card`);
+  const pile = await onScreen(page, `launch-civilization-${civilization}-card`);
   await page.mouse.click(pile.x, pile.y, { button: 'right' });
   await expect.poll(() => standing(page, 'civilization-browse')).toBe(true);
   await rested(page);
