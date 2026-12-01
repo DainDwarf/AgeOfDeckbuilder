@@ -16,6 +16,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The pointer's home** — half of `src/ui/design-space.ts` is pointer handling, the clicks, the drags, the hovers and which cursor shows, under a name that promises the design space's layout facts; it gets a home of its own.
+- **The pointer's home** — `src/ui/pointer.ts` holds the pointer's handling, `src/ui/design-space.ts` none of it, every importer reads from the new home, and `npm run check`, `npm test`, `npm run lint` and `e2e/cursor.spec.ts` pass. Doc-impact: `docs/PHASER.md`. [board/the-pointers-home.md](board/the-pointers-home.md)
 - **End turn out of the scene** — the End turn button, a whole widget living inside the chronicle scene with four helpers made only for it, becomes a piece of its own.
-- **The card face's strangers** — `src/ui/card-face.ts` houses two things that are not about a card, the general text layout the plates, the answer plates and the summary read, and the dashed-line drawer two panels read; each gets a home that says what it is.
+- **The card face's strangers** — `src/ui/card-face.ts` houses two things that are not about a card, the general text layout the plates, the answer plates and the summary read, and the dashed-line drawer two panels read; each gets a home that says what it is, the dashed-line drawer's shared with the two line drawers `src/ui/design-space.ts` houses, the faint rule between rows and the line crossing a row out.
