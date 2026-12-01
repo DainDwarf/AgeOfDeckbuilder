@@ -1,5 +1,4 @@
 import { expect, type Page, test } from '@playwright/test';
-import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { available } from '../src/rules/campaign';
 import {
@@ -11,6 +10,7 @@ import {
   victoryTechnologyOf,
 } from '../src/rules/catalogue';
 import { freshCampaign } from '../src/rules/save';
+import { paintingOf, paintingToComeOf } from '../src/ui/age-paintings';
 import { DEFAULTS } from '../src/ui/bindings';
 import { buildingFace, cardFaceAtStart, type Face } from '../src/ui/face';
 import { medallionFrameOf } from '../src/ui/medallion-picture';
@@ -18,11 +18,13 @@ import { achievementGoal, technologyName, text } from '../src/ui/text';
 import { learnedWithNeeds } from '../tools/learned-with-needs';
 import {
   cardOnFace,
+  DESIGN_WINDOW,
   medallion,
   medallionReads,
   onScreen,
   openCampaign,
   readings,
+  resizedTo,
   rested,
   standing,
   unlocksRead,
@@ -76,18 +78,12 @@ function cityBuilding(): string {
 }
 
 /** Where the tree stands, in design units: its left end, and where the ground of the age to come ends. */
-function treeEnds(page: Page): Promise<{ left: number; right: number }> {
-  return page.evaluate(() => {
-    const tree = window.named?.('tree')?.object as Phaser.GameObjects.Container | undefined;
-    const toCome = window.named?.('ground-to-come')?.object as
-      | Phaser.GameObjects.Rectangle
-      | undefined;
-    if (tree === undefined || toCome === undefined) throw new Error('there is no tree');
-    return { left: tree.x, right: tree.x + toCome.x + toCome.width };
-  });
+async function treeEnds(page: Page): Promise<{ left: number; right: number }> {
+  const seen = await readings(page, ['tree', 'ground-to-come']);
+  return { left: seen('tree').place.x, right: seen('ground-to-come').across.right };
 }
 
-/** The room's two edges, in design units: the screen's. */
+/** The room's two edges, in design units: what the screen shows on a window of the design's size. */
 function roomEdges(page: Page): Promise<{ left: number; right: number }> {
   return page.evaluate(() => {
     const view = window.game?.scene.getScene('campaign').cameras.main.worldView;
@@ -294,6 +290,53 @@ test('the Stone Age’s tree stands whole in the room from its left edge, the gr
   await page.mouse.wheel(0, 100);
   await rested(page);
   expect(await treeEnds(page)).toEqual(opened);
+
+  expect(problems).toEqual([]);
+});
+
+test('each age’s ground shows its age’s painting and the age to come’s the painting of the age after the last; on a window wider or taller than the design the navbar reaches the window’s top and sides, and the grounds and their wash reach them from the navbar’s foot, down to the window’s foot', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const grounds = [...AGES.map((age) => `ground-${age}`), 'ground-to-come'];
+  await page.setViewportSize(DESIGN_WINDOW);
+  await openCampaign(page);
+
+  const painted = await readings(
+    page,
+    grounds.map((ground) => `${ground}-painting`),
+  );
+  expect(grounds.map((ground) => painted(`${ground}-painting`).texture)).toEqual([
+    ...AGES.map((age) => paintingOf(age).key),
+    paintingToComeOf(CATALOGUE).key,
+  ]);
+
+  // A ground stands from the window's very edge: half a pixel takes in the matrix's single precision.
+  const slack = 0.5;
+  for (const window of [
+    { width: 1720, height: DESIGN_WINDOW.height },
+    { width: DESIGN_WINDOW.width, height: 800 },
+  ]) {
+    await resizedTo(page, window);
+    const seen = await readings(page, ['navbar', 'tree-wash', ...grounds]);
+    const navbar = seen('navbar').boundsOnScreen;
+    expect(navbar.x).toBeLessThanOrEqual(0);
+    expect(navbar.y).toBeLessThanOrEqual(0);
+    expect(navbar.x + navbar.width).toBeGreaterThanOrEqual(window.width);
+    const foot = navbar.y + navbar.height;
+    const first = seen(grounds[0]).boundsOnScreen;
+    const last = seen(grounds[grounds.length - 1]).boundsOnScreen;
+    expect(first.x).toBeLessThan(slack);
+    expect(last.x + last.width).toBeGreaterThan(window.width - slack);
+    for (const ground of [...grounds, 'tree-wash']) {
+      const { y, height } = seen(ground).boundsOnScreen;
+      expect(y, ground).toBeCloseTo(foot, 0);
+      expect(y + height, ground).toBeGreaterThan(window.height - slack);
+    }
+    const wash = seen('tree-wash').boundsOnScreen;
+    expect(wash.x).toBeLessThan(slack);
+    expect(wash.x + wash.width).toBeGreaterThan(window.width - slack);
+  }
 
   expect(problems).toEqual([]);
 });

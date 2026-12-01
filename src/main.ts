@@ -3,7 +3,7 @@ import './failed-boot';
 import Phaser from 'phaser';
 import { CATALOGUE } from './content/catalogue';
 import { booted } from './failed-boot';
-import { agePaintingsOf } from './ui/age-paintings';
+import { agePaintingsOf, paintingToComeOf } from './ui/age-paintings';
 import { artSheet } from './ui/art-sheet';
 import { CampaignScreen } from './ui/campaign-screen';
 import { CARDS_SHEET } from './ui/card-frames';
@@ -127,7 +127,11 @@ const SHEETS: readonly Sheet[] = [
   regionSheet(CATALOGUE),
 ];
 
-const WHOLES: readonly WholeFile[] = [MAIN_MENU_PICTURE, ...agePaintingsOf(CATALOGUE)];
+const WHOLES: readonly WholeFile[] = [
+  MAIN_MENU_PICTURE,
+  ...agePaintingsOf(CATALOGUE),
+  paintingToComeOf(CATALOGUE),
+];
 
 // Before the game: a Text keeps the fallback's measures for a face loaded after it (docs/PHASER.md).
 const [decoded] = await Promise.all([

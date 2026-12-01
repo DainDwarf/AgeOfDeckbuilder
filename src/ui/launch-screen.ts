@@ -29,11 +29,9 @@ import { offerEntries } from './debug-console';
 import {
   addText,
   awayUnder,
-  type Box,
   CLICKS,
   COVERED,
   faintRule,
-  heldByCamera,
   holdDesignSpace,
   inked,
   NO_REACTION,
@@ -65,7 +63,7 @@ import { backLeavesForMainMenu, createGroundPicture } from './main-menu';
 import { groundColourOf } from './marks';
 import { BUTTON_HEIGHT, createButton } from './menu';
 import { resetMenu, warnOfLaunch } from './menu-scene';
-import { ROOM, wearNavbar } from './navbar';
+import { groundBox, wearNavbar } from './navbar';
 import { overlayOf } from './overlay-scene';
 import { abandonLedgerOf } from './payment-ledger';
 import { REGION_PIXELS, REGION_SHEET_KEY, ROUND_PIXELS, regionFramesOf } from './region-pictures';
@@ -494,12 +492,6 @@ function panelOn(
   return { root, read };
 }
 
-/** The room the launch screen's painting covers: under the navbar, to the window's edges. */
-function groundRoom(game: Phaser.Game): Box {
-  const shown = heldByCamera(game).shown;
-  return { x: shown.x, y: ROOM.y, width: shown.width, height: shown.y + shown.height - ROOM.y };
-}
-
 /** The regions of an age in its row, each with whether the campaign has reached it. */
 function regionsOfAge(
   catalogue: Catalogue,
@@ -570,11 +562,16 @@ export class LaunchScreen extends Phaser.Scene {
     // Under the navbar, whose panel's shadow falls past its foot onto the room.
     const ground = this.add.layer();
     this.children.sendToBack(ground);
-    const painting = createGroundPicture(this, paintingOf(chosen.age).key, LOOK.treeWash, 'launch');
+    const painting = createGroundPicture(
+      this,
+      paintingOf(chosen.age).key,
+      LOOK.launchWash,
+      'launch',
+    );
     ground.add([painting.picture, painting.wash]);
     const layGround = (): void => {
       const shown = paintingOf(chosen.age);
-      painting.lay(shown.key, paintingLaid(shown, groundRoom(this.game)));
+      painting.lay(shown.key, paintingLaid(shown, groundBox(this.game)));
     };
     onResize(this, layGround);
 

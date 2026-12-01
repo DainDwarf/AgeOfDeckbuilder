@@ -249,7 +249,7 @@ test('the deal window on a wider window stands centred, the scrim over the whole
   expect(problems).toEqual([]);
 });
 
-test('the campaign screen on a taller window stands one 1280 by 720 design as large as the window allows, centred, the page bare above and below', async ({
+test('the collection screen on a taller window stands one 1280 by 720 design as large as the window allows, centred, the page bare above and below', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -262,10 +262,10 @@ test('the campaign screen on a taller window stands one 1280 by 720 design as la
   await page.setViewportSize(taller);
   await readNames(page);
   await page.goto('/');
-  await fromMainMenu(page, 'campaign');
+  await fromMainMenu(page, 'collection');
 
   const cut = await cameraCuts(page);
-  expect(Object.keys(cut).sort()).toEqual(['campaign', 'console', 'menu', 'overlay']);
+  expect(Object.keys(cut).sort()).toEqual(['collection', 'console', 'menu', 'overlay']);
   for (const frame of Object.values(cut)) {
     expect(frame).toEqual({ x: 0, y: (taller.height - drawn.height) / 2, ...drawn });
   }

@@ -45,17 +45,17 @@ test('selecting another age takes the first region of it the campaign has reache
 });
 
 test('a painting covers a room wider than its shape across its whole width, the share of the height that does not fit cut off its top and the rest off its foot', () => {
-  const painting = { width: 200, height: 100, cutOffTop: 0.6 };
+  const painting = { width: 200, height: 100, cutOffLeft: 0.3, cutOffTop: 0.6 };
   const room = { x: 10, y: 20, width: 400, height: 150 };
 
   expect(paintingLaid(painting, room)).toEqual({ x: 10, y: -10, width: 400, height: 200 });
 });
 
-test('a painting covers a room taller than its shape down its whole height, its middle on the room’s middle across', () => {
-  const painting = { width: 200, height: 100, cutOffTop: 0.6 };
+test('a painting covers a room taller than its shape down its whole height, the share of the width that does not fit cut off its left and the rest off its right', () => {
+  const painting = { width: 200, height: 100, cutOffLeft: 0.3, cutOffTop: 0.6 };
   const room = { x: 0, y: 30, width: 100, height: 100 };
 
-  expect(paintingLaid(painting, room)).toEqual({ x: -50, y: 30, width: 200, height: 100 });
+  expect(paintingLaid(painting, room)).toEqual({ x: -30, y: 30, width: 200, height: 100 });
 });
 
 test('the time arrow’s segments run across the choices’ width, each from where the one before it ends and notched there, the last one’s point on the right edge; a grown one reaches as far above as below', () => {

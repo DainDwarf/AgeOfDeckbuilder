@@ -248,10 +248,16 @@ export type Look = {
   readonly ground: Readonly<Record<string, number>>;
   /** The ground of the age after the last the technology tree holds, which the tree ends on. */
   readonly groundToCome: number;
-  /** The strength the wash over the technology tree's picture rests at, in the scrim's colour. */
+  /** The strength the wash over the technology tree's paintings rests at, in the scrim's colour. */
   readonly treeWash: number;
-  /** The strength each age's ground rests at over the technology tree's wash. */
+  /** The strength the wash over the launch screen's painting rests at, in the scrim's colour. */
+  readonly launchWash: number;
+  /**
+   * The strength an age's colour rests at over the technology tree's wash across its ground's body,
+   * and the strength two ages' colours rise to on their border.
+   */
   readonly groundOverWash: number;
+  readonly borderOverWash: number;
   /** A link of the technology tree out of a learned technology, and out of any other. */
   readonly learnedLink: number;
   readonly link: Wash;
@@ -411,8 +417,10 @@ export const LOOK: Look = {
     stone: 0x4b4f58,
   },
   groundToCome: 0x6b4a26,
-  treeWash: 0.8,
-  groundOverWash: 0.5,
+  treeWash: 0.6,
+  launchWash: 0.8,
+  groundOverWash: 0.1,
+  borderOverWash: 0.6,
   learnedLink: 0xd9a441,
   link: { colour: 0x7b828b, strength: 0.9 },
   unknownInk: 0x7b828b,
@@ -430,14 +438,19 @@ export function cssWash({ colour, strength }: Wash): string {
   return `rgba(${(colour >> 16) & 0xff}, ${(colour >> 8) & 0xff}, ${colour & 0xff}, ${strength})`;
 }
 
-/** A colour as it shows laid at this strength over the page's own colour. */
-export function overPage(colour: number, strength: number): number {
+/** A colour as it shows laid at this strength over another. */
+export function colourOver(colour: number, under: number, strength: number): number {
   const channel = (shift: number): number => {
     const over = (colour >> shift) & 0xff;
-    const under = (LOOK.page >> shift) & 0xff;
-    return Math.round(over * strength + under * (1 - strength));
+    const beneath = (under >> shift) & 0xff;
+    return Math.round(over * strength + beneath * (1 - strength));
   };
   return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+}
+
+/** A colour as it shows laid at this strength over the page's own colour. */
+export function overPage(colour: number, strength: number): number {
+  return colourOver(colour, LOOK.page, strength);
 }
 
 /** A colour multiplied by a tint, channel by channel, as a tint is multiplied into a texture. */

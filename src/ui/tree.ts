@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { Campaign } from '../rules/campaign';
 import { ageUnlockedBy, type Catalogue, earningOf, technologyOf } from '../rules/catalogue';
+import { paintingOf, paintingToComeOf } from './age-paintings';
 import { type Control, type Press, pressOf } from './bindings';
 import {
   createChromePanel,
@@ -22,6 +23,7 @@ import {
   onClick,
   onHover,
   onLetGoOffCanvas,
+  onResize,
   RESTS,
   reactsTo,
   type Stratum,
@@ -32,9 +34,8 @@ import {
 import type { Face } from './face';
 import { glyphOf } from './glyphs';
 import { onHeldKeys } from './keys';
+import { paintingLaid } from './launch-layout';
 import { css, LOOK } from './look';
-import { layMainMenuPicture } from './main-menu';
-import { MAIN_MENU_PICTURE } from './main-menu-picture';
 import { groundColourOf } from './marks';
 import {
   MEDALLION_PIXELS,
@@ -43,14 +44,17 @@ import {
   medallionFrameOf,
   medallionPictureOf,
 } from './medallion-picture';
-import { ROOM } from './navbar';
+import { groundBox, ROOM } from './navbar';
 import { drawRun, NAME_LINE, NAME_STYLE, PAD_X, PAD_Y, TEXT_LINE, TEXT_STYLE } from './plate';
 import { PAN_SPEED } from './scroll';
 import { achievementGoal, ageName, regionName, technologyName, text } from './text';
 import {
+  coloursAcross,
+  type Edges,
   layOutTree,
   type Medallion,
   type Point,
+  paintingsAcross,
   ROUND,
   readingAt,
   stopped,
@@ -284,7 +288,7 @@ export type TreeView = {
 };
 
 /**
- * The technology tree in the room the navbar leaves, over the main menu's picture, for the campaign;
+ * The technology tree in the room the navbar leaves, on its ages' paintings, for the campaign;
  * a right click on a round hands `show` the face its picture is of, and a left click on an available
  * round toggles its pin and hands `pinToggled` the technology and whether it is pinned now.
  */
@@ -301,46 +305,85 @@ export function createTree(
   // Under the navbar, whose panel's shadow falls past its foot onto the room.
   const layer = scene.add.layer();
   scene.children.sendToBack(layer);
-  const { unitsPerPixel } = MAIN_MENU_PICTURE;
-  const picture = layMainMenuPicture(scene, 'tree-picture');
-  picture.setCrop(
-    (ROOM.x - picture.x) / unitsPerPixel,
-    (ROOM.y - picture.y) / unitsPerPixel,
-    ROOM.width / unitsPerPixel,
-    ROOM.height / unitsPerPixel,
-  );
+  const paintings = scene.add.container(0, ROOM.y).setName('tree-paintings');
   const wash = scene.add
-    .rectangle(ROOM.x, ROOM.y, ROOM.width, ROOM.height, LOOK.scrim.colour, LOOK.treeWash)
+    .rectangle(0, ROOM.y, 1, 1, LOOK.scrim.colour, LOOK.treeWash)
     .setOrigin(0, 0)
     .setName('tree-wash');
   const root = scene.add.container(0, ROOM.y).setName('tree');
-  layer.add([picture, wash, root]);
+  layer.add([paintings, wash, root]);
 
-  const groundOf = (from: number, to: number, colour: number, name: string) =>
-    scene.add
-      .rectangle(from, 0, to - from, ROOM.height, colour, LOOK.groundOverWash)
-      .setOrigin(0, 0)
-      .setName(name);
-  for (const [at, { age, from, to }] of tree.grounds.entries()) {
-    root.add(
-      groundOf(
-        at === 0 ? from : from + WASH / 2,
-        to - WASH / 2,
-        groundColourOf(age),
-        `ground-${age}`,
-      ),
-    );
-  }
-  root.add(groundOf(tree.toCome, tree.toComeEnd, LOOK.groundToCome, 'ground-to-come'));
-  const washes = scene.add.graphics().setName('ground-washes');
-  for (const [at, { age, to }] of tree.grounds.entries()) {
-    const next = tree.grounds[at + 1];
-    const out = groundColourOf(age);
-    const into = next === undefined ? LOOK.groundToCome : groundColourOf(next.age);
-    washes.fillGradientStyle(out, into, out, into, LOOK.groundOverWash);
-    washes.fillRect(to - WASH / 2, 0, WASH, ROOM.height);
-  }
-  root.add(washes);
+  const painted = [
+    ...tree.grounds.map(({ age }) => ({ name: `ground-${age}`, painting: paintingOf(age) })),
+    { name: 'ground-to-come', painting: paintingToComeOf(catalogue) },
+  ].map(({ name, painting }) => {
+    const ground = scene.add.container(0, 0).setName(name);
+    paintings.add(ground);
+    const pieces: Phaser.GameObjects.Image[] = [];
+    /** The image the painting's strip at that place is drawn in, made the first time it is asked for. */
+    const pieceAt = (part: number, fades: boolean): Phaser.GameObjects.Image => {
+      const made = pieces[part];
+      if (made !== undefined) return made;
+      const piece = scene.add
+        .image(0, 0, painting.key)
+        .setOrigin(0, 0)
+        .setName(`${name}-${fades ? 'fade' : 'painting'}`);
+      // The corners' alphas ramp across the quad the crop keeps, not the whole painting
+      // (`renderNodes/submitter/SubmitterQuad.js:162-165`, `texturer/TexturerImage.js:118-131`).
+      if (fades) piece.setAlpha(0, 1, 0, 1);
+      ground.add(piece);
+      pieces[part] = piece;
+      return piece;
+    };
+    return { painting, pieceAt };
+  });
+  const colours = scene.add.graphics().setName('ground-colours');
+  root.add(colours);
+  const layGrounds = (): void => {
+    const box = groundBox(scene.game);
+    const edges: Edges = { left: box.x - ROOM.x, right: box.x + box.width - ROOM.x };
+    const foot = box.height;
+    wash.setPosition(box.x, box.y).setSize(box.width, box.height);
+    for (const [at, { from, to, strips }] of paintingsAcross(tree, edges).entries()) {
+      const { painting, pieceAt } = painted[at];
+      const laid = paintingLaid(painting, { x: from, y: 0, width: to - from, height: foot });
+      const pixels = painting.width / laid.width;
+      for (const [part, strip] of strips.entries()) {
+        pieceAt(part, strip.fades)
+          .setPosition(laid.x, laid.y)
+          .setDisplaySize(laid.width, laid.height)
+          .setCrop(
+            (strip.from - laid.x) * pixels,
+            -laid.y * pixels,
+            (strip.to - strip.from) * pixels,
+            foot * pixels,
+          );
+      }
+    }
+    const stops = coloursAcross(tree, edges, {
+      of: groundColourOf,
+      toCome: LOOK.groundToCome,
+      body: LOOK.groundOverWash,
+      border: LOOK.borderOverWash,
+    });
+    colours.clear();
+    for (const [at, stop] of stops.slice(1).entries()) {
+      const { at: from, colour, strength } = stops[at];
+      colours.fillGradientStyle(
+        colour,
+        stop.colour,
+        colour,
+        stop.colour,
+        strength,
+        stop.strength,
+        strength,
+        stop.strength,
+      );
+      colours.fillRect(from, 0, stop.at - from, foot);
+    }
+  };
+  onResize(scene, layGrounds);
+
   for (const [at, { age, from }] of tree.grounds.entries()) {
     const head = from + (at === 0 ? 0 : WASH / 2);
     const ribbon = createRibbon(scene, ageName(age), RIBBON_STYLE, RIBBON_HEIGHT, `ground-${age}`);
@@ -525,6 +568,7 @@ export function createTree(
 
   const place = (): void => {
     root.setX(ROOM.x - scroll);
+    paintings.setX(ROOM.x - scroll);
   };
   place();
   /** The tree moved to that point, stopped at its ends; whether it moved at all. */
@@ -541,10 +585,7 @@ export function createTree(
   scene.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
     const press = pressOf(pointer);
     if (press === undefined || drag !== undefined) return;
-    const at = bubbles.at(pointer.x, pointer.y);
-    const inRoom =
-      at.x >= ROOM.x && at.x < ROOM.x + ROOM.width && at.y >= ROOM.y && at.y < ROOM.y + ROOM.height;
-    if (!inRoom) return;
+    if (bubbles.at(pointer.x, pointer.y).y < ROOM.y) return;
     drag = { press, x: pointer.x, y: pointer.y, from: scroll, panned: false };
   });
   scene.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {

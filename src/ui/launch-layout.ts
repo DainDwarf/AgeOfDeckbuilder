@@ -21,23 +21,28 @@ export function withAge(
   return { ...choices, age, region };
 }
 
-/** A painting: how many pixels wide and tall it is, and the share of the height that does not fit cut off its top. */
+/**
+ * A painting: how many pixels wide and tall it is, and the share of the width that does not fit cut
+ * off its left and of the height its top.
+ */
 export type Painted = {
   readonly width: number;
   readonly height: number;
+  readonly cutOffLeft: number;
   readonly cutOffTop: number;
 };
 
 /**
- * Where a painting stands to cover the room: as small as covers it, its middle on the room's middle
- * across, and of the height that does not fit its share cut off the top, the rest off the foot.
+ * Where a painting stands to cover the room: as small as covers it, of the width that does not fit
+ * its share cut off the left and the rest off the right, and of the height its share cut off the top
+ * and the rest off the foot.
  */
-export function paintingLaid({ width, height, cutOffTop }: Painted, room: Box): Box {
+export function paintingLaid({ width, height, cutOffLeft, cutOffTop }: Painted, room: Box): Box {
   const scale = Math.max(room.width / width, room.height / height);
   const across = width * scale;
   const tall = height * scale;
   return {
-    x: room.x + (room.width - across) / 2,
+    x: room.x - cutOffLeft * (across - room.width),
     y: room.y - cutOffTop * (tall - room.height),
     width: across,
     height: tall,

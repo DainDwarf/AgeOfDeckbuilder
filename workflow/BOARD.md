@@ -16,7 +16,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The campaign screen's paintings** — the technology tree stands on its ages' paintings in place of the main menu's picture: each age's painting covers its own ground and moves with the tree, one fading into the next across their border under a band of the ages' colours, the age to come wearing Turner's _Ulysses deriding Polyphemus_, whose file enters the repository; the grounds and the navbar reach the window's edges; the main menu and the launch screen look as they do; `e2e/tree.spec.ts` passes and `docs/META-SCREENS.md`, `docs/LOOK.md` and `docs/INTERFACE.md` say so. Doc-impact: `docs/META-SCREENS.md`, `docs/LOOK.md`, `docs/INTERFACE.md`, `public/assets/LICENSES.md`. [board/the-campaign-screens-paintings.md](board/the-campaign-screens-paintings.md)
 - **The pointer's home** — half of `src/ui/design-space.ts` is pointer handling, the clicks, the drags, the hovers and which cursor shows, under a name that promises the design space's layout facts; it gets a home of its own.
 - **End turn out of the scene** — the End turn button, a whole widget living inside the chronicle scene with four helpers made only for it, becomes a piece of its own.
 - **The card face's strangers** — `src/ui/card-face.ts` houses two things that are not about a card, the general text layout the plates, the answer plates and the summary read, and the dashed-line drawer two panels read; each gets a home that says what it is.

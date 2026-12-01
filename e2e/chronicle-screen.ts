@@ -754,11 +754,33 @@ export async function readNames(page: Page): Promise<void> {
       }
     };
 
-    // A Container's own `getBounds` counts the children it hides (`docs/PHASER.md`).
+    // A Container's own `getBounds` counts the children it hides, and a cropped Image's the part it
+    // cuts away (`docs/PHASER.md`).
     const shownBounds = (
       object: Phaser.GameObjects.GameObject,
     ): Phaser.Geom.Rectangle | undefined => {
       const box = (object as Partial<Phaser.GameObjects.Components.GetBounds>).getBounds?.();
+      const cropped = object as Partial<Phaser.GameObjects.Image> & {
+        _crop?: { x: number; y: number; width: number; height: number };
+      };
+      if (box !== undefined && cropped.isCropped === true && cropped._crop !== undefined) {
+        const { x, y, width, height } = cropped._crop;
+        const at = (cropped as Phaser.GameObjects.Image).getWorldTransformMatrix();
+        const { displayOriginX, displayOriginY } = cropped as Phaser.GameObjects.Image;
+        const corners = [
+          [x, y],
+          [x + width, y],
+          [x, y + height],
+          [x + width, y + height],
+        ].map(([across, down]) =>
+          at.transformPoint(across - displayOriginX, down - displayOriginY),
+        );
+        const left = Math.min(...corners.map((corner) => corner.x));
+        const top = Math.min(...corners.map((corner) => corner.y));
+        const right = Math.max(...corners.map((corner) => corner.x));
+        const bottom = Math.max(...corners.map((corner) => corner.y));
+        return box.setTo(left, top, right - left, bottom - top);
+      }
       const children = (object as Partial<Phaser.GameObjects.Container>).list;
       if (box === undefined || !Array.isArray(children)) return box;
       const shown = children

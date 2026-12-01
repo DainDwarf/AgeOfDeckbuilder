@@ -7,16 +7,21 @@ import {
   technologyOf,
 } from '../rules/catalogue';
 import { AGE, CATALOGUE, QUIET } from '../rules/fixtures';
+import { colourOver } from './look';
 import {
+  type ColourStop,
+  coloursAcross,
   layOutTree,
   type Medallion,
   PITCH,
   type Point,
+  paintingsAcross,
   ROUND,
   ROW,
   readingAt,
   stopped,
   type Tree,
+  WASH,
 } from './tree-layout';
 
 const EARLY = AGE;
@@ -261,14 +266,94 @@ test('a link runs square from the middle of a round’s right side to the middle
   }
 });
 
-test('the ground of the age after the last fills the tree to its right end, and the room beyond it where the room is wider than the tree', () => {
+test('each age’s painting covers its ground and half a wash past either end, the first from as far left as the window shows the tree at its left stop and the age to come’s to as far right as it shows it at its right stop; each but the first fades in across the wash centred on the border before it', () => {
+  const edges = { left: -100, right: ROOM.width + 100 };
   const tree = laid();
-  expect(tree.width).toBeGreaterThan(ROOM.width);
-  expect(tree.toComeEnd).toBe(tree.width);
+  const [early, late] = tree.grounds;
+  expect(tree.most).toBeGreaterThan(tree.least);
+
+  const first = { from: tree.least - 100, to: early.to + WASH / 2 };
+  const second = { from: late.from - WASH / 2, to: late.to + WASH / 2 };
+  const toCome = { from: late.to - WASH / 2, to: tree.most + ROOM.width + 100 };
+  expect(paintingsAcross(tree, edges)).toEqual([
+    { ...first, strips: [{ ...first, fades: false }] },
+    {
+      ...second,
+      strips: [
+        { from: early.to - WASH / 2, to: early.to + WASH / 2, fades: true },
+        { from: early.to + WASH / 2, to: second.to, fades: false },
+      ],
+    },
+    {
+      ...toCome,
+      strips: [
+        { from: late.to - WASH / 2, to: late.to + WASH / 2, fades: true },
+        { from: late.to + WASH / 2, to: toCome.to, fades: false },
+      ],
+    },
+  ]);
 
   const whole = laid([], { ...ROOM, width: tree.width + 100 });
-  expect(whole.toComeEnd).toBe(tree.width + 100);
-  expect(whole.toCome).toBeLessThan(whole.width);
+  const wide = { left: -100, right: tree.width + 200 };
+  expect(paintingsAcross(whole, wide).at(-1)?.to).toBe(tree.width + 200);
+});
+
+/** The colours `coloursAcross` is handed: each of the fixture's two ages its own, and the age to come's. */
+const COLOURS = {
+  of: (age: string) => (age === EARLY ? 0x0000ff : 0x00ff00),
+  toCome: 0xff0000,
+  body: 0.1,
+  border: 0.6,
+};
+
+/** The colour and the strength at that point between two of the stops, each run in a straight line. */
+function colourStopAt(
+  stops: readonly ColourStop[],
+  at: number,
+): { colour: number; strength: number } {
+  const after = stops.findIndex((stop) => stop.at >= at);
+  if (after === -1) throw new Error(`no stop stands at or past ${at}`);
+  const right = stops[after];
+  if (right.at === at || after === 0) return { colour: right.colour, strength: right.strength };
+  const left = stops[after - 1];
+  const share = (at - left.at) / (right.at - left.at);
+  return {
+    colour: colourOver(right.colour, left.colour, share),
+    strength: left.strength + share * (right.strength - left.strength),
+  };
+}
+
+test('the ages’ colours run as far as the window shows the tree, an age’s washing into the next’s across the wash centred on their border and the last into the age to come’s, faint over a ground’s body and strongest on a border', () => {
+  const edges = { left: -100, right: ROOM.width + 100 };
+  const tree = laid();
+  const [early, late] = tree.grounds;
+  const stops = coloursAcross(tree, edges, COLOURS);
+  const at = (x: number) => colourStopAt(stops, x);
+
+  expect(stops[0].at).toBe(tree.least - 100);
+  expect(stops.at(-1)?.at).toBe(tree.most + ROOM.width + 100);
+  expect(at(stops[0].at)).toEqual({ colour: 0x0000ff, strength: COLOURS.body });
+  expect(at(tree.most + ROOM.width + 100)).toEqual({ colour: 0xff0000, strength: COLOURS.body });
+
+  for (const [border, before, after] of [
+    [early.to, 0x0000ff, 0x00ff00],
+    [late.to, 0x00ff00, 0xff0000],
+  ]) {
+    expect(at(border)).toEqual({
+      colour: colourOver(after, before, 0.5),
+      strength: COLOURS.border,
+    });
+    expect(at(border - WASH / 2).colour).toBe(before);
+    expect(at(border + WASH / 2).colour).toBe(after);
+    expect(at(border - WASH / 2).strength).toBeGreaterThan(COLOURS.body);
+    expect(at(border - WASH / 2).strength).toBeLessThan(COLOURS.border);
+    expect(at(border - WASH / 2).strength).toBeCloseTo(at(border + WASH / 2).strength);
+  }
+  expect(at((early.to + late.to) / 2).strength).toBe(COLOURS.body);
+  for (const stop of stops) {
+    expect(stop.strength).toBeGreaterThanOrEqual(COLOURS.body);
+    expect(stop.strength).toBeLessThanOrEqual(COLOURS.border);
+  }
 });
 
 test('the tree stops at its ends, and a tree the room holds whole does not move and stands from the room’s left edge', () => {

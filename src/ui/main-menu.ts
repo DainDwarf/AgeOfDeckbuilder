@@ -216,16 +216,6 @@ function mainMenuPictureBox(): Box {
   };
 }
 
-/** The main menu's picture on its box, its top left corner its place, named `name`. */
-export function layMainMenuPicture(scene: Phaser.Scene, name: string): Phaser.GameObjects.Image {
-  const { x, y, width, height } = mainMenuPictureBox();
-  return scene.add
-    .image(x, y, MAIN_MENU_PICTURE.key)
-    .setOrigin(0, 0)
-    .setDisplaySize(width, height)
-    .setName(name);
-}
-
 /** A picture a screen stands on, under its wash, laid on a box by `lay`. */
 export type GroundPicture = {
   readonly picture: Phaser.GameObjects.Image;

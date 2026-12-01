@@ -10,6 +10,7 @@ import {
 import {
   addText,
   BAR_HEIGHT,
+  type Box,
   DESIGN_HEIGHT,
   DESIGN_WIDTH,
   heldByCamera,
@@ -54,6 +55,12 @@ export const ROOM = {
   width: DESIGN_WIDTH,
   height: DESIGN_HEIGHT - BAR_HEIGHT,
 };
+
+/** The box a screen of the meta's ground covers: under the navbar, to the window's edges. */
+export function groundBox(game: Phaser.Game): Box {
+  const shown = heldByCamera(game).shown;
+  return { x: shown.x, y: ROOM.y, width: shown.width, height: shown.y + shown.height - ROOM.y };
+}
 
 const BUTTON_WIDTH = 164;
 const BUTTON_HEIGHT = 40;

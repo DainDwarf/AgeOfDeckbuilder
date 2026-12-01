@@ -5,6 +5,7 @@
 
 import { available } from '../rules/campaign';
 import { type Catalogue, technologyOf, victoryTechnologyOf } from '../rules/catalogue';
+import { colourOver } from './look';
 
 /** How wide a medallion's round is. */
 export const ROUND = 76;
@@ -22,8 +23,14 @@ export const PITCH = 190;
  */
 const LEAD = 114;
 
-/** How wide the wash out of a ground is, centred on where the ground ends. */
+/**
+ * How wide the wash out of a ground is, centred on where the ground ends: one age's colour into the
+ * next's, and one painting into the next.
+ */
 export const WASH = 180;
+
+/** How far either side of a border the ages' colours rise toward their strongest on it. */
+const RISE = 180;
 
 export type MedallionState = 'learned' | 'available' | 'unknown';
 
@@ -55,12 +62,6 @@ export type Tree = {
   readonly links: readonly Link[];
   /** In the order of history, each ending in the middle of its age's victory's column. */
   readonly grounds: readonly Ground[];
-  /**
-   * Where the last ground's wash ends, from which the ground of the age after it runs to the tree's
-   * right end, or to the room's where the room is wider than the tree.
-   */
-  readonly toCome: number;
-  readonly toComeEnd: number;
   readonly width: number;
   /** How far the tree may be moved, as the tree's point standing on the room's left edge. */
   readonly least: number;
@@ -227,9 +228,7 @@ export function layOutTree(catalogue: Catalogue, learned: readonly string[], roo
     to: middleOf(borders[at]),
   }));
 
-  const end = grounds[grounds.length - 1].to;
-  const toCome = end + WASH / 2;
-  const width = end + LEAD;
+  const width = grounds[grounds.length - 1].to + LEAD;
   const least = 0;
   const most = Math.max(least, width - room.width);
   const availableMedallions = medallions.filter(({ state }) => state === 'available');
@@ -245,8 +244,6 @@ export function layOutTree(catalogue: Catalogue, learned: readonly string[], roo
     medallions,
     links,
     grounds,
-    toCome,
-    toComeEnd: Math.max(width, room.width),
     width,
     least,
     most,
@@ -257,6 +254,109 @@ export function layOutTree(catalogue: Catalogue, learned: readonly string[], roo
 /** Where the tree stands moved to that point: stopped at whichever end it would pass. */
 export function stopped(tree: Pick<Tree, 'least' | 'most'>, at: number): number {
   return Math.min(Math.max(at, tree.least), tree.most);
+}
+
+/** The window's two edges across, measured from the room's left edge. */
+export type Edges = { readonly left: number; readonly right: number };
+
+/**
+ * The tree's two ends as far as the window shows them: its left edge with the tree at its left stop,
+ * and its right edge with the tree at its right stop.
+ */
+function reachOf(tree: Tree, edges: Edges): { from: number; to: number } {
+  return { from: tree.least + edges.left, to: tree.most + edges.right };
+}
+
+/**
+ * A stretch of a painting's box, drawn whole or fading in across it over the painting before, from
+ * nothing at its left end to whole at its right.
+ */
+export type Strip = { readonly from: number; readonly to: number; readonly fades: boolean };
+
+/** Where a painting stands across the tree: its box's two ends, and the strips it is drawn in, left to right. */
+export type PaintingAcross = {
+  readonly from: number;
+  readonly to: number;
+  readonly strips: readonly Strip[];
+};
+
+/**
+ * Each age's painting across the tree in the order of history, then the age to come's: half a wash
+ * either side of its ground, the first and the last on to as far as the window shows the tree.
+ */
+export function paintingsAcross(tree: Tree, edges: Edges): PaintingAcross[] {
+  const reach = reachOf(tree, edges);
+  const borders = tree.grounds.map(({ to }) => to);
+  const ends = [...borders.map((border) => border + WASH / 2), reach.to];
+  return ends.map((to, at) => {
+    if (at === 0) return { from: reach.from, to, strips: [{ from: reach.from, to, fades: false }] };
+    const from = borders[at - 1] - WASH / 2;
+    const whole = borders[at - 1] + WASH / 2;
+    return {
+      from,
+      to,
+      strips: [
+        { from, to: whole, fades: true },
+        { from: whole, to, fades: false },
+      ],
+    };
+  });
+}
+
+/** A point of the ages' colours across the tree; from one point to the next both run in a straight line. */
+export type ColourStop = {
+  readonly at: number;
+  readonly colour: number;
+  readonly strength: number;
+};
+
+/**
+ * The colours the grounds wear: each age's by its id and the age to come's, at their strength over a
+ * ground's body and on a border.
+ */
+export type GroundColours = {
+  readonly of: (age: string) => number;
+  readonly toCome: number;
+  readonly body: number;
+  readonly border: number;
+};
+
+/**
+ * The ages' colours across the tree as far as the window shows it, each washing into the next across
+ * a border's wash, at the body's strength but within a rise of a border, where it peaks on the border.
+ */
+export function coloursAcross(tree: Tree, edges: Edges, colours: GroundColours): ColourStop[] {
+  const reach = reachOf(tree, edges);
+  const borders = tree.grounds.map(({ to }) => to);
+  const worn = [...tree.grounds.map(({ age }) => colours.of(age)), colours.toCome];
+  const colourAt = (x: number): number => {
+    for (const [at, border] of borders.entries()) {
+      if (x <= border - WASH / 2) return worn[at];
+      if (x < border + WASH / 2) {
+        return colourOver(worn[at + 1], worn[at], (x - border + WASH / 2) / WASH);
+      }
+    }
+    return worn[worn.length - 1];
+  };
+  const strengthAt = (x: number): number =>
+    Math.max(
+      colours.body,
+      ...borders.map(
+        (border) =>
+          colours.border - ((colours.border - colours.body) * Math.abs(x - border)) / RISE,
+      ),
+    );
+  const turns = borders.flatMap((border) => [
+    border - RISE,
+    border - WASH / 2,
+    border,
+    border + WASH / 2,
+    border + RISE,
+  ]);
+  const points = [reach.from, ...turns.filter((x) => x > reach.from && x < reach.to), reach.to];
+  return [...new Set(points)]
+    .sort((one, other) => one - other)
+    .map((at) => ({ at, colour: colourAt(at), strength: strengthAt(at) }));
 }
 
 /** How far a reading stands off its round, and how far inside the room's edges it is kept. */

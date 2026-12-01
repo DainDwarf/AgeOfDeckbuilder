@@ -34,7 +34,7 @@ import {
 import { followed, type Landed } from '../rules/stages';
 import { type Chronicle, keysDealt, type Rewards } from '../rules/state';
 import { yieldParts } from '../rules/yields';
-import { paintingOf } from '../ui/age-paintings';
+import { PAINTED_AGES, paintingOf, paintingToComeOf } from '../ui/age-paintings';
 import { TECHNOLOGY_ART } from '../ui/art-box';
 import { artFrameOf, artSheet } from '../ui/art-sheet';
 import { CARDS_SHEET, frontOf } from '../ui/card-frames';
@@ -649,6 +649,12 @@ test('every age of the catalogue has a name, a ground colour and a painting on t
   for (const id of Object.keys(CATALOGUE.technologies)) {
     expect(() => technologyName(id)).not.toThrow();
   }
+});
+
+test('the ages of the catalogue stand among the painted ages one after the other in the catalogue’s order, and the age after the last has a painting on the screen', () => {
+  const first = PAINTED_AGES.indexOf(AGES[0]);
+  expect(PAINTED_AGES.slice(first, first + AGES.length)).toEqual(AGES);
+  expect(() => paintingToComeOf(CATALOGUE)).not.toThrow();
 });
 
 test('every region of every age has a name and a picture on the screen', () => {
