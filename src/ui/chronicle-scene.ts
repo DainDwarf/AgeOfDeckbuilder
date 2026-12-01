@@ -28,25 +28,16 @@ import {
 import { unitOf } from '../rules/units';
 import { tileYield } from '../rules/yields';
 import { chronicleScreenAtSpeed } from './animation-speed';
-import { createBand, trayNow } from './band';
+import { createBand } from './band';
 import { boundTo, type Press, pressOf } from './bindings';
 import { createFootBubble } from './card-face';
-import { dropWaitedMotion, EASE, ended, stopAllMotion, stopMotion } from './card-motion';
-import type { ButtonSign } from './cast';
-import { createSignButton, createVeil, veilOverFitted } from './chrome';
-import { STEEL } from './chrome-kit';
+import { dropWaitedMotion, stopAllMotion } from './card-motion';
 import { createChronicleFaces } from './chronicle-faces';
 import { createCityPanel } from './city-panel';
 import { offerEntries, resetConsole } from './debug-console';
-import {
-  type Box,
-  holdDesignSpace,
-  onResize,
-  type Stratum,
-  screenSize,
-  stratumOf,
-} from './design-space';
+import { holdDesignSpace, onResize, type Stratum, screenSize, stratumOf } from './design-space';
 import { createDisplayButton } from './display-button';
+import { createEndTurnButton } from './end-turn-button';
 import { createHand } from './hand';
 import { type Card, cardsOf, createInfoPanel } from './infopanel';
 import { onKeyDown, onWheel, onWheelNotches } from './keys';
@@ -58,13 +49,11 @@ import { type ChronicleUnderMenu, resetMenu, warnOfWar } from './menu-scene';
 import { createOverlay } from './overlay';
 import { type MetaScreen, openMetaScreen, overlayAhead, overlayOf } from './overlay-scene';
 import { abandonLedgerOf, type PaymentLedger } from './payment-ledger';
-import { countText, createCount, createPiles, nameOver, onCount } from './piles';
+import { createPiles } from './piles';
 import { createPinnedAchievements } from './pinned-achievement';
 import {
   awayUnder,
   COVERED,
-  onClick,
-  onHover,
   onLetGoOffCanvas,
   type Scrim,
   stopsThePointer,
@@ -77,8 +66,7 @@ import { campaignHeld, keepChronicle, keepLaunched, type Opening } from './save-
 import { createSmallCards } from './small-card';
 import { createModeFrame, createSettlePanel } from './standing';
 import { createSummary } from './summary';
-import { type TextKey, text } from './text';
-import { createTooltip, type Tooltip } from './tooltip';
+import { createTooltip } from './tooltip';
 
 type Part = {
   render(chronicle: Chronicle): void;
@@ -127,49 +115,6 @@ function reckonsThrough(command: Command): boolean {
     case 'reassign':
     case 'claim':
       return true;
-  }
-}
-
-/** What End turn stands as: a turn's, the settle phase's, or a deal's waiting. */
-type EndTurnAs = 'turn' | 'settle-phase' | 'deal';
-
-/** What End turn stands as on the chronicle: a deal waiting wins over the phase. */
-function endTurnAs(chronicle: Chronicle): EndTurnAs {
-  if (dealWaiting(chronicle)) return 'deal';
-  return onSettlePhase(chronicle) ? 'settle-phase' : 'turn';
-}
-
-function signOf(standsAs: EndTurnAs): ButtonSign {
-  switch (standsAs) {
-    case 'turn':
-      return 'end-turn-button';
-    case 'settle-phase':
-      return 'end-settle-phase-button';
-    case 'deal':
-      return 'deal-waiting-button';
-  }
-}
-
-/** The key of the name End turn's tooltip reads. */
-function nameKeyOf(standsAs: EndTurnAs): TextKey {
-  switch (standsAs) {
-    case 'turn':
-      return 'button.end-turn';
-    case 'settle-phase':
-      return 'button.end-settle-phase';
-    case 'deal':
-      return 'button.deal-waiting';
-  }
-}
-
-/** Whether End turn reads the turn on its chip: a turn's alone does. */
-function turnChipped(standsAs: EndTurnAs): boolean {
-  switch (standsAs) {
-    case 'turn':
-      return true;
-    case 'settle-phase':
-    case 'deal':
-      return false;
   }
 }
 
@@ -707,7 +652,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       minimizing: { on: ui.minimized, tooltip: tooltip.ui, switched: liven },
     });
 
-    const endTurn = this.addEndTurn(ui.endTurn, tooltip.ui, {
+    const endTurn = createEndTurnButton(this, ui.endTurn, tooltip.ui, {
       endTurn: () => {
         void playOut({ type: 'end-turn' });
       },
@@ -1108,158 +1053,6 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       shaped = now;
       jumpToEnd();
     });
-  }
-
-  private addEndTurn(
-    on: Stratum,
-    tooltip: Tooltip,
-    presses: {
-      readonly endTurn: () => void;
-      /** Whether the deal window stands minimized, and the window brought back from there. */
-      readonly minimized: () => boolean;
-      readonly bringBack: () => void;
-    },
-  ): Part & { live(on: boolean): void } {
-    let box = trayNow().endTurn;
-    /** The turn's chip, and nothing where the button wears none. */
-    let counted: Box | undefined;
-
-    let turn = 1;
-    let standsAs: EndTurnAs = 'turn';
-
-    /**
-     * Whether the screen wants the button live, and whether the city it would end the turn of stands:
-     * a deal's button is live under the minimized window alone, whether the city stands or not.
-     */
-    let wanted = true;
-    let standing = false;
-    const live = (): boolean => {
-      if (!wanted) return false;
-      switch (standsAs) {
-        case 'turn':
-        case 'settle-phase':
-          return standing;
-        case 'deal':
-          return presses.minimized();
-      }
-    };
-    // Interactive dead or live, so no press reaches the map under it.
-    const button = createSignButton(this, 'gold', signOf(standsAs), box, 'end-turn', {
-      live,
-      steel: () => standsAs === 'deal' || !standing,
-      reaches: (x, y) => counted !== undefined && onCount(counted, x, y),
-    });
-    const veil = createVeil(this, 'end-turn-veil');
-    const count = createCount(this, 'end-turn-count');
-    const leaving = countText(this).setName('end-turn-leaving').setVisible(false);
-    on.layer.add([button.face, veil, button.sign, count.chip, count.number, leaving]);
-
-    /** The button and its chip laid where the screen puts them, the chip sized for the number it reads. */
-    const lay = (): void => {
-      box = trayNow().endTurn;
-      button.place(box);
-      veilOverFitted(veil, STEEL, box);
-      count.number.setText(String(turn));
-      const chipped = turnChipped(standsAs);
-      counted = chipped ? count.lay(box, 'right') : undefined;
-      count.chip.setVisible(chipped);
-      count.number.setVisible(chipped);
-    };
-    onResize(this, lay);
-
-    const name = (): void => {
-      nameOver(tooltip, button.face, text(nameKeyOf(standsAs)), box, counted);
-    };
-    /** The button's look read again, a deal's steel lighter under the pointer while it is live. */
-    const dress = (): void => {
-      button.dress();
-      veil.setVisible(standsAs === 'deal' && hover.hovered && live());
-    };
-    const hover = onHover(
-      button.face,
-      () => {
-        name();
-        dress();
-      },
-      () => {
-        tooltip.hide();
-        dress();
-      },
-    );
-    onClick(button.face, () => {
-      if (!live()) return;
-      switch (standsAs) {
-        case 'turn':
-        case 'settle-phase':
-          presses.endTurn();
-          return;
-        case 'deal':
-          presses.bringBack();
-          return;
-      }
-      const unlisted: never = standsAs;
-      throw new Error(`End turn stands as no ${JSON.stringify(unlisted)}`);
-    });
-
-    /** The button standing on the chronicle's turn and on what it stands as, a name standing under the pointer read again. */
-    const stand = (chronicle: Chronicle): void => {
-      const was = standsAs;
-      turn = chronicle.turn;
-      standsAs = endTurnAs(chronicle);
-      lay();
-      button.wear(signOf(standsAs));
-      dress();
-      if (!hover.hovered || standsAs === was) return;
-      tooltip.hide();
-      name();
-    };
-
-    /** The roll in the air; a render owns it and takes it down. */
-    let rolling: object | undefined;
-
-    const render = (chronicle: Chronicle): void => {
-      rolling = undefined;
-      stopMotion(this, [count.number, leaving]);
-      leaving.setVisible(false);
-      count.number.setAlpha(1);
-      standing = chronicle.city !== undefined;
-      stand(chronicle);
-    };
-
-    /** The turn rolling over: the number that stood rises out of the chip as the next rises in. */
-    const roll = async (chronicle: Chronicle): Promise<void> => {
-      const flight = {};
-      rolling = flight;
-      const stood = turnChipped(standsAs) ? count.number.text : undefined;
-      stand(chronicle);
-      const { x, y } = count.number;
-      leaving
-        .setText(stood ?? '')
-        .setPosition(x, y)
-        .setAlpha(1)
-        .setVisible(stood !== undefined);
-      count.number.setPosition(x, y + 12).setAlpha(0);
-
-      const motion = { duration: 400, ease: EASE };
-      await Promise.all([
-        ended(this.tweens.add({ targets: leaving, y: y - 12, alpha: 0, ...motion })),
-        ended(this.tweens.add({ targets: count.number, y, alpha: 1, ...motion })),
-      ]);
-      // A render while the roll was in the air took it down and painted the turn it stands on.
-      if (rolling === flight) render(chronicle);
-    };
-
-    const part = {
-      render,
-      play(stage: Stage): Promise<void> | undefined {
-        return stage.kind === 'group' && stage.name === 'turn' ? roll(stage.chronicle) : undefined;
-      },
-      live(on: boolean): void {
-        wanted = on;
-        dress();
-      },
-    };
-    return part;
   }
 }
 
