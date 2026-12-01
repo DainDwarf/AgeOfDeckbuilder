@@ -20,10 +20,7 @@ import {
   createCardBack,
   type FootBubble,
   type FootLabel,
-  type Name,
   pressedOnFace,
-  type Raiser,
-  type SmallCards,
 } from './card-face';
 import { CARD_WIDTH } from './card-frames';
 import { ended, SLIDE_HOME, STAGGER, stopMotion, travel, turnOver } from './card-motion';
@@ -45,6 +42,8 @@ import {
 import { asPainted, poolOf } from './pool';
 import { refused } from './refusal-lines';
 import { createRefusalNote } from './refusal-note';
+import type { Name } from './run-label';
+import type { Raiser, SmallCards } from './small-card';
 
 const GAP = 12;
 const FAN = 0.5;

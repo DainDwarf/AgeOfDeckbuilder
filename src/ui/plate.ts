@@ -1,8 +1,8 @@
 import type Phaser from 'phaser';
-import { addRun, GLYPH_SHARE, type Name } from './card-face';
-import { ownBoxOf, UI_FONT } from './design-space';
+import { UI_FONT } from './design-space';
 import { glyphOf } from './glyphs';
 import { css, LOOK } from './look';
+import { addRun, GLYPH_SHARE, linePitchOf, type Name, runMarksOf } from './run-label';
 
 const INK = css(LOOK.ink);
 const TEXT_SIZE = 14;
@@ -38,29 +38,10 @@ export function drawRun(
 ): { label: Phaser.GameObjects.Text; lines: number; names: Name[] } {
   const { label, run } = addRun(scene, entry, { ...TEXT_STYLE, color: css(ink) }, width);
   const lines = run.widths.length;
-  const pitch = ownBoxOf(label).height / lines;
-  const middleOf = (at: number): number => first.y + at * pitch;
-  label.setOrigin(0, 0.5).setPosition(first.x, middleOf((lines - 1) / 2));
+  const pitch = linePitchOf({ label, run });
+  label.setOrigin(0, 0.5).setPosition(first.x, first.y + ((lines - 1) / 2) * pitch);
   face.add(label);
-  const { x: start } = ownBoxOf(label);
-  const centreOf = (at: number): number => start + run.widths[at] / 2;
-  for (const glyph of run.glyphs) {
-    face.add(
-      glyphOf(scene, glyph.symbol, GLYPH).setPosition(
-        centreOf(glyph.line) + glyph.x,
-        middleOf(glyph.line),
-      ),
-    );
-  }
-  const names = run.names.map(
-    ({ reference, from, to, line }): Name => ({
-      reference,
-      reading: {},
-      x: centreOf(line) + (from + to) / 2,
-      y: middleOf(line),
-      width: to - from,
-      height: pitch,
-    }),
-  );
+  const { glyphs, names } = runMarksOf({ label, run }, {}, 'from the left');
+  for (const { symbol, x, y } of glyphs) face.add(glyphOf(scene, symbol, GLYPH).setPosition(x, y));
   return { label, lines, names };
 }

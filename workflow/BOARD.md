@@ -15,5 +15,3 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
-
-- **The card face's strangers** — `src/ui/run-label.ts` holds the text layout and its names, `src/ui/drawn-lines.ts` the faint rule, the crossing line and the dashed box, `src/ui/small-card.ts` the small cards' two types, `src/ui/plate.ts` places its run's marks through `run-label.ts`, and `npm run check`, `npm test`, `npm run lint` and `e2e/reference.spec.ts` pass. Doc-impact: none. [board/the-card-faces-strangers.md](board/the-card-faces-strangers.md)

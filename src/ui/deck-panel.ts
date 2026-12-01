@@ -7,7 +7,7 @@ import {
 } from '../rules/campaign';
 import { type CardId, NO_REFUSAL } from '../rules/state';
 import { createLitPanel, LIT_PANEL_CORNER } from './answer-plate';
-import { CARD_HEIGHT, CARD_RADIUS, createCardFace, dashAlong } from './card-face';
+import { CARD_HEIGHT, CARD_RADIUS, createCardFace } from './card-face';
 import { CARD_WIDTH } from './card-frames';
 import { type CollectionStack, copiesIn, type DeckRows, stacksOf } from './collection-layout';
 import {
@@ -25,6 +25,7 @@ import {
   stackOf,
 } from './collection-stack';
 import { addText, type Box, ownBoxOf, UI_FONT } from './design-space';
+import { dashedBox } from './drawn-lines';
 import { cardFaceAtStart, type Face, kindLabel } from './face';
 import { glyphOf } from './glyphs';
 import { css, darkeningOf, LOOK } from './look';
@@ -260,14 +261,12 @@ function emptyDeckIn(
       COUNT_STYLE,
     ).setName(name);
     const height = empty.y + empty.height + EMPTY_PAD + 1;
-    const edge = scene.add.graphics().lineStyle(1, LOOK.emptyEdge);
-    dashAlong(edge, [
-      { x: left + 0.5, y: 0.5 },
-      { x: right - 0.5, y: 0.5 },
-      { x: right - 0.5, y: height - 0.5 },
-      { x: left + 0.5, y: height - 0.5 },
-      { x: left + 0.5, y: 0.5 },
-    ]);
+    const edge = dashedBox(
+      scene,
+      { x: left, y: 0, width: right - left, height },
+      1,
+      LOOK.emptyEdge,
+    );
     const root = scene.add.container(0, 0, [edge, empty]);
     holder.add(root);
     return { root, height };

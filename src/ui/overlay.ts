@@ -27,7 +27,7 @@ import {
 import { balancedWrap } from './balanced-wrap';
 import { type Bind, boundTo } from './bindings';
 import { countedStackOf, type SetAside, standBrowser, WINDOW_RIBBON } from './browse';
-import { CARD_HEIGHT, createCardFace, type Name } from './card-face';
+import { CARD_HEIGHT, createCardFace } from './card-face';
 import { CARD_WIDTH } from './card-frames';
 import { EASE, ended } from './card-motion';
 import type { PileKind } from './cast';
@@ -55,6 +55,7 @@ import type { Filled, Held, Panel } from './panel';
 import { nameOver, pileOf } from './piles';
 import { refused, type Said } from './refusal-lines';
 import { createRefusalNote } from './refusal-note';
+import type { Name } from './run-label';
 import { type Reactions, reactionsOf, reactionsOfNames } from './stack';
 import { buildingName, cardName, text } from './text';
 import { namedOnce, type Reference } from './text-run';

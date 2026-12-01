@@ -2,7 +2,6 @@ import type Phaser from 'phaser';
 import { achievementOf, type Catalogue } from '../rules/catalogue';
 import { countOn } from '../rules/chronicle';
 import type { Chronicle, ChronicleAchievement } from '../rules/state';
-import { type Name, namedAt, type SmallCards, spotOn } from './card-face';
 import {
   createChromePanel,
   createVeil,
@@ -11,7 +10,8 @@ import {
   standChromePanel,
   veilOverStripRow,
 } from './chrome';
-import { addText, type Box, faintRule, inked, type Stratum } from './design-space';
+import { addText, type Box, inked, type Stratum } from './design-space';
+import { faintRule } from './drawn-lines';
 import { capstoneName } from './event-text';
 import { createFoldTab, TAB_ROOM } from './fold-tab';
 import { css, LOOK } from './look';
@@ -27,6 +27,8 @@ import {
   TEXT_LINE,
   TEXT_STYLE,
 } from './plate';
+import { type Name, namedAt, spotOn } from './run-label';
+import type { SmallCards } from './small-card';
 import { achievementGoal, technologyName, text } from './text';
 import type { Tooltip } from './tooltip';
 

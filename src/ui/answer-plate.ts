@@ -1,20 +1,20 @@
 import type Phaser from 'phaser';
 import { playable, type Refusal } from '../rules/state';
-import {
-  addRun,
-  centredMarks,
-  GLYPH_SHARE,
-  type Name,
-  namedAt,
-  type Spot,
-  spotOn,
-} from './card-face';
 import { createChromePanel, createVeil, PANEL_RIMS, standChromePanel, veilOver } from './chrome';
 import { PANEL } from './chrome-kit';
 import { addText, type Box, ownBoxOf, UI_FONT } from './design-space';
 import type { AnswerShown } from './event-text';
 import { glyphOf } from './glyphs';
 import { css, darkeningOf, LOOK, tintedBy } from './look';
+import {
+  addRun,
+  GLYPH_SHARE,
+  type Name,
+  namedAt,
+  runMarksOf,
+  type Spot,
+  spotOn,
+} from './run-label';
 import type { Named } from './text-run';
 
 export const ANSWER_WIDTH = 220;
@@ -75,7 +75,7 @@ export function createAnswerColumn(
   text.setY(named.y + named.height + 4 + text.y - ownBoxOf(text).y);
   const own = ownBoxOf(text);
 
-  const marks = centredMarks(texted, shown.reading);
+  const marks = runMarksOf(texted, shown.reading, 'centred');
   const glyphs = marks.glyphs.map(({ symbol, x, y }) =>
     glyphOf(scene, symbol, GLYPH_SHARE * TEXT_SIZE, { tone }).setPosition(x, y),
   );

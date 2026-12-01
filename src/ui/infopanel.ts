@@ -12,8 +12,6 @@ import {
   createCardBack,
   createCardFace,
   createFootBubble,
-  type Name,
-  type SmallCards,
 } from './card-face';
 import { CARD_WIDTH } from './card-frames';
 import { stopMotion } from './card-motion';
@@ -31,6 +29,8 @@ import { dimmedTo, LOOK } from './look';
 import type { Drawn, TileFace } from './map';
 import { pressedWhere } from './pointer';
 import { rootedPoolOf } from './pool';
+import type { Name } from './run-label';
+import type { SmallCards } from './small-card';
 import type { Tooltip } from './tooltip';
 
 /** One card an inspection steps through: the unit's, the building's and the terrain's, each a face. */

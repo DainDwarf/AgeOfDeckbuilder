@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { interfaceSize, pixelsAt } from './interface-size';
-import { css, cssWash, LOOK, type Shadow } from './look';
+import { css, cssWash, type Shadow } from './look';
 
 export const DESIGN_WIDTH = 1280;
 export const DESIGN_HEIGHT = 720;
@@ -378,26 +378,6 @@ export function holdDesignSpace(scene: Phaser.Scene, camera: Phaser.Cameras.Scen
       .centerOn(shown.x + shown.width / 2, shown.y + shown.height / 2);
   });
   followFactor(scene);
-}
-
-/** The faint rule between two rows: a line of the pale ink that wide, its top left at the point. */
-export function faintRule(
-  scene: Phaser.Scene,
-  x: number,
-  y: number,
-  width: number,
-): Phaser.GameObjects.Rectangle {
-  return scene.add.rectangle(x, y, width, 1, LOOK.paleInk, LOOK.rowRule).setOrigin(0, 0);
-}
-
-/** The line crossing a row out: that wide in the unpaid ink, its left end and its middle at the point. */
-export function crossingLine(
-  scene: Phaser.Scene,
-  x: number,
-  y: number,
-  width: number,
-): Phaser.GameObjects.Rectangle {
-  return scene.add.rectangle(x, y, width, 2, LOOK.unpaidInk).setOrigin(0, 0.5);
 }
 
 // Phaser sizes a Text's canvas at 1×, sideways by the advance width, but rasterises hinted glyphs

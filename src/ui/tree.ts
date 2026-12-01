@@ -13,16 +13,8 @@ import {
   WINDOW_TITLE,
 } from './chrome';
 import { CHROME_SHEET_KEY, KIT_BADGE } from './chrome-kit';
-import {
-  addText,
-  crossingLine,
-  faintRule,
-  MARGIN,
-  onResize,
-  type Stratum,
-  shadowedBy,
-  UI_FONT,
-} from './design-space';
+import { addText, MARGIN, onResize, type Stratum, shadowedBy, UI_FONT } from './design-space';
+import { crossingLine, faintRule } from './drawn-lines';
 import type { Face } from './face';
 import { glyphOf } from './glyphs';
 import { onHeldKeys } from './keys';

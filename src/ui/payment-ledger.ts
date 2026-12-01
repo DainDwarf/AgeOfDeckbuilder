@@ -3,7 +3,8 @@ import { type Campaign, type HeldCopies, type Payment, paidAbandoned } from '../
 import { achievementOf, type Catalogue } from '../rules/catalogue';
 import type { Chronicle } from '../rules/state';
 import { inCollectionOrder } from './collection-layout';
-import { addText, crossingLine, DESIGN_WIDTH, faintRule, type SizedStyle } from './design-space';
+import { addText, DESIGN_WIDTH, type SizedStyle } from './design-space';
+import { crossingLine, faintRule } from './drawn-lines';
 import { css, LOOK } from './look';
 import { chipAt } from './resource-bar';
 import { cardName, technologyName, text } from './text';

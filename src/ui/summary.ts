@@ -3,7 +3,6 @@ import type { Catalogue } from '../rules/catalogue';
 import type { Tile } from '../rules/map';
 import { buildingKind } from '../rules/map-kinds';
 import type { Resource, Resources } from '../rules/resources';
-import { addRun, centredMarks, GLYPH_SHARE } from './card-face';
 import type { CastSymbol } from './cast';
 import { createChromePanel, PANEL_RIMS, standChromePanel, takesThePointer } from './chrome';
 import { SUMMARY_HEIGHT, SUMMARY_PAD_Y, SUMMARY_ROW } from './corner-layout';
@@ -25,6 +24,7 @@ import { asFactionDisc, UNDARKENED, unitDiscMarker } from './map-marks';
 import { cornerNow } from './menu';
 import { onHover, RESTS, reactsTo } from './pointer';
 import { poolOf } from './pool';
+import { addRun, GLYPH_SHARE, runMarksOf } from './run-label';
 import { buildingName, terrainName, text, unitName } from './text';
 import { STANDOFF, type Tooltip } from './tooltip';
 
@@ -237,7 +237,7 @@ export function createSummary(
     const own = ownBoxOf(label);
     label.setX(label.x + width - PAD_X - (own.x + own.width));
     asideGlyphs.hide();
-    for (const glyph of centredMarks(aside, {}).glyphs) {
+    for (const glyph of runMarksOf(aside, {}, 'centred').glyphs) {
       asGlyph(asideGlyphs.take(), glyph.symbol, GLYPH_SHARE * ASIDE_SIZE, {
         colour: LOOK.panelPalerInk,
       }).setPosition(glyph.x, glyph.y);

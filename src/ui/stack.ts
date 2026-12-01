@@ -7,9 +7,7 @@ import {
   createCardFace,
   createFootBubble,
   type FootBubble,
-  type Name,
   pressedOnFace,
-  type SmallCards,
 } from './card-face';
 import { LARGE_WIDTH } from './card-frames';
 import { heightOf } from './card-shape';
@@ -17,7 +15,8 @@ import { type Box, onResize, type Stratum, screenSize } from './design-space';
 import { type Face, namedFace, type SignsRead } from './face';
 import type { OverlayScene } from './overlay-scene';
 import { createScrim, onClick, onHover, pressedWhere } from './pointer';
-import { createSmallCards, raiserOf } from './small-card';
+import type { Name } from './run-label';
+import { createSmallCards, raiserOf, type SmallCards } from './small-card';
 import { createTooltip } from './tooltip';
 
 /** How far each card shown large peeks out, up and to the left, from under the card over it. */

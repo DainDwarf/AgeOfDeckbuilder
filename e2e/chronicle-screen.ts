@@ -102,7 +102,6 @@ import {
 } from '../src/ui/animation-speed';
 import { type Bindings, DEFAULTS, STORED, serialiseControls, UPRIGHT } from '../src/ui/bindings';
 import type { Point } from '../src/ui/border-loops';
-import type { Name } from '../src/ui/card-face';
 import { CARD_WIDTH } from '../src/ui/card-frames';
 import { heightOf } from '../src/ui/card-shape';
 import { glyphFileOf, type PileKind } from '../src/ui/cast';
@@ -125,6 +124,7 @@ import { eventLore } from '../src/ui/lore';
 import { unitPaintingOf } from '../src/ui/marks';
 import type { NavbarScreen } from '../src/ui/navbar';
 import { refused, type Said } from '../src/ui/refusal-lines';
+import type { Name } from '../src/ui/run-label';
 import { SAVE_ENTRY } from '../src/ui/save-entry';
 import {
   ageName,

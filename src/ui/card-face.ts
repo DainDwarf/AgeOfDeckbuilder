@@ -38,12 +38,10 @@ import {
   inked,
   ownBoxOf,
   resolutionAt,
-  type SizedStyle,
   TYPE_FLOOR,
   UI_FONT,
 } from './design-space';
 import {
-  type AnswerReading,
   BADGE_STATS,
   type BadgeStat,
   BOX_STATS,
@@ -72,10 +70,17 @@ import {
 } from './placed-marks';
 import { onClick, onHover, RESTS, reactsTo } from './pointer';
 import { poolOf, rootedPoolOf, zonePoolOf } from './pool';
+import {
+  addRun,
+  GLYPH_SHARE,
+  type Name,
+  namedAt,
+  runMarksOf,
+  type Spot,
+  spotOn,
+} from './run-label';
 import { paintingsIn } from './sheet';
-import { referenceName } from './text';
 import { blockIn } from './text-room';
-import { layOutRun, type Reference, type Run } from './text-run';
 import type { Tooltip } from './tooltip';
 
 export const CARD_HEIGHT = heightOf(CARD_WIDTH);
@@ -153,165 +158,6 @@ const GOES_ON_OVER_PLATE = 10.5;
 const BADGE_OUTLINE = 1.2;
 const STAT_GAP = 1.7;
 const STAT_COLUMNS = 32;
-
-/**
- * A name a rules entry draws, or a mark at the foot of a face's window, which a face carries in its
- * data as `names`: what it names, the reading of the text it stands in, and its box.
- */
-export type Name = {
-  readonly reference: Reference;
-  readonly reading: AnswerReading;
-  /** Its middle, about the origin of the container it is drawn in. */
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  /** The run's line height, or the mark's. */
-  readonly height: number;
-};
-
-/** Where a name stands on the surface its face is drawn on: its middle, and its line's two edges. */
-export type Spot = { readonly x: number; readonly top: number; readonly bottom: number };
-
-/** A name the pointer is on, as whoever drew it hands it over to the small cards. */
-export type Raiser = {
-  readonly name: Name;
-  /** Where the name stands on the stratum the small cards stand on, as it stands when asked. */
-  where(): Spot;
-  /** Told a chain raised off the name stands, and that it has come down. */
-  hold?(on: boolean): void;
-};
-
-/** The chain of small cards the names of one surface raise (`createSmallCards`). */
-export type SmallCards = {
-  /** The pointer is on this name of the surface under the chain, or on none of its names. */
-  over(raiser: Raiser | undefined): void;
-  /** Every small card moved with its name as the name now stands, on the side of it it rose on. */
-  follow(): void;
-  /** The whole chain taken down at once. */
-  down(): void;
-};
-
-/**
- * Of the names drawn in the container, the one lying under a point of the surface it is drawn on,
- * and nothing where none does.
- */
-export function namedAt(
-  container: Phaser.GameObjects.Container,
-  names: readonly Name[],
-  x: number,
-  y: number,
-): Name | undefined {
-  const local = container.getLocalPoint(x, y);
-  return names.find(
-    (name) =>
-      Math.abs(local.x - name.x) <= name.width / 2 && Math.abs(local.y - name.y) <= name.height / 2,
-  );
-}
-
-/** Where a name drawn in the container stands on the surface the container is drawn on. */
-export function spotOn(container: Phaser.GameObjects.Container, name: Name): Spot {
-  const matrix = container.getWorldTransformMatrix();
-  const top = matrix.transformPoint(name.x, name.y - name.height / 2);
-  const bottom = matrix.transformPoint(name.x, name.y + name.height / 2);
-  return { x: (top.x + bottom.x) / 2, top: top.y, bottom: bottom.y };
-}
-
-/** A glyph a run marks, a side of its square, as a share of the run's type. */
-export const GLYPH_SHARE = 2 / 3;
-
-/**
- * A label drawn as a run, the run its entry was last laid out as, and how tall another entry would
- * stand laid out as the label lays out its own.
- */
-export type RunLabel = {
-  readonly label: Phaser.GameObjects.Text;
-  readonly run: Run;
-  heightOf(entry: string): number;
-};
-
-/**
- * An entry drawn in that style as a run wrapped at that width, its glyphs `GLYPH_SHARE` of its type:
- * the label leaves room for the glyphs, which are the caller's to draw.
- */
-export function addRun(
-  scene: Phaser.Scene,
-  entry: string,
-  style: SizedStyle,
-  width: number,
-): RunLabel {
-  const size = Number.parseFloat(style.fontSize);
-  const laidOut = (content: string, context: CanvasRenderingContext2D): Run => {
-    const measure = (drawn: string): number => context.measureText(drawn).width;
-    return layOutRun(
-      content,
-      measure,
-      { width, glyph: GLYPH_SHARE * size, bearing: size / 4, space: measure(' ') },
-      referenceName,
-    );
-  };
-  // Phaser runs the callback from inside updateText, on a context whose font it has just synced.
-  let run!: Run;
-  const label = addText(scene, 0, 0, entry, {
-    ...style,
-    wordWrap: {
-      callback: (content, textObject) => {
-        run = laidOut(content, textObject.context);
-        return run.content.split('\n');
-      },
-    },
-  });
-  return {
-    label,
-    get run() {
-      return run;
-    },
-    heightOf(other: string): number {
-      const { ascent, descent } = label.getTextMetrics();
-      const lines = laidOut(other, label.context).widths.length;
-      return lines * (ascent + descent) + (lines - 1) * label.lineSpacing;
-    },
-  };
-}
-
-/**
- * Where a run's glyphs and names stand about its label's own space, the label centred on its lines:
- * each glyph's symbol and middle and the left edge of the number written against it, and each name's
- * box, the reading handed carried by every name.
- */
-export function centredMarks(
-  { label, run }: Pick<RunLabel, 'label' | 'run'>,
-  reading: AnswerReading,
-): {
-  glyphs: {
-    readonly symbol: CastSymbol;
-    readonly x: number;
-    readonly y: number;
-    readonly number?: { readonly reads: string; readonly left: number };
-  }[];
-  names: Name[];
-} {
-  const own = ownBoxOf(label);
-  const pitch = (own.height + label.lineSpacing) / run.widths.length;
-  const centre = own.x + own.width / 2;
-  const middleOf = (line: number): number => own.y + line * pitch + (pitch - label.lineSpacing) / 2;
-  return {
-    glyphs: run.glyphs.map(({ symbol, x, line, number }) => ({
-      symbol,
-      x: centre + x,
-      y: middleOf(line),
-      number:
-        number === undefined ? undefined : { reads: number.reads, left: centre + number.from },
-    })),
-    names: run.names.map(({ reference, from, to, line }) => ({
-      reference,
-      reading,
-      x: centre + (from + to) / 2,
-      y: middleOf(line),
-      width: to - from,
-      height: pitch,
-    })),
-  };
-}
 
 /** A face's text with the numbers of what its thing gives and takes run in it, ahead of it. */
 function inlineOf({ gives, takes, rules }: Face): string {
@@ -924,7 +770,7 @@ export function createCardFace(
     for (const { root: stat } of boxed) stat.setVisible(next.stats !== undefined);
     if (next.stats !== undefined) layStats(next.stats, starts[0], starts[1] - starts[0], toned);
     if (reading !== '') rules.setPosition(0, rowTop + rowTall + textTall / 2);
-    const marks = centredMarks(ruled, {});
+    const marks = runMarksOf(ruled, {}, 'centred');
     glyphs.hide();
     for (const glyph of marks.glyphs) {
       asGlyph(glyphs.take(), glyph.symbol, GLYPH_SHARE * type, { tone: toned }).setPosition(
@@ -1240,40 +1086,4 @@ export function cardGrown(off: number): { readonly box: Box; readonly radius: nu
     },
     radius: CARD_RADIUS + off,
   };
-}
-
-/** Dashes of six on, five off, stretched so a whole number of them spans the outline. */
-export function dashAlong(
-  outline: Phaser.GameObjects.Graphics,
-  points: { x: number; y: number }[],
-): void {
-  const lengths: number[] = [];
-  let total = 0;
-  for (let i = 0; i + 1 < points.length; i++) {
-    lengths.push(Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y));
-    total += lengths[i];
-  }
-  const step = total / Math.max(1, Math.round(total / 11));
-  const on = (step * 6) / 11;
-
-  let travelled = 0;
-  for (let i = 0; i + 1 < points.length; i++) {
-    const at = (t: number): { x: number; y: number } => ({
-      x: points[i].x + (points[i + 1].x - points[i].x) * t,
-      y: points[i].y + (points[i + 1].y - points[i].y) * t,
-    });
-    let along = 0;
-    while (along < lengths[i]) {
-      const phase = (travelled + along) % step;
-      const until = phase < on ? on - phase : step - phase;
-      const next = Math.min(lengths[i], along + until);
-      if (phase < on) {
-        const from = at(along / lengths[i]);
-        const to = at(next / lengths[i]);
-        outline.lineBetween(from.x, from.y, to.x, to.y);
-      }
-      along = next + 1e-6;
-    }
-    travelled += lengths[i];
-  }
 }

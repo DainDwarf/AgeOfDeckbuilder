@@ -43,15 +43,8 @@ import {
   createDeckPanel,
   type DeckReading,
 } from './deck-panel';
-import {
-  addText,
-  type Box,
-  faintRule,
-  holdDesignSpace,
-  ownBoxOf,
-  stratumOf,
-  UI_FONT,
-} from './design-space';
+import { addText, type Box, holdDesignSpace, ownBoxOf, stratumOf, UI_FONT } from './design-space';
+import { faintRule } from './drawn-lines';
 import { cardFaceAtStart, UNSIGNED } from './face';
 import { onScrollKeys, onWheel } from './keys';
 import { css, LOOK } from './look';

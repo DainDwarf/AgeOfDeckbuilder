@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { pressOf } from './bindings';
-import { dashAlong } from './card-face';
 import { SLIDE_HOME, stopMotion, travel } from './card-motion';
 import { type Box, filtersFollow, type Stratum, whileUp } from './design-space';
+import { dashedBox } from './drawn-lines';
 import { LOOK } from './look';
 import {
   NO_REACTION,
@@ -131,16 +131,7 @@ export function createCarrier(scene: Phaser.Scene, on: Stratum): Carrier {
     },
     lift(carry, press, moved, from, at) {
       const copy = carry.copy();
-      const { x, y, width, height } = carry.edge;
-      const off = 2 / 2;
-      const edge = scene.add.graphics().lineStyle(2, LOOK.paleInk).setName('landing-edge');
-      dashAlong(edge, [
-        { x: x + off, y: y + off },
-        { x: x + width - off, y: y + off },
-        { x: x + width - off, y: y + height - off },
-        { x: x + off, y: y + height - off },
-        { x: x + off, y: y + off },
-      ]);
+      const edge = dashedBox(scene, carry.edge, 2, LOOK.paleInk).setName('landing-edge');
       on.layer.add([edge, copy]);
       carried = {
         carry,

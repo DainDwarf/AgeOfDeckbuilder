@@ -35,7 +35,6 @@ import {
   type Box,
   DESIGN_HEIGHT,
   DESIGN_WIDTH,
-  faintRule,
   MARGIN,
   offMiddle,
   ownBoxOf,
@@ -46,6 +45,7 @@ import {
   UI_FONT,
   whileUp,
 } from './design-space';
+import { faintRule } from './drawn-lines';
 import { asGlyph, glyphMark, SIGN_SHARE } from './glyphs';
 import { interfaceSize, pressInterfaceSize, sizeRead } from './interface-size';
 import { css, LOOK } from './look';

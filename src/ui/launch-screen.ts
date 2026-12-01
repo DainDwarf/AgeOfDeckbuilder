@@ -28,7 +28,6 @@ import { countsOf } from './collection-layout';
 import { offerEntries } from './debug-console';
 import {
   addText,
-  faintRule,
   holdDesignSpace,
   inked,
   onResize,
@@ -36,6 +35,7 @@ import {
   shadowedBy,
   UI_FONT,
 } from './design-space';
+import { faintRule } from './drawn-lines';
 import { cardFaceAtStart, type Face, UNSIGNED } from './face';
 import {
   BANDS,

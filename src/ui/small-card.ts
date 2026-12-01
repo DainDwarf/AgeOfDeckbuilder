@@ -6,16 +6,33 @@ import {
   type CardFace,
   createCardFace,
   type FootBubble,
-  type Name,
   pressedOnFace,
-  type Raiser,
-  type SmallCards,
 } from './card-face';
 import { CARD_WIDTH } from './card-frames';
 import { afterResize, MARGIN, type Stratum, screenSize } from './design-space';
 import { type Face, namedFace, type SignsRead } from './face';
 import { COVERED, onClick, onHover, reactsTo } from './pointer';
+import type { Name, Spot } from './run-label';
 import { HANDOVER_MS, JITTER, REST_MS } from './tooltip';
+
+/** A name the pointer is on, as whoever drew it hands it over to the small cards. */
+export type Raiser = {
+  readonly name: Name;
+  /** Where the name stands on the stratum the small cards stand on, as it stands when asked. */
+  where(): Spot;
+  /** Told a chain raised off the name stands, and that it has come down. */
+  hold?(on: boolean): void;
+};
+
+/** The chain of small cards the names of one surface raise (`createSmallCards`). */
+export type SmallCards = {
+  /** The pointer is on this name of the surface under the chain, or on none of its names. */
+  over(raiser: Raiser | undefined): void;
+  /** Every small card moved with its name as the name now stands, on the side of it it rose on. */
+  follow(): void;
+  /** The whole chain taken down at once. */
+  down(): void;
+};
 
 /** The clear water between a small card and the line of the name that raised it. */
 const STANDOFF = 8;
