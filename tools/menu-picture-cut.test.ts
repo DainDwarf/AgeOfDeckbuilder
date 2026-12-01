@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { plains } from '../src/rules/fixtures';
 import { CENTRE, cornersOf, tileMiddle } from '../src/rules/map';
 import type { Point } from '../src/ui/border-loops';
-import { type Lattice, type PageBox, sidesOffTheMap } from './menu-picture-cut';
+import { type Lattice, type PageBox, regionPictureBox, sidesOffTheMap } from './menu-picture-cut';
 
 test("a picture cut inside the map is admitted, and one reaching past the map's last tile anywhere along a side is refused, naming each side that does", () => {
   const tiles = plains(4);
@@ -48,4 +48,17 @@ test("a picture cut inside the map is admitted, and one reaching past the map's 
       width: inside.x + inside.width - west + sliver,
     }),
   ).toEqual(['left', 'top', 'bottom']);
+});
+
+test("a region's picture is cut about the map's middle tile, in whole pixels of the page", () => {
+  const across = 37.3;
+  const middle = { x: 611.37, y: 352.81 };
+  const box = regionPictureBox({
+    middle,
+    alongQ: { x: middle.x + across, y: middle.y },
+    alongR: { x: middle.x + across / 2, y: middle.y + (3 * across) / 4 },
+  });
+  expect(Object.values(box).every(Number.isInteger)).toBe(true);
+  expect(Math.abs(box.x + box.width / 2 - middle.x)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(box.y + box.height / 2 - middle.y)).toBeLessThanOrEqual(0.5);
 });

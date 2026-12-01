@@ -78,6 +78,12 @@ Every pack in this folder is recorded here the moment it enters the repository, 
 - **From:** the game itself, shot on 2026-11-29; a later shot replaces the file.
 - **Licence:** the terms of the packs it shows, each recorded in this file and credited by its own entry. David Baumgart's keep it out of this repository: his tiles whole and bare, at about their own size, stand close to the files themselves. The file sits in the store, never in this repository.
 
+## The regions' pictures
+
+- **What:** one picture to a region, in `store/regions/`: a map of the region as the game deals it, bare, shot from the game by `npm run menu-picture -- --region <region>`. It shows David Baumgart's hex tiles whole.
+- **From:** the game itself, shot on 2026-12-01; a later shot replaces a file.
+- **Licence:** the terms of the packs it shows, each recorded in this file and credited by its own entry. The files sit in the store, never in this repository, as the main menu's picture does.
+
 ## game-icons.net
 
 - **What:** ten glyphs, white on nothing, in `game-icons/`: Fire by sbed, Death skull by sbed, Two coins by Delapouite, Stack by Delapouite, Hamburger menu by Delapouite, Village by Delapouite, Fist by Skoll, Crossed axes by Lorc, Hourglass by Lorc and Card discard by Faithtoken.

@@ -1,5 +1,6 @@
 import { CENTRE, type TileCoords } from '../src/rules/map';
 import type { Point } from '../src/ui/border-loops';
+import { REGION_PICTURE } from '../src/ui/region-pictures';
 
 /** Where the map's lattice stands: the middles of its middle tile and of the tiles one step from it along q and along r. */
 export type Lattice = { readonly middle: Point; readonly alongQ: Point; readonly alongR: Point };
@@ -53,6 +54,21 @@ export function sidesOffTheMap(
     ['bottom', bottomRight, bottomLeft],
   ];
   return sides.filter(([, from, to]) => !covered(tiles, from, to)).map(([side]) => side);
+}
+
+/**
+ * A region's picture's box on the page about the map's middle tile, in whole pixels of the page: as
+ * many map units as the picture shows, a map unit being a pixel of the page.
+ */
+export function regionPictureBox({ middle }: Lattice): PageBox {
+  const width = Math.round(REGION_PICTURE.width * REGION_PICTURE.mapUnitsPerPixel);
+  const height = Math.round(REGION_PICTURE.height * REGION_PICTURE.mapUnitsPerPixel);
+  return {
+    x: Math.round(middle.x - width / 2),
+    y: Math.round(middle.y - height / 2),
+    width,
+    height,
+  };
 }
 
 /** Where a place on the page stands in steps of the lattice about its middle tile. */

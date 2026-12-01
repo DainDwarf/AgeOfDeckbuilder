@@ -11,25 +11,28 @@ import {
   tileOnScreen,
 } from '../e2e/chronicle-screen';
 import { CATALOGUE } from '../src/content/catalogue';
-import { civilizationIn, openingChoices } from '../src/rules/campaign';
+import { type Campaign, type Choices, civilizationIn, openingChoices } from '../src/rules/campaign';
 import { aimOf } from '../src/rules/cards';
-import { cardOf } from '../src/rules/catalogue';
-import { admitted, launched } from '../src/rules/chronicle';
+import { ageOf, type Catalogue, cardOf, catalogued } from '../src/rules/catalogue';
+import { admitted, launched, launchedFromCampaign } from '../src/rules/chronicle';
 import { CENTRE, type TileCoords } from '../src/rules/map';
 import { freshCampaign } from '../src/rules/save';
-import { onSettlePhase } from '../src/rules/state';
+import { type Chronicle, onSettlePhase } from '../src/rules/state';
 import type { Point } from '../src/ui/border-loops';
 import { MAIN_MENU_PICTURE } from '../src/ui/main-menu-picture';
+import { REGION_PICTURE, REGION_PICTURES } from '../src/ui/region-pictures';
 import { ranked, tileOrder } from './builder';
-import { civilizationHandedIn, readFlags, stringFlag, wholeFlag } from './flags';
-import { learnedWithNeeds, technologiesReaching } from './learned-with-needs';
-import { type PageBox, sidesOffTheMap } from './menu-picture-cut';
+import { civilizationHandedIn, type FlagValues, readFlags, stringFlag, wholeFlag } from './flags';
+import { learnedWithNeeds, technologiesReaching, technologyUnlocking } from './learned-with-needs';
+import { type Lattice, type PageBox, regionPictureBox, sidesOffTheMap } from './menu-picture-cut';
 import { PERSONAS } from './personas';
 import { type Gambit, playedBy } from './sim-driver';
 import { gameServed } from './vite-boot';
 
-const USAGE =
-  'usage: npm run menu-picture -- [--seed <n>] [--persona <name>] [--turn <n>] [--civilization <json|path>] [--out <path>]';
+const USAGE = [
+  'usage: npm run menu-picture -- [--seed <n>] [--persona <name>] [--turn <n>] [--civilization <json|path>] [--out <path>]',
+  '       npm run menu-picture -- --region <region> [--seed <n>] [--out <path>]',
+].join('\n');
 
 const FLAGS = {
   seed: { type: 'string' },
@@ -37,22 +40,22 @@ const FLAGS = {
   turn: { type: 'string' },
   civilization: { type: 'string' },
   out: { type: 'string' },
+  region: { type: 'string' },
 } as const;
 
-/** The age the picture's map is dealt in. */
+/** The age the main menu's picture's map is dealt in. */
 const AGE = 'stone';
 
-/** How many units of the design a map unit is drawn across in the picture. */
+/** How many units of the design a map unit is drawn across in the main menu's picture. */
 const UNITS_PER_MAP_UNIT = 2.5;
 
-/** How far right of the picture's middle the map's middle tile stands, in units of the design. */
+/** How far right of the main menu's picture's middle the map's middle tile stands, in units of the design. */
 const MIDDLE_TILE_RIGHT = 170;
 
-/**
- * The window the chronicle screen is shot on, where a map unit at the zoom it opens on is a pixel of
- * the page, and the density it is shot at: the picture's pixels to a map unit.
- */
+/** The window the chronicle screen is shot on, where a map unit at the zoom it opens on is a pixel of the page. */
 const WINDOW = { width: 1280, height: 720 };
+
+/** The density the main menu's picture is shot at: its pixels to a map unit. */
 const DENSITY = UNITS_PER_MAP_UNIT / MAIN_MENU_PICTURE.unitsPerPixel;
 
 /** The scenes standing over the map, hidden for the shot. */
@@ -77,15 +80,20 @@ const SETTLED_EAST: Gambit = {
   },
 };
 
-/**
- * The main menu's picture made: a chronicle of the Stone Age played headlessly by a persona to the
- * opening of the turn named, then opened on the running game, its map shot with both veils off and
- * nothing of the interface drawn, and the shot written as the picture. A chronicle ending before that
- * turn is refused, and so is anything else wrong, before anything is written.
- */
+/** The picture made: the region's `--region` names, and the main menu's without it. */
 export async function menuPicture(args: readonly string[]): Promise<void> {
   const { values, positionals } = readFlags(args, FLAGS, USAGE);
   if (positionals.length > 0) throw new Error(USAGE);
+  const region = stringFlag(values, 'region', USAGE);
+  await (region === undefined ? mainMenuPicture(values) : regionPicture(values, region));
+}
+
+/**
+ * The main menu's picture made: a chronicle of the Stone Age played headlessly by a persona to the
+ * opening of the turn named, then shot. A chronicle ending before that turn is refused, and so is
+ * anything else wrong, before anything is written.
+ */
+async function mainMenuPicture(values: FlagValues): Promise<void> {
   const seed = wholeFlag(values, 'seed', 1, USAGE) ?? 37;
   const turn = wholeFlag(values, 'turn', 1, USAGE) ?? 42;
   const out = resolve(
@@ -125,13 +133,122 @@ export async function menuPicture(args: readonly string[]): Promise<void> {
     throw new Error(`seed ${seed} ends on turn ${end.turn}, before turn ${turn}`);
   }
 
+  await shotWritten({
+    chronicle,
+    campaign,
+    choices,
+    picture: MAIN_MENU_PICTURE,
+    density: DENSITY,
+    quality: 80,
+    cut: (lattice) => shotBox(lattice.middle),
+    out,
+    told: async (page, { middle }) =>
+      `seed ${seed} on turn ${chronicle.turn}, ${await cityRead(page, middle, chronicle.city)}`,
+  });
+}
+
+/**
+ * The region's picture made: a map of the region dealt bare on the last age that holds it, the
+ * chronicle launched on it shot on the settle phase, never played. A region no age holds is refused,
+ * and so is anything else wrong, before anything is written.
+ */
+async function regionPicture(values: FlagValues, region: string): Promise<void> {
+  for (const flag of ['persona', 'turn', 'civilization']) {
+    if (values[flag] !== undefined) {
+      throw new Error(`--${flag} beside --region: a region's picture is never played\n${USAGE}`);
+    }
+  }
+  const seed = wholeFlag(values, 'seed', 1, USAGE) ?? 37;
+  const ages = Object.keys(CATALOGUE.ages);
+  const age = [...ages].reverse().find((id) => Object.hasOwn(ageOf(CATALOGUE, id).regions, region));
+  if (age === undefined) {
+    const held = new Set(ages.flatMap((id) => Object.keys(ageOf(CATALOGUE, id).regions)));
+    throw new Error(`no age holds a region ${region}; the regions: ${[...held].join(', ')}`);
+  }
+  if (!Object.hasOwn(REGION_PICTURES, region)) {
+    throw new Error(`src/ui/region-pictures.ts names no picture for the region ${region}`);
+  }
+  const out = resolve(
+    stringFlag(values, 'out', USAGE) ?? `public/assets/${REGION_PICTURES[region].file}`,
+  );
+
+  const unlocking = technologyUnlocking(CATALOGUE, region);
+  const campaign = learnedWithNeeds(CATALOGUE, freshCampaign(CATALOGUE), [
+    ...technologiesReaching(CATALOGUE, age),
+    ...(unlocking === undefined ? [] : [unlocking]),
+  ]);
+  const choices = { ...openingChoices(CATALOGUE, campaign), age, region };
+  const { chronicle } = launchedFromCampaign(bare(CATALOGUE, age, region), campaign, choices, seed);
+
+  await shotWritten({
+    chronicle,
+    campaign,
+    choices,
+    picture: REGION_PICTURE,
+    density: 1 / REGION_PICTURE.mapUnitsPerPixel,
+    quality: 86,
+    cut: regionPictureBox,
+    out,
+    told: async () => `the region ${region} of the age ${age} dealt bare from seed ${seed}`,
+  });
+}
+
+/**
+ * The content with the age's region dealing no camp, no site, no feature and no neutral's city,
+ * validated as the content is.
+ */
+function bare(catalogue: Catalogue, age: string, region: string): Catalogue {
+  const owned = ageOf(catalogue, age);
+  const regions = {
+    ...owned.regions,
+    [region]: {
+      ...owned.regions[region],
+      camps: 0,
+      sites: [],
+      featureShares: [],
+      neutralFromCentre: undefined,
+    },
+  };
+  return catalogued({ ...catalogue, ages: { ...catalogue.ages, [age]: { ...owned, regions } } });
+}
+
+/** A chronicle to shoot, the save it is planted in, and how its shot is cut, checked and written. */
+type Shooting = {
+  readonly chronicle: Chronicle;
+  readonly campaign: Campaign;
+  readonly choices: Choices;
+  readonly picture: { readonly width: number; readonly height: number };
+  readonly density: number;
+  readonly quality: number;
+  readonly cut: (lattice: Lattice) => PageBox;
+  readonly out: string;
+  /** What the run says of the chronicle shot, read off the page once the shot is taken. */
+  readonly told: (page: Page, lattice: Lattice) => Promise<string>;
+};
+
+/**
+ * The chronicle opened on the running game, its map shot with both veils off and nothing of the
+ * interface drawn, cut to its box, and the shot written as the picture. A box reaching past the map's
+ * last tile and a shot of another size than the picture's are refused before anything is written.
+ */
+async function shotWritten({
+  chronicle,
+  campaign,
+  choices,
+  picture,
+  density,
+  quality,
+  cut,
+  out,
+  told,
+}: Shooting): Promise<void> {
   const game = await gameServed();
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({
       baseURL: game.address,
       viewport: WINDOW,
-      deviceScaleFactor: DENSITY,
+      deviceScaleFactor: density,
     });
     await plantSaved(page, chronicle, campaign, choices);
     await continued(page);
@@ -145,25 +262,23 @@ export async function menuPicture(args: readonly string[]): Promise<void> {
     }, OVER_THE_MAP);
     await rested(page);
     const lattice = await latticeOnScreen(page);
-    const box = shotBox(lattice.middle);
+    const box = cut(lattice);
     const off = sidesOffTheMap(chronicle.tiles, lattice, box);
     if (off.length > 0) {
       throw new Error(
         `the picture reaches past the map's last tile on its ${new Intl.ListFormat('en').format(off)}`,
       );
     }
-    const shot = await page.screenshot({ type: 'jpeg', quality: 80, clip: box });
+    const shot = await page.screenshot({ type: 'jpeg', quality, clip: box });
     const { width, height } = jpegSize(shot);
-    if (width !== MAIN_MENU_PICTURE.width || height !== MAIN_MENU_PICTURE.height) {
+    if (width !== picture.width || height !== picture.height) {
       throw new Error(
-        `the shot is ${width} by ${height}, not the picture's ${MAIN_MENU_PICTURE.width} by ${MAIN_MENU_PICTURE.height}`,
+        `the shot is ${width} by ${height}, not the picture's ${picture.width} by ${picture.height}`,
       );
     }
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, shot);
-    console.log(
-      `seed ${seed} on turn ${chronicle.turn}, ${await cityRead(page, lattice.middle, chronicle.city)}`,
-    );
+    console.log(await told(page, lattice));
   } finally {
     await browser.close();
     await game.close();
@@ -184,9 +299,9 @@ async function cityRead(page: Page, middle: Point, city: TileCoords | undefined)
 }
 
 /**
- * The picture's box on the page, in whole pixels of the page: as many of the shot's pixels as the
- * picture holds, the map's middle tile standing right of its middle as far as the picture says, at
- * its height.
+ * The main menu's picture's box on the page, in whole pixels of the page: as many of the shot's pixels
+ * as the picture holds, the map's middle tile standing right of its middle as far as the picture says,
+ * at its height.
  */
 function shotBox(middle: Point): PageBox {
   // Chromium cuts a clip's size to whole pixels of the page before it scales it to the density, so a
