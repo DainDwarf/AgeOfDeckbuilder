@@ -16,4 +16,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The card face's strangers** — `src/ui/card-face.ts` houses two things that are not about a card, the general text layout the plates, the answer plates and the summary read, and the dashed-line drawer two panels read; each gets a home that says what it is, the dashed-line drawer's shared with the two line drawers `src/ui/design-space.ts` houses, the faint rule between rows and the line crossing a row out.
+- **The card face's strangers** — `src/ui/run-label.ts` holds the text layout and its names, `src/ui/drawn-lines.ts` the faint rule, the crossing line and the dashed box, `src/ui/small-card.ts` the small cards' two types, `src/ui/plate.ts` places its run's marks through `run-label.ts`, and `npm run check`, `npm test`, `npm run lint` and `e2e/reference.spec.ts` pass. Doc-impact: none. [board/the-card-faces-strangers.md](board/the-card-faces-strangers.md)
