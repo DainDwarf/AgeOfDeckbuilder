@@ -61,6 +61,7 @@ import { STANDOFF, type Tooltip } from './tooltip';
 export type Warning =
   | 'import-warning'
   | 'clear-warning'
+  | 'abandon-warning'
   | 'launch-warning'
   | 'move-warning'
   | 'attack-warning';
@@ -79,8 +80,8 @@ export type MenuWindow =
 export type Opens = Exclude<MenuWindow, Warning>;
 
 /**
- * What pressing a window's button does: opens the window it names, opens the main menu, steps back,
- * one of the save's doors, or opens the licences' page.
+ * What pressing a window's button does: opens the window it names, opens the main menu, abandons the
+ * chronicle, steps back, one of the save's doors, or opens the licences' page.
  */
 export type MenuPress =
   | 'manage-save'
@@ -89,6 +90,7 @@ export type MenuPress =
   | 'graphics'
   | 'credits'
   | 'main-menu'
+  | 'abandon'
   | 'export'
   | 'import'
   | 'clear'
@@ -103,6 +105,7 @@ const LABELS: Record<MenuPress, TextKey> = {
   graphics: 'menu.graphics',
   credits: 'menu.credits',
   'main-menu': 'menu.main-menu',
+  abandon: 'menu.abandon',
   export: 'manage-save.export',
   import: 'manage-save.import',
   clear: 'manage-save.clear',
@@ -114,6 +117,7 @@ const LABELS: Record<MenuPress, TextKey> = {
 const THROUGH: Record<Warning, TextKey> = {
   'import-warning': 'manage-save.import',
   'clear-warning': 'manage-save.clear',
+  'abandon-warning': 'menu.abandon',
   'launch-warning': 'launch.button',
   'move-warning': 'declare-war.move',
   'attack-warning': 'declare-war.attack',
@@ -164,6 +168,7 @@ const WINDOWS: Record<
     lines: ['manage-save.line', 'manage-save.clear-warning'],
     from: 'manage-save',
   },
+  'abandon-warning': { title: 'navbar.chronicle', lines: ['abandon.warning'], from: 'menu' },
   'launch-warning': { title: 'navbar.chronicle', lines: ['launch.warning'] },
   'move-warning': { title: 'declare-war.title', lines: ['declare-war.warning'] },
   'attack-warning': { title: 'declare-war.title', lines: ['declare-war.warning'] },
@@ -173,12 +178,13 @@ const WINDOWS: Record<
 export type HeadedLedger = { readonly heading: TextKey; readonly ledger: PaymentLedger };
 
 /**
- * What a window reads besides what it always does: a line after its own, a ledger after that, and a
- * line under its buttons.
+ * What a window reads besides what it always does: a line after its own, a ledger after that, a
+ * button listed after its own, and a line under its buttons.
  */
 export type Said = {
   readonly over?: TextKey;
   readonly ledger?: HeadedLedger;
+  readonly listed?: MenuPress;
   readonly under?: TextKey;
 };
 
@@ -698,9 +704,10 @@ export function pressButton(
   };
 }
 
-/** The buttons a window lists. */
-function buttonsOf(which: MenuWindow, on: Presses): WindowButton[] {
-  return (WINDOWS[which].buttons ?? []).map((press) => pressButton(which, press, on.press));
+/** The buttons a window lists, the one said after them last. */
+function buttonsOf(which: MenuWindow, on: Presses, { listed }: Said): WindowButton[] {
+  const presses = [...(WINDOWS[which].buttons ?? []), ...(listed === undefined ? [] : [listed])];
+  return presses.map((press) => pressButton(which, press, on.press));
 }
 
 /** A window of the menu other than a warning, centred on the design space. */
@@ -713,7 +720,7 @@ export function createWindow(
   const { pair } = WINDOWS[which];
   const laid: Laid =
     pair === undefined
-      ? { kind: 'column', buttons: buttonsOf(which, on) }
+      ? { kind: 'column', buttons: buttonsOf(which, on, said) }
       : {
           kind: 'pair',
           pair: [pressButton(which, pair[0], on.press), pressButton(which, pair[1], on.press)],

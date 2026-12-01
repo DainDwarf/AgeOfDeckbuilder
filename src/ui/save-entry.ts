@@ -1,5 +1,5 @@
 import { CATALOGUE } from '../content/catalogue';
-import { type Campaign, type Choices, type Payment, paidGivenUp } from '../rules/campaign';
+import { type Campaign, type Choices, type Payment, paidAbandoned } from '../rules/campaign';
 import { launchedFromCampaign } from '../rules/chronicle';
 import {
   type ChronicleSave,
@@ -87,12 +87,12 @@ export function keepChronicle(
 
 /**
  * A chronicle launched on the choices and the seed and kept as the save, in one write with the
- * chronicle the save held given up and paid: the new one is launched on the campaign so paid.
+ * chronicle the save held abandoned and paid: the new one is launched on the campaign so paid.
  */
 export function keepLaunched(choices: Choices, seed: number): Sequence {
   const { campaign, opening } = read();
   const paid =
-    opening === undefined ? campaign : paidGivenUp(CATALOGUE, campaign, opening.resumed).campaign;
+    opening === undefined ? campaign : paidAbandoned(CATALOGUE, campaign, opening.resumed).campaign;
   const launch = launchedFromCampaign(CATALOGUE, paid, choices, seed);
   keepSave(
     keptAfter(CATALOGUE, paid, {

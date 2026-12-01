@@ -931,7 +931,7 @@ function causeOf(catalogue: Catalogue, slot: Slot): DefeatCause {
     case 'population':
     case 'removal':
     case 'capstone':
-    case 'given-up':
+    case 'abandon':
       return cause;
   }
   const unlisted: never = cause;

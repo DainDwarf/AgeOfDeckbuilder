@@ -605,7 +605,8 @@ export function createOverlay({
     carries(button.face);
     carries(button.sign);
     void riseWhole(dealing).then(() => {
-      button.dress();
+      // An ending raised mid-rise has wiped the window, its button with it.
+      if (standingDeal === dealing) button.dress();
     });
   };
 
@@ -670,17 +671,24 @@ export function createOverlay({
     );
   };
 
-  /** The ending screen raised as the chronicle ends: it stands on the scrim for good. */
+  /**
+   * The ending screen raised as the chronicle ends, in the place of the deal it was waiting on, the
+   * deal's window minimized or not: it stands on the scrim for good.
+   */
   const raiseEnding = (chronicle: Chronicle, ending: Ending): Promise<void> => {
+    if (standingDeal?.minimized !== undefined) minimizedDeal.hide();
+    standingDeal = undefined;
     carried = { stands: 'ending' };
     return endingScreen.raise(chronicle, ending);
   };
 
   /** What stands over the chronicle as it stands: its ending screen, else the deal it waits on. */
   const standAs = (chronicle: Chronicle): void => {
-    if (chronicle.ending !== undefined && !endingScreen.raised)
-      void raiseEnding(chronicle, chronicle.ending);
-    else if (chronicle.deals[0] !== undefined && standingDeal === undefined)
+    const { ending } = chronicle;
+    if (ending !== undefined) {
+      if (endingScreen.raised) endingScreen.stand();
+      else void raiseEnding(chronicle, ending);
+    } else if (chronicle.deals[0] !== undefined && standingDeal === undefined)
       showDeal({
         stands: 'deal',
         on: chronicle,
@@ -688,7 +696,6 @@ export function createOverlay({
         whole: false,
         minimized: undefined,
       });
-    else endingScreen.stand();
   };
 
   const back = (): boolean => {

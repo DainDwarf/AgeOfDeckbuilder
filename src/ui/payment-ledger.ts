@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
-import type { HeldCopies, Payment } from '../rules/campaign';
+import { type Campaign, type HeldCopies, type Payment, paidAbandoned } from '../rules/campaign';
 import { achievementOf, type Catalogue } from '../rules/catalogue';
+import type { Chronicle } from '../rules/state';
 import { inCollectionOrder } from './collection-layout';
 import { addText, crossingLine, DESIGN_WIDTH, faintRule, type SizedStyle } from './design-space';
 import { css, LOOK } from './look';
@@ -100,6 +101,15 @@ export function paymentLedgerOf(
     rows: ledgerRowsOf(catalogue, age, payment.achievements, cards),
     influence: payment.influence,
   };
+}
+
+/** The ledger of what abandoning the chronicle in progress pays into the campaign. */
+export function abandonLedgerOf(
+  catalogue: Catalogue,
+  campaign: Campaign,
+  chronicle: Chronicle,
+): PaymentLedger {
+  return paymentLedgerOf(catalogue, chronicle.age, paidAbandoned(catalogue, campaign, chronicle));
 }
 
 /**

@@ -7,7 +7,6 @@ import {
   type Choices,
   influenceCardsIn,
   openingChoices,
-  paidGivenUp,
 } from '../rules/campaign';
 import type { Catalogue } from '../rules/catalogue';
 import { biomeKind } from '../rules/map-kinds';
@@ -39,7 +38,7 @@ import { groundColourOf, terrainColourOf } from './marks';
 import { resetMenu, warnOfLaunch } from './menu-scene';
 import { ROOM, wearNavbar } from './navbar';
 import { overlayOf } from './overlay-scene';
-import { type CountedLine, laidLine, ledgerRowsOf, paymentLedgerOf } from './payment-ledger';
+import { abandonLedgerOf, type CountedLine, laidLine, ledgerRowsOf } from './payment-ledger';
 import { campaignHeld, type Opening, savedOpening } from './save-entry';
 import { inspectedThrough, type Laying, layingOf } from './stack';
 import { ageName, regionName, type TextKey, text, whereChronicleStands } from './text';
@@ -404,8 +403,8 @@ export class LaunchScreen extends Phaser.Scene {
 }
 
 /**
- * Continue over Launch at the room's bottom right: Launch through the launch warning where Continue
- * reads anything under where the chronicle stands, Continue greyed while the save holds none.
+ * Continue over Launch at the room's bottom right: Launch through the launch warning while the save
+ * holds a chronicle, Continue greyed while it holds none.
  */
 function buttonsOf(
   { scene, catalogue }: Laying,
@@ -421,14 +420,13 @@ function buttonsOf(
   reactsTo(launch, () => CLICKS);
   onClick(launch, () => {
     const held = savedOpening();
-    if (held === undefined || heldReadingsOf(catalogue, held.resumed).length === 0) {
+    if (held === undefined) {
       open(choices());
       return;
     }
-    const { resumed } = held;
-    const paid = paidGivenUp(catalogue, campaignHeld(), resumed);
-    const pays = paymentLedgerOf(catalogue, resumed.age, paid);
-    warnOfLaunch(scene, pays, () => open(choices()));
+    warnOfLaunch(scene, abandonLedgerOf(catalogue, campaignHeld(), held.resumed), () =>
+      open(choices()),
+    );
   });
   const launchLabel = addText(scene, middle, launchY, text('launch.button'), LABEL_STYLE)
     .setOrigin(0.5)

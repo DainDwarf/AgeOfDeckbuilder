@@ -17,6 +17,7 @@ import {
   idsOf,
   intoSettings,
   launchedFromScreen,
+  launchedThroughWarning,
   mainMenuThenChronicle,
   mapFrame,
   onScreen,
@@ -193,7 +194,7 @@ test('the selected tile waits under the menu', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test('Main menu opens the main menu, Chronicle there the launch screen on the firsts, and Launch deals the first civilization a fresh seed, on the settle phase', async ({
+test('Main menu opens the main menu, Chronicle there the launch screen on the firsts, and Launch through its warning deals the first civilization a fresh seed, on the settle phase', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -215,7 +216,7 @@ test('Main menu opens the main menu, Chronicle there the launch screen on the fi
   const seen = await readings(page, options);
   for (const option of options) expect(seen(option).selected).toBe(true);
 
-  await launchedFromScreen(page);
+  await launchedThroughWarning(page);
 
   const fresh = await chronicleOf(page);
   expect(fresh.turn).toBe(0);

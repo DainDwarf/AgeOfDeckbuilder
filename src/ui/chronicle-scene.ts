@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { CATALOGUE } from '../content/catalogue';
-import type { Choices, Payment } from '../rules/campaign';
+import { abandoned, type Choices, type Payment } from '../rules/campaign';
 import { entersOn, refuses, triedAt } from '../rules/cards';
 import { costOf, type Entering, entered } from '../rules/catalogue';
 import {
@@ -62,9 +62,10 @@ import { createLog } from './log';
 import { type AimShown, type ClaimShown, createMapView, type Drawn, type PressedTile } from './map';
 import { mapOf } from './map-scene';
 import { createMenuButton, raiseMenu } from './menu';
-import { type LeavesChronicles, resetMenu, warnOfWar } from './menu-scene';
+import { type ChronicleUnderMenu, resetMenu, warnOfWar } from './menu-scene';
 import { createOverlay } from './overlay';
 import { type MetaScreen, openMetaScreen, overlayAhead, overlayOf } from './overlay-scene';
+import { abandonLedgerOf, type PaymentLedger } from './payment-ledger';
 import { countText, createCount, createPiles, nameOver, onCount } from './piles';
 import { createPinnedAchievements } from './pinned-achievement';
 import { refused, refusedAim } from './refusal-lines';
@@ -170,7 +171,9 @@ function turnChipped(standsAs: EndTurnAs): boolean {
   }
 }
 
-export class ChronicleScene extends Phaser.Scene implements LeavesChronicles {
+export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
+  abandon!: () => void;
+
   private choices!: Choices;
   private current!: Chronicle;
   /** What the chronicle paid into the campaign as it ended, and nothing before it has. */
@@ -204,6 +207,14 @@ export class ChronicleScene extends Phaser.Scene implements LeavesChronicles {
   /** Whether a command is still playing out its stages: the chronicle moves on under it. */
   get playing(): boolean {
     return this.sequence !== undefined;
+  }
+
+  get inProgress(): boolean {
+    return this.latest.ending === undefined;
+  }
+
+  abandonPays(): PaymentLedger {
+    return abandonLedgerOf(CATALOGUE, campaignHeld(), this.latest);
   }
 
   /**
@@ -475,6 +486,12 @@ export class ChronicleScene extends Phaser.Scene implements LeavesChronicles {
       const { stages } = entered(CATALOGUE, this.current, entering);
       const reckoning = true;
       void playStages(chartedAndRead(CATALOGUE, this.current, stages), reckoning);
+    };
+
+    this.abandon = () => {
+      jumpToEnd();
+      const reckoning = false;
+      void playStages(abandoned(this.current).stages, reckoning);
     };
 
     /** The summary reading the selection as the map now draws its tile, or down where none stands. */

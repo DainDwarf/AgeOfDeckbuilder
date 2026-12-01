@@ -23,8 +23,16 @@ import { clearSave, keepSave, readSaveFileText, saveFileText } from './save-entr
 import { onRefused } from './storage';
 import { createTooltip } from './tooltip';
 
-/** What the menu asks of the chronicle scene at the press, and all it ever holds of it. */
-export type LeavesChronicles = Phaser.Scene & { leave(to: MetaScreen): void };
+/** What the menu asks of the chronicle scene, and all it ever holds of it. */
+export type ChronicleUnderMenu = Phaser.Scene & {
+  leave(to: MetaScreen): void;
+  /** Whether the chronicle is in progress as the rules have left it, whatever the screen still shows. */
+  readonly inProgress: boolean;
+  /** The ledger of what abandoning the chronicle pays. */
+  abandonPays(): PaymentLedger;
+  /** The chronicle abandoned where it stands, the play-out in flight cut to its end first. */
+  abandon(): void;
+};
 
 /** The windows the main menu lists itself, raised over it by its own buttons. */
 export type MainMenuWindow = Extract<Opens, 'manage-save' | 'settings' | 'credits'>;
@@ -57,8 +65,8 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
   raiseWindow!: (which: MainMenuWindow) => void;
 
   /**
-   * The launch warning raised over the launch screen, reading the ledger of what launching pays;
-   * going through launches.
+   * The launch warning raised over the launch screen, reading the ledger of what launching pays where
+   * it holds a row; going through launches.
    */
   warnOfLaunch!: (pays: PaymentLedger, launch: () => void) => void;
 
@@ -132,8 +140,17 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
       return standing;
     };
 
+    /** The chronicle scene, while it stands under the menu. */
+    const chronicleUnder = (): ChronicleUnderMenu | undefined => {
+      const scenes = this.game.scene;
+      return scenes.isActive('ui') ? scenes.getScene<ChronicleUnderMenu>('ui') : undefined;
+    };
+
     const raise = (which: Opens, said: Said = {}): Standing =>
-      stand(which, () => createWindow(this, which, presses, said));
+      stand(which, () => {
+        const abandons = which === 'menu' && chronicleUnder()?.inProgress === true;
+        return createWindow(this, which, presses, abandons ? { ...said, listed: 'abandon' } : said);
+      });
 
     /** The warning raised, whose press goes through with what `through` does. */
     const warn = (which: Warning, through: () => void, said: Said = {}): Standing =>
@@ -141,11 +158,12 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
 
     /** The main menu started anew in place of whatever screen stands, on the save as it now is. */
     const mainMenuStands = (): void => {
-      const scenes = this.game.scene;
-      if (scenes.isActive('ui')) {
-        scenes.getScene<LeavesChronicles>('ui').leave('main-menu');
+      const chronicle = chronicleUnder();
+      if (chronicle !== undefined) {
+        chronicle.leave('main-menu');
         return;
       }
+      const scenes = this.game.scene;
       for (const key of META_SCREENS) {
         if (scenes.isActive(key)) openMetaScreen(scenes.getScene(key).scene, 'main-menu');
       }
@@ -172,6 +190,19 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
         case 'main-menu':
           mainMenuStands();
           return;
+        case 'abandon': {
+          const chronicle = chronicleUnder();
+          if (chronicle === undefined) throw new Error('no chronicle stands under the menu');
+          warn(
+            'abandon-warning',
+            () => {
+              close();
+              chronicle.abandon();
+            },
+            abandonSaid(chronicle.abandonPays()),
+          );
+          return;
+        }
         case 'manage-save':
         case 'settings':
         case 'controls':
@@ -254,7 +285,7 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
       raise(which);
     };
     this.warnOfLaunch = (pays, launch) => {
-      warn('launch-warning', launch, { ledger: { heading: 'launch.pays', ledger: pays } });
+      warn('launch-warning', launch, abandonSaid(pays));
     };
     this.warnOfWar = (press, declare) => {
       warn(WAR_WARNINGS[press], () => {
@@ -265,6 +296,14 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
     this.close = close;
     this.covered = () => covered;
   }
+}
+
+/**
+ * What a warning of an abandon reads after its sentence: the ledger of what the abandon pays, under
+ * its line, where that ledger holds a row, and nothing where it holds none.
+ */
+function abandonSaid(pays: PaymentLedger): Said {
+  return pays.rows.length === 0 ? {} : { ledger: { heading: 'abandon.pays', ledger: pays } };
 }
 
 /** The text handed to the player as a file of that name, through the browser's own download. */

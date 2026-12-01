@@ -9,6 +9,7 @@ import {
   type Choices,
   civilizationIn,
   openingChoices,
+  type Payment,
   paidInto,
 } from '../src/rules/campaign';
 import {
@@ -115,17 +116,25 @@ import {
   STEEL,
 } from '../src/ui/chrome-kit';
 import type { ChronicleScene } from '../src/ui/chronicle-scene';
-import { type PileStack, pileStacksOf } from '../src/ui/collection-layout';
+import { inCollectionOrder, type PileStack, pileStacksOf } from '../src/ui/collection-layout';
 import { CURSORS, type Cursor } from '../src/ui/cursor';
 import { eventName } from '../src/ui/event-text';
 import { type Face, namedFace, terrainFace, terrainOnTile } from '../src/ui/face';
-import { type BarReading, drained, LOOK, multiplied } from '../src/ui/look';
+import { type BarReading, css, drained, LOOK, multiplied } from '../src/ui/look';
 import { eventLore } from '../src/ui/lore';
 import { unitPaintingOf } from '../src/ui/marks';
 import type { NavbarScreen } from '../src/ui/navbar';
 import { refused, type Said } from '../src/ui/refusal-lines';
 import { SAVE_ENTRY } from '../src/ui/save-entry';
-import { ageName, cardName, referenceName, regionName, text } from '../src/ui/text';
+import {
+  ageName,
+  cardName,
+  referenceName,
+  regionName,
+  type TextKey,
+  technologyName,
+  text,
+} from '../src/ui/text';
 import { layOutRun, namedOnce, type Reference, type Run } from '../src/ui/text-run';
 import { mapFrameOf } from '../src/ui/tray-layout';
 import { learnedWithNeeds } from '../tools/learned-with-needs';
@@ -1236,10 +1245,34 @@ export async function pressContinue(page: Page): Promise<void> {
   await page.waitForFunction(() => window.game?.scene.isActive('ui') === true);
 }
 
-/** Launch pressed on the launch screen standing, and the chronicle screen it raises waited for. */
+/**
+ * Launch pressed on the launch screen standing over a save holding no chronicle, and the chronicle
+ * screen it raises waited for.
+ */
 export async function launchedFromScreen(page: Page): Promise<void> {
   await rested(page);
   await click(page, 'launch-button');
+  await chronicleRaised(page);
+}
+
+/**
+ * Launch pressed on the launch screen standing over a save holding a chronicle, and the launch
+ * warning it raises waited for and rested on.
+ */
+export async function launchWarned(page: Page): Promise<void> {
+  await rested(page);
+  await click(page, 'launch-button');
+  await expect.poll(() => standing(page, 'launch-warning')).toBe(true);
+  await rested(page);
+}
+
+/**
+ * Launch pressed on the launch screen standing over a save holding a chronicle and its warning gone
+ * through, and the chronicle screen it raises waited for.
+ */
+export async function launchedThroughWarning(page: Page): Promise<void> {
+  await launchWarned(page);
+  await click(page, 'launch-warning-through');
   await chronicleRaised(page);
 }
 
@@ -3092,6 +3125,124 @@ export function landed(): {
 /** A new campaign the win on the first seed's capstone landing has paid into. */
 export function wonCampaign(): Campaign {
   return paidInto(CATALOGUE, freshCampaign(CATALOGUE), landed().won).campaign;
+}
+
+/**
+ * A chronicle launched from the campaign that has reached an achievement, a trophy and a challenge
+ * that gain influence laid on top of its draw pile.
+ */
+export function holdingEverything(campaign: Campaign): Chronicle {
+  return withOnTop(reachedByClaims(campaign), [
+    influenceCardGaining('trophy', (influence) => influence > 0),
+    influenceCardGaining('challenge', (influence) => influence > 0),
+  ]);
+}
+
+/**
+ * A row of a payment's ledger as a window of the menu reads it: its words, copies and influence, the
+ * ink of its words and of its influence, and whether it is struck.
+ */
+export type WindowRowRead = {
+  reads: string | undefined;
+  copies: string | undefined;
+  influence: string | undefined;
+  ink: string | undefined;
+  influenceInk: string | undefined;
+  crossed: boolean;
+};
+
+/**
+ * The rows the ledger of the payment reads in a window of the menu, the achievements of the age then
+ * the influence cards that carry influence in the collection's order, in the window's ink, a card the
+ * payment did not pay struck in the unpaid ink.
+ */
+export function windowRowsOf(payment: Payment, age: string): WindowRowRead[] {
+  const ink = css(LOOK.charcoalInk);
+  const reached = payment.achievements.map((id): WindowRowRead => {
+    const { technology, influence } = achievementOf(CATALOGUE, age, id);
+    const paying = influence > 0;
+    return {
+      reads: text('achievement.reached', { achievement: technologyName(technology) }),
+      copies: undefined,
+      influence: paying ? String(influence) : undefined,
+      ink,
+      influenceInk: paying ? ink : undefined,
+      crossed: false,
+    };
+  });
+  const carrying = payment.cards.filter(({ influence }) => influence > 0);
+  const kept = inCollectionOrder(CATALOGUE, carrying, cardName).map(
+    ({ id, copies, influence, paid }): WindowRowRead => {
+      const read = paid ? ink : css(LOOK.unpaidInk);
+      return {
+        reads: cardName(id),
+        copies: copies > 1 ? text('collection.row-copies', { copies }) : undefined,
+        influence: String(influence),
+        ink: read,
+        influenceInk: read,
+        crossed: !paid,
+      };
+    },
+  );
+  return [...reached, ...kept];
+}
+
+/**
+ * What a warning of the menu reads: its title, its sentence, the line over its ledger, the ledger's
+ * rows, whether a row stands past those counted, its total under its word, and its two presses.
+ */
+export type WarningRead = {
+  title: string | undefined;
+  sentence: string | undefined;
+  line: string | undefined;
+  rows: WindowRowRead[];
+  past: boolean;
+  label: string | undefined;
+  total: string | undefined;
+  through: string | undefined;
+  back: string | undefined;
+};
+
+/**
+ * What the warning named `warning` reads, its sentence the entry named `sentence` and `rows` of its
+ * ledger's rows counted, in one question to the page.
+ */
+export async function warningRead(
+  page: Page,
+  warning: string,
+  sentence: TextKey,
+  rows: number,
+): Promise<WarningRead> {
+  const named = Array.from({ length: rows }, (_, at) => `${warning}-row-${at}`);
+  const seen = await readings(page, [
+    `${warning}-title`,
+    sentence,
+    'abandon.pays',
+    ...named.flatMap((row) => [row, `${row}-copies`, `${row}-influence`, `${row}-crossed`]),
+    `${warning}-row-${rows}`,
+    `${warning}-total-label`,
+    `${warning}-total`,
+    `${warning}-through-label`,
+    `${warning}-back-label`,
+  ]);
+  return {
+    title: seen(`${warning}-title`).text,
+    sentence: seen(sentence).text,
+    line: seen('abandon.pays').text,
+    rows: named.map((row) => ({
+      reads: seen(row).text,
+      copies: seen(`${row}-copies`).text,
+      influence: seen(`${row}-influence`).text,
+      ink: seen(row).ink,
+      influenceInk: seen(`${row}-influence`).ink,
+      crossed: seen(`${row}-crossed`).standing,
+    })),
+    past: seen(`${warning}-row-${rows}`).standing,
+    label: seen(`${warning}-total-label`).text,
+    total: seen(`${warning}-total`).text,
+    through: seen(`${warning}-through-label`).text,
+    back: seen(`${warning}-back-label`).text,
+  };
 }
 
 /** A turn 1 with the first worker entered on the city's tile, and the neighbour it steps onto. */

@@ -5,9 +5,9 @@ import type { Relations, ScriptedFaction, Unit } from './units';
 
 /**
  * What ended the chronicle in defeat: an enemy captured the city, it was left without population, its
- * building was removed, the capstone's trial was failed, or it was given up where it stood.
+ * building was removed, the capstone's trial was failed, or it was abandoned where it stood.
  */
-export type DefeatCause = 'capture' | 'population' | 'removal' | 'capstone' | 'given-up';
+export type DefeatCause = 'capture' | 'population' | 'removal' | 'capstone' | 'abandon';
 
 /**
  * Who or what took the neutral's city: the player's capture, the enemies', its population reaching
@@ -270,7 +270,7 @@ export function unaffordable(
  * Whether the chronicle stands on the settle phase, before its first turn: nothing else reads the
  * turn's zero.
  */
-export function onSettlePhase(chronicle: Chronicle): boolean {
+export function onSettlePhase(chronicle: Pick<Chronicle, 'turn'>): boolean {
   return chronicle.turn === 0;
 }
 

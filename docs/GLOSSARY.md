@@ -65,6 +65,7 @@ Each row lists the forbidden near-synonyms so the review and the lint hook can c
 | **site** | A place on the map that is nobody's and pays once, taken as a camp is captured. | ruin, landmark, point of interest, goody hut, location (for a site) |
 | **victory** | The end of a chronicle by passing the capstone; the age is won by it, and win is the verb. | success, triumph |
 | **defeat** | The end of a chronicle by the player's city's fall. | collapse, game over, loss, death |
+| **abandon** | To end the chronicle in progress as a defeat, by the player's own press. | give up, surrender, forfeit, concede, quit, resign |
 | **border** | The edge of the tiles a city holds; pushed out by culture. | frontier, territory |
 | **near a city** | How an answer or a strike draws its tile: seeded, each tile weighing less the further it lies from the tiles that city holds, never the other city's. | nearby, close to, around (for a draw), in the vicinity |
 | **turn** | One pass of the chronicle's cycle of phases. | round |

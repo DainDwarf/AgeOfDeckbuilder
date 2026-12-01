@@ -10,6 +10,7 @@ import {
   fromMainMenu,
   launchedAs,
   launchedFromScreen,
+  launchedThroughWarning,
   loreOf,
   mainMenuShown,
   readNames,
@@ -89,7 +90,7 @@ test('Enter on the launch screen launches nothing, the back key under the consol
   expect(problems).toEqual([]);
 });
 
-test('Launch opens the chronicle on the firsts under its capstone’s window, which a press on the Menu button closes, and the address stays bare through Chronicle, Launch, Main menu, Chronicle and Launch again', async ({
+test('Launch opens the chronicle on the firsts under its capstone’s window, which a press on the Menu button closes, and the address stays bare through Chronicle, Launch, Main menu, Chronicle and Launch again through its warning', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -125,7 +126,7 @@ test('Launch opens the chronicle on the firsts under its capstone’s window, wh
   expect(named(page)).toBe('');
   await fromMainMenu(page, 'launch');
   expect(named(page)).toBe('');
-  await launchedFromScreen(page);
+  await launchedThroughWarning(page);
   await expect.poll(async () => (await chronicleOf(page)).seed).not.toBe(launched.seed);
   expect(named(page)).toBe('');
 

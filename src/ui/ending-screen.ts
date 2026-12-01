@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import type { Payment } from '../rules/campaign';
 import type { Catalogue } from '../rules/catalogue';
-import type { Chronicle, DefeatCause, Ending } from '../rules/state';
+import { type Chronicle, type DefeatCause, type Ending, onSettlePhase } from '../rules/state';
 import type { Browser } from './browse';
 import { EASE, ended, stopMotion } from './card-motion';
 import { createLargeRibbon } from './chrome';
@@ -188,11 +188,15 @@ function says({ ending, timeline }: Ended): { title: string; line: string } {
   }
 }
 
-/** The line the defeat screen reads: its cause's, or the capstone's where its trial was failed. */
+/**
+ * The line the defeat screen reads: its cause's, the capstone's where its trial was failed, and the
+ * settle phase's for a chronicle abandoned before its first turn.
+ */
 function defeatSaid(
-  { cause, turn }: { cause: DefeatCause; turn: number },
+  ending: { readonly cause: DefeatCause; readonly turn: number },
   capstone: string,
 ): string {
+  const { cause, turn } = ending;
   switch (cause) {
     case 'capture':
     case 'population':
@@ -200,7 +204,9 @@ function defeatSaid(
       return text(`defeat.${cause}`, { turn });
     case 'capstone':
       return defeatLine(capstone, turn);
-    case 'given-up':
-      throw new Error('no ending screen stands on a chronicle given up');
+    case 'abandon':
+      return onSettlePhase(ending)
+        ? text('defeat.abandon-settle-phase')
+        : text('defeat.abandon', { turn });
   }
 }

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+  abandoned,
   addedTo,
   agesReached,
   available,
@@ -11,7 +12,7 @@ import {
   learnedInto,
   newCampaign,
   openingChoices,
-  paidGivenUp,
+  paidAbandoned,
   paidInto,
   pinned,
   priceOf,
@@ -290,13 +291,24 @@ test('a chronicle that has not ended is refused its payment', () => {
   );
 });
 
-test('a chronicle in progress given up pays what a defeat pays: the achievements it reached, every trophy it kept and no challenge', () => {
+test('a chronicle in progress abandoned ends as a defeat on the turn it stood at, in the one change of its ending', () => {
+  const standing = hoarding(KEPT);
+
+  const { stages, chronicle } = abandoned(standing);
+
+  expect(standing.ending).toBeUndefined();
+  expect(chronicle.ending).toEqual({ outcome: 'defeat', cause: 'abandon', turn: standing.turn });
+  expect(stages.map(({ name }) => name)).toEqual(['ended']);
+  expect({ ...chronicle, ending: undefined }).toEqual(standing);
+});
+
+test('a chronicle in progress abandoned pays what a defeat pays: the achievements it reached, every trophy it kept and no challenge', () => {
   const opened = newCampaign(CATALOGUE, CIVILIZATION_ID);
   const kept = hoarding(KEPT);
   const standing = outcome(chartedAndRead(CATALOGUE, kept, gained(kept, { production: 1 }).stages));
   const fallen = hoardedDefeat(KEPT);
 
-  const paid = paidGivenUp(CATALOGUE, opened, standing);
+  const paid = paidAbandoned(CATALOGUE, opened, standing);
 
   expect(standing.ending).toBeUndefined();
   expect(standing.achievements).toEqual(fallen.achievements);
@@ -305,12 +317,12 @@ test('a chronicle in progress given up pays what a defeat pays: the achievements
   expect(paid).toEqual(paidInto(CATALOGUE, opened, fallen));
 });
 
-test('a chronicle in progress given up reaches nothing on the way: having reached nothing, its food stock at an achievement’s need, it leaves the campaign as it was', () => {
+test('a chronicle in progress abandoned reaches nothing on the way: having reached nothing, its food stock at an achievement’s need, it leaves the campaign as it was', () => {
   const opened = newCampaign(CATALOGUE, CIVILIZATION_ID);
   const standing = hoarding();
 
   expect(standing.achievements.some(({ reached }) => reached)).toBe(false);
-  expect(paidGivenUp(CATALOGUE, opened, standing)).toEqual({
+  expect(paidAbandoned(CATALOGUE, opened, standing)).toEqual({
     campaign: opened,
     influence: 0,
     achievements: [],
