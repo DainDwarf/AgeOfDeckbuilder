@@ -127,7 +127,7 @@ export function createMapMotion(scene: Phaser.Scene, view: MapInMotion): MapMoti
         targets: marker,
         scale: 1.35,
         delay,
-        duration: 60,
+        duration: 90,
         ease: EASE,
         yoyo: true,
         onStart: () => {

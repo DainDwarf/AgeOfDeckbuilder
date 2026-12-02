@@ -2,15 +2,17 @@ import Phaser from 'phaser';
 
 /** How long one card takes to cross the chronicle screen, and how far behind the one before it leaves. */
 export const TRAVEL = 250;
-export const STAGGER = 20;
+export const STAGGER = 50;
 
 /** How long the shuffle takes: one back carried from the discard pile to the draw pile. */
 export const SHUFFLE = 300;
 
 /** How long a card takes to turn over. */
-export const TURN_OVER = 120;
+export const TURN_OVER = 180;
 
 export const EASE = 'Sine.easeInOut';
+export const GATHERS_SPEED = 'Cubic.easeIn';
+export const SLOWS_IN = 'Cubic.easeOut';
 
 /** How long a card let go of with nothing done takes to slide back to where it was lifted from. */
 export const SLIDE_HOME = 150;
@@ -70,8 +72,11 @@ export function travel(
   scene: Phaser.Scene,
   card: Phaser.GameObjects.Container,
   to: { x: number; y: number; rotation: number; scale?: number },
-  delay = 0,
-  duration = TRAVEL,
+  {
+    delay = 0,
+    duration = TRAVEL,
+    ease = EASE,
+  }: { delay?: number; duration?: number; ease?: string } = {},
 ): Promise<void> {
   return ended(
     scene.tweens.add({
@@ -82,7 +87,7 @@ export function travel(
       ...(to.scale === undefined ? {} : { scale: to.scale }),
       delay,
       duration,
-      ease: EASE,
+      ease,
     }),
   );
 }
@@ -97,7 +102,19 @@ export async function turnOver(
   card: Phaser.GameObjects.Container,
   atEdge: () => Phaser.GameObjects.Container,
 ): Promise<void> {
-  const half = { duration: TURN_OVER / 2, ease: EASE };
-  if (!(await completed(scene.tweens.add({ targets: card, scaleX: 0, ...half })))) return;
-  await ended(scene.tweens.add({ targets: atEdge(), scaleX: 1, ...half }));
+  const half = TURN_OVER / 2;
+  const narrowing = scene.tweens.add({
+    targets: card,
+    scaleX: 0,
+    duration: half,
+    ease: GATHERS_SPEED,
+  });
+  if (!(await completed(narrowing))) return;
+  const widening = scene.tweens.add({
+    targets: atEdge(),
+    scaleX: 1,
+    duration: half,
+    ease: SLOWS_IN,
+  });
+  await ended(widening);
 }

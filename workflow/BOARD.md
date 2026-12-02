@@ -16,7 +16,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The cards' flights retimed** — a block's cards leave one after another, 50 ms apart at the designed speed; a card turns over in 180 ms, narrowing on a curve that gathers speed and widening on one that slows in; a card drawn slows into the hand and a card bound for the discard or the exhaust pile gathers speed as it goes, each over the 250 ms a flight takes today; a unit hit swells for 90 ms each way; every other motion plays on the curve and at the length it has today, and `docs/CHRONICLE-SCREEN.md` _The piles_ says the two things a player sees of it. Doc-impact: `docs/CHRONICLE-SCREEN.md`. [board/cards-flights-retimed.md](board/cards-flights-retimed.md)
 - **A move walks its path** — a unit's move plays along the path the rules answer, tile by tile, for the player's units and the others alike, in place of one slide from the tile it left to its landing.
 - **Income flies in from the tiles** — at the income stage each yielding tile sends its resource to the resource bar.
 - **The selection and the aim breathe** — the selected tile's rim loops slowly between its resting strength and a lower one and the tiles a card is aimed at loop faster, each at its own pace whatever the Animation speed, the aim's rims pooled; whether a unit's ring breathes too is this line's question.

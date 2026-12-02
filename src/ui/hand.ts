@@ -23,7 +23,16 @@ import {
   pressedOnFace,
 } from './card-face';
 import { CARD_WIDTH } from './card-frames';
-import { ended, SLIDE_HOME, STAGGER, stopMotion, travel, turnOver } from './card-motion';
+import {
+  ended,
+  GATHERS_SPEED,
+  SLIDE_HOME,
+  SLOWS_IN,
+  STAGGER,
+  stopMotion,
+  travel,
+  turnOver,
+} from './card-motion';
 import type { ChronicleFaces } from './chronicle-faces';
 import { onResize, type Stratum, whileUp } from './design-space';
 import { cardFace } from './face';
@@ -608,7 +617,10 @@ export function createHand(
           });
           if (renders !== leftOn) return;
         }
-        await travel(scene, face.root, atPile(pile), index * STAGGER);
+        await travel(scene, face.root, atPile(pile), {
+          delay: index * STAGGER,
+          ease: GATHERS_SPEED,
+        });
         if (renders === leftOn) face.root.setVisible(false);
       }),
     );
@@ -646,7 +658,12 @@ export function createHand(
           backs.take().setPosition(from.x, from.y).setRotation(from.rotation).setScale(from.scale),
           place,
         );
-        await travel(scene, back, { ...home, scale: 1 }, place * STAGGER);
+        await travel(
+          scene,
+          back,
+          { ...home, scale: 1 },
+          { delay: place * STAGGER, ease: SLOWS_IN },
+        );
         if (renders !== leftOn) return;
         await turnOver(scene, back, () => {
           back.setVisible(false);

@@ -203,7 +203,7 @@ export function createPiles(
     asPainted(shuffled).setPosition(from.x, from.y).setScale(from.scale);
     piles['discard-pile'].count(0);
 
-    await travel(scene, shuffled, atPile('draw-pile'), 0, SHUFFLE);
+    await travel(scene, shuffled, atPile('draw-pile'), { duration: SHUFFLE });
 
     // A render while this was in the air took it down and painted the piles it stands on.
     if (carrying === flight) render(chronicle);

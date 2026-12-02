@@ -98,7 +98,7 @@ export function createCarrier(scene: Phaser.Scene, on: Stratum): Carrier {
     const was = letGo();
     if (was === undefined) return;
     homing.add(was.copy);
-    travel(scene, was.copy, { ...was.home, rotation: 0 }, 0, SLIDE_HOME).then(() => {
+    travel(scene, was.copy, { ...was.home, rotation: 0 }, { duration: SLIDE_HOME }).then(() => {
       homing.delete(was.copy);
       was.copy.destroy();
     });
