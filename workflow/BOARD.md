@@ -16,7 +16,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The map's motion through a narrower door** — the map's motion asks the map for what a stage needs through a door much narrower than the 25 of the map's own things it is handed today, the things `src/ui/map-marks.ts` exports for the map and its motion alone sorted with it, nothing on the screen changing.
+- **The map's motion through a narrower door** — the map hands its motion 10 things or fewer, none a layer or a painter of one kind of mark, a tile's change worked out map-side from one list of a tile face's marks the full paint reads too; what `src/ui/map-marks.ts` exported for the map and its motion alone stands in a module of the map's own; every motion plays as today. Doc-impact: none. [board/the-maps-motion-through-a-narrower-door.md](board/the-maps-motion-through-a-narrower-door.md)
 - **City mode's painters through one door** — turning city mode on and off repaints through the door a full redraw paints through, in place of a hand-picked subset of it, nothing on the screen changing.
 - **The motions reviewed** — every motion the game plays today has its curve and its length reviewed on one page that replays each, the curves named for what they tell so the motions to come pick among them.
 - **A move walks its path** — a unit's move plays along the path the rules answer, tile by tile, for the player's units and the others alike, in place of one slide from the tile it left to its landing.
