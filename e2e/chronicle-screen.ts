@@ -671,8 +671,8 @@ export async function readNames(page: Page): Promise<void> {
       return sign === undefined ? undefined : discShown(sign.list[0] as Phaser.GameObjects.Arc);
     };
 
-    // A site's pointer is `sitePointerMarker`'s in `src/ui/map-marks.ts`: the pointer's image, then
-    // the `glyphMark` of the sign on it.
+    // A site's pointer is `sitePointerMarker`'s in `src/ui/map-own-marks.ts`: the pointer's image,
+    // then the `glyphMark` of the sign on it.
     window.sitePointerShownOn = (key) => {
       const mark = window.named?.(`site-pointer-${key}`)?.object as
         | Phaser.GameObjects.Container

@@ -24,8 +24,7 @@ import {
   type BuildingTypeId,
   cornerKey,
   cornersOf,
-  type FeatureId,
-  type ImprovementId,
+  neighbours,
   sameTile,
   type Tile,
   type TileCoords,
@@ -83,32 +82,45 @@ import { selectionRims, unitRings } from './map-fade';
 import { createMapGrab } from './map-grab';
 import {
   asBuildingPatch,
+  asPieces,
+  asUnit,
+  asUnitHealthBar,
+  fogDark,
+  positionOf,
+  type TileDark,
+  tileFace,
+  type UnitShade,
+  unitMarker,
+  unitStandsAt,
+} from './map-marks';
+import {
+  createMapMotion,
+  type FaceChange,
+  type SightOn,
+  type Swap,
+  type TileChange,
+} from './map-motion';
+import {
   asHeldMark,
   asIcon,
-  asPieces,
   asRowDisc,
   asSitePointer,
   asTerrain,
-  asUnit,
-  asUnitHealthBar,
   asVoid,
   buildingStandsAs,
   CITY_FACTIONS,
   cityBarMarker,
   ditchesOf,
   featureMarksOn,
-  fogDark,
   givenPlate,
   heldMark,
   improvementLyingOf,
   improvementMarksOn,
-  type Lying,
   lyingOf,
   type Mark,
   mapHexagon,
   type PopulationBadge,
   populationBadge,
-  positionOf,
   rowDisc,
   shoreOn,
   showCityBadge,
@@ -117,20 +129,15 @@ import {
   showThreshold,
   showTileSign,
   showTileYield,
+  sitePointerAs,
   sitePointerMarker,
-  type TileDark,
   type TileObjects,
   thresholdMark,
-  tileFace,
   tileSignMarker,
-  type UnitShade,
-  unitMarker,
   unitMotionTargets,
-  unitStandsAt,
   wearing,
   yieldPatch,
-} from './map-marks';
-import { createMapMotion, type SightOn } from './map-motion';
+} from './map-own-marks';
 import { createPath } from './map-path';
 import {
   asPressedStraight,
@@ -146,6 +153,7 @@ import {
   FACE_SHEET,
   FEATURE_DISC,
   FEATURE_SHEET_KEY,
+  facePaintingOn,
   featureIconOf,
   featureToldOn,
   ICON_WIDTH,
@@ -403,6 +411,18 @@ type Drawing = {
   readonly drawn: ReadonlySet<string>;
   readonly live: ReadonlySet<string>;
   readonly charted: ReadonlyMap<string, Snapshot>;
+};
+
+/**
+ * One mark a tile's face wears: what it is, alike on two faces wearing it, the layer it stands in and
+ * the names its objects stand under there, where it stands across the tile, and the way to paint it.
+ */
+type FaceMark = {
+  readonly is: string;
+  readonly on: Phaser.GameObjects.Layer;
+  readonly names: readonly string[];
+  readonly x: number;
+  paint(dark: TileDark): Mark[];
 };
 
 /**
@@ -895,28 +915,13 @@ export function createMapView(
       : 'clear';
   };
 
-  /**
-   * A placed improvement's marks from the pools, read for that improvement on the tile of that key
-   * carrying that feature and standing at that point of its row: its pale disc and what it wears.
-   */
-  const improvementOn = (
-    improvement: ImprovementId,
-    feature: FeatureId | undefined,
-    key: string,
-    x: number,
-    y: number,
-    dark: TileDark,
-  ): Mark[] => {
-    const marks = improvementMarksOn(improvement, feature, key);
-    return [
-      asRowDisc(improvementDiscPool.take(), IMPROVEMENT_DISC, dark)
-        .setPosition(x, y)
-        .setName(marks.names.disc),
-      asIcon(improvementIconPool.take(), marks.icon, marks.width, dark)
-        .setPosition(x, y)
-        .setName(marks.names.icon),
-    ];
-  };
+  /** What darkens a tile's paintings on the chronicle the map stands on. */
+  const darkOf = (tile: TileCoords): TileDark =>
+    shown === undefined ? 'clear' : darkOn(shown, { drawn, live, charted }, tile);
+
+  /** Whether a face's building is one of the sites of the chronicle's age. */
+  const isSite = (chronicle: Chronicle, building: BuildingTypeId | undefined): boolean =>
+    building !== undefined && captureOf(catalogue, chronicle.age, building)?.takes === 'site';
 
   /**
    * A building standing on its tile, darkened by its tile's dark: its pieces from the pool, the front
@@ -947,47 +952,117 @@ export function createMapView(
       .setName(buildingStandsAs(key));
   };
 
-  /** The patch a building's paintings lie on, from the pool, under them on that tile, darkened by its dark. */
-  const buildingPatchOn = (coord: TileCoords, dark: TileDark): Phaser.GameObjects.Image => {
-    const { x, y } = positionOf(coord);
-    return asBuildingPatch(buildingPatchPool.take(), dark)
-      .setPosition(x, y)
-      .setDepth(coord.r)
-      .setName(`building-patch-${tileKey(coord)}`);
+  /**
+   * The marks a face of a tile wears on a chronicle, in the order a full paint paints them. A tile's
+   * change finds a mark the map drew by the names here, so each is the name its objects stand under.
+   */
+  const faceMarksOf = (chronicle: Chronicle, face: Tile, tile: TileCoords): FaceMark[] => {
+    const key = tileKey(tile);
+    const { x, y } = positionOf(tile);
+    const row = rowOf(face, x);
+    const marks: FaceMark[] = [];
+    const told = featureToldOn(face);
+    if (told !== undefined) {
+      const laid = lyingOf(told, tile);
+      const own = tileObjects[key];
+      marks.push(
+        {
+          is: `feature-lying:${told}`,
+          on: lying,
+          names: laid.map(({ name }) => name),
+          x,
+          paint: (dark) => laid.map(({ paint }) => paint(lyingPool.take(), dark)),
+        },
+        {
+          is: `feature:${told}`,
+          on: features,
+          names: Object.values(featureMarksOn(key)),
+          x: row.feature,
+          paint: (dark) => [
+            asRowDisc(asPainted(own.featureDisc), FEATURE_DISC, dark).setPosition(
+              row.feature,
+              y - ROW_RISE,
+            ),
+            asIcon(asPainted(own.feature), featureIconOf(told), ICON_WIDTH, dark).setPosition(
+              row.feature,
+              y - ROW_RISE,
+            ),
+          ],
+        },
+      );
+    }
+    for (const laid of improvementLyingOf(face, tile)) {
+      marks.push({
+        is: `improvement-lying:${laid.name}`,
+        on: lying,
+        names: [laid.name],
+        x,
+        paint: (dark) => [laid.paint(lyingPool.take(), dark)],
+      });
+    }
+    for (const laid of ditchesOf(face, tile, chronicle.rivers)) {
+      marks.push({
+        is: `ditch:${laid.name}`,
+        on: ditches,
+        names: [laid.name],
+        x,
+        paint: (dark) => [laid.paint(ditchPool.take(), dark)],
+      });
+    }
+    face.improvements.forEach((improvement, index) => {
+      const slot = row.improvements[index];
+      const { names, icon, width } = improvementMarksOn(improvement, face.feature, key);
+      marks.push({
+        is: `improvement:${improvement}`,
+        on: improvements,
+        names: [names.disc, names.icon],
+        x: slot,
+        paint: (dark) => [
+          asRowDisc(improvementDiscPool.take(), IMPROVEMENT_DISC, dark)
+            .setPosition(slot, y - ROW_RISE)
+            .setName(names.disc),
+          asIcon(improvementIconPool.take(), icon, width, dark)
+            .setPosition(slot, y - ROW_RISE)
+            .setName(names.icon),
+        ],
+      });
+    });
+    const { building } = face;
+    if (building !== undefined) {
+      const patch = `building-patch-${key}`;
+      if (onBuildingPatch(building)) {
+        marks.push({
+          is: 'building-patch',
+          on: built,
+          names: [patch],
+          x,
+          paint: (dark) => [
+            asBuildingPatch(buildingPatchPool.take(), dark)
+              .setPosition(x, y)
+              .setDepth(tile.r)
+              .setName(patch),
+          ],
+        });
+      }
+      marks.push({
+        is: `building:${building}`,
+        on: built,
+        names: [buildingStandsAs(key)],
+        x,
+        paint: (dark) => [buildingOn(building, tile, dark)],
+      });
+    }
+    if (isSite(chronicle, building)) {
+      marks.push({
+        is: 'site-pointer',
+        on: sitePointers,
+        names: [sitePointerAs(key)],
+        x,
+        paint: (dark) => [asSitePointer(sitePointerPool.take(), tile, dark)],
+      });
+    }
+    return marks;
   };
-
-  /** Whether a face's building is one of the sites of the chronicle's age. */
-  const isSite = (chronicle: Chronicle, building: BuildingTypeId | undefined): boolean =>
-    building !== undefined && captureOf(catalogue, chronicle.age, building)?.takes === 'site';
-
-  /** A site's pointer from the pool, standing over that tile's row, darkened by its dark. */
-  const sitePointerOn = (coord: TileCoords, dark: TileDark): Phaser.GameObjects.Container =>
-    asSitePointer(sitePointerPool.take(), coord, dark);
-
-  /** The disc and the icon a tile keeps painted for a feature, standing at that point of its row. */
-  const featureOn = (
-    key: string,
-    feature: FeatureId,
-    x: number,
-    y: number,
-    dark: TileDark,
-  ): Mark[] => {
-    const own = tileObjects[key];
-    return [
-      asRowDisc(asPainted(own.featureDisc), FEATURE_DISC, dark).setPosition(x, y),
-      asIcon(asPainted(own.feature), featureIconOf(feature), ICON_WIDTH, dark).setPosition(x, y),
-    ];
-  };
-
-  /** What lies on a tile's ground, painted from the pool. */
-  const lyingOn = (laid: readonly Lying[], dark: TileDark): Mark[] =>
-    laid.map(({ paint }) => paint(lyingPool.take(), dark));
-
-  /** The ditches run into a tile, painted from their pool. */
-  const ditchesOn = (
-    laid: readonly Lying<Phaser.GameObjects.Container>[],
-    dark: TileDark,
-  ): Mark[] => laid.map(({ paint }) => paint(ditchPool.take(), dark));
 
   /**
    * Every layer of one tile as the map draws it on a chronicle, the faces drawn there beside it, and
@@ -1014,33 +1089,7 @@ export function createMapView(
     if (shore !== undefined) {
       painted.push(wearing(asPainted(own.shore), FACE_SHEET.key, shore, dark));
     }
-    const row = rowOf(face, x);
-    const told = featureToldOn(face);
-    if (told !== undefined) {
-      painted.push(
-        ...lyingOn(lyingOf(told, tile), dark),
-        ...featureOn(key, told, row.feature, y - ROW_RISE, dark),
-      );
-    }
-    painted.push(...lyingOn(improvementLyingOf(face, tile), dark));
-    painted.push(...ditchesOn(ditchesOf(face, tile, chronicle.rivers), dark));
-    face.improvements.forEach((improvement, index) => {
-      painted.push(
-        ...improvementOn(
-          improvement,
-          face.feature,
-          key,
-          row.improvements[index],
-          y - ROW_RISE,
-          dark,
-        ),
-      );
-    });
-    if (face.building !== undefined) {
-      if (onBuildingPatch(face.building)) painted.push(buildingPatchOn(tile, dark));
-      painted.push(buildingOn(face.building, tile, dark));
-    }
-    if (isSite(chronicle, face.building)) painted.push(sitePointerOn(tile, dark));
+    for (const mark of faceMarksOf(chronicle, face, tile)) painted.push(...mark.paint(dark));
     if (seen.live.has(key)) return painted;
     const standing = unitShown(chronicle.units, drawing);
     if (standing !== undefined) {
@@ -1509,62 +1558,159 @@ export function createMapView(
     platesOn(plated?.tile);
   };
 
+  /** A beach from the pool the terrain crossfades on, standing over the face it lies on, darkened by its dark. */
+  const shoreOver = (
+    face: Phaser.GameObjects.Image,
+    painting: string,
+    dark: TileDark,
+  ): Phaser.GameObjects.Image =>
+    wearing(crossfadePool.take().setDepth(face.depth + SHORE_RISE), FACE_SHEET.key, painting, dark);
+
+  /**
+   * The move between the face the map draws of a tile and a chronicle's, in the dark the map stands
+   * on: the painting crossfading with the beach the new face wears, and the marks going, sliding and
+   * coming; nothing where the two faces are alike.
+   */
+  const faceBetween = (
+    chronicle: Chronicle,
+    coord: TileCoords,
+    from: Tile,
+    to: Tile,
+    shore: string | undefined,
+  ): FaceChange | undefined => {
+    const dark = darkOf(coord);
+    const was = faceMarksOf(chronicle, from, coord);
+    const is = faceMarksOf(chronicle, to, coord);
+    const alike = (marks: readonly FaceMark[], mark: FaceMark): FaceMark | undefined =>
+      marks.find((other) => other.is === mark.is);
+    const going = was.filter((mark) => alike(is, mark) === undefined);
+    const sliding = was.flatMap((mark) => {
+      const next = alike(is, mark);
+      return next === undefined || next.x === mark.x ? [] : [{ mark, x: next.x }];
+    });
+    const coming = is.filter((mark) => alike(was, mark) === undefined);
+    const crossfades = facePaintingOn(from, coord).painting !== facePaintingOn(to, coord).painting;
+    if (!crossfades && going.length === 0 && sliding.length === 0 && coming.length === 0) {
+      return undefined;
+    }
+
+    const { x, y } = positionOf(coord);
+    /** The objects the map shows a mark as, found by its names. */
+    const shownAs = (mark: FaceMark): Mark[] =>
+      mark.names.flatMap(
+        (name) =>
+          (mark.on.list.find((object) => object.name === name && (object as Mark).visible) as
+            | Mark
+            | undefined) ?? [],
+      );
+    return {
+      kind: 'between',
+      crossfade: crossfades
+        ? () => {
+            const face = asTerrain(
+              crossfadePool.take().setDepth(coord.r + CROSSFADE_RISE),
+              to,
+              coord,
+              dark,
+            ).setPosition(x, y);
+            return shore === undefined
+              ? [face]
+              : [face, shoreOver(face, shore, dark).setPosition(x, y)];
+          }
+        : undefined,
+      standing: () => ({
+        going: going.flatMap(shownAs),
+        sliding: sliding.flatMap(({ mark, x: slot }) =>
+          shownAs(mark).map((object) => ({ mark: object, x: slot })),
+        ),
+      }),
+      coming: () => coming.flatMap((mark) => mark.paint(dark)),
+    };
+  };
+
+  /**
+   * The paintings beside a changed tile a chronicle moves, the beaches of the tiles the map draws
+   * beside it and the river pieces at its corners, each new one painted and each kept one; nothing
+   * where none moves.
+   */
+  const besideChanged = (
+    chronicle: Chronicle,
+    seen: Drawing,
+    faces: TilesBeside,
+    coord: TileCoords,
+  ): (() => Swap) | undefined => {
+    const current = shown;
+    const shores = neighbours(coord).flatMap((beside) => {
+      const stood = current === undefined ? undefined : tileAt(current.tiles, beside);
+      if (stood === undefined || drawnOf(stood) === undefined) return [];
+      const { face, shore } = tileObjects[tileKey(beside)];
+      const kept = shore.visible ? shore : undefined;
+      const painting = shoreOn(catalogue, faces, beside);
+      if (painting === kept?.frame.name) return [];
+      return [
+        {
+          kept: kept === undefined ? [] : [kept],
+          paint: (): Mark[] => {
+            if (painting === undefined) return [];
+            const { x, y } = positionOf(beside);
+            return [shoreOver(face, painting, darkOf(beside)).setPosition(x, y)];
+          },
+        },
+      ];
+    });
+    const pieces = piecesOn(chronicle, seen);
+    const rivers = cornersOf(coord).flatMap((corner) => {
+      const key = cornerKey(corner);
+      const kept = riversWorn.get(key);
+      const piece = pieces.get(key);
+      if (piece?.painting === kept?.piece.painting) return [];
+      return [
+        {
+          kept: kept?.painted ?? [],
+          paint: (): Mark[] => (piece === undefined ? [] : paintPiece(piece)),
+        },
+      ];
+    });
+    const moved = [...shores, ...rivers];
+    if (moved.length === 0) return undefined;
+    return () => ({
+      coming: moved.flatMap(({ paint }) => paint()),
+      going: moved.flatMap(({ kept }) => kept),
+    });
+  };
+
+  /**
+   * The change of a tile from the chronicle the map stands on to another, and nothing where it
+   * changes nothing the map draws: a tile newly drawn is painted whole.
+   */
+  const tileChange = (chronicle: Chronicle, coord: TileCoords): TileChange | undefined => {
+    const leaves = tileAt(chronicle.tiles, coord);
+    if (leaves === undefined) return undefined;
+    const seen = drawing(chronicle);
+    const to = faceIn(seen, leaves);
+    if (to === undefined) return undefined;
+    const faces = facesIn(seen, chronicle.tiles);
+    const stood = shown === undefined ? undefined : tileAt(shown.tiles, coord);
+    const from = stood === undefined ? undefined : drawnOf(stood);
+    const face: FaceChange | undefined =
+      from === undefined
+        ? { kind: 'drawn', paint: () => paintTile(chronicle, seen, faces, leaves) }
+        : faceBetween(chronicle, coord, from.tile, to.tile, shoreOn(catalogue, faces, coord));
+    const beside = besideChanged(chronicle, seen, faces, coord);
+    if (face === undefined && beside === undefined) return undefined;
+    return { face, beside };
+  };
+
   const motion = createMapMotion(scene, {
-    lying,
-    ditches,
-    features,
-    improvements,
-    sitePointers,
-    built,
     shown: () => shown,
-    live: () => live,
-    liveOn: (chronicle) => drawing(chronicle).live,
-    darkOf: (tile) =>
-      shown === undefined ? 'clear' : darkOn(shown, { drawn, live, charted }, tile),
-    drawnOf,
-    faceOn: (chronicle, tile) => {
-      const seen = drawing(chronicle);
-      const face = faceIn(seen, tile);
-      if (face === undefined) return undefined;
-      const faces = facesIn(seen, chronicle.tiles);
-      return {
-        tile: face.tile,
-        shoreOn: (coord) => shoreOn(catalogue, faces, coord),
-        paint: () => paintTile(chronicle, seen, faces, tile),
-      };
-    },
-    tileObjects: (key) => tileObjects[key],
+    liveOn: (chronicle) => (chronicle === undefined ? live : drawing(chronicle).live),
+    tileChange,
     markerOf,
     paintMarkers: (chronicle, units) => {
       const seen = drawing(chronicle);
       return units.map((unit) => paintUnit(chronicle, seen, unit));
     },
     paintHealthBar: paintBar,
-    improvementOn,
-    buildingOn,
-    buildingPatchOn,
-    isSite,
-    sitePointerOn,
-    featureOn,
-    lyingOn,
-    ditchesOn,
-    crossfade: (tile) => crossfadePool.take().setDepth(tile.r + CROSSFADE_RISE),
-    shoreOver: (face) => crossfadePool.take().setDepth(face.depth + SHORE_RISE),
-    riversAt: (chronicle, tile) => {
-      const pieces = piecesOn(chronicle, drawing(chronicle));
-      const moved = cornersOf(tile).flatMap((corner) => {
-        const key = cornerKey(corner);
-        const kept = riversWorn.get(key);
-        const piece = pieces.get(key);
-        if (piece?.painting === kept?.piece.painting) return [];
-        return [{ kept, piece }];
-      });
-      if (moved.length === 0) return undefined;
-      return () => ({
-        coming: moved.flatMap(({ piece }) => (piece === undefined ? [] : paintPiece(piece))),
-        going: moved.flatMap(({ kept }) => kept?.painted ?? []),
-      });
-    },
     render,
     hold: frame.hold,
   });
