@@ -1,12 +1,14 @@
 import type Phaser from 'phaser';
 import { preparedAs } from '../rules/enemies';
 import { type TileCoords, tileKey } from '../rules/map';
+import type { MapContent } from '../rules/map-kinds';
 import { type Change, type Group, type Stage, walked } from '../rules/stages';
 import type { Chronicle } from '../rules/state';
-import { type Unit, unitAt, unitOf } from '../rules/units';
+import { pathTo, type Unit, unitAt, unitOf } from '../rules/units';
 import { EASE, ended } from './card-motion';
 import { positionOf, unitBadgeOf, unitHealthBarOf } from './map-marks';
 import type { Mark } from './map-own-marks';
+import { alongWalk, strengthsOn, walkLength } from './map-walk';
 
 /**
  * What a tile's change plays on the tile itself: the tile newly drawn, painted whole, or the move
@@ -60,6 +62,8 @@ type MapInMotion = {
 /** Whether the map plays a stage on a tile: what it shows the player of that tile. */
 export type SightOn = (tile: TileCoords) => boolean;
 
+type Move = Extract<Change, { readonly name: 'move' }>;
+
 /** The stages the map plays. */
 export type MapMotion = {
   /** Nothing answered is the scene's word to render the stage itself. */
@@ -74,7 +78,11 @@ export type MapMotion = {
   takeDown(): void;
 };
 
-export function createMapMotion(scene: Phaser.Scene, view: MapInMotion): MapMotion {
+export function createMapMotion(
+  scene: Phaser.Scene,
+  catalogue: MapContent,
+  view: MapInMotion,
+): MapMotion {
   /** What the map has in the air; a render takes it down. */
   let flight: symbol | undefined;
 
@@ -203,20 +211,67 @@ export function createMapMotion(scene: Phaser.Scene, view: MapInMotion): MapMoti
     return Promise.all([lunge, taken]).then(() => settle(token, chronicle));
   };
 
-  /** One enemy's move: its marker slides from the tile it left to the one it reached. */
-  const slide = (
-    from: TileCoords,
-    to: TileCoords,
-    chronicle: Chronicle,
-  ): Promise<void> | undefined => {
-    const marker = markerOn(from);
-    if (marker === undefined) return undefined;
+  /**
+   * The tiles a unit's move walks: the path the rules answer for its landing, on the chronicle `readOn`
+   * names; the tile left and the landing alone for an embark's or a disembark's own step and for a
+   * move the rules answer no path for.
+   */
+  const pathWalked = (stage: Move, walker: Unit, on: Chronicle): readonly TileCoords[] => {
+    const straight = [stage.from, stage.to];
+    if (unitOf(stage.chronicle.units, walker.id)?.embarked !== walker.embarked) return straight;
+    return pathTo(catalogue, on, walker, stage.to) ?? straight;
+  };
+
+  /**
+   * One unit's move: its marker glides through the middle of each tile of its path in one motion, a
+   * unit of another faction at the strength the sight of the tiles it crosses gives it, and given its
+   * marker where the tile it leaves shows none.
+   */
+  const walk = (stage: Move, walker: Unit, path: readonly TileCoords[]): Promise<void> => {
+    const kept = view.markerOf(walker.id);
+    const marker =
+      kept?.visible === true ? kept : view.paintMarkers(stage.before, [walker])[0].setVisible(true);
     const token = takeOff();
-    const at = positionOf(to);
+    const points = path.map(positionOf);
+    const strengths =
+      walker.faction === 'player' ? undefined : strengthsOn(path, sightOn(stage.chronicle));
+    marker.setAlpha(strengths?.[0] ?? 1);
 
     return ended(
-      scene.tweens.add({ targets: marker, x: at.x, y: at.y, duration: 350, ease: EASE }),
-    ).then(() => settle(token, chronicle));
+      scene.tweens.add({
+        targets: marker,
+        x: points.map(({ x }) => x),
+        y: points.map(({ y }) => y),
+        ...(strengths === undefined ? {} : { alpha: strengths }),
+        duration: walkLength(path.length - 1),
+        ease: EASE,
+        interpolation: alongWalk,
+      }),
+    ).then(() => settle(token, stage.chronicle));
+  };
+
+  /** The group that holds each stage handed, where one does. */
+  const heldBy = new WeakMap<Stage, Group>();
+
+  /**
+   * The chronicle a move's path is read on: the one before the declaration of war handed just before
+   * it, in the same group, leaving the chronicle the move is raised on; the move's own otherwise.
+   */
+  const readOn = (stage: Move, ahead: Stage | undefined): Chronicle =>
+    ahead?.kind === 'change' &&
+    ahead.name === 'relations' &&
+    ahead.chronicle === stage.before &&
+    // An event's war answer can end a play-out on a `relations` change the next move starts from.
+    heldBy.get(ahead) === heldBy.get(stage)
+      ? ahead.before
+      : stage.before;
+
+  /** A unit's move, played where it starts or lands in sight, the frame holding its whole path first. */
+  const moved = (stage: Move, ahead: Stage | undefined): Promise<void> | undefined => {
+    const walker = unitAt(stage.before.units, stage.from);
+    if (walker === undefined) return undefined;
+    const path = pathWalked(stage, walker, readOn(stage, ahead));
+    return staged([stage.from, stage.to], stage.chronicle, () => walk(stage, walker, path), path);
   };
 
   /** The units the chronicle draws live standing on tiles the map shows none on. */
@@ -376,25 +431,24 @@ export function createMapMotion(scene: Phaser.Scene, view: MapInMotion): MapMoti
   };
 
   /**
-   * One stage on units: the frame comes to hold the tiles it plays on, and the motion starts once it
-   * does. A stage with no tile drawn live on the map as it stands or on the chronicle it leaves moves
-   * neither marker nor frame and is answered with nothing, so the scene renders the state it ends on.
+   * One stage on units, the motion starting once the frame holds `held`, the tiles it plays on where
+   * none are handed. A stage with none of `tiles` drawn live on the map as it stands or on the
+   * chronicle it leaves is answered with nothing, so the scene renders the state it ends on.
    */
   const staged = (
     tiles: readonly TileCoords[],
     chronicle: Chronicle,
     motion: () => Promise<void> | undefined,
+    held: readonly TileCoords[] = tiles,
   ): Promise<void> | undefined => {
     if (!tiles.some(sightOn(chronicle))) return undefined;
-    return heldThen(tiles, chronicle, motion);
+    return heldThen(held, chronicle, motion);
   };
 
-  const changed = (stage: Change): Promise<void> | undefined => {
+  const changed = (stage: Change, ahead: Stage | undefined): Promise<void> | undefined => {
     switch (stage.name) {
       case 'move':
-        return staged([stage.from, stage.to], stage.chronicle, () =>
-          slide(stage.from, stage.to, stage.chronicle),
-        );
+        return moved(stage, ahead);
       case 'enter':
         return staged(
           arrivals(stage.chronicle).map((unit) => unit.tile),
@@ -444,6 +498,9 @@ export function createMapMotion(scene: Phaser.Scene, view: MapInMotion): MapMoti
   /** The stages held by a group the map played: it plays a group or the stages it holds, never both. */
   const covered = new WeakSet<Stage>();
 
+  /** The stage handed last. */
+  let handed: Stage | undefined;
+
   const grouped = (stage: Group): Promise<void> | undefined => {
     switch (stage.name) {
       case 'attack':
@@ -473,11 +530,14 @@ export function createMapMotion(scene: Phaser.Scene, view: MapInMotion): MapMoti
 
   return {
     play(stage: Stage): Promise<void> | undefined {
+      const ahead = handed;
+      handed = stage;
+      if (stage.kind === 'group') for (const held of stage.stages) heldBy.set(held, stage);
       // Nothing is the scene's word to render a leaf, on a chronicle the group's settle drew past.
       if (covered.has(stage)) return Promise.resolve();
       switch (stage.kind) {
         case 'change':
-          return changed(stage);
+          return changed(stage, ahead);
         case 'group': {
           const motion = grouped(stage);
           if (motion !== undefined) for (const held of walked(stage.stages)) covered.add(held);

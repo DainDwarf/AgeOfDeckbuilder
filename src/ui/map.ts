@@ -1702,7 +1702,7 @@ export function createMapView(
     return { face, beside };
   };
 
-  const motion = createMapMotion(scene, {
+  const motion = createMapMotion(scene, catalogue, {
     shown: () => shown,
     liveOn: (chronicle) => (chronicle === undefined ? live : drawing(chronicle).live),
     tileChange,

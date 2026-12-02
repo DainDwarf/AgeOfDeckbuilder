@@ -1391,7 +1391,7 @@ test('a stage on tiles the frame already holds pans nothing', async ({ page }) =
   const frame = await mapFrame(page);
   const at = await tileOnScreen(page, run.to);
   expect(inside(at, frame)).toBe(true);
-  // Onto the middle of the frame, so both tiles the move plays on stand well inside it.
+  // Onto the middle of the frame, so every tile the move walks stands well inside it.
   await drag(page, at, {
     x: frame.x + frame.width / 2 - at.x,
     y: frame.y + frame.height / 2 - at.y,

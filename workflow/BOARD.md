@@ -16,7 +16,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **A move walks its path** — a unit's move, any faction's, glides in one motion through the middle of each tile of the path the rules answer for its landing, 175 ms a tile and never under 350 ms at the designed speed, on today's curve, the frame holding the whole path first; a unit of another faction is drawn on the tiles in sight alone, fading across the step that crosses the edge of sight; an embark's or a disembark's own step, a move the rules answer no path for and a dropped unit's return to its tile play as today; `docs/CHRONICLE-SCREEN.md` _Motion_ and `docs/MAP-SCREEN.md` _A unit's step and its attack_ say what the player sees of it. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/MAP-SCREEN.md`. [board/move-walks-its-path.md](board/move-walks-its-path.md)
 - **Income flies in from the tiles** — at the income stage each yielding tile sends its resource to the resource bar.
 - **The selection and the aim breathe** — the selected tile's rim loops slowly between its resting strength and a lower one and the tiles a card is aimed at loop faster, each at its own pace whatever the Animation speed, the aim's rims pooled; whether a unit's ring breathes too is this line's question.
 - **From one screen to the next** — every change of screen, into a chronicle, out of it and between the meta screens, passes through a transition in place of an instant swap.

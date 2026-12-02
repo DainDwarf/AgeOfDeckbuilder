@@ -134,4 +134,6 @@ It stands in the screen's bottom right corner, a little in from both edges, on a
 
 **A change plays on the map as it stood, and the map draws what the change leaves once it has played**: a unit killed where its own sight alone held the tiles is seen attacked and gone before the fog covers them.
 
+**A unit's move walks its path**: the unit crosses, one after another and without a stop, the tiles of the path the rules answer for its landing, the path the map draws for a unit being aimed, whoever the unit belongs to, and a longer path takes longer. A unit of another faction is drawn on the tiles in sight alone: it fades in over the step that brings it into sight and out over the one that takes it out. A move that neither starts nor lands in sight is not played. An embark's or a disembark's own step is one step, after the walk that brings the unit beside. The walk charts nothing: what the unit sees is charted where it lands.
+
 **Every motion on the chronicle screen plays at the speed set in the Graphics window of Settings**, the one it was designed at or a faster one, and never none: however fast a change plays, it is seen. Why never none: a player skipping the motions would miss what they tell, and a test running past them would prove nothing of them.

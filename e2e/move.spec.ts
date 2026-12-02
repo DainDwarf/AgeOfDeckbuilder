@@ -1,24 +1,41 @@
 import { expect, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
-import { unitKind } from '../src/rules/catalogue';
+import { ageOf, unitKind } from '../src/rules/catalogue';
 import { anythingByHand, apply, byHand, outcome } from '../src/rules/chronicle';
-import { movementCost, neighbours, type TileCoords, tileAt, tileKey } from '../src/rules/map';
+import { enemyEntering } from '../src/rules/enemies';
+import {
+  type Corner,
+  cornersOf,
+  movementCost,
+  neighbours,
+  type TileCoords,
+  tileAt,
+  tileKey,
+  tileMiddle,
+} from '../src/rules/map';
+import { inSight } from '../src/rules/sight';
+import { walked } from '../src/rules/stages';
 import type { Chronicle } from '../src/rules/state';
-import { type Unit, unitAt, unitOf } from '../src/rules/units';
+import { pathTo, type Unit, unitAt, unitOf } from '../src/rules/units';
 import { darkeningOf, LOOK, multiplied } from '../src/ui/look';
 import {
+  campKind,
   chronicleOf,
   click,
   dragUnit,
   firstSeed,
   freeFor,
+  freeGround,
+  onDesignedSpeed,
   openSaved,
   paintedOn,
   playedOut,
   playerCityTile,
   playersOf,
   ringedTile,
+  SCOUT,
   settledOn,
+  stoppedTurn,
   unitEntered,
   unitMarksOn,
   WARRIOR,
@@ -116,6 +133,89 @@ function spentOut(): {
   });
 }
 
+/**
+ * Whether the straight line between the middles of two tiles meets a third tile, its edge included,
+ * read on the lattice the map's corners stand on: the map draws that lattice stretched and squashed,
+ * which moves no line off a tile it meets.
+ */
+function meets(from: TileCoords, to: TileCoords, tile: TileCoords): boolean {
+  const ends = [tileMiddle(from), tileMiddle(to)];
+  const corners = cornersOf(tile);
+  const across = (a: Corner, b: Corner): Corner => ({ x: a.y - b.y, y: b.x - a.x });
+  const axes = [
+    across(ends[0], ends[1]),
+    ...corners.map((corner, at) => across(corner, corners[(at + 1) % corners.length])),
+  ];
+  return axes.every((axis) => {
+    const along = (point: Corner): number => point.x * axis.x + point.y * axis.y;
+    const line = ends.map(along);
+    const hexagon = corners.map(along);
+    return Math.max(...line) >= Math.min(...hexagon) && Math.max(...hexagon) >= Math.min(...line);
+  });
+}
+
+/**
+ * The first seed's turn 1 with a scout entered on the city's tile, and the first landing the rules
+ * offer it whose path runs four tiles or more and passes two or more tiles the straight line between
+ * its ends does not meet: the path, and where those tiles stand on it.
+ */
+function bentWalk(): { chronicle: Chronicle; path: TileCoords[]; off: number[] } {
+  return firstSeed('walks a scout off its city along a bent path', (seed) => {
+    const settled = settledOn(seed);
+    const city = playerCityTile(settled);
+    const chronicle = unitEntered(settled, { type: SCOUT, faction: 'player', tile: city });
+    const scout = unitAt(chronicle.units, city);
+    if (scout === undefined) return undefined;
+    for (const { tile } of byHand(CATALOGUE, chronicle, scout).landings) {
+      const path = pathTo(CATALOGUE, chronicle, scout, tile);
+      if (path === undefined || path.length < 4) continue;
+      const off = path.flatMap((at, index) => (meets(city, tile, at) ? [] : [index]));
+      if (off.length >= 2) return { chronicle, path, off };
+    }
+    return undefined;
+  });
+}
+
+/**
+ * The first seed's bare turn 1 with a raider entered out of sight, on the first tile whose end of
+ * turn is its one move, with no deal, along a path the rules answer whose landing alone is in sight:
+ * the chronicle and the move's two tiles.
+ */
+function comingIntoSight(): { chronicle: Chronicle; from: TileCoords; to: TileCoords } {
+  return firstSeed('walks a raider out of the fog into sight on its first end of turn', (seed) => {
+    const opened = settledOn(seed);
+    const { raider } = ageOf(CATALOGUE, opened.age).camp.scripts;
+    const sighted = inSight(CATALOGUE, opened);
+    for (const tile of [3, 4].flatMap((away) => freeGround(opened, campKind(opened), away))) {
+      if (sighted.has(tileKey(tile))) continue;
+      const chronicle = unitEntered(opened, enemyEntering(campKind(opened), raider, tile));
+      const stages = [...walked(apply(CATALOGUE, chronicle, { type: 'end-turn' }))];
+      const moves = stages.flatMap((stage) => (stage.name === 'move' ? [stage] : []));
+      if (moves.length !== 1 || stages.some((stage) => stage.name === 'deal')) continue;
+      const [{ from, to, before, chronicle: after }] = moves;
+      const walker = unitAt(before.units, from);
+      const path = walker === undefined ? undefined : pathTo(CATALOGUE, before, walker, to);
+      if (path === undefined) continue;
+      const seen = new Set([...inSight(CATALOGUE, before), ...inSight(CATALOGUE, after)]);
+      const last = path.length - 1;
+      if (path.every((at, index) => seen.has(tileKey(at)) === (index === last))) {
+        return { chronicle, from, to };
+      }
+    }
+    return undefined;
+  });
+}
+
+type Point = { x: number; y: number };
+
+/** How far a point stands from the straight line between two others, cut at its ends. */
+function offSegment(point: Point, a: Point, b: Point): number {
+  const run = { x: b.x - a.x, y: b.y - a.y };
+  const share = ((point.x - a.x) * run.x + (point.y - a.y) * run.y) / (run.x ** 2 + run.y ** 2);
+  const along = Math.min(Math.max(share, 0), 1);
+  return Math.hypot(point.x - (a.x + along * run.x), point.y - (a.y + along * run.y));
+}
+
 test('a warrior that spends its last move points with no unit in its attack’s reach stands dimmed, and a worker that spends its last holding its action stands lit', async ({
   page,
 }) => {
@@ -178,5 +278,106 @@ test('a unit crosses two tiles in two steps', async ({ page }) => {
   expect(playersOf(twice)[0].movePoints).toBe(
     worker.stats.move - costOf(chronicle, first) - costOf(chronicle, second),
   );
+  expect(problems).toEqual([]);
+});
+
+test('a unit of the player’s sent along a bent path walks it through the middle of each tile, over a tile the straight line between its ends does not meet', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { chronicle, path, off } = bentWalk();
+  const [from] = path;
+  const landing = path[path.length - 1];
+  const scout = unitAt(chronicle.units, from);
+  if (scout === undefined) throw new Error('no scout stands at the start of the path');
+  const moved = outcome(
+    apply(CATALOGUE, chronicle, { type: 'move', unit: scout.id, tile: landing }),
+  );
+  onDesignedSpeed(page);
+
+  await openSaved(page, chronicle);
+  await click(page, `tile-${tileKey(from)}`);
+  await expect.poll(() => ringedTile(page)).toBe(tileKey(from));
+
+  // A slow runner draws a step in a frame or two: the catch holds the map's tweens the frame it sees
+  // the scout nearer the middle of a tile off the straight line than the middles beside it on the path.
+  const caught = page.waitForFunction(
+    (names) => {
+      const placeOf = (name: string): { x: number; y: number } => {
+        const object = window.named?.(name)?.object as Phaser.GameObjects.Image | undefined;
+        if (object === undefined) throw new Error(`${name} is not on the map`);
+        const { tx, ty } = object.getWorldTransformMatrix();
+        return { x: tx, y: ty };
+      };
+      const marker = placeOf(names.marker);
+      const middles = names.tiles.map(placeOf);
+      const away = (index: number): number =>
+        Math.hypot(marker.x - middles[index].x, marker.y - middles[index].y);
+      const over = names.off.find(
+        (index) => away(index) < away(index - 1) && away(index) < away(index + 1),
+      );
+      if (over === undefined) return undefined;
+      window.game?.scene.getScene('map').tweens.pauseAll();
+      return { over, marker, middles };
+    },
+    { marker: `unit-${tileKey(from)}`, tiles: path.map((tile) => `tile-${tileKey(tile)}`), off },
+  );
+  await click(page, `tile-${tileKey(landing)}`);
+  const seen = await (await caught).jsonValue();
+  if (seen === undefined) throw new Error('the catch let go of the scout unseen');
+  const { over, marker, middles } = seen;
+  await page.evaluate(() => {
+    window.game?.scene.getScene('map').tweens.resumeAll();
+  });
+  await playedOut(page);
+
+  // Nearer that middle than the two beside it, a scout on its path stands over that tile.
+  const offPath = Math.min(
+    offSegment(marker, middles[over - 1], middles[over]),
+    offSegment(marker, middles[over], middles[over + 1]),
+  );
+  expect(offPath).toBeLessThan(0.01);
+  expect(await chronicleOf(page)).toEqual(moved);
+  expect(problems).toEqual([]);
+});
+
+test('a unit of another faction walking out of the fog is drawn at part strength across the step that brings it into sight, before it lands', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { chronicle, from, to } = comingIntoSight();
+  const committed = outcome(apply(CATALOGUE, chronicle, { type: 'end-turn' }));
+  onDesignedSpeed(page);
+
+  await openSaved(page, chronicle);
+
+  // A slow runner draws a step in a frame or two: the catch holds the map's tweens the frame it sees
+  // the raider's mark drawn at part strength.
+  const caught = page.waitForFunction(
+    (names) => {
+      const marker = window.named?.(names.marker)?.object as
+        | Phaser.GameObjects.Container
+        | undefined;
+      if (marker === undefined || !marker.visible || marker.alpha <= 0 || marker.alpha >= 1) {
+        return undefined;
+      }
+      window.game?.scene.getScene('map').tweens.pauseAll();
+      const face = window.named?.(names.landing)?.object as Phaser.GameObjects.Image | undefined;
+      if (face === undefined) throw new Error(`${names.landing} is not on the map`);
+      const at = marker.getWorldTransformMatrix();
+      const landing = face.getWorldTransformMatrix();
+      return { landed: Math.hypot(at.tx - landing.tx, at.ty - landing.ty) < 0.01 };
+    },
+    { marker: `unit-${tileKey(from)}`, landing: `tile-${tileKey(to)}` },
+  );
+  const ended = stoppedTurn(page);
+  expect(await (await caught).jsonValue()).toEqual({ landed: false });
+
+  await page.evaluate(() => {
+    window.game?.scene.getScene('map').tweens.resumeAll();
+  });
+  await ended;
+  expect(await chronicleOf(page)).toEqual(committed);
+
   expect(problems).toEqual([]);
 });
