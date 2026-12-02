@@ -59,6 +59,11 @@ export type MapGrab = {
   ): void;
   /** Every mark sliding home set there at once. */
   homeAtOnce(): void;
+  /**
+   * What a press carries set back under the pointer, a population's tile wearing the empty disc
+   * again: a render paints every mark where it stands.
+   */
+  keepCarried(): void;
   /** Whatever population a press holds no longer held; a unit held stands. */
   dropPopulation(): void;
   /** Whether a left press takes hold of the unit or the population it lands on, or of nothing. */
@@ -140,6 +145,12 @@ export function createMapGrab(
     homing.set(mark, { ...home, slide });
   };
 
+  /** What a press has hold of drawn under the pointer. */
+  const carryTo = (grab: Grab, pointer: Phaser.Input.Pointer): void => {
+    const at = map.at(pointer.x, pointer.y);
+    markOf(grab)?.setPosition(at.x, at.y);
+  };
+
   /** What a left press landing on the tile would take hold of now, and nothing where it takes none. */
   const targetOn = (under: TileCoords): GrabTarget | undefined => {
     const shown = view.shown();
@@ -186,8 +197,7 @@ export function createMapGrab(
 
       const follow = (pointer: Phaser.Input.Pointer): void => {
         if (grabbed === undefined || !travelled(grabbed, pointer)) return;
-        const at = map.at(pointer.x, pointer.y);
-        markOf(grabbed)?.setPosition(at.x, at.y);
+        carryTo(grabbed, pointer);
       };
       scene.input.on('pointermove', follow);
 
@@ -251,6 +261,12 @@ export function createMapGrab(
         slide.stop();
         mark.setPosition(x, y);
       }
+    },
+
+    keepCarried(): void {
+      if (grabbed === undefined || !grabbed.dragging) return;
+      carryTo(grabbed, scene.input.activePointer);
+      if (grabbed.kind === 'assigned') view.leftEmpty(grabbed.tile);
     },
 
     dropPopulation(): void {

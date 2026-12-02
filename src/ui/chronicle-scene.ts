@@ -351,6 +351,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       const minimized = overlay.minimized();
       hand.live(minimized ? 'read' : 'live');
       endTurn.live(true);
+      cityPanel.closes(true);
       view.takesHold(!minimized);
     };
 
@@ -387,6 +388,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       try {
         endTurn.live(false);
         hand.live('dead');
+        cityPanel.closes(false);
         reckons(reckoning);
         dismiss();
 
@@ -654,6 +656,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
 
     const endTurn = createEndTurnButton(this, ui.endTurn, tooltip.ui, {
       endTurn: () => {
+        leaveCityMode();
         void playOut({ type: 'end-turn' });
       },
       minimized: () => overlay.minimized(),
@@ -733,7 +736,8 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     };
 
     /** Whether city mode would be raised now. */
-    const entersCityMode = (): boolean => !cityMode && this.current.city !== undefined;
+    const entersCityMode = (): boolean =>
+      !cityMode && !this.playing && this.current.city !== undefined;
 
     /**
      * City mode raised: what was pending on the chronicle screen is let go of and it passes, the claim
@@ -750,16 +754,15 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       if (claim && aims()) select('claim');
     };
 
-    /** City mode left, and whether it was left: the one way out, for the key, Close and the back. */
-    const leaveCityMode = (): boolean => {
-      if (!cityMode) return false;
+    /** City mode left, and nothing while a command plays out. */
+    const leaveCityMode = (): void => {
+      if (!cityMode || this.playing) return;
       cityMode = false;
       dismiss();
       cityFrame.show(false);
       cityPanel.show(false);
       showSettleStanding(this.current);
       view.showCityMarks(false);
-      return true;
     };
 
     const cityPanel = createCityPanel(this, ui.hung, CATALOGUE, tooltip.ui, {
@@ -922,7 +925,8 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     // stands over the screen; the map's own reader reacts to the pan and zoom keys.
     onKeyDown(this, (press) => {
       if (boundTo(press, 'city')) {
-        if (!leaveCityMode()) enterCityMode();
+        if (cityMode) leaveCityMode();
+        else enterCityMode();
         return;
       }
       if (boundTo(press, 'yields')) {
@@ -949,7 +953,10 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
         select(undefined);
         return;
       }
-      if (leaveCityMode()) return;
+      if (cityMode) {
+        leaveCityMode();
+        return;
+      }
       if (overlay.minimized()) overlay.bringBack();
       else raiseMenu(this);
     });

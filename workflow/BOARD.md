@@ -16,7 +16,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **City mode's painters through one door** — turning city mode on and off paints the map through the render every landed change paints through, no painter called by hand beside it, a held unit staying under the pointer; while a play-out runs every way into and out of city mode does nothing; End turn leaves the mode before its play-out; `e2e/city-mode.spec.ts` passes with its three new tests. Doc-impact: `docs/MAP-SCREEN.md`. [board/city-modes-painters-through-one-door.md](board/city-modes-painters-through-one-door.md)
 - **The motions reviewed** — every motion the game plays today has its curve and its length reviewed on one page that replays each, the curves named for what they tell so the motions to come pick among them.
 - **A move walks its path** — a unit's move plays along the path the rules answer, tile by tile, for the player's units and the others alike, in place of one slide from the tile it left to its landing.
 - **Income flies in from the tiles** — at the income stage each yielding tile sends its resource to the resource bar.

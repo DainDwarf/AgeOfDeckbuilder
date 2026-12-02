@@ -140,6 +140,8 @@ export type CityPanel = {
   show(on: boolean): void;
   /** Culture's reading sunk in its well while the claim is being aimed, or stood on what it reads. */
   aimed(on: boolean): void;
+  /** Close live, or dead. */
+  closes(on: boolean): void;
 };
 
 /** Whether a left click on the stock's reading is the claim's: culture's is, food's reacts to none. */
@@ -187,11 +189,13 @@ export function createCityPanel(
   const disc = unitDiscMarker(scene, DISC);
   asFactionDisc(disc, 'player', 'player', SIGN_ON_DISC * DISC, UNDARKENED);
   const name = addText(scene, 0, 0, '', HUNG_NAME_STYLE).setOrigin(0.5).setName('city-mode-name');
+  let closes = true;
   const close = createChromeButton(
     scene,
     'gold',
     { x: 0, y: 0, width: 1, height: 1 },
     'city-mode-close',
+    { live: () => closes },
   );
   onClick(close.face, city.leave);
   const closeLabel = addText(scene, 0, 0, text('button.close'), CLOSE_STYLE)
@@ -427,6 +431,10 @@ export function createCityPanel(
     aimed(on: boolean): void {
       aimed = on;
       if (laid !== undefined && rendered !== undefined) stand(laid, rendered);
+    },
+    closes(on: boolean): void {
+      closes = on;
+      close.dress();
     },
   };
 }

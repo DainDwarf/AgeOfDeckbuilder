@@ -1,5 +1,4 @@
 import { expect, type Page, test } from '@playwright/test';
-import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { openingChoices } from '../src/rules/campaign';
 import { gained } from '../src/rules/cards';
@@ -48,7 +47,6 @@ import {
   dealMinimized,
   dragTiles,
   drawnFaces,
-  endTurn,
   enemyEnteredOn,
   enter,
   freeFor,
@@ -80,6 +78,7 @@ import {
   settledOn,
   shownCard,
   standing,
+  stillAt,
   stoppedTurn,
   thresholdShown,
   tileOnScreen,
@@ -702,49 +701,57 @@ test('the pointer resting on a reading of the panel raises its tooltip: food’s
   expect(problems).toEqual([]);
 });
 
-test('the panel reads no end of turn and no turns left, its bars paler by nothing, through the end of turn’s play-out, and the next hand’s once it stands', async ({
+test('End turn pressed in city mode leaves the mode before the end of turn plays out, its frame and its panel down while it plays and after', async ({
   page,
 }) => {
   const problems = watch(page);
-  const chronicle = peopled();
-  const civilization = openedCivilization();
   onDesignedSpeed(page);
 
-  await openSaved(page, chronicle);
+  await openSaved(page, bareTurn());
   await page.keyboard.press('c');
   await expect.poll(() => inCityMode(page)).toBe(true);
 
-  const midway = page.waitForFunction(
-    ({ stocks }) => {
-      const scene = window.game?.scene.getScene<ChronicleScene>('ui');
-      if (scene?.playing !== true) return undefined;
-      const named = (name: string) => window.named?.(name)?.object;
-      return stocks.map((stock) => ({
-        reckoning: (named(`city-mode-${stock}-reckoning`) as Phaser.GameObjects.Text | undefined)
-          ?.text,
-        turns: (named(`city-mode-${stock}-turns-value`) as Phaser.GameObjects.Text | undefined)
-          ?.visible,
-        past: window.readName?.(`city-mode-${stock}-bar`)?.bar,
-      }));
-    },
-    { stocks: CITY_BAR_STOCKS },
-  );
-  await endTurn(page);
-  const seen = await (await midway).jsonValue();
-  if (seen === undefined) throw new Error('waitForFunction resolved on no answer');
-  expect(seen).toEqual(
-    CITY_BAR_STOCKS.map(() => ({
-      reckoning: '',
-      turns: false,
-      past: { value: expect.objectContaining({ past: expect.objectContaining({ share: 0 }) }) },
-    })),
+  const midway = page.waitForFunction(() => {
+    const scene = window.game?.scene.getScene<ChronicleScene>('ui');
+    if (scene?.playing !== true) return undefined;
+    return ['city-mode', 'city-frame'].map((name) => window.readName?.(name).shows);
+  });
+  await stoppedTurn(page);
+  expect(await (await midway).jsonValue()).toEqual([{ value: false }, { value: false }]);
+  expect(await inCityMode(page)).toBe(false);
+
+  expect(problems).toEqual([]);
+});
+
+test('while the end of turn plays out, neither the city key, nor a press on culture or idle, nor a left click on the city’s own tile once selected enters city mode', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const bare = bareTurn();
+  const own = playerCityTile(bare);
+  onDesignedSpeed(page);
+
+  await openSaved(page, bare);
+  await click(page, 'end-turn');
+  await page.waitForFunction(
+    () => window.game?.scene.getScene<ChronicleScene>('ui').playing === true,
   );
 
-  await expect.poll(() => inCityMode(page)).toBe(true);
-  const next = await chronicleOf(page);
-  const settled = await panelShown(page);
-  expect(settled.read).toEqual(panelOf(next, civilization).read);
-  expect(settled.bars).toEqual(barsOf(panelOf(next, civilization).bars));
+  await page.keyboard.press('c');
+  await click(page, 'reading-culture');
+  await click(page, 'reading-idle');
+  const city = await tileOnScreen(page, own);
+  await page.mouse.click(city.x, city.y);
+  await expect.poll(() => ringedTile(page)).toBe(tileKey(own));
+  await page.mouse.click(city.x, city.y);
+  // Every press above landed inside the play-out only if it still runs.
+  expect(await page.evaluate(() => window.game?.scene.getScene<ChronicleScene>('ui').playing)).toBe(
+    true,
+  );
+
+  await playedOut(page);
+  expect(await inCityMode(page)).toBe(false);
+  expect(await claimMarked(page)).toEqual([]);
 
   expect(problems).toEqual([]);
 });
@@ -939,6 +946,40 @@ test('a drag in city mode let go anywhere else changes nothing and leaves the se
   expect(await heldWorn(page, chronicle)).toEqual(heldOf(chronicle));
   expect(await ringedTile(page)).toBe(tileKey(own));
 
+  expect(problems).toEqual([]);
+});
+
+test('a unit held by a press stays under the still pointer as the city key turns city mode on, and as it turns it off', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const chronicle = peopled();
+  const warrior = chronicle.units.find(
+    (unit) => unit.faction === 'player' && unit.stats.type === WARRIOR,
+  );
+  if (warrior === undefined) throw new Error('the peopled turn holds no warrior of the player’s');
+  const marker = `unit-${tileKey(warrior.tile)}`;
+
+  await openSaved(page, chronicle);
+  const home = await onScreen(page, marker);
+  await carriedBetween(
+    page,
+    await tileOnScreen(page, warrior.tile),
+    await tileOnScreen(page, playerCityTile(chronicle)),
+  );
+  await rested(page);
+  expect(await stillAt(page, marker, home)).toBe(false);
+  const carried = await onScreen(page, marker);
+
+  await page.keyboard.press('c');
+  await expect.poll(() => inCityMode(page)).toBe(true);
+  expect(await stillAt(page, marker, carried)).toBe(true);
+
+  await page.keyboard.press('c');
+  await expect.poll(() => inCityMode(page)).toBe(false);
+  expect(await stillAt(page, marker, carried)).toBe(true);
+
+  await page.mouse.up();
   expect(problems).toEqual([]);
 });
 
@@ -1303,11 +1344,10 @@ test('under the deal window minimized culture’s reading on the panel is dead, 
 }) => {
   const problems = watch(page);
   await openSaved(page, beforeTheDeal(bareTurn()));
-  await page.keyboard.press('c');
-  await expect.poll(() => inCityMode(page)).toBe(true);
   await stoppedTurn(page);
   await dealMinimized(page);
-  expect(await inCityMode(page)).toBe(true);
+  await page.keyboard.press('c');
+  await expect.poll(() => inCityMode(page)).toBe(true);
 
   const at = await onScreen(page, CLAIM_BUTTON);
   expect(await cursorAt(page, at)).toBe('arrow');

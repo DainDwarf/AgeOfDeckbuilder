@@ -1556,6 +1556,7 @@ export function createMapView(
     paintYields();
     lightUnit(selectedUnit());
     platesOn(plated?.tile);
+    grab.keepCarried();
   };
 
   /** A beach from the pool the terrain crossfades on, standing over the face it lies on, darkened by its dark. */
@@ -1837,12 +1838,7 @@ export function createMapView(
       marking = on;
       grab.dropPopulation();
       marks.setFiltersForceComposite(on);
-      paintTiles();
-      paintCityBadges();
-      paintCityBars();
-      paintCityMarks();
-      paintYields();
-      lightUnit(selectedUnit());
+      if (shown !== undefined) render(shown);
     },
 
     aimClaim(aimed: ClaimShown | undefined): void {
