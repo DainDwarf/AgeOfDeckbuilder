@@ -8,9 +8,20 @@ Before intake: `- **Title** — what it is about.` After intake: `- **Title** �
 
 The look's pool — the ideas each rung takes, the fits and colour readings accepted until this version, the cursor finding — is [`LOOK.md`](LOOK.md), read at each rung's cut and deleted at the close.
 
-- **Motion** — easing, flourish, idle, income flying in from the tiles, a unit walking its path, a transition into a chronicle and out of it, and the unit legibility readings. Its cut starts from the map's seams, the map having been split by size: the map's motion is handed 25 of the map's own things and gives back 3, 41 of the 71 things `src/ui/map-marks.ts` exports are read by the map alone or by the map and its motion, and turning city mode on repaints a hand-picked subset of what a full redraw paints, so city mode's painters getting one door wait for this cut too.
+- **The flourishes** — a beat of its own for each moment that passes flat today, an achievement reached, a building standing up and a victory among them, cut one moment a line from the pool's list.
+- **Life at rest** — idle motion where nothing is happening: the player's unspent units swaying until they dim, herds wandering in their tiles and the pool's other candidates, each loop at its own pace whatever the Animation speed.
 - **The Nomadic tutorial** — a tutorial teaching the Nomadic Age, city mode among what it explains, its first chronicle's goal being to capture a site.
 - **Sound and music** — last, so a version closed early still looks whole.
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
+
+- **The map's motion through a narrower door** — the map's motion asks the map for what a stage needs through a door much narrower than the 25 of the map's own things it is handed today, the things `src/ui/map-marks.ts` exports for the map and its motion alone sorted with it, nothing on the screen changing.
+- **City mode's painters through one door** — turning city mode on and off repaints through the door a full redraw paints through, in place of a hand-picked subset of it, nothing on the screen changing.
+- **The motions reviewed** — every motion the game plays today has its curve and its length reviewed on one page that replays each, the curves named for what they tell so the motions to come pick among them.
+- **A move walks its path** — a unit's move plays along the path the rules answer, tile by tile, for the player's units and the others alike, in place of one slide from the tile it left to its landing.
+- **Income flies in from the tiles** — at the income stage each yielding tile sends its resource to the resource bar.
+- **The selection and the aim breathe** — the selected tile's rim loops slowly between its resting strength and a lower one and the tiles a card is aimed at loop faster, each at its own pace whatever the Animation speed, the aim's rims pooled; whether a unit's ring breathes too is this line's question.
+- **From one screen to the next** — every change of screen, into a chronicle, out of it and between the meta screens, passes through a transition in place of an instant swap.
+- **The count of units still holding a move** — a count of the player's units still holding a move reads on the chronicle screen, on the resource bar or by the end-turn button.
+- **The key to the next unit** — a key jumps the camera to the next of the player's units still holding a move.
