@@ -8,7 +8,7 @@ import { pathTo, type Unit, unitAt, unitOf } from '../rules/units';
 import { EASE, ended } from './card-motion';
 import { positionOf, unitBadgeOf, unitHealthBarOf } from './map-marks';
 import type { Mark } from './map-own-marks';
-import { alongWalk, strengthsOn, walkLength } from './map-walk';
+import { strengthsOn, walkLength } from './map-walk';
 
 /**
  * What a tile's change plays on the tile itself: the tile newly drawn, painted whole, or the move
@@ -245,7 +245,7 @@ export function createMapMotion(
         ...(strengths === undefined ? {} : { alpha: strengths }),
         duration: walkLength(path.length - 1),
         ease: EASE,
-        interpolation: alongWalk,
+        interpolation: 'linear',
       }),
     ).then(() => settle(token, stage.chronicle));
   };
