@@ -1188,14 +1188,6 @@ async function kept(page: Page, text: string): Promise<void> {
   );
 }
 
-/** Waits for the campaign screen to stand, the navbar pressable on it. */
-export async function campaignShown(page: Page): Promise<void> {
-  await screenChanged(page);
-  await page.waitForFunction(() => window.game?.scene.isActive('campaign') === true);
-  await expect.poll(() => standing(page, 'navbar-launch')).toBe(true);
-  await rested(page);
-}
-
 /** The failed boot's page standing, and the words under its sentence. */
 export async function failedWords(page: Page): Promise<Locator> {
   const sentence = page.getByText(text('boot.failed'), { exact: true });
@@ -1225,14 +1217,25 @@ function entryShownBy(screen: NavbarScreen): string {
   }
 }
 
-/** The main menu's entry for the screen pressed on the main menu a boot stands on, and that screen waited for. */
-export async function fromMainMenu(page: Page, screen: NavbarScreen): Promise<void> {
-  await mainMenuShown(page);
-  await click(page, `main-menu-${screen}`);
+/** The screen a press has just opened waited for, pressable. */
+export async function screenOpened(page: Page, screen: NavbarScreen): Promise<void> {
   await screenChanged(page);
   await page.waitForFunction((key) => window.game?.scene.isActive(key) === true, screen);
   await expect.poll(() => standing(page, entryShownBy(screen))).toBe(true);
   await rested(page);
+}
+
+/** The main menu's entry for the screen pressed on the main menu a boot stands on, and that screen waited for. */
+export async function fromMainMenu(page: Page, screen: NavbarScreen): Promise<void> {
+  await mainMenuShown(page);
+  await click(page, `main-menu-${screen}`);
+  await screenOpened(page, screen);
+}
+
+/** The navbar's button for the screen pressed on the navbar standing, and that screen waited for. */
+export async function fromNavbar(page: Page, screen: NavbarScreen): Promise<void> {
+  await click(page, `navbar-${screen}`);
+  await screenOpened(page, screen);
 }
 
 /** The collection screen the main menu opens, on the main menu a boot stands on. */
@@ -1251,14 +1254,6 @@ export async function openCollection(page: Page): Promise<void> {
 export async function pilePressed(page: Page, civilization: string): Promise<void> {
   await click(page, `collection-civilization-${civilization}`);
   await expect.poll(() => standing(page, 'deck-editing-mode')).toBe(true);
-  await rested(page);
-}
-
-/** Chronicle pressed on the navbar standing, and the launch screen it opens waited for. */
-export async function chronicleButton(page: Page): Promise<void> {
-  await click(page, 'navbar-launch');
-  await screenChanged(page);
-  await expect.poll(() => standing(page, 'launch-button')).toBe(true);
   await rested(page);
 }
 

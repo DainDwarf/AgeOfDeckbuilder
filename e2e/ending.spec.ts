@@ -13,7 +13,6 @@ import { cardName, technologyName, text } from '../src/ui/text';
 import {
   aimed,
   beforeTheFall,
-  campaignShown,
   click,
   cursorOverCanvas,
   defeatShown,
@@ -29,6 +28,7 @@ import {
   playedOut,
   readings,
   rested,
+  screenOpened,
   standing,
   stoppedTurn,
   textOf,
@@ -115,7 +115,7 @@ test('the play that ends the chronicle pays it into the campaign: the ending scr
   expect(await textOf(page, 'end-chronicle-label')).toBe(text('ending.end-chronicle'));
   await rested(page);
   await click(page, 'end-chronicle');
-  await campaignShown(page);
+  await screenOpened(page, 'campaign');
   expect(await textOf(page, 'reading-influence-value')).toBe(String(paid.campaign.influence));
   await page.keyboard.press('Escape');
   await mainMenuShown(page);
@@ -220,7 +220,7 @@ test('End chronicle reacts to no press and reads an arrow while the ending scree
   expect(await cursorOverCanvas(page)).toBe('pointing hand');
   await page.mouse.down();
   await page.mouse.up();
-  await campaignShown(page);
+  await screenOpened(page, 'campaign');
 
   expect(problems).toEqual([]);
 });

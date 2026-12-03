@@ -5,11 +5,11 @@ import { trayNow } from './band';
 import { boundTo, type Control, type Press, pressOf } from './bindings';
 import { EASE, ended } from './card-motion';
 import {
+  heldByCamera,
   onResize,
   renderFactor,
   resolutionAt,
   type Stratum,
-  screenOnCanvas,
   screenSize,
 } from './design-space';
 import { onHeldKeys, onKeyDown } from './keys';
@@ -164,12 +164,12 @@ export function createMapCamera(
   // viewport, the whole screen: the two middles are told apart here alone.
   const place = (): void => {
     const factor = renderFactor();
-    const screen = screenOnCanvas(scene.game);
+    const { cut } = heldByCamera(scene.game);
     const size = screenSize();
     const { mapFrame: frame } = trayNow();
-    // Phaser's camera manager resizes only the cameras that filled the old canvas: a cropped
-    // camera is cut here or not at all.
-    camera.setViewport(screen.x, screen.y, screen.width, screen.height);
+    // Not left to Phaser's camera manager, which resizes a camera only where it filled the canvas the
+    // RESIZE names as the old one (`CameraManager.js:694-697`).
+    camera.setViewport(cut.x, cut.y, cut.width, cut.height);
     camera.setZoom(factor * zoom);
     const kept = keptNear(centre);
     centre.x = kept.x;

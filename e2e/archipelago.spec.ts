@@ -6,9 +6,9 @@ import { freshCampaign } from '../src/rules/save';
 import { achievementGoal, regionName, technologyName, text } from '../src/ui/text';
 import { learnedWithNeeds } from '../tools/learned-with-needs';
 import {
-  chronicleButton,
   chronicleOf,
   click,
+  fromNavbar,
   launchedAs,
   launchedFromScreen,
   medallionReads,
@@ -65,7 +65,7 @@ test('on a campaign Raft stands available to, its reading reads the region it un
   await openCampaign(page, campaign);
   expect(await medallionReads(page, RAFT)).toMatchObject(raftReads('available'));
 
-  await chronicleButton(page);
+  await fromNavbar(page, 'launch');
   const options = [`launch-region-${region}`, OPTION];
   expect(await readsOf(page, [OPTION])).toEqual([[text('launch.unknown-region')]]);
   expect(await optionsSelected(page, options)).toEqual([true, false]);
@@ -89,7 +89,7 @@ test('on a campaign that has learned Raft, its medallion stands learned, its rea
   await openCampaign(page, campaign);
   expect(await medallionReads(page, RAFT)).toMatchObject(raftReads('learned'));
 
-  await chronicleButton(page);
+  await fromNavbar(page, 'launch');
   const options = [`launch-region-${region}`, OPTION];
   expect(await readsOf(page, [OPTION])).toEqual([[regionName(ARCHIPELAGO)]]);
   expect(await optionsSelected(page, options)).toEqual([true, false]);

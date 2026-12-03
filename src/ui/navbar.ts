@@ -82,8 +82,8 @@ export type Worn = {
 };
 
 /**
- * The navbar along the top, its panel reaching the window's edges on a screen painted to them: the
- * three screens' buttons in its middle, the one of the screen standing sunk in its well, and at its
+ * The navbar along the top, its panel reaching the window's top and sides: the three screens'
+ * buttons in its middle, the one of the screen standing sunk in its well, and at its
  * right end the influence and the Menu button.
  */
 export function wearNavbar(scene: Phaser.Scene, standing: NavbarScreen): Worn {

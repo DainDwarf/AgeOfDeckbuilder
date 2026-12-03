@@ -17,7 +17,7 @@ import { RESOURCES, type Resource, type Resources } from '../rules/resources';
 import type { CityFaction, Cost } from '../rules/state';
 import type { Faction } from '../rules/units';
 import type { CityBar, CityBarStock } from './city-bar';
-import { addText, type Box, corners, filtersFollow, ownBoxOf, UI_FONT } from './design-space';
+import { addText, type Box, corners, ownBoxOf, UI_FONT } from './design-space';
 import { asGlyph, glyphMark, glyphOf } from './glyphs';
 import { css, LOOK, type Tone } from './look';
 import {
@@ -442,15 +442,10 @@ export type YieldRiseMark = {
 };
 
 /** A rise's mark standing in the group handed, drawing nothing yet, faded as the camera draws it. */
-export function yieldRiseMark(
-  scene: Phaser.Scene,
-  on: Phaser.GameObjects.Layer,
-  camera: Phaser.Cameras.Scene2D.Camera,
-): YieldRiseMark {
+export function yieldRiseMark(scene: Phaser.Scene, on: Phaser.GameObjects.Layer): YieldRiseMark {
   const layer = scene.add.layer();
   on.add(layer);
   layer.enableFilters();
-  filtersFollow(layer, camera);
   return { layer, glyphs: poolOf(layer, () => glyphMark(scene)) };
 }
 

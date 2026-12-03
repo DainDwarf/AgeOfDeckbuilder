@@ -6,13 +6,12 @@ import { css, LOOK } from '../src/ui/look';
 import type { NavbarScreen } from '../src/ui/navbar';
 import { text } from '../src/ui/text';
 import {
-  campaignShown,
-  chronicleButton,
   chronicleOf,
   click,
   cursorAt,
   cursorOverCanvas,
   fromMainMenu,
+  fromNavbar,
   mainMenuShown,
   onScreen,
   openSaved,
@@ -142,7 +141,7 @@ test('Chronicle opens the launch screen, Chronicle sunk there, the back key leav
 
   await page.goto('/');
   await fromMainMenu(page, 'campaign');
-  await chronicleButton(page);
+  await fromNavbar(page, 'launch');
 
   expect(await buttonOf(page, 'launch')).toEqual(IN_ITS_WELL);
   expect(await buttonOf(page, 'campaign')).toEqual(AS_BUTTON);
@@ -154,8 +153,7 @@ test('Chronicle opens the launch screen, Chronicle sunk there, the back key leav
   expect(await standing(page, 'launch')).toBe(false);
 
   await fromMainMenu(page, 'launch');
-  await click(page, 'navbar-campaign');
-  await campaignShown(page);
+  await fromNavbar(page, 'campaign');
   expect(await standing(page, 'launch')).toBe(false);
   expect(await buttonOf(page, 'campaign')).toEqual(IN_ITS_WELL);
 

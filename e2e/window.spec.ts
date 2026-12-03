@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
+import { freshCampaign } from '../src/rules/save';
 import { offered } from '../src/rules/schedule';
 import {
   backingLeaves,
@@ -11,17 +12,19 @@ import {
   expectCovering,
   type Frame,
   firstDealt,
-  fromMainMenu,
+  fromNavbar,
   mapFrame,
+  onScreen,
+  openCollection,
   openSaved,
   overflowingPiles,
   readings,
-  readNames,
   resizedTo,
   rested,
   restedOnDeal,
   scrimOnPage,
   settledOn,
+  standing,
   WIDE,
   watch,
 } from './chronicle-screen';
@@ -249,31 +252,56 @@ test('the deal window on a wider window stands centred, the scrim over the whole
   expect(problems).toEqual([]);
 });
 
-test('the collection screen on a taller window stands one 1280 by 720 design as large as the window allows, centred, the page bare above and below', async ({
+test('on a wider and a taller window the collection screen’s navbar stands where the launch screen’s does, reaching the window’s top and sides, its panels standing where they stand on the design drawn as large as the window allows, centred, and a browse’s scrim over the whole window', async ({
   page,
 }) => {
   const problems = watch(page);
-  const taller = { width: 1920, height: 1200 };
-  const drawn = {
-    width: taller.width,
-    height: (taller.width * DESIGN_WINDOW.height) / DESIGN_WINDOW.width,
-  };
+  const papers = ['collection-panel-paper', 'civilizations-panel-paper'];
 
-  await page.setViewportSize(taller);
-  await readNames(page);
-  await page.goto('/');
-  await fromMainMenu(page, 'collection');
+  await page.setViewportSize(DESIGN_WINDOW);
+  await openCollection(page);
+  const designed = await readings(page, papers);
+  const onDesign = Object.fromEntries(
+    papers.map((paper) => [paper, designed(paper).boundsOnScreen]),
+  );
 
-  const cut = await cameraCuts(page);
-  expect(Object.keys(cut).sort()).toEqual([
-    'collection',
-    'console',
-    'menu',
-    'overlay',
-    'screen-change',
-  ]);
-  for (const frame of Object.values(cut)) {
-    expect(frame).toEqual({ x: 0, y: (taller.height - drawn.height) / 2, ...drawn });
+  const [civilization] = Object.keys(freshCampaign(CATALOGUE).civilizations);
+  for (const window of [
+    { width: 1720, height: DESIGN_WINDOW.height },
+    { width: 1920, height: 1200 },
+  ]) {
+    await fromNavbar(page, 'launch');
+    await resizedTo(page, window);
+    const launched = await readings(page, ['navbar']);
+    await fromNavbar(page, 'collection');
+    const seen = await readings(page, ['navbar', ...papers]);
+
+    const navbar = seen('navbar').boundsOnScreen;
+    expect(navbar).toEqual(launched('navbar').boundsOnScreen);
+    expect(navbar.x).toBeLessThanOrEqual(0);
+    expect(navbar.y).toBeLessThanOrEqual(0);
+    expect(navbar.x + navbar.width).toBeGreaterThanOrEqual(window.width);
+
+    const unit = Math.min(window.width / DESIGN_WINDOW.width, window.height / DESIGN_WINDOW.height);
+    const left = (window.width - DESIGN_WINDOW.width * unit) / 2;
+    const top = (window.height - DESIGN_WINDOW.height * unit) / 2;
+    for (const paper of papers) {
+      const at = seen(paper).boundsOnScreen;
+      const was = onDesign[paper];
+      expect(at.x, paper).toBeCloseTo(left + was.x * unit, 1);
+      expect(at.y, paper).toBeCloseTo(top + was.y * unit, 1);
+      expect(at.width, paper).toBeCloseTo(was.width * unit, 1);
+      expect(at.height, paper).toBeCloseTo(was.height * unit, 1);
+    }
+
+    const counts = await onScreen(page, `collection-civilization-${civilization}-counts`);
+    await page.mouse.click(counts.x, counts.y, { button: 'right' });
+    await expect.poll(() => standing(page, 'civilization-browse')).toBe(true);
+    await rested(page);
+    expectCovering(await scrimOnPage(page, 'overlay'), window);
+    await page.keyboard.press('Escape');
+    await expect.poll(() => standing(page, 'civilization-browse')).toBe(false);
+    await rested(page);
   }
 
   expect(problems).toEqual([]);

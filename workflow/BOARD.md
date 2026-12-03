@@ -16,7 +16,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The collection's navbar as the other two** — the collection screen is laid out on the campaign and launch screens' shape, its navbar reaching the window's top and sides and standing at one place on the three at every window shape, its panels inside the design on the page's dark; the proof spec passing. Doc-impact: `docs/INTERFACE.md`, `docs/META-SCREENS.md`. [board/the-collections-navbar-as-the-other-two.md](board/the-collections-navbar-as-the-other-two.md)
 - **The count of units still holding a move** — a count of the player's units still holding a move reads on the chronicle screen, on the resource bar or by the end-turn button.
 - **The key to the next unit** — a key jumps the camera to the next of the player's units still holding a move.
 - **The map's zoom decided again** — the map's default, minimum and maximum zoom decided again: with every graphical aspect reworked, the map can and should show more of itself.

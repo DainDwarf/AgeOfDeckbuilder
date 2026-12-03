@@ -67,15 +67,7 @@ import { AIM_BREATH, type Breath, breathe, SELECTION_BREATH } from './breath';
 import { stopMotion } from './card-motion';
 import { CITY_BAR_STOCKS, type CityBarStock, cityBarOf } from './city-bar';
 import { between, CITY_PIECES, type CityPiece } from './city-mode-change';
-import {
-  type Box,
-  boxAcross,
-  cutTexts,
-  filtersFollow,
-  onResize,
-  type Stratum,
-  whileUp,
-} from './design-space';
+import { type Box, boxAcross, cutTexts, onResize, type Stratum, whileUp } from './design-space';
 import { glyphMark } from './glyphs';
 import { type HealthBar, healthBarOf } from './health-bar';
 import { createLogRings, type Ringed } from './log-rings';
@@ -671,8 +663,6 @@ export function createMapView(
     paintAtZoom();
     rescale?.();
   });
-
-  filtersFollow(marks, map.camera);
 
   /** The resources the yield overlay is showing; empty while it is off. */
   let showing: ReadonlySet<Resource> = new Set();
@@ -1789,7 +1779,6 @@ export function createMapView(
       strata.units.layer.add(layer);
       strata.units.layer.moveBelow(layer, cityBadgeLayer);
       layer.enableFilters();
-      filtersFollow(layer, map.camera);
       ringLayers.push(layer);
     }
     return ringLayers[ring];
@@ -2030,7 +2019,7 @@ export function createMapView(
     paintHealthBar: paintBar,
     render,
     hold: frame.hold,
-    riseMark: () => yieldRiseMark(scene, rises, map.camera),
+    riseMark: () => yieldRiseMark(scene, rises),
   });
 
   const grab = createMapGrab(scene, map, frame, {

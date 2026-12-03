@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { pressOf } from './bindings';
 import { SLIDE_HOME, stopMotion, travel } from './card-motion';
-import { type Box, filtersFollow, type Stratum, whileUp } from './design-space';
+import { type Box, type Stratum, whileUp } from './design-space';
 import { dashedBox } from './drawn-lines';
 import { LOOK } from './look';
 import {
@@ -237,11 +237,9 @@ export function createPanel(
   root.once(Phaser.GameObjects.Events.DESTROY, () => {
     stencil.destroy();
   });
+  // The mask's source is drawn without its camera's place (docs/PHASER.md): every camera a panel stands
+  // on is cut at the canvas's corner, which `heldByCamera` keeps so.
   root.enableFilters().filters?.external.addMask(stencil, false, on.camera);
-  // The mask's source is drawn without its camera's place (docs/PHASER.md).
-  filtersFollow(root, on.camera, (x, y) => {
-    stencil.setPosition(frame.x + frame.width / 2 + x, frame.y + frame.height / 2 + y);
-  });
 
   const zone = scene.add
     .zone(0, 0, 1, 1)
@@ -267,7 +265,7 @@ export function createPanel(
   const cut = (at: Box): void => {
     frame = at;
     const middle = { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 };
-    stencil.setSize(frame.width, frame.height);
+    stencil.setPosition(middle.x, middle.y).setSize(frame.width, frame.height);
     zone.setPosition(middle.x, middle.y).setSize(frame.width, frame.height);
     const reach = reachOf(frame.height, foot - frame.y);
     overflow = reach;

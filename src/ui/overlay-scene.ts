@@ -107,19 +107,11 @@ export function screenAhead(game: Phaser.Game, shape: Shape): void {
 }
 
 /**
- * The shape each screen of the meta is laid out on: the main menu's picture, the campaign screen's
- * grounds and the launch screen's painting reach the window's edges.
+ * The screen of the meta started in place of the screen standing, the overlay ahead of it, on the
+ * design painted to the window's edges.
  */
-const META_SHAPES: Readonly<Record<MetaScreen, Shape>> = {
-  'main-menu': 'design to the edges',
-  campaign: 'design to the edges',
-  launch: 'design to the edges',
-  collection: 'design',
-};
-
-/** The screen of the meta started in place of the screen standing, the overlay ahead of it. */
 export function standMetaScreen(game: Phaser.Game, key: MetaScreen): void {
-  screenAhead(game, META_SHAPES[key]);
+  screenAhead(game, 'design to the edges');
   game.scene.start(key);
 }
 
