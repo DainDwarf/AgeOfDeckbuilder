@@ -16,6 +16,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **From one screen to the next** — every change of screen, into a chronicle, out of it and between the meta screens, passes through a transition in place of an instant swap.
+- **From one screen to the next** — every press that opens one screen from another, and the boot's first screen, fade through the page's own dark: out in a fifth of a second, the next screen built in the dark, in over a third, at the wall clock, the navbar standing still between its three screens. Doc-impact: `docs/INTERFACE.md`, `docs/META-SCREENS.md`, `docs/CHRONICLE-SCREEN.md`. [board/from-one-screen-to-the-next.md](board/from-one-screen-to-the-next.md)
+- **Into city mode and out of it** — entering city mode and leaving it pass through a transition in place of an instant swap.
 - **The count of units still holding a move** — a count of the player's units still holding a move reads on the chronicle screen, on the resource bar or by the end-turn button.
 - **The key to the next unit** — a key jumps the camera to the next of the player's units still holding a move.
