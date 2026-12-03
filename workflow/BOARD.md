@@ -16,7 +16,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The attack's rings breathe as an aim** — whether the red rings on the units the selected unit can attack breathe at the aim's pace, the attack read as an aim; they hold still until then.
+- **The attack's rings breathe as an aim** — each red ring on a unit the selected unit can attack breathes as an aimed card's rings do, in size to 120% over 1000 ms, all in step, starting from rest with the selection's breath; a ring coming mid-selection joins it where it stands; `docs/LOOK.md` says so and `e2e/breath.spec.ts` proves it. Doc-impact: `docs/LOOK.md`. [board/the-attacks-rings-breathe-as-an-aim.md](board/the-attacks-rings-breathe-as-an-aim.md)
 - **From one screen to the next** — every change of screen, into a chronicle, out of it and between the meta screens, passes through a transition in place of an instant swap.
 - **The count of units still holding a move** — a count of the player's units still holding a move reads on the chronicle screen, on the resource bar or by the end-turn button.
 - **The key to the next unit** — a key jumps the camera to the next of the player's units still holding a move.
