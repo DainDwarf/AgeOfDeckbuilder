@@ -19,6 +19,7 @@ import {
   thresholdOf,
   turnsLeft,
 } from './city-bar';
+import { CITY_PIECES, type CityPiece, panelRestAt } from './city-mode-change';
 import {
   BAR_THICKNESS,
   type CellAsked,
@@ -29,6 +30,7 @@ import {
 import {
   addText,
   BAR_HEIGHT,
+  type Box,
   inked,
   onResize,
   ownBoxOf,
@@ -89,6 +91,9 @@ const NUMBER_TO_HOURGLASS = 2;
 /** A count's glyph, a side of its square. */
 const COUNT_GLYPH = 18;
 
+/** A strength drawn as nothing on the screen that a press still lands on. */
+const UNSEEN = 1 / 1024;
+
 /**
  * Idle's Zs at population's shoulder, each a share of the glyph's side: their side, how far right of
  * the glyph's left edge they stand, and how far above its top.
@@ -101,7 +106,7 @@ const COUNTS: readonly CountKind[] = ['idle', 'assigned', 'units'];
 
 /**
  * A reading of a stock against its threshold, laid from its cell's left end: its row about the
- * readings' middle, and its bar and its zones in the cell.
+ * readings' middle, and its bar in the cell, its zones over the cell on the panel.
  */
 type Cell = Reckoner & {
   readonly stock: CityBarStock;
@@ -136,8 +141,15 @@ export type CityPanel = {
   render(chronicle: Chronicle): void;
   /** Whether the panel reads what ending the turn would do, or not. */
   live(on: boolean): void;
-  /** The panel standing, or down. */
-  show(on: boolean): void;
+  /** Where each piece the city's badge and bars fly into stands on the stratum when the panel stands. */
+  piecesHome(): Readonly<Record<CityPiece, Box>>;
+  /**
+   * The panel come `share` of the way in, down at nothing: each piece standing in the box handed on
+   * the stratum, as strong as the share, and the rest of the panel coming in round them.
+   */
+  fly(share: number, at: Readonly<Record<CityPiece, Box>>): void;
+  /** Whether anything on the panel takes a press. */
+  takes(on: boolean): void;
   /** Culture's reading sunk in its well while the claim is being aimed, or stood on what it reads. */
   aimed(on: boolean): void;
   /** Close live, or dead. */
@@ -166,9 +178,9 @@ function turnsInk(on: StandsOn): number {
 }
 
 /**
- * City mode's panel on the stratum, named `city-mode`, hidden: the city's name, food, culture and
- * population read off each chronicle rendered, a rest on a reading raising its tooltip; Close is
- * `leave`, and a left click on culture's reading `claim` while `claims` holds.
+ * City mode's panel on the stratum, named `city-mode`, hidden and taking no press: the city's name,
+ * food, culture and population read off each chronicle rendered, a rest on a reading raising its
+ * tooltip; Close is `leave`, and a left click on culture's reading `claim` while `claims` holds.
  */
 export function createCityPanel(
   scene: Phaser.Scene,
@@ -201,8 +213,25 @@ export function createCityPanel(
   const closeLabel = addText(scene, 0, 0, text('button.close'), CLOSE_STYLE)
     .setOrigin(0.5)
     .setName('city-mode-close-label');
+  const pieceOf = (piece: CityPiece): Phaser.GameObjects.Container =>
+    scene.add.container(0, 0).setName(`city-mode-${piece}-piece`);
+  const pieces: Record<CityPiece, Phaser.GameObjects.Container> = {
+    food: pieceOf('food'),
+    culture: pieceOf('culture'),
+    population: pieceOf('population'),
+  };
+  /** The readings' zones, standing on the panel where it stands whatever flies. */
+  const zones: Phaser.GameObjects.Zone[] = [];
   const root = scene.add
-    .container(0, BAR_HEIGHT, [panel, ...disc, name, close.face, closeLabel])
+    .container(0, BAR_HEIGHT, [
+      panel,
+      ...disc,
+      name,
+      close.face,
+      closeLabel,
+      ...CITY_BAR_STOCKS.map((stock) => pieces[stock]),
+      pieces.population,
+    ])
     .setName('city-mode')
     .setVisible(false);
   on.layer.add(root);
@@ -275,10 +304,11 @@ export function createCityPanel(
     }
     const row = scene.add.container(0, 0, [chip, value, pill, reckoning, turns, hourglass]);
     const face = scene.add.container(0, 0, [bar, row]);
-    const cell = scene.add.container(0, 0, [face, hover, turnsHover]);
+    const cell = scene.add.container(0, 0, [face]);
     // Added before the cell, so the reading is painted inside it.
     const well = createChromeWell(scene, `${named}-well`).setVisible(false);
-    root.add([well, cell]);
+    pieces[stock].add([well, cell]);
+    zones.push(hover, turnsHover);
     return {
       stock,
       root: cell,
@@ -310,9 +340,26 @@ export function createCityPanel(
       .setName(`city-mode-${kind}`)
       .setInteractive();
     tipped(hover, () => countTip(chronicleRead(), kind));
-    root.add([glyph.setName(`city-mode-${kind}-glyph`), number, hover]);
+    pieces.population.add([glyph.setName(`city-mode-${kind}-glyph`), number]);
+    zones.push(hover);
     return { kind, number, glyph, across, hover };
   });
+  root.add(zones);
+
+  /** Everything on the panel a press can land on. */
+  const pressed: Phaser.GameObjects.GameObject[] = [panel, close.face, ...zones];
+  let taking = false;
+  const takes = (on: boolean): void => {
+    taking = on;
+    for (const object of pressed) {
+      if (on) object.setInteractive();
+      else object.disableInteractive();
+    }
+  };
+  takes(false);
+
+  /** What of the panel comes in round the pieces. */
+  const rest = [panel, ...disc, name, close.face, closeLabel];
 
   const space = valueSpace(scene);
   const closeWord = ownBoxOf(closeLabel).width;
@@ -400,6 +447,23 @@ export function createCityPanel(
     }
   };
 
+  /** The box each piece stands in on the panel as it was last laid, from its top left corner. */
+  const homes = (): Record<CityPiece, Box> => {
+    if (laid === undefined) throw new Error('the panel was flown before it was laid');
+    const first = counts[0].hover;
+    const last = counts[counts.length - 1].hover;
+    return {
+      food: laid.wells[CITY_BAR_STOCKS.indexOf('food')],
+      culture: laid.wells[CITY_BAR_STOCKS.indexOf('culture')],
+      population: {
+        x: first.x,
+        y: laid.secondLine,
+        width: last.x + last.width - first.x,
+        height: laid.secondLineHeight,
+      },
+    };
+  };
+
   const render = (chronicle: Chronicle): void => {
     rendered = chronicle;
     name.setText(
@@ -425,9 +489,30 @@ export function createCityPanel(
       live = on;
       if (rendered !== undefined) render(rendered);
     },
-    show(on: boolean): void {
-      root.setVisible(on);
+    piecesHome(): Readonly<Record<CityPiece, Box>> {
+      const home = homes();
+      const on = (box: Box): Box => ({ ...box, x: root.x + box.x, y: root.y + box.y });
+      return { food: on(home.food), culture: on(home.culture), population: on(home.population) };
     },
+    fly(share: number, at: Readonly<Record<CityPiece, Box>>): void {
+      root.setVisible(share > 0 || taking);
+      const home = homes();
+      for (const piece of CITY_PIECES) {
+        const from = home[piece];
+        const to = at[piece];
+        const scaleX = to.width / from.width;
+        const scaleY = to.height / from.height;
+        pieces[piece]
+          .setScale(scaleX, scaleY)
+          .setPosition(to.x - root.x - from.x * scaleX, to.y - root.y - from.y * scaleY)
+          .setAlpha(share);
+      }
+      // Phaser hit-tests nothing drawn at no strength (`InputManager.js:842`), and the panel takes a
+      // press from the one entering the mode.
+      const strength = panelRestAt(share);
+      for (const object of rest) object.setAlpha(taking ? Math.max(strength, UNSEEN) : strength);
+    },
+    takes,
     aimed(on: boolean): void {
       aimed = on;
       if (laid !== undefined && rendered !== undefined) stand(laid, rendered);
@@ -453,9 +538,9 @@ function layCell(cell: Cell, layout: CityPanelLayout, left: number): void {
   const own = ownBoxOf(turns.setX(0));
   turns.setX(width - HOURGLASS - NUMBER_TO_HOURGLASS - (own.x + own.width));
   const reachesTo = turns.visible ? ownBoxOf(turns).x : width;
-  hover.setPosition(0, layout.secondLine).setSize(reachesTo, layout.secondLineHeight);
+  hover.setPosition(left, layout.secondLine).setSize(reachesTo, layout.secondLineHeight);
   turnsHover
-    .setPosition(reachesTo, layout.secondLine)
+    .setPosition(left + reachesTo, layout.secondLine)
     .setSize(width - reachesTo, layout.secondLineHeight);
 }
 

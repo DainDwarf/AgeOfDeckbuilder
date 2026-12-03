@@ -33,6 +33,7 @@ import { boundTo, type Press, pressOf } from './bindings';
 import { createFootBubble } from './card-face';
 import { dropWaitedMotion, stopAllMotion } from './card-motion';
 import { createChronicleFaces } from './chronicle-faces';
+import { createCityModeChange, piecesAcross, piecesFlown, ringsHeld } from './city-mode-change';
 import { createCityPanel } from './city-panel';
 import { offerEntries, resetConsole } from './debug-console';
 import { holdDesignSpace, onResize, type Stratum, screenSize, stratumOf } from './design-space';
@@ -714,14 +715,14 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     const cityFrame = createModeFrame(this, ui.modeFrame, 'city-mode', 'city-frame');
 
     /**
-     * The one place the settle phase's frame and panel are shown or hidden, and a render calls it: the
-     * phase ends under the player on the turn's tick, where city mode is only ever left through the two
-     * doors below.
+     * The one place the settle phase's frame and panel are shown or hidden, as far as city mode has
+     * not taken their place, and a render calls it: the phase ends under the player on the turn's
+     * tick, where city mode is only ever left through the two doors below.
      */
     const showSettleStanding = (chronicle: Chronicle): void => {
-      const on = onSettlePhase(chronicle) && !cityMode;
-      settleFrame.show(on);
-      settlePanel.show(on);
+      const strength = onSettlePhase(chronicle) ? 1 - cityModeChange.look().settle : 0;
+      settleFrame.stand(strength);
+      settlePanel.stand(strength);
     };
 
     /** Whether city mode would be raised now. */
@@ -736,10 +737,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       if (!entersCityMode()) return;
       dismiss();
       cityMode = true;
-      cityFrame.show(true);
-      cityPanel.show(true);
-      showSettleStanding(this.current);
-      view.showCityMarks(true);
+      turnCityMode();
       if (claim && aims()) select('claim');
     };
 
@@ -748,10 +746,14 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       if (!cityMode || this.playing) return;
       cityMode = false;
       dismiss();
-      cityFrame.show(false);
-      cityPanel.show(false);
-      showSettleStanding(this.current);
-      view.showCityMarks(false);
+      turnCityMode();
+    };
+
+    /** The panel and the map taking presses as city mode now is, and its look turned to follow. */
+    const turnCityMode = (): void => {
+      cityPanel.takes(cityMode);
+      view.cityMode(cityMode);
+      cityModeChange.turn(cityMode);
     };
 
     const cityPanel = createCityPanel(this, ui.hung, CATALOGUE, tooltip.ui, {
@@ -764,6 +766,20 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
         else select('claim');
       },
       claims: aims,
+    });
+
+    const cityModeChange = createCityModeChange(this, {
+      pan: () => view.holdAtWallClock(this.current.held),
+      rings: () => ringsHeld(this.current),
+      show: (look) => {
+        cityFrame.stand(look.frame);
+        showSettleStanding(this.current);
+        view.showCityMode(look.rings);
+        const onPanel = piecesAcross(cityPanel.piecesHome(), ui.hung.onCanvas);
+        const flown = piecesFlown(view.cityPiecesHome(), onPanel, look.flight);
+        cityPanel.fly(look.flight, piecesAcross(flown, ui.hung.at));
+        view.flyCityPieces(look.flight, onPanel);
+      },
     });
 
     const bar = createResourceBar(this, ui.bar, CATALOGUE, tooltip.ui, {

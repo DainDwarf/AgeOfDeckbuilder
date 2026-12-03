@@ -12,9 +12,13 @@ import { AIM_BREATH, SELECTION_BREATH } from '../src/ui/breath';
 import { LOOK } from '../src/ui/look';
 import { text } from '../src/ui/text';
 import {
+  begun,
   campaignWith,
   click,
+  clockAhead,
+  FRAME,
   HEAL,
+  heldClock,
   hurtBesideAnEnemy,
   launchedAs,
   onScreen,
@@ -27,12 +31,6 @@ import {
 } from './chronicle-screen';
 
 const CAMPAIGN = campaignWith([HEAL]);
-
-/** A frame's length on the page's clock. */
-const FRAME = 16;
-
-/** The longest the page's clock moves at once: a tween counts a longer gap as a frame's (docs/PHASER.md). */
-const STEP = 250;
 
 /**
  * A rim the map shows: its tile's key, the painting its band is, and how strong the band and the
@@ -89,29 +87,6 @@ function asWorn({ band, strength, line }: RimShown): Omit<RimShown, 'tile'> {
   return { band, strength, line };
 }
 
-/** The page's clock held from here: it moves only as `ahead` moves it. */
-async function heldClock(page: Page): Promise<void> {
-  const now = await page.evaluate(() => Date.now());
-  // Ahead of the time read: the clock runs on until the pause lands, and a pause behind it throws.
-  await page.clock.pauseAt(now + 1000);
-}
-
-/** The page's clock moved on that long, a frame drawn at each step. */
-async function ahead(page: Page, span: number): Promise<void> {
-  for (let left = span; left > 0; left -= STEP) {
-    await page.clock.fastForward(Math.min(STEP, left));
-  }
-}
-
-/**
- * Two frames drawn after the press that began a breath: a tween's first frame moves it nothing
- * (`BaseTween.js:561`, `TweenData.js:264`), so it counts from the second, a frame either way.
- */
-async function begun(page: Page): Promise<void> {
-  await ahead(page, FRAME);
-  await ahead(page, FRAME);
-}
-
 /** The clock opened on the chronicle as its save holds it, and held there; where the tile stands on the page. */
 async function heldOn(
   page: Page,
@@ -135,10 +110,10 @@ async function walkedOn(page: Page, name: string, next: string): Promise<number>
   let took = 0;
   while (!(await standing(page, next))) {
     if (took > 2000) throw new Error(`${next} never stood after a click on ${name}`);
-    await ahead(page, FRAME);
+    await clockAhead(page, FRAME);
     took += FRAME;
   }
-  await ahead(page, FRAME);
+  await clockAhead(page, FRAME);
   return took + FRAME;
 }
 
@@ -154,9 +129,9 @@ test('a selected tile’s rim falls from its strength at rest, its band deepenin
   expect(rest.tile).toBe(tileKey(bare));
 
   await begun(page);
-  await ahead(page, SELECTION_BREATH / 4);
+  await clockAhead(page, SELECTION_BREATH / 4);
   const falling = await selectedRim(page);
-  await ahead(page, SELECTION_BREATH / 4);
+  await clockAhead(page, SELECTION_BREATH / 4);
   const deepest = await selectedRim(page);
 
   expect(deepest.band).not.toBe(rest.band);
@@ -165,7 +140,7 @@ test('a selected tile’s rim falls from its strength at rest, its band deepenin
   expect(falling.strength).toBeLessThan(rest.strength);
   expect(falling.strength).toBeGreaterThan(deepest.strength);
 
-  await ahead(page, SELECTION_BREATH / 2);
+  await clockAhead(page, SELECTION_BREATH / 2);
   expect(await selectedRim(page)).toEqual(rest);
 
   expect(problems).toEqual([]);
@@ -187,9 +162,9 @@ test('an aimed card’s rims breathe as one from rest, at its deepest when a sel
   await page.mouse.click(at.x, at.y);
   const rest = asWorn(await selectedRim(page));
   await begun(page);
-  await ahead(page, AIM_BREATH / 2);
+  await clockAhead(page, AIM_BREATH / 2);
   const quarter = asWorn(await selectedRim(page));
-  await ahead(page, AIM_BREATH / 2);
+  await clockAhead(page, AIM_BREATH / 2);
   const deepest = asWorn(await selectedRim(page));
   expect(quarter).not.toEqual(deepest);
   expect(deepest).not.toEqual(rest);
@@ -200,9 +175,9 @@ test('an aimed card’s rims breathe as one from rest, at its deepest when a sel
   expect(aimed.map(asWorn)).toEqual(lit.map(() => rest));
 
   await begun(page);
-  await ahead(page, AIM_BREATH / 2);
+  await clockAhead(page, AIM_BREATH / 2);
   expect((await marksShown(page)).aimed.map(asWorn)).toEqual(lit.map(() => deepest));
-  await ahead(page, AIM_BREATH / 2);
+  await clockAhead(page, AIM_BREATH / 2);
   expect((await marksShown(page)).aimed.map(asWorn)).toEqual(lit.map(() => rest));
 
   expect(problems).toEqual([]);
@@ -240,26 +215,26 @@ test('a selected unit’s ring grows to its largest half a breath on and back, t
   await page.mouse.click(at.x, at.y);
   expect((await marksShown(page)).rings).toEqual(ringsAt(1, 1));
   await begun(page);
-  await ahead(page, SELECTION_BREATH / 4);
+  await clockAhead(page, SELECTION_BREATH / 4);
   const quarter = (await marksShown(page)).rings;
   const attackLargest = sizeOn(quarter, enemyKey);
   expect(attackLargest).toBeGreaterThan(1);
   expect(quarter).toEqual(ringsAt(sizeOn(quarter, cityKey), attackLargest));
-  await ahead(page, SELECTION_BREATH / 4);
+  await clockAhead(page, SELECTION_BREATH / 4);
   const half = (await marksShown(page)).rings;
   const grown = sizeOn(half, cityKey);
   expect(grown).toBeGreaterThan(1);
   expect(attackLargest).toBe(grown);
   expect(half).toEqual(ringsAt(grown, 1));
-  await ahead(page, SELECTION_BREATH / 2);
+  await clockAhead(page, SELECTION_BREATH / 2);
   expect((await marksShown(page)).rings).toEqual(ringsAt(1, 1));
 
   await page.mouse.click(card.x, card.y);
   expect((await marksShown(page)).rings).toEqual(selectionRingsAt(healed, 1));
   await begun(page);
-  await ahead(page, AIM_BREATH / 2);
+  await clockAhead(page, AIM_BREATH / 2);
   expect((await marksShown(page)).rings).toEqual(selectionRingsAt(healed, grown));
-  await ahead(page, AIM_BREATH / 2);
+  await clockAhead(page, AIM_BREATH / 2);
   expect((await marksShown(page)).rings).toEqual(selectionRingsAt(healed, 1));
 
   expect(problems).toEqual([]);
@@ -276,7 +251,7 @@ test('a press on Animation speed while the selected tile’s rim breathes leaves
   await page.mouse.click(at.x, at.y);
   const rest = await selectedRim(page);
   await begun(page);
-  await ahead(page, SELECTION_BREATH / 2);
+  await clockAhead(page, SELECTION_BREATH / 2);
   const deepest = await selectedRim(page);
   expect(deepest).not.toEqual(rest);
 
@@ -291,9 +266,9 @@ test('a press on Animation speed while the selected tile’s rim breathes leaves
 
   const toDeepest =
     (((SELECTION_BREATH / 2 - breathed) % SELECTION_BREATH) + SELECTION_BREATH) % SELECTION_BREATH;
-  await ahead(page, toDeepest + SELECTION_BREATH);
+  await clockAhead(page, toDeepest + SELECTION_BREATH);
   expect(await selectedRim(page)).toEqual(deepest);
-  await ahead(page, SELECTION_BREATH / 2);
+  await clockAhead(page, SELECTION_BREATH / 2);
   expect(await selectedRim(page)).toEqual(rest);
 
   expect(problems).toEqual([]);
@@ -311,7 +286,7 @@ test('a render that keeps the selection leaves the selected tile’s rim where i
   await page.mouse.click(at.x, at.y);
   const rest = await selectedRim(page);
   await begun(page);
-  await ahead(page, SELECTION_BREATH / 4);
+  await clockAhead(page, SELECTION_BREATH / 4);
   const falling = await selectedRim(page);
   expect(falling).not.toEqual(rest);
   expect(await standing(page, sign)).toBe(false);

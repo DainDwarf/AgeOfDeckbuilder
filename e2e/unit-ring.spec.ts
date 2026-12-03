@@ -11,6 +11,7 @@ import {
   dragOut,
   HEAL,
   hurtBesideAnEnemy,
+  inCityMode,
   litFor,
   neutralInFog,
   openSaved,
@@ -18,7 +19,6 @@ import {
   ringsAndRims,
   type SelectionShown,
   selectionShown,
-  shows,
   watch,
 } from './chronicle-screen';
 
@@ -66,7 +66,7 @@ test('a selected unit wears the ring in place of its tile’s rim, whoever’s i
   await expect.poll(() => selectionShown(page)).toEqual(unitOn(cityKey, litFor(chronicle, city)));
 
   await page.keyboard.press('c');
-  await expect.poll(() => shows(page, 'city-mode')).toBe(true);
+  await expect.poll(() => inCityMode(page)).toBe(true);
   await click(page, `tile-${cityKey}`);
   await expect.poll(() => selectionShown(page)).toEqual(tileOn(cityKey));
 
@@ -110,10 +110,10 @@ test('successive left clicks on the city’s own tile a unit of the player’s s
 
   await click(page, `tile-${key}`);
   await expect.poll(() => selectionShown(page)).toEqual(tileOn(key));
-  expect(await shows(page, 'city-mode')).toBe(false);
+  expect(await inCityMode(page)).toBe(false);
 
   await click(page, `tile-${key}`);
-  await expect.poll(() => shows(page, 'city-mode')).toBe(true);
+  await expect.poll(() => inCityMode(page)).toBe(true);
   expect(await selectionShown(page)).toEqual(NOTHING);
 
   expect(problems).toEqual([]);

@@ -24,6 +24,7 @@ import {
   type BuildingTypeId,
   cornerKey,
   cornersOf,
+  distance,
   neighbours,
   sameTile,
   type Tile,
@@ -65,7 +66,16 @@ import type { Press } from './bindings';
 import { AIM_BREATH, type Breath, breathe, SELECTION_BREATH } from './breath';
 import { stopMotion } from './card-motion';
 import { CITY_BAR_STOCKS, type CityBarStock, cityBarOf } from './city-bar';
-import { cutTexts, filtersFollow, onResize, type Stratum, whileUp } from './design-space';
+import { between, CITY_PIECES, type CityPiece } from './city-mode-change';
+import {
+  type Box,
+  boxAcross,
+  cutTexts,
+  filtersFollow,
+  onResize,
+  type Stratum,
+  whileUp,
+} from './design-space';
 import { glyphMark } from './glyphs';
 import { type HealthBar, healthBarOf } from './health-bar';
 import { createLogRings, type Ringed } from './log-rings';
@@ -83,6 +93,7 @@ import { selectionRims, unitRings } from './map-fade';
 import { createMapGrab } from './map-grab';
 import {
   asBuildingPatch,
+  asDarkened,
   asPieces,
   asUnit,
   asUnitHealthBar,
@@ -111,6 +122,7 @@ import {
   buildingStandsAs,
   CITY_FACTIONS,
   cityBarMarker,
+  darkenSitePointer,
   ditchesOf,
   featureMarksOn,
   givenPlate,
@@ -310,12 +322,20 @@ export type MapView = {
    * patch; an empty set takes the overlay down.
    */
   showYields(shown: ReadonlySet<Resource>): void;
+  /** Whether a press on the map is city mode's: a unit is not selected, nor lit, nor taken hold of. */
+  cityMode(on: boolean): void;
   /**
-   * What the map shows while city mode is on: its marks and its dark on the tiles, every yield inside
-   * the border, the glyphs of a tile giving nothing at income paler, the units faded, and the
-   * player's city without its bars and its badge.
+   * City mode's look on the map, as far as the mode stands on each ring of the tiles the player's
+   * city holds, its own tile's first, the tiles outside the border with the last.
    */
-  showCityMarks(on: boolean): void;
+  showCityMode(rings: readonly number[]): void;
+  /** Where the player's city's badge and bars stand at home on the canvas, each the map draws. */
+  cityPiecesHome(): Partial<Record<CityPiece, Box>>;
+  /**
+   * The player's city's badge and bars flown `share` of the way from its tile to the boxes handed
+   * on the canvas, faded as far, gone once they land; at home at nothing.
+   */
+  flyCityPieces(share: number, to: Record<CityPiece, Box>): void;
   /**
    * The claim being aimed, the claim marks on every tile the player's city may claim and the marked
    * tile the pointer is on wearing what the claim asks for; nothing takes both down.
@@ -344,6 +364,11 @@ export type MapView = {
   ringLogged(rings: readonly Ringed[]): void;
   /** The map panned, its zoom standing, to centre these tiles in its frame, where the hand moves it. */
   centreOn(tiles: readonly TileCoords[]): void;
+  /**
+   * The map panned at the wall clock's pace, its zoom standing, until it holds these tiles as the
+   * end of turn holds a change's, the pan handed back; nothing where it holds them already.
+   */
+  holdAtWallClock(tiles: readonly TileCoords[]): Phaser.Tweens.Tween | undefined;
 };
 
 /** Whether the map shows the discs of every tile's row, the faction signs and the hex grid. */
@@ -423,7 +448,8 @@ type Drawing = {
 
 /**
  * One mark a tile's face wears: what it is, alike on two faces wearing it, the layer it stands in and
- * the names its objects stand under there, where it stands across the tile, and the way to paint it.
+ * the names its objects stand under there, where it stands across the tile, the way to paint it, and
+ * the way to darken what a paint of it painted, touching nothing else of it.
  */
 type FaceMark = {
   readonly is: string;
@@ -431,7 +457,19 @@ type FaceMark = {
   readonly names: readonly string[];
   readonly x: number;
   paint(dark: TileDark): Mark[];
+  darken(painted: readonly Mark[], dark: TileDark): void;
 };
+
+/** Images of the map darkened by their tile's dark. */
+function tinted(images: readonly Mark[], dark: TileDark): void {
+  for (const image of images) asDarkened(image as Phaser.GameObjects.Image, dark);
+}
+
+/** The phase city mode stands at on a ring: out of it, partway, or in it. */
+function phaseOf(strength: number): 'out' | 'partway' | 'in' {
+  if (strength <= 0) return 'out';
+  return strength >= 1 ? 'in' : 'partway';
+}
 
 /**
  * The face the map draws of a tile, which everything the chronicle screen reads off the map reads
@@ -477,7 +515,8 @@ export function createMapView(
   const rivers = group(strata.terrain, 'rivers');
   const ditches = group(strata.terrain, 'ditches');
   const lying = group(strata.terrain, 'lying');
-  const claimMarks = createClaimMarks(scene, group(strata.terrain, 'claim-marks'), chronicle.tiles);
+  const claimLayer = group(strata.terrain, 'claim-marks');
+  const claimMarks = createClaimMarks(scene, claimLayer, chronicle.tiles);
   const border = createBorder(scene, group(strata.terrain, 'border'), chronicle.tiles);
   const built = group(strata.buildings, 'buildings');
   const features = group(strata.buildings, 'features');
@@ -638,8 +677,48 @@ export function createMapView(
   /** The resources the yield overlay is showing; empty while it is off. */
   let showing: ReadonlySet<Resource> = new Set();
 
-  /** Whether the map is showing what city mode marks: it is while the mode is on. */
+  /** Whether a press on the map is city mode's: it is while the mode is on, from the press entering it. */
   let marking = false;
+
+  /**
+   * How far city mode stands on each ring of the tiles the player's city holds, its own tile's
+   * first, the tiles outside its border with the last; and the phase each stood at as the city's
+   * marks and yields were last painted.
+   */
+  let cityRings: readonly number[] = [0];
+  let cityPhases = 'out';
+
+  /**
+   * How far the player's city's badge and bars have flown off its tile, and where to on the canvas;
+   * nothing while they stand at home.
+   */
+  let cityFlight: { readonly share: number; readonly to: Record<CityPiece, Box> } | undefined;
+
+  /** Where the player's city's badge and bars stood at home as the map last painted them. */
+  const cityPiecesAt: Partial<Record<CityPiece, Box>> = {};
+
+  /** The way to darken each tile the player's city holds that the map draws live, by its key. */
+  const heldDarkens = new Map<string, (dark: TileDark) => void>();
+
+  /**
+   * The yields of each tile city mode stands partway on, what shows out of the mode and what in it;
+   * and the mark of each tile the city holds while the mode stands on any.
+   */
+  let yieldsPartway: { readonly tile: TileCoords; readonly out: Mark[]; readonly in: Mark[] }[] =
+    [];
+  let heldMarksShown: { readonly tile: TileCoords; readonly mark: Mark }[] = [];
+
+  /** The ring of city mode's spread a tile of a chronicle stands on: the outermost outside the border. */
+  const ringOf = (chronicle: Chronicle, tile: TileCoords): number => {
+    const outermost = cityRings.length - 1;
+    const home = cityTileOf(chronicle, 'player');
+    if (home === undefined || !holds(chronicle, tile)) return outermost;
+    return Math.min(distance(home, tile), outermost);
+  };
+
+  /** How far city mode stands on a tile of a chronicle. */
+  const modeOn = (chronicle: Chronicle, tile: TileCoords): number =>
+    cityRings[ringOf(chronicle, tile)];
 
   /** The tile wearing the culture threshold and what it asks for; nothing while no tile wears one. */
   let threshold: { readonly tile: TileCoords; readonly cost: Cost } | undefined;
@@ -768,31 +847,58 @@ export function createMapView(
   };
 
   /**
-   * The glyphs of every tile the map draws on their patches: every resource on a tile inside the
-   * border while city mode is on, and what the overlay is asked for on any other; in grey in city
-   * mode on a tile one population is assigned to that is not giving its yield at income.
+   * The glyphs of every tile the map draws on their patches: in city mode every resource inside the
+   * border, grey on an assigned tile not giving its yield at income, and the overlay's on any other
+   * tile; both where the mode stands partway.
    */
   const paintYields = (): void => {
     glyphPool.hide();
     yieldPatchPool.hide();
-    if (shown === undefined) return;
+    yieldsPartway = [];
+    const current = shown;
+    if (current === undefined) return;
 
-    const inside = new Set(marking ? shown.held.map(tileKey) : []);
-    const faces = facesIn({ drawn, live, charted }, shown.tiles);
-    const giving = givingYield(shown, 'player');
-    for (const tile of shown.tiles) {
+    const faces = facesIn({ drawn, live, charted }, current.tiles);
+    const giving = givingYield(current, 'player');
+    for (const tile of current.tiles) {
       const face = drawnOf(tile);
       if (face === undefined) continue;
-      const asked = inside.has(tileKey(tile)) ? EVERY_RESOURCE : showing;
-      const yields = tileYield(catalogue, shown, face.tile, faces);
-      const owed: Resource[] = [];
-      for (const resource of RESOURCES) {
-        if (!asked.has(resource)) continue;
-        for (let left = yields[resource] ?? 0; left > 0; left--) owed.push(resource);
+      const yields = tileYield(catalogue, current, face.tile, faces);
+      const owedOf = (asked: ReadonlySet<Resource>): Resource[] => {
+        const owed: Resource[] = [];
+        for (const resource of RESOURCES) {
+          if (!asked.has(resource)) continue;
+          for (let left = yields[resource] ?? 0; left > 0; left--) owed.push(resource);
+        }
+        return owed;
+      };
+      const shownOf = (owed: readonly Resource[], grey: boolean): Mark[] =>
+        owed.length === 0 ? [] : showTileYield(glyphPool, yieldPatchPool, tile, owed, grey);
+      const out = owedOf(showing);
+      const strength = holds(current, tile) ? modeOn(current, tile) : 0;
+      if (strength <= 0) {
+        shownOf(out, false);
+        continue;
       }
-      if (owed.length === 0) continue;
-      const grey = marking && assignedTo(shown, tile) && !giving(tile);
-      showTileYield(glyphPool, yieldPatchPool, tile, owed, grey);
+      const inside = owedOf(EVERY_RESOURCE);
+      const grey = assignedTo(current, tile) && !giving(tile);
+      if (strength >= 1 || (!grey && out.join() === inside.join())) {
+        shownOf(inside, grey);
+        continue;
+      }
+      yieldsPartway.push({ tile, out: shownOf(out, false), in: shownOf(inside, grey) });
+    }
+    fadeYields();
+  };
+
+  /** The yields of each tile city mode stands partway on, each side as strong as it stands there. */
+  const fadeYields = (): void => {
+    const current = shown;
+    if (current === undefined) return;
+    for (const { tile, out, in: inside } of yieldsPartway) {
+      const strength = modeOn(current, tile);
+      for (const mark of out) mark.setAlpha(1 - strength);
+      for (const mark of inside) mark.setAlpha(strength);
     }
   };
 
@@ -827,22 +933,45 @@ export function createMapView(
   };
 
   /**
+   * The player's city's badge or bar, standing at home in that box, flown as far as it has flown off
+   * its tile, faded as far and gone once it has landed.
+   */
+  const flown = (
+    piece: CityPiece,
+    objects: readonly (Mark | Phaser.GameObjects.Graphics | Phaser.GameObjects.Text)[],
+    home: Box,
+  ): void => {
+    cityPiecesAt[piece] = home;
+    const share = cityFlight?.share ?? 0;
+    const to = cityFlight === undefined ? home : boxAcross(cityFlight.to[piece], map.at);
+    const at = between(home, to, share);
+    for (const object of objects) {
+      object
+        .setVisible(share < 1)
+        .setPosition(at.x + at.width / 2, at.y + at.height / 2)
+        .setScale(at.width / home.width, at.height / home.height)
+        .setAlpha(1 - share);
+    }
+  };
+
+  /**
    * Each city's badge on its own tile, where the map draws that tile live, on the chronicle it
-   * stands on, the player's city's none in city mode: a growth, a take and a capture change the
-   * number, so this follows every render.
+   * stands on, the player's city's flown as far as it has: a growth, a take and a capture change
+   * the number, so this follows every render.
    */
   const paintCityBadges = (): void => {
     const current = shown;
     if (current === undefined) return;
+    delete cityPiecesAt.population;
     for (const whose of CITY_FACTIONS) {
       const badge = cityBadges[whose];
       badge.pill.setVisible(false);
       badge.number.setVisible(false);
-      if (marking && whose === 'player') continue;
       const tile = cityTileOf(current, whose);
       const rows = cityRows(current, whose);
       if (tile === undefined || rows === undefined || !live.has(tileKey(tile))) continue;
-      showCityBadge(badge, tile, whose, rows.population);
+      const home = showCityBadge(badge, tile, whose, rows.population);
+      if (whose === 'player') flown('population', [badge.pill, badge.number], home);
     }
   };
 
@@ -888,17 +1017,21 @@ export function createMapView(
 
   /**
    * The player's city's bars on its own tile, where the map draws that tile live, on the chronicle it
-   * stands on, and none in city mode: a card, an income and a growth change what they read, so this
-   * follows every render.
+   * stands on, flown as far as they have: a card, an income and a growth change what they read, so
+   * this follows every render.
    */
   const paintCityBars = (): void => {
-    for (const stock of CITY_BAR_STOCKS) cityBars[stock].setVisible(false);
+    for (const stock of CITY_BAR_STOCKS) {
+      cityBars[stock].setVisible(false);
+      delete cityPiecesAt[stock];
+    }
     const current = shown;
     const tile = current === undefined ? undefined : cityTileOf(current, 'player');
-    if (marking || current === undefined || tile === undefined || !live.has(tileKey(tile))) return;
+    if (current === undefined || tile === undefined || !live.has(tileKey(tile))) return;
     const turn = reckoning ? reckoned(catalogue, current)?.stocks : undefined;
     for (const stock of CITY_BAR_STOCKS) {
-      showCityBar(cityBars[stock], tile, stock, cityBarOf(current, stock, turn?.[stock]));
+      const bar = cityBars[stock];
+      flown(stock, [bar], showCityBar(bar, tile, stock, cityBarOf(current, stock, turn?.[stock])));
     }
   };
 
@@ -916,22 +1049,40 @@ export function createMapView(
   onResize(scene, paintAtZoom);
 
   /**
-   * City mode's marks, one on every tile the player's city holds, its disc empty where nobody is
-   * assigned to the tile, and the claim's. An assign changes them, so a render repaints them.
+   * City mode's marks, one on every tile the player's city holds while the mode is on or stands on
+   * that tile, as strong as it stands there, its disc empty where nobody is assigned to the tile; and
+   * the claim's. An assign changes them, so a render repaints them.
    */
   const paintCityMarks = (): void => {
     heldMarkPool.hide();
     leftDisc.setVisible(false);
     assignedMarks = new Map();
+    heldMarksShown = [];
     paintClaimMarks();
-    if (!marking || shown === undefined) return;
+    const current = shown;
+    if (current === undefined) return;
+    const marked = (coord: TileCoords): boolean => marking || modeOn(current, coord) > 0;
+    const markOn = (coord: TileCoords, assigned: boolean): Phaser.GameObjects.Container => {
+      const mark = asHeldMark(heldMarkPool.take(), coord, assigned);
+      heldMarksShown.push({ tile: coord, mark });
+      return mark;
+    };
     // The empty discs taken first, so a mark carried stands over every one of them.
-    for (const coord of shown.held) {
-      if (!assignedTo(shown, coord)) asHeldMark(heldMarkPool.take(), coord, false);
+    for (const coord of current.held) {
+      if (marked(coord) && !assignedTo(current, coord)) markOn(coord, false);
     }
-    for (const coord of shown.assigned) {
-      assignedMarks.set(tileKey(coord), asHeldMark(heldMarkPool.take(), coord, true));
+    for (const coord of current.assigned) {
+      if (marked(coord)) assignedMarks.set(tileKey(coord), markOn(coord, true));
     }
+    fadeCityMarks();
+  };
+
+  /** City mode's marks, each as strong as the mode stands on its tile, and the claim's as on the outermost ring. */
+  const fadeCityMarks = (): void => {
+    const current = shown;
+    if (current === undefined) return;
+    for (const { tile, mark } of heldMarksShown) mark.setAlpha(modeOn(current, tile));
+    claimLayer.setAlpha(cityRings[cityRings.length - 1]);
   };
 
   /**
@@ -953,13 +1104,14 @@ export function createMapView(
 
   /**
    * What darkens a tile's paintings on a chronicle the map draws so: the fog off sight, and in sight
-   * city mode's dark on a tile the player's city holds that nobody is assigned to.
+   * city mode's dark on a tile the player's city holds that nobody is assigned to, as far as the mode
+   * stands there.
    */
   const darkOn = (chronicle: Chronicle, seen: Drawing, tile: TileCoords): TileDark => {
     if (!seen.live.has(tileKey(tile))) return 'fog';
-    return marking && holds(chronicle, tile) && !assignedTo(chronicle, tile)
-      ? 'unassigned'
-      : 'clear';
+    if (!holds(chronicle, tile) || assignedTo(chronicle, tile)) return 'clear';
+    const strength = modeOn(chronicle, tile);
+    return strength > 0 ? { unassigned: strength } : 'clear';
   };
 
   /** What darkens a tile's paintings on the chronicle the map stands on. */
@@ -1019,6 +1171,7 @@ export function createMapView(
           names: laid.map(({ name }) => name),
           x,
           paint: (dark) => laid.map(({ paint }) => paint(lyingPool.take(), dark)),
+          darken: tinted,
         },
         {
           is: `feature:${told}`,
@@ -1035,6 +1188,10 @@ export function createMapView(
               y - ROW_RISE,
             ),
           ],
+          darken: ([disc, icon], dark) => {
+            asRowDisc(disc as Phaser.GameObjects.Arc, FEATURE_DISC, dark);
+            tinted([icon], dark);
+          },
         },
       );
     }
@@ -1045,6 +1202,7 @@ export function createMapView(
         names: [laid.name],
         x,
         paint: (dark) => [laid.paint(lyingPool.take(), dark)],
+        darken: tinted,
       });
     }
     for (const laid of ditchesOf(face, tile, chronicle.rivers)) {
@@ -1054,6 +1212,12 @@ export function createMapView(
         names: [laid.name],
         x,
         paint: (dark) => [laid.paint(ditchPool.take(), dark)],
+        darken: (painted, dark) => {
+          tinted(
+            painted.map((ditch) => (ditch as Phaser.GameObjects.Container).getAt<Mark>(0)),
+            dark,
+          );
+        },
       });
     }
     face.improvements.forEach((improvement, index) => {
@@ -1072,6 +1236,10 @@ export function createMapView(
             .setPosition(slot, y - ROW_RISE)
             .setName(names.icon),
         ],
+        darken: ([disc, icon], dark) => {
+          asRowDisc(disc as Phaser.GameObjects.Arc, IMPROVEMENT_DISC, dark);
+          tinted([icon], dark);
+        },
       });
     });
     const { building } = face;
@@ -1089,6 +1257,7 @@ export function createMapView(
               .setDepth(tile.r)
               .setName(patch),
           ],
+          darken: tinted,
         });
       }
       marks.push({
@@ -1097,6 +1266,12 @@ export function createMapView(
         names: [buildingStandsAs(key)],
         x,
         paint: (dark) => [buildingOn(building, tile, dark)],
+        darken: (painted, dark) => {
+          tinted(
+            painted.flatMap((pieces) => (pieces as Phaser.GameObjects.Container).list as Mark[]),
+            dark,
+          );
+        },
       });
     }
     if (isSite(chronicle, building)) {
@@ -1106,6 +1281,11 @@ export function createMapView(
         names: [sitePointerAs(key)],
         x,
         paint: (dark) => [asSitePointer(sitePointerPool.take(), tile, dark)],
+        darken: (painted, dark) => {
+          for (const pointer of painted) {
+            darkenSitePointer(pointer as Phaser.GameObjects.Container, dark);
+          }
+        },
       });
     }
     return marks;
@@ -1136,7 +1316,20 @@ export function createMapView(
     if (shore !== undefined) {
       painted.push(wearing(asPainted(own.shore), FACE_SHEET.key, shore, dark));
     }
-    for (const mark of faceMarksOf(chronicle, face, tile)) painted.push(...mark.paint(dark));
+    const grounds = [...painted];
+    const darkens = faceMarksOf(chronicle, face, tile).map((mark) => {
+      const objects = mark.paint(dark);
+      painted.push(...objects);
+      return (to: TileDark): void => {
+        mark.darken(objects, to);
+      };
+    });
+    if (seen.live.has(key) && holds(chronicle, tile)) {
+      heldDarkens.set(key, (to) => {
+        tinted(grounds, to);
+        for (const darken of darkens) darken(to);
+      });
+    }
     if (seen.live.has(key)) return painted;
     const standing = unitShown(chronicle.units, drawing);
     if (standing !== undefined) {
@@ -1175,6 +1368,7 @@ export function createMapView(
     improvementIconPool.hide();
     sitePointerPool.hide();
     fogUnitPool.hide();
+    heldDarkens.clear();
     for (const [key, own] of Object.entries(tileObjects)) own.void.setVisible(!drawn.has(key));
     if (shown === undefined) return;
     const seen = { drawn, live, charted };
@@ -1587,6 +1781,77 @@ export function createMapView(
     for (const unit of current.units) paintUnit(current, { drawn, live, charted }, unit);
   };
 
+  /** A layer of its own for the units on a ring inside the outermost, made as first needed. */
+  const ringLayers: Phaser.GameObjects.Layer[] = [];
+  const ringLayerOf = (ring: number): Phaser.GameObjects.Layer => {
+    while (ringLayers.length <= ring) {
+      const layer = scene.add.layer();
+      strata.units.layer.add(layer);
+      strata.units.layer.moveBelow(layer, cityBadgeLayer);
+      layer.enableFilters();
+      filtersFollow(layer, map.camera);
+      ringLayers.push(layer);
+    }
+    return ringLayers[ring];
+  };
+
+  /** Where each unit stood among the rest as the first of them left for a ring's layer. */
+  let unitsOrder = new Map<Phaser.GameObjects.GameObject, number>();
+
+  /**
+   * A marker back among the rest where it stood as the first of them left: at one depth, they draw
+   * in that order.
+   */
+  const sentHome = (marker: Phaser.GameObjects.Container): void => {
+    const stood = (unit: Phaser.GameObjects.GameObject): number =>
+      unitsOrder.get(unit) ?? Number.POSITIVE_INFINITY;
+    const above = marks.list.findIndex((unit) => stood(unit) > stood(marker));
+    if (above < 0) marks.add(marker);
+    else marks.addAt(marker, above);
+  };
+
+  /** How strong the units stand on a ring city mode stands that far on. */
+  const unitsStrength = (strength: number): number => 1 - (1 - LOOK.unitsInCityMode) * strength;
+
+  /**
+   * Every unit faded as far as city mode stands on its tile, those on each ring inside the outermost
+   * on that ring's own layer while the rings stand apart, and every one among the rest once they
+   * stand alike.
+   */
+  const fadeUnits = (): void => {
+    const outermost = cityRings.length - 1;
+    const last = cityRings[outermost];
+    const alike = cityRings.every((strength) => strength === last);
+    marks.setFiltersForceComposite(last > 0).filterCamera.setAlpha(unitsStrength(last));
+    const current = shown;
+    const tiles = new Map((current?.units ?? []).map((unit) => [unit.id, unit.tile]));
+    for (const [id, marker] of unitMarkers) {
+      const tile = tiles.get(id);
+      const ring =
+        alike || current === undefined || tile === undefined ? outermost : ringOf(current, tile);
+      if (ring === outermost) {
+        if (marker.displayList !== marks) sentHome(marker);
+        continue;
+      }
+      const on = ringLayerOf(ring);
+      if (marker.displayList === on) continue;
+      if (ringLayers.every((layer) => layer.length === 0)) {
+        unitsOrder = new Map(marks.list.map((unit, index) => [unit, index]));
+      }
+      on.add(marker);
+    }
+    ringLayers.forEach((layer, ring) => {
+      layer
+        .setFiltersForceComposite(!alike)
+        .filterCamera.setAlpha(unitsStrength(cityRings[ring] ?? last));
+    });
+  };
+
+  /** Every tile the player's city holds darkened as far as city mode stands on it. */
+  const darkenHeld = (): void => {
+    for (const tile of shown?.held ?? []) heldDarkens.get(tileKey(tile))?.(darkOf(tile));
+  };
+
   const render = (current: Chronicle): void => {
     motion.takeDown();
     shown = current;
@@ -1606,6 +1871,7 @@ export function createMapView(
     paintYields();
     lightUnit(selectedUnit());
     platesOn(plated?.tile);
+    fadeUnits();
     grab.keepCarried();
   };
 
@@ -1802,6 +2068,8 @@ export function createMapView(
 
     centreOn: frame.centreOn,
 
+    holdAtWallClock: frame.holdAtWallClock,
+
     render,
 
     play(stage: Stage): Promise<void> | undefined {
@@ -1906,11 +2174,46 @@ export function createMapView(
       paintYields();
     },
 
-    showCityMarks(on: boolean): void {
+    cityMode(on: boolean): void {
       marking = on;
       grab.dropPopulation();
-      marks.setFiltersForceComposite(on);
       if (shown !== undefined) render(shown);
+    },
+
+    showCityMode(rings: readonly number[]): void {
+      cityRings = rings;
+      const phases = rings.map(phaseOf).join();
+      if (phases === cityPhases) {
+        fadeYields();
+        fadeCityMarks();
+      } else {
+        cityPhases = phases;
+        paintYields();
+        paintCityMarks();
+        grab.keepCarried();
+      }
+      darkenHeld();
+      fadeUnits();
+    },
+
+    cityPiecesHome(): Partial<Record<CityPiece, Box>> {
+      const home: Partial<Record<CityPiece, Box>> = {};
+      for (const piece of CITY_PIECES) {
+        const box = cityPiecesAt[piece];
+        if (box !== undefined) home[piece] = boxAcross(box, map.onCanvas);
+      }
+      return home;
+    },
+
+    flyCityPieces(share: number, to: Record<CityPiece, Box>): void {
+      cityFlight = share > 0 ? { share, to } : undefined;
+      const { player } = cityBadges;
+      const { population } = cityPiecesAt;
+      if (population !== undefined) flown('population', [player.pill, player.number], population);
+      for (const stock of CITY_BAR_STOCKS) {
+        const home = cityPiecesAt[stock];
+        if (home !== undefined) flown(stock, [cityBars[stock]], home);
+      }
     },
 
     aimClaim(aimed: ClaimShown | undefined): void {

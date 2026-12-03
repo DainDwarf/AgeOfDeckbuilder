@@ -70,6 +70,7 @@ import {
   consoleKey,
   dragBetween,
   dragOut,
+  dragOutOfFrame,
   dragTiles,
   drawnFaces,
   eastOf,
@@ -78,6 +79,7 @@ import {
   firstSeed,
   freeGround,
   idsOf,
+  inCityMode,
   inside,
   mapFrame,
   neutralCampaign,
@@ -95,7 +97,6 @@ import {
   type Step,
   settledOn,
   shownCard,
-  shows,
   standing,
   stillAt,
   TRAPPING,
@@ -143,31 +144,6 @@ type Point = { x: number; y: number };
 async function drag(page: Page, from: Point, by: Point): Promise<void> {
   await dragBetween(page, from, { x: from.x + by.x, y: from.y + by.y });
   await rested(page);
-}
-
-/**
- * Drags the map until the tile stands off the frame: the map is zoomed in first, since its own
- * bounds keep a frame at full width from ever carrying a tile near the middle of the disc out of
- * itself; then sideways, and up or down after it.
- */
-async function pushOut(page: Page, coord: TileCoords): Promise<void> {
-  const frame = await mapFrame(page);
-  const middle = { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 };
-  await page.mouse.move(middle.x, middle.y);
-  for (let notch = 0; notch < 2; notch++) await page.mouse.wheel(0, -100);
-  await rested(page);
-
-  for (const step of [
-    { x: frame.width / 3, y: 0 },
-    { x: 0, y: frame.height / 4 },
-  ]) {
-    for (let pass = 0; pass < 6; pass++) {
-      const at = await tileOnScreen(page, coord);
-      if (!inside(at, frame)) return;
-      const way = Math.sign(step.x === 0 ? at.y - middle.y : at.x - middle.x) || 1;
-      await drag(page, middle, { x: step.x * way, y: step.y * way });
-    }
-  }
 }
 
 /** The first seed's turn 1 whose first worker steps off the city onto a tile gather admits. */
@@ -1229,7 +1205,7 @@ test('a population carried in city mode onto a tile the infopanel stands over an
 
   await openSaved(page, chronicle);
   await page.keyboard.press('c');
-  await expect.poll(() => shows(page, 'city-mode')).toBe(true);
+  await expect.poll(() => inCityMode(page)).toBe(true);
 
   const seen = await readings(page, [`tile-${tileKey(city)}`, 'assigned']);
   const home = seen(`tile-${tileKey(city)}`).onScreen;
@@ -1417,7 +1393,7 @@ test('a stage on tiles the frame does not show is brought into it', async ({ pag
   await openSaved(page, run.chronicle);
 
   const frame = await mapFrame(page);
-  await pushOut(page, run.to);
+  await dragOutOfFrame(page, run.to);
   expect(inside(await tileOnScreen(page, run.to), frame)).toBe(false);
 
   await endTurn(page);

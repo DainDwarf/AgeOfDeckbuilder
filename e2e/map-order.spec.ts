@@ -9,6 +9,7 @@ import {
   drawnIn,
   HEAL,
   hurtBesideAnEnemy,
+  inCityMode,
   latched,
   type MapGroup,
   mapOrder,
@@ -16,7 +17,6 @@ import {
   openSaved,
   rested,
   ringedTile,
-  shows,
   watch,
 } from './chronicle-screen';
 
@@ -89,7 +89,7 @@ test('what the map draws stands in one order whatever is switched on, a ringed u
   await page.keyboard.press('Tab');
   await expect.poll(() => latched(page)).toEqual([]);
   await page.keyboard.press('c');
-  await expect.poll(() => shows(page, 'city-mode')).toBe(true);
+  await expect.poll(() => inCityMode(page)).toBe(true);
   expect(await inOrder()).toEqual([]);
 
   await page.keyboard.press('Tab');

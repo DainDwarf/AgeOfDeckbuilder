@@ -8,7 +8,7 @@ import { addText, DESIGN_HEIGHT, DESIGN_WIDTH, ownBoxOf, UI_FONT } from './desig
 import { inMovePoints } from './face';
 import { asGlyph, glyphMark } from './glyphs';
 import type { HealthBar } from './health-bar';
-import { css, darkeningOf, LOOK, multiplied, tintedBy, type Wash } from './look';
+import { colourOver, css, darkeningOf, LOOK, multiplied, tintedBy, type Wash } from './look';
 import {
   BUILDING_PATCH,
   BUILDING_SHEET,
@@ -131,18 +131,20 @@ export function heldMarkAt(tile: TileCoords): { x: number; y: number } {
   return { x, y: y + HELD_MARK_DROP };
 }
 
-/** What darkens a tile's paintings: nothing, the fog, or city mode's dark of a held tile nobody is assigned to. */
-export type TileDark = 'clear' | 'fog' | 'unassigned';
+/**
+ * What darkens a tile's paintings: nothing, the fog, or city mode's dark of a held tile nobody is
+ * assigned to, at how far the mode stands on that tile, from over nothing to 1.
+ */
+export type TileDark = 'clear' | 'fog' | { readonly unassigned: number };
 
 /** The tint a tile's dark multiplies its paintings by, and nothing on a tile nothing darkens. */
 function darkTint(dark: TileDark): number | undefined {
+  if (typeof dark === 'object') return colourOver(LOOK.unassigned, UNDARKENED, dark.unassigned);
   switch (dark) {
     case 'clear':
       return undefined;
     case 'fog':
       return LOOK.fog;
-    case 'unassigned':
-      return LOOK.unassigned;
   }
 }
 

@@ -17,7 +17,7 @@ import { RESOURCES, type Resource, type Resources } from '../rules/resources';
 import type { CityFaction, Cost } from '../rules/state';
 import type { Faction } from '../rules/units';
 import type { CityBar, CityBarStock } from './city-bar';
-import { addText, corners, filtersFollow, ownBoxOf, UI_FONT } from './design-space';
+import { addText, type Box, corners, filtersFollow, ownBoxOf, UI_FONT } from './design-space';
 import { asGlyph, glyphMark, glyphOf } from './glyphs';
 import { css, LOOK, type Tone } from './look';
 import {
@@ -58,6 +58,7 @@ import {
   herdOn,
   leavesRoom,
   liesOf,
+  MARK_EDGE,
   paintingOn,
   pieceLaying,
   pondOn,
@@ -406,7 +407,8 @@ export function yieldPatch(scene: Phaser.Scene): Phaser.GameObjects.Image {
 
 /**
  * A tile's yield glyphs from their pool, in their colours or drained to their greys, one to each
- * point in the order handed, laid on the tile's middle; and its patch from its own pool, fitted to them.
+ * point in the order handed, laid on the tile's middle; and its patch from its own pool, fitted to
+ * them; the patch and the glyphs handed back.
  */
 export function showTileYield(
   glyphs: Pool<Phaser.GameObjects.Container>,
@@ -414,20 +416,23 @@ export function showTileYield(
   coord: TileCoords,
   owed: readonly Resource[],
   grey: boolean,
-): void {
+): Mark[] {
   const { x, y } = positionOf(coord);
   const { places, width, height } = yieldGlyphsLaid(owed.length, YIELD_GLYPH);
-  owed.forEach((resource, index) => {
-    asGlyph(glyphs.take(), resource, YIELD_GLYPH, { grey })
-      .setName(`yield-${resource}`)
-      .setPosition(x + places[index].x, y + places[index].y);
-  });
   // The size is a scale, which a take sets back to one.
-  patches
+  const patch = patches
     .take()
     .setDisplaySize(width + 2 * YIELD_PATCH_ROOM, height + 2 * YIELD_PATCH_ROOM)
     .setPosition(x, y)
     .setName(`yield-patch-${tileKey(coord)}`);
+  return [
+    patch,
+    ...owed.map((resource, index) =>
+      asGlyph(glyphs.take(), resource, YIELD_GLYPH, { grey })
+        .setName(`yield-${resource}`)
+        .setPosition(x + places[index].x, y + places[index].y),
+    ),
+  ];
 }
 
 /** A yield rising from a tile: a group of its own, which its strength fades whole, and its glyphs. */
@@ -586,14 +591,14 @@ export function populationBadge(scene: Phaser.Scene, whose: CityFaction): Popula
 /**
  * A city's own tile wearing its population: the number on a pill in that city's colour at the right
  * end of the bars the player's city wears, level with their middle, a disc until the number needs
- * more room, widening to its right.
+ * more room, widening to its right; the box the pill stands in handed back.
  */
 export function showCityBadge(
   badge: PopulationBadge,
   coord: TileCoords,
   whose: CityFaction,
   population: number,
-): void {
+): Box {
   const { pill, number } = badge;
   const key = tileKey(coord);
   number.setText(String(population)).setName(`population-${key}-number`).setVisible(true);
@@ -610,6 +615,12 @@ export function showCityBadge(
     { colour: CITY_COLOURS[whose], strength: 1 },
     BADGE_RIM,
   );
+  return {
+    x: at.x - width / 2,
+    y: at.y - CITY_BADGE_HEIGHT / 2,
+    width,
+    height: CITY_BADGE_HEIGHT,
+  };
 }
 
 /** The faction sign a city's own tile or a camp's wears, with nothing drawn on it yet: its disc and its glyph. */
@@ -666,11 +677,16 @@ export function asSitePointer(
   coord: TileCoords,
   dark: TileDark,
 ): Phaser.GameObjects.Container {
+  darkenSitePointer(mark, dark);
+  const { x, y } = positionOf(coord);
+  return mark.setPosition(x, y - POINTER_RISE).setName(sitePointerAs(tileKey(coord)));
+}
+
+/** A site's pointer and the sign on it darkened by its tile's dark, and nothing else of it touched. */
+export function darkenSitePointer(mark: Phaser.GameObjects.Container, dark: TileDark): void {
   const [pointer, sign] = mark.list as [Phaser.GameObjects.Image, Phaser.GameObjects.Container];
   asDarkened(pointer, dark);
   asGlyph(sign, 'site', SITE_SIGN_GLYPH, { tone: darkTone(dark), outlined: false });
-  const { x, y } = positionOf(coord);
-  return mark.setPosition(x, y - POINTER_RISE).setName(sitePointerAs(tileKey(coord)));
 }
 
 /** A city's bar with nothing drawn on it yet, hidden. */
@@ -678,16 +694,23 @@ export function cityBarMarker(scene: Phaser.Scene): Phaser.GameObjects.Container
   return thresholdBarMarker(scene).setVisible(false);
 }
 
-/** The player's city's bar of a stock standing on its tile, below the middle and centred across it. */
+/**
+ * The player's city's bar of a stock standing on its tile, below the middle and centred across it;
+ * the box it stands in, its track's rim included, handed back.
+ */
 export function showCityBar(
   mark: Phaser.GameObjects.Container,
   coord: TileCoords,
   stock: CityBarStock,
   bar: CityBar,
-): void {
+): Box {
   const { x, y } = positionOf(coord);
+  const at = { x, y: y + CITY_BAR_DROP[stock] };
   asThresholdBar(mark, CITY_BAR, stock, bar)
-    .setPosition(x, y + CITY_BAR_DROP[stock])
+    .setPosition(at.x, at.y)
     .setName(`city-bar-${stock}-${tileKey(coord)}`)
     .setVisible(true);
+  const width = CITY_BAR.length + 2 * MARK_EDGE;
+  const height = CITY_BAR.width + 2 * MARK_EDGE;
+  return { x: at.x - width / 2, y: at.y - height / 2, width, height };
 }

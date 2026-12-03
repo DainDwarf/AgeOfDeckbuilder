@@ -25,6 +25,7 @@ import {
   faceCounts,
   hungFromTheBar,
   idsOf,
+  inCityMode,
   launchedAs,
   marksIn,
   onScreen,
@@ -34,7 +35,6 @@ import {
   playedOut,
   readings,
   rested,
-  shows,
   standing,
   stoppedTurn,
   watch,
@@ -183,8 +183,7 @@ test('city mode entered once the city stands takes the settle phase’s frame an
   await expect.poll(async () => (await chronicleOf(page)).city).toEqual(CENTRE);
 
   await page.keyboard.press('c');
-  await expect.poll(() => shows(page, 'city-mode')).toBe(true);
-  expect(await shows(page, 'city-frame')).toBe(true);
+  await expect.poll(() => inCityMode(page)).toBe(true);
   expect(await phaseShown(page)).toEqual({
     ...onTheSettlePhase('gold', LOOK.metalInk),
     frame: false,
@@ -192,8 +191,7 @@ test('city mode entered once the city stands takes the settle phase’s frame an
   });
 
   await page.keyboard.press('Escape');
-  await expect.poll(() => shows(page, 'city-mode')).toBe(false);
-  expect(await shows(page, 'city-frame')).toBe(false);
+  await expect.poll(() => inCityMode(page)).toBe(false);
   expect(await phaseShown(page)).toEqual(onTheSettlePhase('gold', LOOK.metalInk));
 
   expect(problems).toEqual([]);

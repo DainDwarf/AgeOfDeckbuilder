@@ -85,6 +85,12 @@ export type MapCamera = {
    */
   hold(tiles: readonly TileCoords[]): Promise<void> | undefined;
   /**
+   * The pan `hold` would run, at its pace whatever speed the motions play at, handed back to be
+   * waited on or stopped where it stands; nothing where the frame holds the tiles already. A drag or
+   * a held key fights it as it fights `hold`.
+   */
+  holdAtWallClock(tiles: readonly TileCoords[]): Phaser.Tweens.Tween | undefined;
+  /**
    * Pans the frame, its zoom standing, to hold the tiles' middle in its own or as near as the bounds
    * let it, at `hold`'s pace whatever speed the motions play at, over the last such pan; nothing
    * while the hand moves no map. A drag or a held key fights it as it fights `hold`.
@@ -215,6 +221,19 @@ export function createMapCamera(
     });
   };
 
+  /** The pan bringing the frame to hold every tile handed; nothing where it holds them all already. */
+  const panToHold = (tiles: readonly TileCoords[]): Phaser.Tweens.Tween | undefined => {
+    if (tiles.length === 0) return undefined;
+    const at = tiles.map(positionOf);
+    const xs = at.map((point) => point.x);
+    const ys = at.map((point) => point.y);
+    const { mapFrame: frame } = trayNow();
+    return panTo({
+      x: holding(centre.x, Math.min(...xs), Math.max(...xs), frame.width / zoom),
+      y: holding(centre.y, Math.min(...ys), Math.max(...ys), frame.height / zoom),
+    });
+  };
+
   /** The pan `centreOn` runs, while it may still be running. */
   let centring: Phaser.Tweens.Tween | undefined;
 
@@ -249,17 +268,13 @@ export function createMapCamera(
 
   return {
     hold(tiles: readonly TileCoords[]): Promise<void> | undefined {
-      if (tiles.length === 0) return undefined;
-      const at = tiles.map(positionOf);
-      const xs = at.map((point) => point.x);
-      const ys = at.map((point) => point.y);
-      const { mapFrame: frame } = trayNow();
-      const to = {
-        x: holding(centre.x, Math.min(...xs), Math.max(...xs), frame.width / zoom),
-        y: holding(centre.y, Math.min(...ys), Math.max(...ys), frame.height / zoom),
-      };
-      const pan = panTo(to);
+      const pan = panToHold(tiles);
       return pan === undefined ? undefined : ended(pan);
+    },
+
+    holdAtWallClock(tiles: readonly TileCoords[]): Phaser.Tweens.Tween | undefined {
+      const pan = panToHold(tiles);
+      return pan === undefined ? undefined : atWallClock(scene, pan);
     },
 
     centreOn(tiles: readonly TileCoords[]): void {

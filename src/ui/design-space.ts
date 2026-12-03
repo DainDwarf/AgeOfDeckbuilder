@@ -320,6 +320,16 @@ export type Stratum = {
   unit(): number;
 };
 
+/** A box carried onto another surface by the conversion of a point onto it, `at` or `onCanvas`. */
+export function boxAcross(
+  box: Box,
+  across: (x: number, y: number) => { x: number; y: number },
+): Box {
+  const from = across(box.x, box.y);
+  const to = across(box.x + box.width, box.y + box.height);
+  return { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y };
+}
+
 /** One stratum and the camera it is painted by, for whoever stands something on it. */
 export function stratumOf(
   layer: Phaser.GameObjects.Layer,

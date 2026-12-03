@@ -35,6 +35,7 @@ import {
   type BarParts,
   bareTile,
   beforeTheDeal,
+  begun,
   besideTiles,
   carriedBetween,
   chronicleOf,
@@ -55,6 +56,7 @@ import {
   glyphs,
   glyphsByColour,
   glyphsOf,
+  heldClock,
   hungFromTheBar,
   inCityMode,
   latched,
@@ -701,23 +703,28 @@ test('the pointer resting on a reading of the panel raises its tooltip: food’s
   expect(problems).toEqual([]);
 });
 
-test('End turn pressed in city mode leaves the mode before the end of turn plays out, its frame and its panel down while it plays and after', async ({
+test('End turn pressed in city mode leaves the mode and the end of turn plays out at once, over the frame going, which is down after', async ({
   page,
 }) => {
   const problems = watch(page);
   onDesignedSpeed(page);
 
+  await page.clock.install();
   await openSaved(page, bareTurn());
   await page.keyboard.press('c');
   await expect.poll(() => inCityMode(page)).toBe(true);
 
-  const midway = page.waitForFunction(() => {
+  await heldClock(page);
+  await click(page, 'end-turn');
+  await begun(page);
+  const midway = await page.evaluate(() => {
     const scene = window.game?.scene.getScene<ChronicleScene>('ui');
-    if (scene?.playing !== true) return undefined;
-    return ['city-mode', 'city-frame'].map((name) => window.readName?.(name).shows);
+    const panel = window.named?.('city-mode-panel')?.object;
+    return [scene?.playing, panel?.input?.enabled, window.readName?.('city-frame').shows];
   });
-  await stoppedTurn(page);
-  expect(await (await midway).jsonValue()).toEqual([{ value: false }, { value: false }]);
+  expect(midway).toEqual([true, false, { value: true }]);
+  await page.clock.resume();
+  await playedOut(page);
   expect(await inCityMode(page)).toBe(false);
 
   expect(problems).toEqual([]);

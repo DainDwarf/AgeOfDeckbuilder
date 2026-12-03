@@ -1512,6 +1512,35 @@ export async function screenChanged(page: Page): Promise<void> {
   await page.waitForFunction(changeOver);
 }
 
+/** A frame's length on the page's clock. */
+export const FRAME = 16;
+
+/** The longest the page's clock moves at once: a tween counts a longer gap as a frame's (docs/PHASER.md). */
+const CLOCK_STEP = 250;
+
+/** The page's clock, installed before the page opened, held from here: it moves only as `clockAhead` moves it. */
+export async function heldClock(page: Page): Promise<void> {
+  const now = await page.evaluate(() => Date.now());
+  // Ahead of the time read: the clock runs on until the pause lands, and a pause behind it throws.
+  await page.clock.pauseAt(now + 1000);
+}
+
+/** The page's clock moved on that long, a frame drawn at each step. */
+export async function clockAhead(page: Page, span: number): Promise<void> {
+  for (let left = span; left > 0; left -= CLOCK_STEP) {
+    await page.clock.fastForward(Math.min(CLOCK_STEP, left));
+  }
+}
+
+/**
+ * Two frames drawn after the press that began a motion: a tween's first frame moves it nothing
+ * (`BaseTween.js:561`, `TweenData.js:264`), so it counts from the second, a frame either way.
+ */
+export async function begun(page: Page): Promise<void> {
+  await clockAhead(page, FRAME);
+  await clockAhead(page, FRAME);
+}
+
 /** Waits for a drawn frame, so a camera moved since answers for where it now stands. */
 export function rested(page: Page): Promise<void> {
   return page.evaluate(
@@ -1878,6 +1907,32 @@ export function inside(at: { x: number; y: number }, frame: Frame): boolean {
     at.y > frame.y &&
     at.y < frame.y + frame.height
   );
+}
+
+/**
+ * Drags the map until the tile stands off the frame: the map is zoomed in first, since its own
+ * bounds keep a frame at full width from ever carrying a tile near the middle of the disc out of
+ * itself; then sideways, and up or down after it.
+ */
+export async function dragOutOfFrame(page: Page, coord: TileCoords): Promise<void> {
+  const frame = await mapFrame(page);
+  const middle = { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 };
+  await page.mouse.move(middle.x, middle.y);
+  for (let notch = 0; notch < 2; notch++) await page.mouse.wheel(0, -100);
+  await rested(page);
+
+  for (const step of [
+    { x: frame.width / 3, y: 0 },
+    { x: 0, y: frame.height / 4 },
+  ]) {
+    for (let pass = 0; pass < 6; pass++) {
+      const at = await tileOnScreen(page, coord);
+      if (!inside(at, frame)) return;
+      const way = Math.sign(step.x === 0 ? at.y - middle.y : at.x - middle.x) || 1;
+      await dragBetween(page, middle, { x: middle.x + step.x * way, y: middle.y + step.y * way });
+      await rested(page);
+    }
+  }
 }
 
 /** The smallest window the chronicle screen is laid out for at 100%, and a wider and taller one. */
@@ -4165,8 +4220,63 @@ export async function endTurnHovered(page: Page): Promise<boolean> {
   return 'look' in worn && worn.look === 'hover';
 }
 
-/** Whether the chronicle screen shows city mode is on: its frame and its panel stand, or neither does. */
+/**
+ * In the page: whether city mode's coming in or its going has ended, whichever way the last press
+ * turned it: its frame, its panel and the map's marks whole with the panel taking presses, or gone;
+ * the settle phase's frame and panel whole where they stand; and every unit back among the rest.
+ */
+export function cityModeChanged(): boolean {
+  const named = (name: string): Phaser.GameObjects.GameObject | undefined =>
+    window.named?.(name)?.object;
+  const panel = named('city-mode-panel') as Phaser.GameObjects.NineSlice | undefined;
+  const root = named('city-mode') as Phaser.GameObjects.Container | undefined;
+  const frame = named('city-frame') as Phaser.GameObjects.NineSlice | undefined;
+  const settleFrame = named('settle-phase-frame') as Phaser.GameObjects.NineSlice | undefined;
+  const settlePanel = named('settle-phase') as Phaser.GameObjects.Container | undefined;
+  const held = named('assigned-marks') as Phaser.GameObjects.Layer | undefined;
+  const units = named('units') as Phaser.GameObjects.Layer | undefined;
+  const strata = units?.displayList as Phaser.GameObjects.Layer | undefined;
+  if (
+    panel === undefined ||
+    root === undefined ||
+    frame === undefined ||
+    settleFrame === undefined ||
+    settlePanel === undefined ||
+    held === undefined ||
+    strata === undefined
+  ) {
+    return false;
+  }
+  const whole = (object: { visible: boolean; alpha: number }): boolean =>
+    object.visible && object.alpha === 1;
+  const on = panel.input?.enabled === true;
+  const pieces = ['food', 'culture', 'population'].map(
+    (piece) => named(`city-mode-${piece}-piece`) as Phaser.GameObjects.Container,
+  );
+  const panelStands = on
+    ? root.visible &&
+      panel.alpha === 1 &&
+      pieces.every((piece) => piece.alpha === 1 && piece.scaleX === 1 && piece.scaleY === 1)
+    : !root.visible;
+  const frameStands = on ? whole(frame) : !frame.visible;
+  const marksStand = (held.list as Phaser.GameObjects.Container[]).every(
+    (mark) => !mark.visible || mark.alpha === 1,
+  );
+  const unitsHome = strata.list.every(
+    (child) => child.name !== '' || ((child as Phaser.GameObjects.Layer).list ?? []).length === 0,
+  );
+  const settleStands =
+    (!settleFrame.visible || settleFrame.alpha === 1) &&
+    (!settlePanel.visible || settlePanel.y === root.y);
+  return panelStands && frameStands && marksStand && unitsHome && settleStands;
+}
+
+/**
+ * Whether the chronicle screen shows city mode is on, once its coming in or its going has ended: its
+ * frame and its panel stand, or neither does.
+ */
 export async function inCityMode(page: Page): Promise<boolean> {
+  await page.waitForFunction(cityModeChanged);
   const read = await readings(page, ['city-mode', 'city-frame']);
   const panel = read('city-mode').shows;
   expect(read('city-frame').shows).toBe(panel);

@@ -21,10 +21,13 @@ import {
 import { css, LOOK } from './look';
 import { text } from './text';
 
-/** What the chronicle screen shows it is standing in, standing only while that is on. */
-export type Standing = { show(on: boolean): void };
+/**
+ * What the chronicle screen shows it is standing in, as far as it stands: from 0, gone, to 1, whole,
+ * shown only over nothing.
+ */
+export type Standing = { stand(strength: number): void };
 
-/** The frame round the screen the standing is drawn as, on the stratum, named `name`, hidden. */
+/** The frame round the screen the standing is drawn as, on the stratum, named `name`, hidden; it fades in. */
 export function createModeFrame(
   scene: Phaser.Scene,
   on: Stratum,
@@ -37,8 +40,8 @@ export function createModeFrame(
     standChromeFrame(frame, stood, screenSize());
   });
   return {
-    show(on: boolean): void {
-      frame.setVisible(on);
+    stand(strength: number): void {
+      frame.setVisible(strength > 0).setAlpha(strength);
     },
   };
 }
@@ -57,7 +60,8 @@ const SENTENCE_STYLE = {
 
 /**
  * The settle phase's panel on the stratum, named `settle-phase`, hidden: hung under the resource
- * bar's middle, the phase's name over what its end does to the hand.
+ * bar's middle, the phase's name over what its end does to the hand; it comes down from behind the
+ * bar's foot.
  */
 export function createSettlePanel(scene: Phaser.Scene, on: Stratum): Standing {
   // Taking the pointer, though it reacts to no press, so no press reaches the map under it.
@@ -88,8 +92,8 @@ export function createSettlePanel(scene: Phaser.Scene, on: Stratum): Standing {
   });
 
   return {
-    show(on: boolean): void {
-      root.setVisible(on);
+    stand(strength: number): void {
+      root.setVisible(strength > 0).setY(BAR_HEIGHT - (1 - strength) * UNDER_THE_BAR.foot);
     },
   };
 }

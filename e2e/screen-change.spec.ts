@@ -1,9 +1,11 @@
 import { expect, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
-import { ANIMATION_SPEEDS, INTO_THE_DARK, OUT_OF_NOTHING } from '../src/ui/animation-speed';
+import { ANIMATION_SPEEDS, INTO_NOTHING, OUT_OF_NOTHING } from '../src/ui/animation-speed';
 import {
   changeOver,
   click,
+  FRAME,
+  heldClock,
   launchedAs,
   onDesignedSpeed,
   openCampaign,
@@ -19,9 +21,6 @@ import {
 
 /** The scenes a screen stands on, the chronicle screen's by its UI's. */
 const SCREENS = ['main-menu', 'campaign', 'launch', 'collection', 'ui'];
-
-/** A frame's length on the page's clock. */
-const FRAME = 16;
 
 /**
  * How far the page's clock may read apart, at a step a span is measured from or to, from where the
@@ -122,7 +121,7 @@ function expectFadedOut(steps: readonly StepSeen[], rooms: (step: StepSeen) => n
   const nothing = [...steps].reverse().find(({ room }) => room === 0);
   const whole = steps.find(({ room }) => room === 1);
   if (nothing === undefined || whole === undefined) throw new Error('the dark never rose whole');
-  expect(whole.at - nothing.at).toBeGreaterThanOrEqual(INTO_THE_DARK - SLACK);
+  expect(whole.at - nothing.at).toBeGreaterThanOrEqual(INTO_NOTHING - SLACK);
 }
 
 /** The whole dark's two parts, and the room's alone. */
@@ -193,16 +192,14 @@ test('a press on the navbar sinks its button and lifts the one standing at once,
   await page.clock.install();
   await recordSteps(page);
   await openCampaign(page);
-  const now = await page.evaluate(() => Date.now());
-  // Ahead of the time read: the clock runs on until the pause lands, and a pause behind it throws.
-  await page.clock.pauseAt(now + 1000);
+  await heldClock(page);
 
   const pressed = await stepsSoFar(page);
   await click(page, 'navbar-launch');
   expect(await pieceWorn(page, 'navbar-launch')).toEqual({ piece: 'inactive-tab' });
   expect(await pieceWorn(page, 'navbar-campaign')).toEqual({ piece: 'silver', look: 'normal' });
 
-  await framesFor(page, INTO_THE_DARK / 2);
+  await framesFor(page, INTO_NOTHING / 2);
   const midway = (await stepsSeen(page)).at(-1);
   expect(midway?.screens).toEqual(['campaign']);
   expect(midway?.room).toBeGreaterThan(0);

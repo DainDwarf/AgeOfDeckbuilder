@@ -9,12 +9,12 @@ import {
   click,
   drawnFaces,
   endTurn,
+  inCityMode,
   latched,
   noGlyphs,
   openSaved,
   reacted,
   settledOn,
-  shows,
   standing,
   thresholdShown,
   tileOnScreen,
@@ -125,12 +125,12 @@ test('the overlay is a display, not a mode: city mode and the back key leave it 
   const shown = await yieldShown(page);
 
   await page.keyboard.press('c');
-  await expect.poll(() => shows(page, 'city-mode')).toBe(true);
+  await expect.poll(() => inCityMode(page)).toBe(true);
   expect(await latched(page)).toEqual([...RESOURCES]);
   expect(await yieldShown(page)).toEqual(shown);
 
   await page.keyboard.press('Escape');
-  await expect.poll(() => shows(page, 'city-mode')).toBe(false);
+  await expect.poll(() => inCityMode(page)).toBe(false);
   expect(await latched(page)).toEqual([...RESOURCES]);
   expect(await yieldShown(page)).toEqual(shown);
 
@@ -151,7 +151,7 @@ test('a tile inside the border shows its whole yield on its patch while city mod
   const chronicle = await chronicleOf(page);
 
   await page.keyboard.press('c');
-  await expect.poll(() => shows(page, 'city-mode')).toBe(true);
+  await expect.poll(() => inCityMode(page)).toBe(true);
   const inside = withCityMode(chronicle, []);
   expect(await yieldShown(page)).toEqual(inside);
 
@@ -176,7 +176,7 @@ test('a tile inside the border shows its whole yield on its patch while city mod
   expect(await yieldShown(page)).toEqual(withFood);
 
   await page.keyboard.press('Escape');
-  await expect.poll(() => shows(page, 'city-mode')).toBe(false);
+  await expect.poll(() => inCityMode(page)).toBe(false);
   expect(await yieldShown(page)).toEqual(await only(page, 'food'));
 
   expect(problems).toEqual([]);

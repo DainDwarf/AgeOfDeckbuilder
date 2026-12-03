@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { atWallClock, INTO_THE_DARK, OUT_OF_NOTHING } from './animation-speed';
+import { atWallClock, INTO_NOTHING, OUT_OF_NOTHING } from './animation-speed';
 import { EASE } from './card-motion';
 import { BAR_HEIGHT, heldByCamera, holdDesignSpace, onResize, whileUp } from './design-space';
 import { readsKeys, takesMouseKeys } from './keys';
@@ -97,7 +97,7 @@ export class ScreenChange extends Phaser.Scene {
       const parts = darkened === 'screen' ? [strip, room] : [room];
       let rising = parts.length;
       for (const part of parts) {
-        fade(part, 1, INTO_THE_DARK * (1 - part.alpha), () => {
+        fade(part, 1, INTO_NOTHING * (1 - part.alpha), () => {
           rising -= 1;
           if (rising > 0) return;
           due = waiting;
