@@ -105,7 +105,7 @@ function continueOf(scene: Phaser.Scene, saved: ReturnType<typeof savedOpening>)
     .setOrigin(0.5, 0)
     .setName('main-menu-continue-label');
   if (saved === undefined) button.face.setTint(darkeningOf(LOOK.greyedButton));
-  else onClick(button.face, () => openChronicle(scene.scene, saved));
+  else onClick(button.face, () => openChronicle(scene.game, saved));
   return {
     parts: [button.face, word, line],
     height,
@@ -164,7 +164,7 @@ function layMainMenu(scene: Phaser.Scene): void {
       `main-menu-${screen}`,
       text(SCREEN_WORDS[screen]),
       () => {
-        openMetaScreen(scene.scene, screen);
+        openMetaScreen(scene.game, screen);
       },
     );
     y += BUTTON_HEIGHT;
@@ -280,7 +280,7 @@ export class MainMenu extends Phaser.Scene {
  */
 export function backLeavesForMainMenu(scene: Phaser.Scene): void {
   const leave = (): void => {
-    openMetaScreen(scene.scene, 'main-menu');
+    openMetaScreen(scene.game, 'main-menu');
   };
   readsKeys(scene, (event) => {
     if (!boundTo(keyPressed(event), 'back')) return false;

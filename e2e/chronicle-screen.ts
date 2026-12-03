@@ -1190,6 +1190,7 @@ async function kept(page: Page, text: string): Promise<void> {
 
 /** Waits for the campaign screen to stand, the navbar pressable on it. */
 export async function campaignShown(page: Page): Promise<void> {
+  await screenChanged(page);
   await page.waitForFunction(() => window.game?.scene.isActive('campaign') === true);
   await expect.poll(() => standing(page, 'navbar-launch')).toBe(true);
   await rested(page);
@@ -1206,6 +1207,7 @@ export async function failedWords(page: Page): Promise<Locator> {
 
 /** Waits for the main menu to stand, its entries pressable on it. */
 export async function mainMenuShown(page: Page): Promise<void> {
+  await screenChanged(page);
   await page.waitForFunction(() => window.game?.scene.isActive('main-menu') === true);
   await expect.poll(() => standing(page, 'main-menu-campaign')).toBe(true);
   await rested(page);
@@ -1227,6 +1229,7 @@ function entryShownBy(screen: NavbarScreen): string {
 export async function fromMainMenu(page: Page, screen: NavbarScreen): Promise<void> {
   await mainMenuShown(page);
   await click(page, `main-menu-${screen}`);
+  await screenChanged(page);
   await page.waitForFunction((key) => window.game?.scene.isActive(key) === true, screen);
   await expect.poll(() => standing(page, entryShownBy(screen))).toBe(true);
   await rested(page);
@@ -1254,6 +1257,7 @@ export async function pilePressed(page: Page, civilization: string): Promise<voi
 /** Chronicle pressed on the navbar standing, and the launch screen it opens waited for. */
 export async function chronicleButton(page: Page): Promise<void> {
   await click(page, 'navbar-launch');
+  await screenChanged(page);
   await expect.poll(() => standing(page, 'launch-button')).toBe(true);
   await rested(page);
 }
@@ -1272,6 +1276,7 @@ export async function mainMenuThenChronicle(page: Page): Promise<void> {
 export async function pressContinue(page: Page): Promise<void> {
   await rested(page);
   await click(page, 'main-menu-continue');
+  await screenChanged(page);
   await page.waitForFunction(() => window.game?.scene.isActive('ui') === true);
 }
 
@@ -1319,6 +1324,7 @@ export async function launchedThroughWarning(page: Page): Promise<void> {
 
 /** The chronicle screen a launch raises waited for, one hand laid out on it. */
 export async function chronicleRaised(page: Page): Promise<void> {
+  await screenChanged(page);
   await page.waitForFunction(() => window.game?.scene.isActive('ui') === true);
   await expect.poll(() => counted(page, 'hand-0')).toBe(1);
 }
@@ -1455,6 +1461,7 @@ export function medallionReads(page: Page, technology: string): Promise<Medallio
 /** Opens the chronicle the save holds straight, as the address word `continue` does. */
 export async function continued(page: Page): Promise<void> {
   await page.goto('/?continue=1');
+  await screenChanged(page);
   await page.waitForFunction(() => window.game?.scene.isActive('ui') === true);
 }
 
@@ -1481,9 +1488,28 @@ export async function openSaved(
  */
 export async function reloadedOnCapstone(page: Page): Promise<void> {
   await page.reload();
+  await screenChanged(page);
   await page.waitForFunction(() => window.game?.scene.isActive('ui') === true);
   await expect.poll(() => standing(page, 'capstone')).toBe(true);
   await rested(page);
+}
+
+/**
+ * In the page: whether the change of screen under way, or the boot's, has ended, the dark faded to
+ * nothing and the screen opened taking presses under it.
+ */
+export function changeOver(): boolean {
+  const scene = window.game?.scene.getScene('screen-change');
+  if (scene === undefined || scene === null || !scene.sys.isActive()) return false;
+  const [strip, room, cover] = ['screen-change-strip', 'screen-change-room', 'screen-change'].map(
+    (name) => scene.children.getByName(name) as Phaser.GameObjects.Rectangle | null,
+  );
+  return cover?.input?.enabled === false && strip?.alpha === 0 && room?.alpha === 0;
+}
+
+/** Waits for the change of screen under way, or the boot's, to end. */
+export async function screenChanged(page: Page): Promise<void> {
+  await page.waitForFunction(changeOver);
 }
 
 /** Waits for a drawn frame, so a camera moved since answers for where it now stands. */

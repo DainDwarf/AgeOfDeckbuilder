@@ -692,12 +692,14 @@ export class CollectionScreen extends Phaser.Scene {
     const { content, bubbles, tooltip, readInfluence } = wearNavbar(this, 'collection');
     backLeavesForMainMenu(this);
     const away = awayUnder(this);
+    /** Whether either scrim stands over the screen, or a change of screen covers it. */
+    let covered = false;
     const overlay = overlayOf(this);
     const { large, open: browse } = standBrowse(overlay, CATALOGUE, (up) => {
-      away('overlay', up);
+      covered = away('overlay', up);
     });
     resetMenu(this, (under) => {
-      away('menu', under);
+      covered = away('menu', under);
       if (under) overlay.input.emit(COVERED);
     });
     offerEntries(this, { seed: undefined, veiled: undefined, unit: undefined });
@@ -719,6 +721,7 @@ export class CollectionScreen extends Phaser.Scene {
     const carrier = createCarrier(this, panels);
 
     onScrollKeys(this, (way, delta) => {
+      if (covered) return;
       for (const panel of shown?.panels ?? []) if (panel.pointed) panel.pan(way, delta);
     });
     onWheel(this, (by, over) => {

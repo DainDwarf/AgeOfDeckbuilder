@@ -28,7 +28,7 @@ export type Opening = Choices &
 export const SAVE_ENTRY = 'age-of-deckbuilder.save';
 
 /** The chronicle in progress, on the choices it was launched on. */
-type Saved = Opening & { readonly resumed: Chronicle };
+export type Saved = Opening & { readonly resumed: Chronicle };
 
 /** What the save holds: the campaign, and the chronicle in progress, where one stands. */
 type Held = { readonly campaign: Campaign; readonly opening: Saved | undefined };

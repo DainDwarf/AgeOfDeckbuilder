@@ -17,7 +17,7 @@ import {
   type Said,
   type Warning,
 } from './menu';
-import { type CoversOverlay, META_SCREENS, type MetaScreen, openMetaScreen } from './overlay-scene';
+import { type CoversOverlay, type MetaScreen, openMetaScreen } from './overlay-scene';
 import type { PaymentLedger } from './payment-ledger';
 import { createScrim, stopsThePointer } from './pointer';
 import { clearSave, keepSave, readSaveFileText, saveFileText } from './save-entry';
@@ -41,7 +41,10 @@ export type MainMenuWindow = Extract<Opens, 'manage-save' | 'settings' | 'credit
 /** A window of the menu standing. */
 type Standing = { readonly which: MenuWindow; readonly laid: Opened };
 
-/** What the menu says on the game's emitter as the first of its scrims rises and the last falls. */
+/**
+ * What the menu says on the game's emitter as the first of its scrims rises or a change of screen
+ * covers the screen, and as the last of them falls.
+ */
 const COVERED = 'menu-covered';
 
 /** The presses that may declare war: a unit's step, and its attack. */
@@ -77,7 +80,16 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
   /** The whole menu taken down, the scrim with it; the refused-save window stays. */
   close!: () => void;
 
-  /** Whether either scrim stands. */
+  /**
+   * The whole menu taken down for a change of screen, the scrim with it, the screen standing covered
+   * from now on as under a scrim, until the next screen rises.
+   */
+  coverForChange!: () => void;
+
+  /** The whole menu taken down for the screen now rising, which no change covers. */
+  screenRises!: () => void;
+
+  /** Whether either scrim stands, or a change of screen covers the screen standing. */
   covered!: () => boolean;
 
   constructor() {
@@ -102,13 +114,19 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
     /** The refused-save window standing, and nothing while its scrim is down. */
     let refusedSave: Phaser.GameObjects.Container | undefined;
 
+    /** Whether a change of screen covers the screen standing, from its press until the next one rises. */
+    let changing = false;
+
     let covered = false;
 
-    /** The one place either scrim goes up or comes down, and the screen under them hears it. */
+    /**
+     * The one place either scrim goes up or comes down, or a change covers the screen, and the screen
+     * under them hears it.
+     */
     const cover = (): void => {
       scrim.setVisible(standing !== undefined);
       refusedSaveScrim.setVisible(refusedSave !== undefined);
-      const under = standing !== undefined || refusedSave !== undefined;
+      const under = standing !== undefined || refusedSave !== undefined || changing;
       if (under === covered) return;
       covered = under;
       this.game.events.emit(COVERED, under);
@@ -157,17 +175,11 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
     const warn = (which: Warning, through: () => void, said: Said = {}): Standing =>
       stand(which, () => createWarning(this, which, presses, through, said));
 
-    /** The main menu started anew in place of whatever screen stands, on the save as it now is. */
+    /** The main menu opened anew in place of whatever screen stands, on the save as it now is. */
     const mainMenuStands = (): void => {
       const chronicle = chronicleUnder();
-      if (chronicle !== undefined) {
-        chronicle.leave('main-menu');
-        return;
-      }
-      const scenes = this.game.scene;
-      for (const key of META_SCREENS) {
-        if (scenes.isActive(key)) openMetaScreen(scenes.getScene(key).scene, 'main-menu');
-      }
+      if (chronicle !== undefined) chronicle.leave('main-menu');
+      else openMetaScreen(this.game, 'main-menu');
     };
 
     /** A save file's text, arriving for the window it was chosen from: refused on it, or warned of. */
@@ -295,6 +307,14 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
       });
     };
     this.close = close;
+    this.coverForChange = () => {
+      changing = true;
+      close();
+    };
+    this.screenRises = () => {
+      changing = false;
+      close();
+    };
     this.covered = () => covered;
   }
 }
@@ -363,7 +383,7 @@ export function raiseWindow(scene: Phaser.Scene, which: MainMenuWindow): void {
  */
 export function resetMenu(scene: Phaser.Scene, covering: (covered: boolean) => void): void {
   const menu = scene.game.scene.getScene<MenuScene>('menu');
-  menu.close();
+  menu.screenRises();
   whileUp(scene, scene.game.events, COVERED, covering);
   if (menu.covered()) covering(true);
 }

@@ -166,7 +166,7 @@ test('on a wider window the chronicle screen takes its shape: the bar centred al
   expect(wide.map.width).toBeCloseTo(WIDE.width, 3);
 
   const cut = await cameraCuts(page);
-  for (const key of ['ui', 'overlay', 'menu', 'console']) {
+  for (const key of ['ui', 'overlay', 'menu', 'screen-change', 'console']) {
     expect(cut[key]).toEqual({ x: 0, y: 0, ...WIDE });
   }
 
@@ -265,7 +265,13 @@ test('the collection screen on a taller window stands one 1280 by 720 design as 
   await fromMainMenu(page, 'collection');
 
   const cut = await cameraCuts(page);
-  expect(Object.keys(cut).sort()).toEqual(['collection', 'console', 'menu', 'overlay']);
+  expect(Object.keys(cut).sort()).toEqual([
+    'collection',
+    'console',
+    'menu',
+    'overlay',
+    'screen-change',
+  ]);
   for (const frame of Object.values(cut)) {
     expect(frame).toEqual({ x: 0, y: (taller.height - drawn.height) / 2, ...drawn });
   }

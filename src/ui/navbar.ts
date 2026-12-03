@@ -21,9 +21,10 @@ import {
   stratumOf,
 } from './design-space';
 import { statTooltip } from './face';
-import { css, LOOK } from './look';
-import { buttonOn, cornerNow, createMenuButton, WINDOW_BUTTON_STYLE } from './menu';
+import { LOOK } from './look';
+import { cornerNow, createMenuButton, WINDOW_BUTTON_STYLE } from './menu';
 import { type MetaScreen, openMetaScreen } from './overlay-scene';
+import { onClick } from './pointer';
 import { createReading, placeReading, readingWidth, SUNK } from './resource-bar';
 import { campaignHeld } from './save-entry';
 import { type TextKey, text } from './text';
@@ -69,9 +70,6 @@ const BUTTON_GAP = 8;
 /** How far left of the Menu button the influence's reading ends. */
 const OFF_THE_MENU = 20;
 
-/** The word of the screen standing, in its well. */
-const SUNK_STYLE = { ...WINDOW_BUTTON_STYLE, color: css(LOOK.charcoalInk) };
-
 /** Where a screen of the meta stands what it draws beside the navbar. */
 export type Worn = {
   /** Over the navbar, under the bubbles. */
@@ -103,8 +101,10 @@ export function wearNavbar(scene: Phaser.Scene, standing: NavbarScreen): Worn {
     zone.setPosition(shown.x, shown.y).setSize(shown.width, BAR_HEIGHT - shown.y);
   });
 
+  /** The screen whose button stands sunk in the well: the one standing, then the one pressed. */
+  let sunk = standing;
   const across = NAVBAR_SCREENS.length * BUTTON_WIDTH + (NAVBAR_SCREENS.length - 1) * BUTTON_GAP;
-  NAVBAR_SCREENS.forEach((screen, index) => {
+  const sinks = NAVBAR_SCREENS.map((screen, index) => {
     const box = {
       x: (DESIGN_WIDTH - across) / 2 + index * (BUTTON_WIDTH + BUTTON_GAP),
       y: (BAR_HEIGHT - BUTTON_HEIGHT) / 2,
@@ -112,26 +112,27 @@ export function wearNavbar(scene: Phaser.Scene, standing: NavbarScreen): Worn {
       height: BUTTON_HEIGHT,
     };
     const name = `navbar-${screen}`;
-    const reads = text(SCREEN_WORDS[screen]);
-    if (screen !== standing) {
-      buttonOn(
-        scene,
-        {
-          name,
-          reads,
-          piece: 'silver',
-          pressed: () => {
-            openMetaScreen(scene.scene, screen);
-          },
-        },
-        box,
-      );
-      return;
-    }
-    createChromeButton(scene, 'silver', box, name, { live: () => false }).latch(true);
-    addText(scene, box.x + box.width / 2 + SUNK, box.y + box.height / 2 + SUNK, reads, SUNK_STYLE)
+    const button = createChromeButton(scene, 'silver', box, name, { live: () => screen !== sunk });
+    const label = addText(scene, 0, 0, text(SCREEN_WORDS[screen]), WINDOW_BUTTON_STYLE)
       .setOrigin(0.5)
       .setName(`${name}-label`);
+    /** The button sunk in the well, its word in the pale ink a step down and right; or standing. */
+    const sink = (on: boolean): void => {
+      button.latch(on);
+      const by = on ? SUNK : 0;
+      label.setPosition(box.x + box.width / 2 + by, box.y + box.height / 2 + by);
+      inked(label, on ? LOOK.charcoalInk : LOOK.metalInk);
+    };
+    sink(screen === sunk);
+    onClick(button.face, () => {
+      if (screen === sunk) return;
+      const stood = sunk;
+      sunk = screen;
+      sinks[NAVBAR_SCREENS.indexOf(stood)](false);
+      sink(true);
+      openMetaScreen(scene.game, screen, 'room');
+    });
+    return sink;
   });
 
   const button = stratumOf(scene.add.layer(), scene.cameras.main);

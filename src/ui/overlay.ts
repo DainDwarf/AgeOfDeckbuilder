@@ -16,7 +16,7 @@ import {
   playable,
   type Refusal,
 } from '../rules/state';
-import { atWallClock } from './animation-speed';
+import { atWallClock, OUT_OF_NOTHING } from './animation-speed';
 import {
   ANSWER_WIDTH,
   type AnswerPlate,
@@ -551,7 +551,7 @@ export function createOverlay({
       scene.tweens.add({
         targets: layer.setAlpha(0),
         alpha: 1,
-        duration: 1000 / 3,
+        duration: OUT_OF_NOTHING,
         ease: EASE,
       }),
     );

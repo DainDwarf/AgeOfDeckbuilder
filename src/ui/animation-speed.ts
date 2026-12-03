@@ -31,6 +31,12 @@ export function animationSpeed(): AnimationSpeed {
   return speedSet;
 }
 
+/** How long what rises out of nothing takes to stand whole, at the wall clock's pace. */
+export const OUT_OF_NOTHING = 1000 / 3;
+
+/** How long the screen standing takes to fade out to the dark as another opens, at the wall clock's pace. */
+export const INTO_THE_DARK = 200;
+
 /** Every tween `atWallClock` was handed. */
 const wallClocked = new WeakSet<Phaser.Tweens.Tween>();
 

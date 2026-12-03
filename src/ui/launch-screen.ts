@@ -534,7 +534,7 @@ export class LaunchScreen extends Phaser.Scene {
     let chosen: Choices = openingChoices(CATALOGUE, campaign);
 
     const open = (opening: Opening): void => {
-      openChronicle(this.scene, opening);
+      openChronicle(this.game, opening);
     };
     offerEntries(this, {
       seed: {

@@ -47,7 +47,7 @@ import { mapOf } from './map-scene';
 import { createMenuButton, raiseMenu } from './menu';
 import { type ChronicleUnderMenu, resetMenu, warnOfWar } from './menu-scene';
 import { createOverlay } from './overlay';
-import { type MetaScreen, openMetaScreen, overlayAhead, overlayOf } from './overlay-scene';
+import { type MetaScreen, openMetaScreen, overlayOf, screenAhead } from './overlay-scene';
 import { abandonLedgerOf, type PaymentLedger } from './payment-ledger';
 import { createPiles } from './piles';
 import { createPinnedAchievements } from './pinned-achievement';
@@ -62,7 +62,8 @@ import {
 import { refused, refusedAim } from './refusal-lines';
 import { createRefusalNote } from './refusal-note';
 import { createResourceBar } from './resource-bar';
-import { campaignHeld, keepChronicle, keepLaunched, type Opening } from './save-entry';
+import { campaignHeld, keepChronicle, keepLaunched, type Opening, type Saved } from './save-entry';
+import { changeScreen } from './screen-change';
 import { createSmallCards } from './small-card';
 import { createModeFrame, createSettlePanel } from './standing';
 import { createSummary } from './summary';
@@ -135,10 +136,10 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     super('ui');
   }
 
-  init({ resumed, seed, ...choices }: Opening): void {
+  init({ resumed, ...choices }: Saved): void {
     this.choices = choices;
     this.payment = undefined;
-    this.current = resumed ?? this.begin(seed);
+    this.current = resumed;
   }
 
   /** The chronicle as it stands, for whoever holds the game through `window.game`. */
@@ -164,18 +165,6 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     return abandonLedgerOf(CATALOGUE, campaignHeld(), this.latest);
   }
 
-  /**
-   * A chronicle on the choices, from the seed typed or else a fresh one, kept as the save in place of
-   * the one it held. The fresh seed is the one place entropy enters the game: `src/rules/` draws only
-   * from the seed it is handed.
-   */
-  private begin(typed: number | undefined): Chronicle {
-    const seed = typed === undefined ? (Math.random() * 2 ** 32) | 0 : typed;
-    const { stages, chronicle } = keepLaunched(this.choices, seed);
-    logRuntimeErrors(stages);
-    return chronicle;
-  }
-
   /** The play-out the screen was in the middle of let go of, its tail committing nothing. */
   private letGo(): void {
     this.sequence = undefined;
@@ -186,14 +175,13 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
   /** The screen of the meta opened in the chronicle screen's place. */
   leave(to: MetaScreen): void {
     this.letGo();
-    this.scene.stop('map');
-    openMetaScreen(this.scene, to);
+    openMetaScreen(this.game, to);
   }
 
   /** A new chronicle on the choices this one was launched on and the seed typed. */
   private launchOn(seed: number): void {
     this.letGo();
-    openChronicle(this.scene, { ...this.choices, seed });
+    openChronicle(this.game, { ...this.choices, seed });
   }
 
   create(): void {
@@ -1065,16 +1053,35 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
 }
 
 /**
- * The chronicle screen opened on the opening, in place of the screen calling or as the boot's first.
- * The overlay is put ahead and the map started before it: it reaches into both as it is created.
+ * The chronicle the opening opens on: the one it resumes, or one launched on its choices from the seed
+ * typed or else a fresh one, kept as the save in place of the one it held. The fresh seed is the one
+ * place entropy enters the game: `src/rules/` draws only from the seed it is handed.
  */
-export function openChronicle(
-  scenes: Phaser.Scenes.ScenePlugin | Phaser.Scenes.SceneManager,
-  opening: Opening,
-): void {
-  overlayAhead(scenes, 'window');
-  // A scene's plugin queues the start, and its own `start` would stop the scene calling it.
-  if (scenes instanceof Phaser.Scenes.ScenePlugin) scenes.launch('map');
-  else scenes.start('map');
-  scenes.start('ui', opening);
+function openedOn({ resumed, seed, ...choices }: Opening): Saved {
+  if (resumed !== undefined) return { ...choices, resumed };
+  const drawn = seed === undefined ? (Math.random() * 2 ** 32) | 0 : seed;
+  const { stages, chronicle } = keepLaunched(choices, drawn);
+  logRuntimeErrors(stages);
+  return { ...choices, resumed: chronicle };
+}
+
+/**
+ * The chronicle screen started in place of the screen standing, on the chronicle opened. The overlay
+ * is put ahead and the map started before it: it reaches into both as it is created.
+ */
+export function standChronicle(game: Phaser.Game, opened: Saved): void {
+  screenAhead(game, 'window');
+  game.scene.start('map');
+  game.scene.start('ui', opened);
+}
+
+/**
+ * The chronicle screen opened on the opening from the screen standing, through the dark: a launch is
+ * kept as the save at the press.
+ */
+export function openChronicle(game: Phaser.Game, opening: Opening): void {
+  const opened = openedOn(opening);
+  changeScreen(game, 'screen', () => {
+    standChronicle(game, opened);
+  });
 }

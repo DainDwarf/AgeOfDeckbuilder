@@ -3,6 +3,7 @@ import { type Bind, keyPressed } from './bindings';
 import { holdDesignSpace, type Shape, type Stratum, shapeScreen, stratumOf } from './design-space';
 import { onScrollKeys, onWheel, readsKeys, takesMouseKeys } from './keys';
 import { stopsThePointer } from './pointer';
+import { changeScreen, type Darkened } from './screen-change';
 
 /** What the overlay asks of the menu scene, and all it ever holds of it: whether a window of it stands. */
 export type CoversOverlay = Phaser.Scene & { covered(): boolean };
@@ -23,7 +24,7 @@ export type Strata = {
 };
 
 /**
- * The scrim and what it carries, started through `overlayAhead` and never put to sleep: while
+ * The scrim and what it carries, started through `screenAhead` and never put to sleep: while
  * nothing stands, the pointer falls through it.
  */
 export class OverlayScene extends Phaser.Scene {
@@ -86,25 +87,24 @@ export class OverlayScene extends Phaser.Scene {
   }
 }
 
-/**
- * The overlay started anew, before the screen about to open is started, on the shape that screen is
- * laid out on: its keyboard plugin then hears a key first, and nothing the screen before built on it
- * reacts to one (docs/PHASER.md).
- */
-export function overlayAhead(
-  scenes: Phaser.Scenes.ScenePlugin | Phaser.Scenes.SceneManager,
-  shape: Shape,
-): void {
-  shapeScreen((scenes instanceof Phaser.Scenes.ScenePlugin ? scenes.manager : scenes).game, shape);
-  // A scene's plugin queues the start, and its own `start` would stop the scene calling it.
-  if (scenes instanceof Phaser.Scenes.ScenePlugin) scenes.launch('overlay');
-  else scenes.start('overlay');
-}
-
 /** Every screen of the meta, by the key of the scene it stands on. */
 export const META_SCREENS = ['main-menu', 'campaign', 'launch', 'collection'] as const;
 
 export type MetaScreen = (typeof META_SCREENS)[number];
+
+/** Every scene a screen stands on: a screen of the meta's, and the chronicle screen's map and its UI. */
+const SCREEN_SCENES: readonly string[] = [...META_SCREENS, 'map', 'ui'];
+
+/**
+ * The screen standing stopped and the overlay started anew, before the screen about to open is
+ * started, on the shape that screen is laid out on: its keyboard plugin then hears a key first, and
+ * nothing the screen before built on it reacts to one (docs/PHASER.md).
+ */
+export function screenAhead(game: Phaser.Game, shape: Shape): void {
+  for (const key of SCREEN_SCENES) if (game.scene.isActive(key)) game.scene.stop(key);
+  shapeScreen(game, shape);
+  game.scene.start('overlay');
+}
 
 /**
  * The shape each screen of the meta is laid out on: the main menu's picture, the campaign screen's
@@ -117,13 +117,21 @@ const META_SHAPES: Readonly<Record<MetaScreen, Shape>> = {
   collection: 'design',
 };
 
-/** The screen of the meta started in place of the screen calling or as the boot's first, the overlay ahead of it. */
+/** The screen of the meta started in place of the screen standing, the overlay ahead of it. */
+export function standMetaScreen(game: Phaser.Game, key: MetaScreen): void {
+  screenAhead(game, META_SHAPES[key]);
+  game.scene.start(key);
+}
+
+/** The screen of the meta opened from the screen standing, through the dark over what `darkened` names. */
 export function openMetaScreen(
-  scenes: Phaser.Scenes.ScenePlugin | Phaser.Scenes.SceneManager,
+  game: Phaser.Game,
   key: MetaScreen,
+  darkened: Darkened = 'screen',
 ): void {
-  overlayAhead(scenes, META_SHAPES[key]);
-  scenes.start(key);
+  changeScreen(game, darkened, () => {
+    standMetaScreen(game, key);
+  });
 }
 
 /** The overlay scene of the game, for whichever screen draws on it. */

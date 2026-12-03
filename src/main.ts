@@ -8,7 +8,7 @@ import { artSheet } from './ui/art-sheet';
 import { CampaignScreen } from './ui/campaign-screen';
 import { CARDS_SHEET } from './ui/card-frames';
 import { CHROME_SHEET } from './ui/chrome-kit';
-import { ChronicleScene, openChronicle } from './ui/chronicle-scene';
+import { ChronicleScene, standChronicle } from './ui/chronicle-scene';
 import { CollectionScreen } from './ui/collection-screen';
 import { fetchCursors } from './ui/cursor';
 import { DebugConsole } from './ui/debug-console';
@@ -29,10 +29,11 @@ import {
 } from './ui/marks';
 import { medallionSheet } from './ui/medallion-picture';
 import { MenuScene } from './ui/menu-scene';
-import { OverlayScene, openMetaScreen } from './ui/overlay-scene';
+import { OverlayScene, standMetaScreen } from './ui/overlay-scene';
 import { followPointer, releaseOnBlur } from './ui/pointer';
 import { regionSheet } from './ui/region-pictures';
-import { type Opening, savedOpening } from './ui/save-entry';
+import { type Saved, savedOpening } from './ui/save-entry';
+import { openFirst, ScreenChange } from './ui/screen-change';
 import { assetAt, decodedFiles, drawSheets, type Sheet, type WholeFile } from './ui/sheet';
 
 // The e2e suite and browser-console debugging observe the running game through this handle;
@@ -43,10 +44,10 @@ declare global {
   }
 }
 
-/** The screen the boot opens: the main menu, or the chronicle screen on an opening. */
+/** The screen the boot opens: the main menu, or the chronicle screen on the chronicle the save holds. */
 type FirstScreen =
   | { readonly on: 'main-menu' }
-  | { readonly on: 'chronicle'; readonly opening: Opening };
+  | { readonly on: 'chronicle'; readonly opening: Saved };
 
 /**
  * What the address asks for: the chronicle the save holds, which it must hold, where it names
@@ -69,18 +70,20 @@ async function loadFace(file: string, weight: string): Promise<void> {
   document.fonts.add(await face.load());
 }
 
-/** The first screen started, over the console and the menu. */
+/** The first screen started under the dark, the console and the menu. */
 function startFirst(screen: FirstScreen): void {
-  switch (screen.on) {
-    case 'main-menu':
-      openMetaScreen(game.scene, 'main-menu');
-      return;
-    case 'chronicle':
-      openChronicle(game.scene, screen.opening);
-      return;
-  }
-  const unlisted: never = screen;
-  throw new Error(`no first screen is ${JSON.stringify(unlisted)}`);
+  openFirst(game, () => {
+    switch (screen.on) {
+      case 'main-menu':
+        standMetaScreen(game, 'main-menu');
+        return;
+      case 'chronicle':
+        standChronicle(game, screen.opening);
+        return;
+    }
+    const unlisted: never = screen;
+    throw new Error(`no first screen is ${JSON.stringify(unlisted)}`);
+  });
 }
 
 /**
@@ -165,6 +168,7 @@ game.scene.add('map', MapScene);
 game.scene.add('ui', ChronicleScene);
 game.scene.add('overlay', OverlayScene);
 game.scene.add('menu', MenuScene);
+game.scene.add('screen-change', ScreenChange);
 game.scene.add('console', DebugConsole);
 game.events.once(Phaser.Core.Events.READY, () => {
   const renderer = game.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
@@ -179,6 +183,7 @@ game.events.once(Phaser.Core.Events.READY, () => {
   // The screen the boot opens reaches into the scenes started ahead of it as it is created: one started
   // after it has no handle yet to be reached by, and the boot throws.
   game.scene.start('console');
+  game.scene.start('screen-change');
   game.scene.start('menu');
   startFirst(first);
   booted();
