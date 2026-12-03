@@ -25,7 +25,7 @@ import {
   onSettlePhase,
   playable,
 } from '../rules/state';
-import { unitOf } from '../rules/units';
+import { unitAt, unitOf } from '../rules/units';
 import { tileYield } from '../rules/yields';
 import { chronicleScreenAtSpeed } from './animation-speed';
 import { createBand } from './band';
@@ -459,13 +459,17 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     /**
      * The one place the screen's selection changes: the unit on the tile, or the tile where `unit` is
      * false or the map has no unit to select there, or the claim, or nothing; and the card the hand
-     * held, the inspection standing on whatever was selected before and the note over it let go of.
+     * held, the note over it and, unless `inspected` keeps it, the inspection let go of.
      */
-    const select = (found: PressedTile | 'claim' | undefined, unit = true): void => {
+    const select = (
+      found: PressedTile | 'claim' | undefined,
+      unit = true,
+      inspected: 'dropped' | 'kept' = 'dropped',
+    ): void => {
       if (found !== undefined && found !== 'claim' && view.isSelected(found.tile, unit)) return;
       selection = found === 'claim' ? undefined : found;
       note.hide();
-      uninspect();
+      if (inspected === 'dropped') uninspect();
       hand.unselect();
       aimClaim(found === 'claim');
       markSelection(unit);
@@ -656,7 +660,25 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
         overlay.bringBack();
       },
     });
-    const toAct = createUnitsToAct(this, ui.endTurn, CATALOGUE, tooltip.ui);
+    /**
+     * The unit the count counts next selected, the inspection standing, and the map centred on it;
+     * nothing while a command plays out or a held press carries what it took hold of.
+     */
+    const selectNextToAct = (): void => {
+      if (this.playing || view.pressCarries() || hand.pressCarries()) return;
+      // Read before the aim is let go, which drops a unit being aimed from the selection.
+      const selected =
+        selection !== undefined && view.unitSelected()
+          ? unitAt(this.current.units, selection.tile)
+          : undefined;
+      const next = toAct.next(selected?.faction === 'player' ? selected.id : undefined);
+      if (next === undefined) return;
+      unaimAll();
+      select(view.pressedOn(next.tile), true, 'kept');
+      view.centreOn([next.tile]);
+    };
+
+    const toAct = createUnitsToAct(this, ui.endTurn, CATALOGUE, tooltip.ui, selectNextToAct);
 
     const hand = createHand(this, ui, faces, CATALOGUE, {
       play: (key, aimed) => {
@@ -756,6 +778,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     const turnCityMode = (): void => {
       cityPanel.takes(cityMode);
       view.cityMode(cityMode);
+      toAct.cityMode(cityMode);
       cityModeChange.turn(cityMode);
     };
 
@@ -844,7 +867,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     const leftClicked = (place: Place, claimWasAimed: boolean): void => {
       switch (place.kind) {
         case 'thing':
-          if (hand.owns(place.on) || (claimAimed && !claimWasAimed)) return;
+          if (hand.owns(place.on) || toAct.owns(place.on) || (claimAimed && !claimWasAimed)) return;
           unaimAll();
           return;
         case 'tile':
@@ -949,6 +972,10 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
         const selected = hand.selection();
         if (selected !== undefined) overlay.inspect(this.current, selected);
         else if (selection !== undefined) inspect(selection, !view.unitSelected());
+        return;
+      }
+      if (boundTo(press, 'next-unit')) {
+        selectNextToAct();
         return;
       }
       if (!boundTo(press, 'back')) return;

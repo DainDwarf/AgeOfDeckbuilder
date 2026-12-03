@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { type Campaign, learnedInto, openingChoices } from '../src/rules/campaign';
 import { aimOf, gained } from '../src/rules/cards';
@@ -35,8 +35,10 @@ import {
   logPointed,
   logRead,
   mapFrame,
+  middleOnScreen,
   neutralInFog,
   offsetOf,
+  offTheFrameMiddle,
   onScreen,
   openSaved,
   pieceOnScreen,
@@ -156,29 +158,6 @@ function ringsOf(attack: Attack): RingShown[] {
       return { tile: tileKey(tile), colour: LOOK.logRing[unit.faction] };
     })
     .sort((one, other) => one.tile.localeCompare(other.tile));
-}
-
-/** Where the middle of the tiles' faces stands on the page, and what a unit of the map measures there. */
-async function middleOnScreen(
-  page: Page,
-  tiles: readonly TileCoords[],
-): Promise<{ x: number; y: number; unit: number }> {
-  const names = tiles.map((tile) => `tile-${tileKey(tile)}`);
-  const seen = await readings(page, names);
-  const at = names.map((name) => seen(name).onScreen);
-  const across = (axis: 'x' | 'y'): number =>
-    (Math.min(...at.map((each) => each[axis])) + Math.max(...at.map((each) => each[axis]))) / 2;
-  return { x: across('x'), y: across('y'), unit: at[0].unit };
-}
-
-/** How far the middle of the tiles stands from the middle of the map's frame, on the page. */
-async function offTheFrameMiddle(page: Page, tiles: readonly TileCoords[]): Promise<number> {
-  const frame = await mapFrame(page);
-  const middle = await middleOnScreen(page, tiles);
-  return Math.hypot(
-    middle.x - (frame.x + frame.width / 2),
-    middle.y - (frame.y + frame.height / 2),
-  );
 }
 
 /**

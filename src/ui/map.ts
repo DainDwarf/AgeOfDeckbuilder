@@ -348,6 +348,8 @@ export type MapView = {
    * nothing pans the map.
    */
   takesHold(on: boolean): void;
+  /** Whether the left press held carries the unit or the population it took hold of. */
+  pressCarries(): boolean;
   /** Whether the city's bars read what ending the turn would add, or show the stocks alone. */
   reckons(on: boolean): void;
   /** Notches of zoom, in above zero, about the pointer. */
@@ -2042,6 +2044,8 @@ export function createMapView(
     live: frame.live,
 
     takesHold: grab.takesHold,
+
+    pressCarries: grab.pressCarries,
 
     reckons(on: boolean): void {
       reckoning = on;

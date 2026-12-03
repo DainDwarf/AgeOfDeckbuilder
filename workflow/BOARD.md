@@ -16,5 +16,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The next unit, by key and by the count** — a left click on the count's button and the next-unit key, E until rebound, select the next of the player's units the map does not dim, in the order they entered the map, the map centring on it as a log line's click centres it; the button wears the hover and the pressed look, and is down while city mode is on, where the key does nothing; `e2e/next-unit.spec.ts` green. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/INTERFACE.md`, `docs/MAP-SCREEN.md`. [board/next-unit-by-key-and-count.md](board/next-unit-by-key-and-count.md)
 - **The map's zoom decided again** — the map's default, minimum and maximum zoom decided again: with every graphical aspect reworked, the map can and should show more of itself.

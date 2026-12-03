@@ -55,6 +55,7 @@ import {
   outcome,
   reckoned,
   refusalOf,
+  unitsToAct,
 } from '../src/rules/chronicle';
 import { arrived, claimable, cultureThreshold, warDeclared } from '../src/rules/city';
 import { enemyEntering } from '../src/rules/enemies';
@@ -2025,6 +2026,29 @@ export async function mapFrame(page: Page): Promise<Frame> {
   };
 }
 
+/** Where the middle of the tiles' faces stands on the page, and what a unit of the map measures there. */
+export async function middleOnScreen(
+  page: Page,
+  tiles: readonly TileCoords[],
+): Promise<{ x: number; y: number; unit: number }> {
+  const names = tiles.map((tile) => `tile-${tileKey(tile)}`);
+  const seen = await readings(page, names);
+  const at = names.map((name) => seen(name).onScreen);
+  const across = (axis: 'x' | 'y'): number =>
+    (Math.min(...at.map((each) => each[axis])) + Math.max(...at.map((each) => each[axis]))) / 2;
+  return { x: across('x'), y: across('y'), unit: at[0].unit };
+}
+
+/** How far the middle of the tiles stands from the middle of the map's frame, on the page. */
+export async function offTheFrameMiddle(page: Page, tiles: readonly TileCoords[]): Promise<number> {
+  const frame = await mapFrame(page);
+  const middle = await middleOnScreen(page, tiles);
+  return Math.hypot(
+    middle.x - (frame.x + frame.width / 2),
+    middle.y - (frame.y + frame.height / 2),
+  );
+}
+
 /** How far a press travels on the page before it is a drag and no longer a click. */
 export function dragSlack(page: Page): Promise<number> {
   return page.evaluate(() => {
@@ -3932,6 +3956,53 @@ export function hurtBesideAnEnemy(campaign: Campaign): {
   });
 }
 
+/** Five units of the player's, two of them spent, and the step that spends a third. */
+export type FiveUnits = {
+  readonly chronicle: Chronicle;
+  readonly spent: readonly Unit[];
+  readonly stepper: Unit;
+  readonly to: TileCoords;
+  readonly stepped: Chronicle;
+};
+
+/**
+ * `hurtBesideAnEnemy`'s chronicle with three warriors of the player's entered two and three tiles off
+ * the city, the first two each spent by the step `spentOn` finds, and that step for the third.
+ */
+export function fiveUnits(campaign: Campaign): FiveUnits {
+  const { chronicle: hurt } = hurtBesideAnEnemy(campaign);
+  const warrior = unitKind(CATALOGUE, WARRIOR);
+  let grown = hurt;
+  const spent: number[] = [];
+  for (const tile of [2, 3].flatMap((away) => freeGround(hurt, WARRIOR, away))) {
+    if (!freeFor(grown, warrior, tile)) continue;
+    const entered = unitEntered(grown, { type: WARRIOR, faction: 'player', tile });
+    const unit = unitAt(entered.units, tile);
+    const step = unit === undefined ? undefined : spentOn(entered, unit, spent);
+    if (unit === undefined || step === undefined) continue;
+    if (spent.length < 2) {
+      grown = step.after;
+      spent.push(unit.id);
+      continue;
+    }
+    const players = playersOf(entered);
+    const acting = players.filter(({ id }) => !spent.includes(id)).map(({ id }) => id);
+    if (players.length !== 5 || [...unitsToAct(CATALOGUE, entered)].join() !== acting.join()) {
+      throw new Error(
+        'the five units of the player’s are not three that can still act and two spent',
+      );
+    }
+    return {
+      chronicle: entered,
+      spent: spent.flatMap((id) => unitOf(entered.units, id) ?? []),
+      stepper: unit,
+      to: step.to,
+      stepped: step.after,
+    };
+  }
+  throw new Error('no ground off the city takes three warriors each spent by one step');
+}
+
 /** The tile nearest the city that has never been in sight: the closest dark ground to press on. */
 export function nearestUncharted(chronicle: Chronicle): TileCoords {
   const seen = new Set(chronicle.snapshots.map(tileKey));
@@ -4783,6 +4854,31 @@ export async function intoGraphics(page: Page): Promise<void> {
   await intoSettings(page);
   await click(page, 'settings-graphics');
   await expect.poll(() => standing(page, 'graphics')).toBe(true);
+}
+
+/** From the chronicle screen into Controls, the way the player walks there. */
+export async function intoControls(page: Page): Promise<void> {
+  await intoSettings(page);
+  await click(page, 'settings-controls');
+  await expect.poll(() => standing(page, 'controls')).toBe(true);
+}
+
+/** Out of Controls and back to a bare chronicle screen, on the back key. */
+export async function outOfControls(page: Page): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect.poll(() => standing(page, 'settings')).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => standing(page, 'menu')).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => standing(page, 'menu')).toBe(false);
+}
+
+/** What one slot of the Controls window reads. */
+export async function slotReads(page: Page, control: string, slot: number): Promise<string> {
+  const name = `controls-${control}-${slot}-label`;
+  const label = await textOf(page, name);
+  if (label === undefined) throw new Error(`there is no ${name}`);
+  return label;
 }
 
 /** The infopanel raised on the tile by a right click, its first card the unit's. */

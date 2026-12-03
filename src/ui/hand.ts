@@ -113,6 +113,8 @@ export type Hand = {
   unaim(): void;
   /** Whether the object is a card of the hand: the hand itself reacts to every left click on it. */
   owns(object: Phaser.GameObjects.GameObject): boolean;
+  /** Whether a held press carries a card lifted out of the hand. */
+  pressCarries(): boolean;
 };
 
 /**
@@ -761,6 +763,9 @@ export function createHand(
     },
     owns(object: Phaser.GameObjects.GameObject): boolean {
       return laidOut.some((record) => record.face.root === object);
+    },
+    pressCarries(): boolean {
+      return dragged !== undefined;
     },
     play(stage: Stage): Promise<void> | undefined {
       switch (stage.kind) {

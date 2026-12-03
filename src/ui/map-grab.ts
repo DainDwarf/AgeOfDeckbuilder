@@ -70,6 +70,8 @@ export type MapGrab = {
   takesHold(on: boolean): void;
   /** Whether a left press landing on that tile now would take hold of what stands there. */
   holdsOn(tile: TileCoords): boolean;
+  /** Whether the left press held carries what it took hold of, past the slack. */
+  pressCarries(): boolean;
 };
 
 export function createMapGrab(
@@ -282,6 +284,10 @@ export function createMapGrab(
 
     holdsOn(tile: TileCoords): boolean {
       return targetOn(tile) !== undefined;
+    },
+
+    pressCarries(): boolean {
+      return grabbed?.dragging === true;
     },
   };
 }

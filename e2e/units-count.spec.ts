@@ -1,24 +1,21 @@
 import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
-import { unitKind } from '../src/rules/catalogue';
 import { apply, byHand, outcome, unitsToAct } from '../src/rules/chronicle';
-import { CENTRE, type TileCoords, tileKey } from '../src/rules/map';
+import { CENTRE } from '../src/rules/map';
 import { type Chronicle, dealWaiting } from '../src/rules/state';
-import { type Unit, unitAt, unitOf } from '../src/rules/units';
+import { unitOf } from '../src/rules/units';
 import { darkeningOf, LOOK } from '../src/ui/look';
 import { text } from '../src/ui/text';
 import {
   campaignWith,
   chronicleOf,
-  click,
+  cursorOverCanvas,
   DESIGN_WINDOW,
   dealMinimized,
   dragUnit,
   firstSeed,
-  freeFor,
-  freeGround,
+  fiveUnits,
   HEAL,
-  hurtBesideAnEnemy,
   idsOf,
   launchedAs,
   onScreen,
@@ -27,12 +24,10 @@ import {
   pieceWorn,
   playedOn,
   playerCityTile,
-  playersOf,
   readings,
   resizedTo,
   rested,
   restedOnDeal,
-  ringedTile,
   SCOUT,
   settledOn,
   spentOn,
@@ -42,7 +37,6 @@ import {
   tooltipUp,
   unitEntered,
   unitMarksOn,
-  WARRIOR,
   WIDE,
   watch,
 } from './chronicle-screen';
@@ -52,53 +46,6 @@ const CAMPAIGN = campaignWith([HEAL]);
 /** The count's button and the count it reads. */
 const BUTTON = 'units-to-act';
 const COUNT = 'units-to-act-count';
-
-/** Five units of the player's, two of them spent, and the step that spends a third. */
-type FiveUnits = {
-  readonly chronicle: Chronicle;
-  readonly spent: readonly Unit[];
-  readonly stepper: Unit;
-  readonly to: TileCoords;
-  readonly stepped: Chronicle;
-};
-
-/**
- * `hurtBesideAnEnemy`'s chronicle with three warriors of the player's entered two and three tiles off
- * the city, the first two each spent by the step `spentOn` finds, and that step for the third.
- */
-function fiveUnits(): FiveUnits {
-  const { chronicle: hurt } = hurtBesideAnEnemy(CAMPAIGN);
-  const warrior = unitKind(CATALOGUE, WARRIOR);
-  let grown = hurt;
-  const spent: number[] = [];
-  for (const tile of [2, 3].flatMap((away) => freeGround(hurt, WARRIOR, away))) {
-    if (!freeFor(grown, warrior, tile)) continue;
-    const entered = unitEntered(grown, { type: WARRIOR, faction: 'player', tile });
-    const unit = unitAt(entered.units, tile);
-    const step = unit === undefined ? undefined : spentOn(entered, unit, spent);
-    if (unit === undefined || step === undefined) continue;
-    if (spent.length < 2) {
-      grown = step.after;
-      spent.push(unit.id);
-      continue;
-    }
-    const players = playersOf(entered);
-    const acting = players.filter(({ id }) => !spent.includes(id)).map(({ id }) => id);
-    if (players.length !== 5 || [...unitsToAct(CATALOGUE, entered)].join() !== acting.join()) {
-      throw new Error(
-        'the five units of the player’s are not three that can still act and two spent',
-      );
-    }
-    return {
-      chronicle: entered,
-      spent: spent.flatMap((id) => unitOf(entered.units, id) ?? []),
-      stepper: unit,
-      to: step.to,
-      stepped: step.after,
-    };
-  }
-  throw new Error('no ground off the city takes three warriors each spent by one step');
-}
 
 /**
  * The chronicle with every unit of the player's that can still act spent, one after another: the
@@ -176,7 +123,7 @@ test('a button over End turn reads the count of the player’s units that can st
   page,
 }) => {
   const problems = watch(page);
-  const { chronicle } = fiveUnits();
+  const { chronicle } = fiveUnits(CAMPAIGN);
   const count = unitsToAct(CATALOGUE, chronicle).size;
 
   await page.setViewportSize(DESIGN_WINDOW);
@@ -193,7 +140,7 @@ test('a step that leaves a unit nothing to do takes it off the count as the map 
   page,
 }) => {
   const problems = watch(page);
-  const { chronicle, stepper, to, stepped } = fiveUnits();
+  const { chronicle, stepper, to, stepped } = fiveUnits(CAMPAIGN);
   const dim = darkeningOf(LOOK.unitDim);
 
   await openSaved(page, chronicle, CAMPAIGN);
@@ -231,19 +178,13 @@ test('the button is down on the settle phase, and while a deal stands, its windo
   expect(problems).toEqual([]);
 });
 
-test('the rest on the button raises its name over it, and a left click on it leaves the selection and the map’s view as they stood, the button wearing neither the hover look nor the pressed look', async ({
+test('the rest on the button raises its name over it under the pointing hand, the button wearing the hover look, and the pressed look while a left press on it is held', async ({
   page,
 }) => {
   const problems = watch(page);
-  const { chronicle, spent } = fiveUnits();
-  const [selected] = spent;
-  const face = `tile-${tileKey(selected.tile)}`;
+  const { chronicle } = fiveUnits(CAMPAIGN);
 
   await openSaved(page, chronicle, CAMPAIGN);
-  await click(page, face);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(selected.tile));
-  const stood = await onScreen(page, face);
-
   const button = await onScreen(page, BUTTON);
   await page.mouse.move(button.x, button.y);
   await expect.poll(() => tooltipUp(page, 'tooltip-ui')).toBe(true);
@@ -253,16 +194,15 @@ test('the rest on the button raises its name over it, and a left click on it lea
   const raised = await readings(page, ['tooltip-ui', BUTTON]);
   const bubble = raised('tooltip-ui').boundsOnScreen;
   expect(bubble.y + bubble.height).toBeLessThan(pieceOnScreenOf(raised(BUTTON)).y);
-  expect(await pieceWorn(page, BUTTON)).toEqual({ piece: 'silver', look: 'normal' });
+  expect(await pieceWorn(page, BUTTON)).toEqual({ piece: 'silver', look: 'hover' });
+  expect(await cursorOverCanvas(page)).toBe('pointing hand');
 
   await page.mouse.down();
   await rested(page);
-  expect(await pieceWorn(page, BUTTON)).toEqual({ piece: 'silver', look: 'normal' });
+  expect(await pieceWorn(page, BUTTON)).toEqual({ piece: 'silver', look: 'pressed' });
   await page.mouse.up();
   await rested(page);
+  expect(await pieceWorn(page, BUTTON)).toEqual({ piece: 'silver', look: 'hover' });
 
-  expect(await ringedTile(page)).toBe(tileKey(selected.tile));
-  expect(await onScreen(page, face)).toEqual(stood);
-  expect(await chronicleOf(page)).toEqual(chronicle);
   expect(problems).toEqual([]);
 });

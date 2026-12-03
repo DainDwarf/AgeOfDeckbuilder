@@ -68,6 +68,11 @@ describe('binding a key', () => {
     expect(DEFAULTS.icons[1]).toBeUndefined();
   });
 
+  it('opens the next-unit key on E, with a slot free beside it', () => {
+    expect(reads(DEFAULTS, 'next-unit', 0)).toBe('E');
+    expect(DEFAULTS['next-unit'][1]).toBeUndefined();
+  });
+
   it('fills a zoom that stands on one key alone', () => {
     const after = bound(DEFAULTS, 'zoom-in', 1, press('KeyE', 'e'));
     expect(reads(after, 'zoom-in', 0)).toBe('=');

@@ -18,6 +18,7 @@ export const CONTROLS = [
   'yields',
   'icons',
   'inspect',
+  'next-unit',
   'back',
 ] as const;
 
@@ -45,6 +46,7 @@ export const DEFAULTS: Bindings = {
   yields: [{ code: 'Tab' }, undefined],
   icons: [{ code: 'KeyF' }, undefined],
   inspect: [{ code: 'KeyI' }, undefined],
+  'next-unit': [{ code: 'KeyE' }, undefined],
   back: [{ code: 'Escape' }, undefined],
 };
 

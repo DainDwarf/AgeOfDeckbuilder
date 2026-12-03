@@ -5,13 +5,14 @@ import {
   browse,
   capstoneClosed,
   click,
-  intoSettings,
+  intoControls,
   launchedAs,
   liftedName,
   nameOnScreen,
   offsetOf,
   onScreen,
   openSaved,
+  outOfControls,
   overflowingPiles,
   pieceOnScreenOf,
   pieceWorn,
@@ -23,6 +24,7 @@ import {
   scrolled,
   settledOn,
   shownCard,
+  slotReads,
   standing,
   textOf,
   tileOnScreen,
@@ -46,6 +48,7 @@ const AS_FOUND = [
   ['Tab', ''],
   ['F', ''],
   ['I', ''],
+  ['E', ''],
   ['Escape', ''],
 ];
 
@@ -60,19 +63,12 @@ const LISTED = [
   'yields',
   'icons',
   'inspect',
+  'next-unit',
   'back',
 ];
 
 /** What one notch of zoom multiplies the map's size by, a press of a zoom key or of the wheel. */
 const NOTCH = 1.3;
-
-/** What one slot of the Controls window reads. */
-async function slotReads(page: Page, control: string, slot: number): Promise<string> {
-  const name = `controls-${control}-${slot}-label`;
-  const label = await textOf(page, name);
-  if (label === undefined) throw new Error(`there is no ${name}`);
-  return label;
-}
 
 /** Every slot the Controls window lists, row by row, as it reads them. */
 async function rows(page: Page): Promise<string[][]> {
@@ -81,13 +77,6 @@ async function rows(page: Page): Promise<string[][]> {
     read.push([await slotReads(page, control, 0), await slotReads(page, control, 1)]);
   }
   return read;
-}
-
-/** From the chronicle screen into Controls, the way the player walks there. */
-async function intoControls(page: Page): Promise<void> {
-  await intoSettings(page);
-  await click(page, 'settings-controls');
-  await expect.poll(() => standing(page, 'controls')).toBe(true);
 }
 
 /** How far the map moved down the screen under a press held for a dozen frames. */
@@ -200,16 +189,6 @@ async function notchedOver(page: Page, at: { x: number; y: number }): Promise<nu
 /** What the button of one of the wheel's two rows reads. */
 function wheelReads(page: Page, wheeled: Wheeled): Promise<string | undefined> {
   return textOf(page, `controls-wheel-${wheeled}-label`);
-}
-
-/** Out of Controls and back to a bare chronicle screen, on the back key. */
-async function outOfControls(page: Page): Promise<void> {
-  await page.keyboard.press('Escape');
-  await expect.poll(() => standing(page, 'settings')).toBe(true);
-  await page.keyboard.press('Escape');
-  await expect.poll(() => standing(page, 'menu')).toBe(true);
-  await page.keyboard.press('Escape');
-  await expect.poll(() => standing(page, 'menu')).toBe(false);
 }
 
 test('a slot takes the next key pressed, and keeps it across a reload', async ({ page }) => {

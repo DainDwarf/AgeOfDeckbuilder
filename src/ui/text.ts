@@ -334,6 +334,7 @@ const TEXT = {
   'control.yields': 'Yield overlay',
   'control.icons': 'Icons',
   'control.inspect': 'Inspect',
+  'control.next-unit': 'Next unit',
   'control.back': 'Back',
   'controls.press': 'Press a key',
   'controls.default': 'Default',

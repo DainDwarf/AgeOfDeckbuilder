@@ -4,7 +4,7 @@
 
 ## Selecting ✅
 
-The chronicle screen has two modes. Out of city mode a left click on a tile selects it, and the map rings it; on a tile a unit stands on, in sight or kept in fog as last seen, it selects the unit, whoever's it is, and the map rings the unit. A left click on a selected unit selects its tile in its place, and one on a tile selected under a unit selects that unit again, so successive clicks there switch between the two, the unit first. A left click on a selected tile no unit stands on changes nothing, the player's city's own tile excepted: a left click on that tile selected enters city mode, a unit standing on it or not. Nothing more.
+The chronicle screen has two modes. Out of city mode a left click on a tile selects it, and the map rings it; on a tile a unit stands on, in sight or kept in fog as last seen, it selects the unit, whoever's it is, and the map rings the unit. A left click on a selected unit selects its tile in its place, and one on a tile selected under a unit selects that unit again, so successive clicks there switch between the two, the unit first. A left click on a selected tile no unit stands on changes nothing, the player's city's own tile excepted: a left click on that tile selected enters city mode, a unit standing on it or not. Nothing more. The count of units to act and the next-unit key select a unit of the player's as a left click on it does ([`CHRONICLE-SCREEN.md`](CHRONICLE-SCREEN.md)).
 
 ## A unit's step and its attack ✅
 
