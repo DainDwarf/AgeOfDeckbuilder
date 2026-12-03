@@ -69,6 +69,7 @@ import { createSmallCards } from './small-card';
 import { createModeFrame, createSettlePanel } from './standing';
 import { createSummary } from './summary';
 import { createTooltip } from './tooltip';
+import { createUnitsToAct } from './units-to-act';
 
 type Part = {
   render(chronicle: Chronicle): void;
@@ -330,6 +331,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       bar.live(on);
       cityPanel.live(on);
       view.reckons(on);
+      toAct.live(on);
     };
 
     /**
@@ -654,6 +656,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
         overlay.bringBack();
       },
     });
+    const toAct = createUnitsToAct(this, ui.endTurn, CATALOGUE, tooltip.ui);
 
     const hand = createHand(this, ui, faces, CATALOGUE, {
       play: (key, aimed) => {
@@ -1050,6 +1053,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       hand,
       { render: faces.cards.lose },
       endTurn,
+      toAct,
       { render: showSettleStanding },
       ledger,
       overlay,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layOutTray, ROUND, type TrayLayout } from './tray-layout';
+import { layOutTray, ROUND, type TrayLayout, unitsToActOver } from './tray-layout';
 
 /** A card of a height of the test's own, and the smallest screen with a wider and a taller one. */
 const CARD = 180;
@@ -74,6 +74,26 @@ describe('the end-turn button', () => {
       expect(endTurn.x + endTurn.width).toBe(piles['exhaust-pile'].x + ROUND / 2);
       expect(endTurn.y + endTurn.height).toBeLessThan(restingTop);
     }
+  });
+});
+
+describe('the count of units to act', () => {
+  it('stands centred over End turn at every window, its foot over End turn’s top, as wide as it asks', () => {
+    for (const screen of [SMALLEST, WIDER, { width: 2560, height: 1440 }]) {
+      const { endTurn } = layOutTray(screen, SMALLEST.width, CARD);
+      for (const asks of [53, 90]) {
+        const count = unitsToActOver(endTurn, asks);
+        expect(count.x + count.width / 2).toBe(endTurn.x + endTurn.width / 2);
+        expect(count.y + count.height).toBeLessThan(endTurn.y);
+        expect(count.width).toBe(asks);
+      }
+    }
+  });
+
+  it('stands never narrower than it is tall', () => {
+    const { endTurn } = layOutTray(SMALLEST, SMALLEST.width, CARD);
+    const count = unitsToActOver(endTurn, 1);
+    expect(count.width).toBe(count.height);
   });
 });
 

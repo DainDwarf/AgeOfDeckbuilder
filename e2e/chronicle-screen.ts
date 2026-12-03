@@ -46,6 +46,7 @@ import {
 } from '../src/rules/catalogue';
 import {
   admitted,
+  anythingByHand,
   apply,
   broughtInRange,
   byHand,
@@ -93,6 +94,7 @@ import {
   type Unit,
   type UnitStats,
   unitAt,
+  unitOf,
 } from '../src/rules/units';
 import { tileYield } from '../src/rules/yields';
 import {
@@ -3870,6 +3872,28 @@ export function freeFor(chronicle: Chronicle, stats: UnitStats, tile: TileCoords
     standsOn(CATALOGUE, stats, false, tileAt(chronicle.tiles, tile)) &&
     unitAt(chronicle.units, tile) === undefined
   );
+}
+
+/**
+ * The first landing the rules offer a unit that spends its last move points and leaves it, and each
+ * unit numbered in `idle`, with nothing to do by hand, and the chronicle the step leaves; nothing
+ * where no landing does.
+ */
+export function spentOn(
+  chronicle: Chronicle,
+  unit: Unit,
+  idle: readonly number[],
+): { to: TileCoords; after: Chronicle } | undefined {
+  for (const { tile, cost } of byHand(CATALOGUE, chronicle, unit).landings) {
+    if (cost !== unit.movePoints) continue;
+    const after = outcome(apply(CATALOGUE, chronicle, { type: 'move', unit: unit.id, tile }));
+    const stuck = [unit.id, ...idle].every((id) => {
+      const standing = unitOf(after.units, id);
+      return standing !== undefined && !anythingByHand(CATALOGUE, after, standing, false);
+    });
+    if (stuck) return { to: tile, after };
+  }
+  return undefined;
 }
 
 /**

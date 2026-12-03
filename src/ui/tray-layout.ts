@@ -31,6 +31,10 @@ const CORNER_IN = 64;
 const CLEAR_OF_TRAY = 12;
 const OVER_THE_HAND = 14;
 
+/** How tall the count of units to act stands, and how far over End turn's top its foot stands. */
+const TO_ACT_HEIGHT = 32;
+const OVER_END_TURN = 16;
+
 /** What the tray holds left of the lane, and right of it. */
 const LEFT_OF_LANE = LANE_PAD + ROUND + TRAY_MARGIN;
 const RIGHT_OF_LANE = LANE_PAD + ROUND + PILE_GAP + ROUND + TRAY_MARGIN;
@@ -113,5 +117,19 @@ export function layOutTray(screen: Screen, smallest: number, cardHeight: number)
             height: END_TURN,
           },
     mapFrame: mapFrameOf(screen, cardHeight),
+  };
+}
+
+/**
+ * The count of units to act's box over End turn's, centred on it: as wide as it asks, never narrower
+ * than it is tall.
+ */
+export function unitsToActOver(endTurn: Box, asks: number): Box {
+  const width = Math.max(TO_ACT_HEIGHT, asks);
+  return {
+    x: endTurn.x + (endTurn.width - width) / 2,
+    y: endTurn.y - OVER_END_TURN - TO_ACT_HEIGHT,
+    width,
+    height: TO_ACT_HEIGHT,
   };
 }

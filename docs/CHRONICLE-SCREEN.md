@@ -130,6 +130,14 @@ The end-turn button is a square wearing its sign and no word: an hourglass, and 
 
 It stands in the screen's bottom right corner, a little in from both edges, on a window wide enough that it stands clear of the band there; on a narrower one it stands over the exhaust pile, its right edge on the pile's and its foot just over the height the hand's resting cards rise to.
 
+## The count of units to act ✅
+
+**A button over End turn counts the player's units that can still act**: the player's units the map does not dim ([`MAP-SCREEN.md`](MAP-SCREEN.md)), so the count and the map never disagree. It is a button of the kit's silver, as the four buttons of the top right corner are, wearing the units' shield and after it the bare count, both in the dark ink a window's button reads its word in, as wide as they ask and never narrower than it is tall. It stands centred over End turn, its foot a little over End turn's top and clear of the turn's chip, wherever End turn stands, and stays centred there as the count widens.
+
+It stands on every turn the screen stands on while one unit of the player's at least can still act, in city mode as on any turn, and is down where none can, on the settle phase, while a deal stands, and from the End turn press until the screen stands on the next hand, as the resource bar's reading of the end of turn is. It reads the chronicle as it stands and reads again at each change that lands, as the dim does: the step that leaves a unit nothing to do takes it off the count as the map dims it. It never stops End turn and never warns.
+
+The pointer resting on it raises a tooltip over it reading `Units that can still act`, as End turn's raises its name. It stops a press as anything standing over the map does, and a press on it does nothing: it wears neither the hover look nor the pressed look.
+
 ## Motion ✅
 
 **A change plays on the map as it stood, and the map draws what the change leaves once it has played**: a unit killed where its own sight alone held the tiles is seen attacked and gone before the fog covers them.

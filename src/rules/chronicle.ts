@@ -945,12 +945,17 @@ export type Reckoning = {
   readonly population: number;
 };
 
+/** Whether ending the turn would run the cities' half on the chronicle. */
+export function reckonable(chronicle: Chronicle): boolean {
+  return endOfTurnAs(chronicle) === 'cities';
+}
+
 /**
  * The cities' half as ending the turn would run it on the chronicle: the stocks read as the strikes
  * leave them, before growth spends food, and the population after it; nothing where it runs none.
  */
 export function reckoned(catalogue: Catalogue, chronicle: Chronicle): Reckoning | undefined {
-  if (endOfTurnAs(chronicle) !== 'cities') return undefined;
+  if (!reckonable(chronicle)) return undefined;
   const { strikes, growth } = citiesHalf(catalogue, chronicle);
   return {
     ...stocksMoved(strikes, 'player'),
@@ -1384,6 +1389,37 @@ export function anythingByHand(
     ({ tile }) =>
       warCounted || !declaresWar(catalogue, chronicle, { type: 'attack', unit: unit.id, tile }),
   );
+}
+
+// A chronicle is never changed in place, so what it is read as is kept for as long as it lives.
+const toActRead = new WeakMap<Catalogue, WeakMap<Chronicle, ReadonlySet<number>>>();
+
+/**
+ * The player's units that can still act, by number: every one on the settle phase; on a turn, a
+ * worker holding an action, and any other with anything to do by hand, war not counted.
+ */
+export function unitsToAct(catalogue: Catalogue, chronicle: Chronicle): ReadonlySet<number> {
+  let read = toActRead.get(catalogue);
+  if (read === undefined) {
+    read = new WeakMap();
+    toActRead.set(catalogue, read);
+  }
+  const kept = read.get(chronicle);
+  if (kept !== undefined) return kept;
+  const settling = onSettlePhase(chronicle);
+  const acting = new Set(
+    chronicle.units
+      .filter(
+        (unit) =>
+          unit.faction === 'player' &&
+          (settling ||
+            (unit.stats.worker && unit.action > 0) ||
+            anythingByHand(catalogue, chronicle, unit, false)),
+      )
+      .map(({ id }) => id),
+  );
+  read.set(chronicle, acting);
+  return acting;
 }
 
 /** A unit a step brings within an attacker's range, and the landing the attack comes from. */

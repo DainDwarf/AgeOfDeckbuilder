@@ -8,6 +8,7 @@ import {
   type Command,
   declaresWar,
   outcome,
+  unitsToAct,
 } from './chronicle';
 import { growthThreshold, warDeclared } from './city';
 import {
@@ -564,6 +565,31 @@ test('a unit on a tile out of sight in a unit’s attack’s reach gives it noth
   expect(
     anythingOf(cityOf(['urban'], { tiles, units: [...units, worker({ q: 2, r: 1 })] })),
   ).toEqual(SOMETHING);
+});
+
+test('the units that can still act are the player’s with a tile in their reach or a unit their attack reaches, war not counted, and its workers holding an action; on the settle phase every one of the player’s', () => {
+  const units = [
+    standing('player', CITY),
+    standing('player', { q: -2, r: 0 }, {}, 0),
+    standing('player', { q: 0, r: 2 }, {}, 0),
+    standing('enemy', { q: 1, r: 2 }),
+    { ...worker({ q: 2, r: -2 }), movePoints: 0 },
+    { ...worker({ q: -2, r: 2 }), movePoints: 0, action: 0 },
+  ];
+  const on = (turn: number): Chronicle => cityOf(['urban'], { turn, tiles: field(3), units });
+  /** The numbers of the chronicle's units of the player's, in the order they stand. */
+  const playersOf = (chronicle: Chronicle): number[] =>
+    chronicle.units.filter(({ faction }) => faction === 'player').map(({ id }) => id);
+  const [free, , besideTheEnemy, holding] = playersOf(on(1));
+  const atPeace = withUnits(besideTheNeutral(), [
+    standing('player', CITY, {}, 0),
+    neutralStanding(NEUTRAL_TILE),
+  ]);
+
+  expect([...unitsToAct(CATALOGUE, on(1))]).toEqual([free, besideTheEnemy, holding]);
+  expect([...unitsToAct(CATALOGUE, on(0))]).toEqual(playersOf(on(0)));
+  expect(unitsToAct(CATALOGUE, atPeace).size).toBe(0);
+  expect([...unitsToAct(CATALOGUE, warDeclared(atPeace).chronicle)]).toEqual(playersOf(atPeace));
 });
 
 test('a chronicle with units on the map survives JSON', () => {

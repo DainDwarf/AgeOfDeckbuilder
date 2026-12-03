@@ -17,6 +17,7 @@ import {
   reckoned,
   type Step,
   type UnitCommand,
+  unitsToAct,
 } from '../rules/chronicle';
 import { claimable, givingYield, type ReassignCommand } from '../rules/city';
 import { preparedAs } from '../rules/enemies';
@@ -49,7 +50,6 @@ import {
   dealWaiting,
   holderOf,
   holds,
-  onSettlePhase,
   type Snapshot,
 } from '../rules/state';
 import {
@@ -1491,11 +1491,8 @@ export function createMapView(
   ): HealthBar | undefined => healthBarOf(stats.health, fullHealth(catalogue, stats), damage);
 
   /** What a live unit's marker is darkened by on a chronicle: the dim of a unit of the player's that can do nothing on the map. */
-  const shadeOf = (chronicle: Chronicle, unit: Unit): UnitShade => {
-    if (unit.faction !== 'player' || onSettlePhase(chronicle)) return 'clear';
-    if (unit.stats.worker && unit.action > 0) return 'clear';
-    return anythingByHand(catalogue, chronicle, unit, false) ? 'clear' : 'dimmed';
-  };
+  const shadeOf = (chronicle: Chronicle, unit: Unit): UnitShade =>
+    unit.faction !== 'player' || unitsToAct(catalogue, chronicle).has(unit.id) ? 'clear' : 'dimmed';
 
   /**
    * The health bar of a unit's marker painted as the unit wears it on a chronicle, the rest of the

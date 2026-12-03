@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { pressOf } from './bindings';
-import type { ButtonSign } from './cast';
+import type { CastSymbol } from './cast';
 import {
   BUTTONS,
   type ButtonLook,
@@ -701,36 +701,63 @@ export type SignButton = ChromeButton & {
   /** The sign drawn in that colour, its symbol's own where none is handed, `step` down and right of the middle. */
   ink(colour?: number, step?: number): void;
   /** The sign drawn as that symbol's glyph. */
-  wear(symbol: ButtonSign): void;
+  wear(symbol: CastSymbol): void;
 };
 
 /**
- * A button of the kit on the box, its face named `name`, wearing the symbol's sign on its middle, in
- * the symbol's colour, or the steel's greyed ink while it wears the steel, with no outline, as wide a
- * share of the box as a pile's sign is of its round.
+ * How far in from each end of a sign button its sign and the count beside it stand, how wide that
+ * sign is drawn, and the gap between it and the count.
+ */
+const BESIDE_PAD = 11;
+const BESIDE_SIGN = 18;
+const BESIDE_GAP = 5;
+
+/** How wide a sign button asks to stand for its sign and the count beside it, as the count now reads. */
+export function besideWidth(count: Phaser.GameObjects.Text): number {
+  return BESIDE_PAD + BESIDE_SIGN + BESIDE_GAP + ownBoxOf(count).width + BESIDE_PAD;
+}
+
+/**
+ * A button of the kit on the box, its face named `name`, wearing the symbol's sign with no outline, in
+ * its colour or the steel's greyed ink: on the box's middle, or with a count handed beside it, the two
+ * together on the box's middle as `besideWidth` measures them.
  */
 export function createSignButton(
   scene: Phaser.Scene,
   piece: ButtonPiece,
-  wornFirst: ButtonSign,
+  wornFirst: CastSymbol,
   laidOn: Box,
   name: string,
   reach: ButtonReach = {},
+  beside?: Phaser.GameObjects.Text,
 ): SignButton {
   const button = createChromeButton(scene, piece, laidOn, name, reach);
   const { steel = () => false } = reach;
   const sign = glyphMark(scene).setName(`${name}-sign`);
+  beside?.setOrigin(0, 0.5);
   let symbol = wornFirst;
   let box = laidOn;
   let colour: number | undefined;
   let step = 0;
   const paint = (): void => {
     const inked = steel() ? LOOK.greyedInk : colour;
-    asGlyph(sign, symbol, SIGN_SHARE * box.height, inked === undefined ? {} : { colour: inked });
+    const square = beside === undefined ? SIGN_SHARE * box.height : BESIDE_SIGN;
+    asGlyph(sign, symbol, square, {
+      outlined: false,
+      ...(inked === undefined ? {} : { colour: inked }),
+    });
   };
   const draw = (): void => {
     paint();
-    sign.setPosition(box.x + box.width / 2 + step, box.y + box.height / 2 + step);
+    const middle = box.y + box.height / 2;
+    if (beside === undefined) {
+      sign.setPosition(box.x + box.width / 2 + step, middle + step);
+      return;
+    }
+    const left = box.x + (box.width - besideWidth(beside)) / 2 + BESIDE_PAD;
+    sign.setPosition(left + BESIDE_SIGN / 2 + step, middle + step);
+    beside.setY(middle);
+    beside.x += left + BESIDE_SIGN + BESIDE_GAP - ownBoxOf(beside).x;
   };
   draw();
   return {
@@ -750,7 +777,7 @@ export function createSignButton(
       step = by;
       draw();
     },
-    wear(next: ButtonSign): void {
+    wear(next: CastSymbol): void {
       symbol = next;
       paint();
     },

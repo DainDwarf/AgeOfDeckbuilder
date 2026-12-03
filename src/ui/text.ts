@@ -92,6 +92,7 @@ const TEXT = {
   'settle-panel.banished': 'A card left in hand is banished when it ends',
   'button.end-settle-phase': 'End settle phase',
   'button.deal-waiting': 'A choice is waiting',
+  'button.units-to-act': 'Units that can still act',
   'button.close': 'Close',
   'city-panel.name': '{civilization} {building}',
   'button.icons': 'Icons',

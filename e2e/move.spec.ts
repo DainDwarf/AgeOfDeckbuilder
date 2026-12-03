@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { ageOf, unitKind } from '../src/rules/catalogue';
-import { anythingByHand, apply, byHand, outcome } from '../src/rules/chronicle';
+import { apply, byHand, outcome } from '../src/rules/chronicle';
 import { enemyEntering } from '../src/rules/enemies';
 import {
   type Corner,
@@ -35,6 +35,7 @@ import {
   ringedTile,
   SCOUT,
   settledOn,
+  spentOn,
   stoppedTurn,
   unitEntered,
   unitMarksOn,
@@ -71,28 +72,6 @@ function stepped(): { chronicle: Chronicle; first: TileCoords; second: TileCoord
     }
     return undefined;
   });
-}
-
-/**
- * The first landing the rules offer a unit that spends its last move points and leaves it, and each
- * unit numbered in `idle`, with nothing to do by hand, and the chronicle the step leaves; nothing
- * where no landing does.
- */
-function spentOn(
-  chronicle: Chronicle,
-  unit: Unit,
-  idle: readonly number[],
-): { to: TileCoords; after: Chronicle } | undefined {
-  for (const { tile, cost } of byHand(CATALOGUE, chronicle, unit).landings) {
-    if (cost !== unit.movePoints) continue;
-    const after = outcome(apply(CATALOGUE, chronicle, { type: 'move', unit: unit.id, tile }));
-    const stuck = [unit.id, ...idle].every((id) => {
-      const standing = unitOf(after.units, id);
-      return standing !== undefined && !anythingByHand(CATALOGUE, after, standing, false);
-    });
-    if (stuck) return { to: tile, after };
-  }
-  return undefined;
 }
 
 /**
