@@ -17,7 +17,7 @@ import { RESOURCES, type Resource, type Resources } from '../rules/resources';
 import type { CityFaction, Cost } from '../rules/state';
 import type { Faction } from '../rules/units';
 import type { CityBar, CityBarStock } from './city-bar';
-import { addText, corners, ownBoxOf, UI_FONT } from './design-space';
+import { addText, corners, filtersFollow, ownBoxOf, UI_FONT } from './design-space';
 import { asGlyph, glyphMark, glyphOf } from './glyphs';
 import { css, LOOK, type Tone } from './look';
 import {
@@ -69,6 +69,7 @@ import {
 } from './marks';
 import { type Pool, poolOf } from './pool';
 import { text } from './text';
+import { YIELD_RISE, yieldGlyphsLaid } from './yield-rise';
 
 /** A hexagon as the map draws it, squashed with the lattice, as a polygon's points. */
 export function mapHexagon(size: number): number[] {
@@ -89,11 +90,10 @@ const CITY_BADGE_INKS: Record<CityFaction, number> = {
 };
 
 /**
- * A tile's yield glyphs: a side of a glyph's square, how many of them a row holds, and how far the
- * patch under them reaches past them on every side.
+ * A tile's yield glyphs: a side of a glyph's square, and how far the patch under them reaches past
+ * them on every side.
  */
 const YIELD_GLYPH = 8;
-const YIELD_ROW = 4;
 const YIELD_PATCH_ROOM = 6;
 
 /** The mark city mode puts on a held tile: a side of its glyph's square, and how wide its disc is. */
@@ -406,8 +406,7 @@ export function yieldPatch(scene: Phaser.Scene): Phaser.GameObjects.Image {
 
 /**
  * A tile's yield glyphs from their pool, in their colours or drained to their greys, one to each
- * point in the order handed, touching and four to a row, each row centred across on the tile's middle
- * and the rows together on it; and its patch from its own pool, fitted to them.
+ * point in the order handed, laid on the tile's middle; and its patch from its own pool, fitted to them.
  */
 export function showTileYield(
   glyphs: Pool<Phaser.GameObjects.Container>,
@@ -417,24 +416,68 @@ export function showTileYield(
   grey: boolean,
 ): void {
   const { x, y } = positionOf(coord);
-  const rows = Math.ceil(owed.length / YIELD_ROW);
+  const { places, width, height } = yieldGlyphsLaid(owed.length, YIELD_GLYPH);
   owed.forEach((resource, index) => {
-    const row = Math.floor(index / YIELD_ROW);
-    const inRow = Math.min(YIELD_ROW, owed.length - row * YIELD_ROW);
     asGlyph(glyphs.take(), resource, YIELD_GLYPH, { grey })
       .setName(`yield-${resource}`)
-      .setPosition(
-        x + ((index % YIELD_ROW) - (inRow - 1) / 2) * YIELD_GLYPH,
-        y + (row - (rows - 1) / 2) * YIELD_GLYPH,
-      );
+      .setPosition(x + places[index].x, y + places[index].y);
   });
-  const across = Math.min(owed.length, YIELD_ROW) * YIELD_GLYPH;
   // The size is a scale, which a take sets back to one.
   patches
     .take()
-    .setDisplaySize(across + 2 * YIELD_PATCH_ROOM, rows * YIELD_GLYPH + 2 * YIELD_PATCH_ROOM)
+    .setDisplaySize(width + 2 * YIELD_PATCH_ROOM, height + 2 * YIELD_PATCH_ROOM)
     .setPosition(x, y)
     .setName(`yield-patch-${tileKey(coord)}`);
+}
+
+/** A yield rising from a tile: a group of its own, which its strength fades whole, and its glyphs. */
+export type YieldRiseMark = {
+  readonly layer: Phaser.GameObjects.Layer;
+  readonly glyphs: Pool<Phaser.GameObjects.Container>;
+};
+
+/** A rise's mark standing in the group handed, drawing nothing yet, faded as the camera draws it. */
+export function yieldRiseMark(
+  scene: Phaser.Scene,
+  on: Phaser.GameObjects.Layer,
+  camera: Phaser.Cameras.Scene2D.Camera,
+): YieldRiseMark {
+  const layer = scene.add.layer();
+  on.add(layer);
+  layer.enableFilters();
+  filtersFollow(layer, camera);
+  return { layer, glyphs: poolOf(layer, () => glyphMark(scene)) };
+}
+
+/**
+ * A rise's mark standing on a tile, named for it: one glyph to each point in the order handed, in
+ * their colours over their outline, laid on the tile's middle as its yield glyphs are, at their full
+ * strength; and those glyphs, in that order.
+ */
+export function showYieldRise(
+  mark: YieldRiseMark,
+  coord: TileCoords,
+  owed: readonly Resource[],
+): Phaser.GameObjects.Container[] {
+  const { layer, glyphs } = mark;
+  glyphs.hide();
+  fadeYieldRise(mark, 1);
+  layer.setName(`rise-${tileKey(coord)}`).setVisible(true);
+  const { x, y } = positionOf(coord);
+  const { places } = yieldGlyphsLaid(owed.length, YIELD_RISE.glyph);
+  return owed.map((resource, index) =>
+    asGlyph(glyphs.take(), resource, YIELD_RISE.glyph).setPosition(
+      x + places[index].x,
+      y + places[index].y,
+    ),
+  );
+}
+
+/** A rise's glyphs drawn at that strength, each whole: no outline showing through its glyph. */
+export function fadeYieldRise({ layer }: YieldRiseMark, strength: number): void {
+  // A Layer's alpha fades each child apart (`LayerWebGLRenderer.js:96`); its filter camera's alpha
+  // fades what it composites whole (`renderNodes/Camera.js:312`), at a pass of its own.
+  layer.setFiltersForceComposite(strength < 1).filterCamera.setAlpha(strength);
 }
 
 /** The mark city mode puts on a held tile: population's glyph, bare, on the feature disc's dark with its pale rim. */

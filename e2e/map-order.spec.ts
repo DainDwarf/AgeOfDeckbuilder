@@ -47,6 +47,7 @@ const ORDER = [
   'yields',
   'assigned-marks',
   'thresholds',
+  'rises',
   'infopanel',
   'tooltip-map',
 ];

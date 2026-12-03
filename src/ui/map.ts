@@ -137,6 +137,7 @@ import {
   unitMotionTargets,
   wearing,
   yieldPatch,
+  yieldRiseMark,
 } from './map-own-marks';
 import { createPath } from './map-path';
 import {
@@ -245,6 +246,8 @@ export type MapView = {
    * chronicle the map would stand on for a stage that never played.
    */
   sightOn(chronicle: Chronicle, standing?: Chronicle): SightOn;
+  /** Every yield rising over its tile taken off the map; a render takes none down. */
+  takeDownRises(): void;
   /**
    * Lights the tiles it is given and rings the units, those the map draws, aims at their tiles,
    * plates what the lit tile the pointer is on would give, and answers the way to let the aim go,
@@ -495,6 +498,7 @@ export function createMapView(
   const glyphs = group(strata.yields, 'yields');
   const assignedLayer = group(strata.yields, 'assigned-marks');
   const thresholds = group(strata.yields, 'thresholds');
+  const rises = group(strata.yields, 'rises');
 
   /** What each tile of the disc keeps, by its key. */
   const tileObjects: Record<string, TileObjects> = Object.fromEntries(
@@ -1714,6 +1718,7 @@ export function createMapView(
     paintHealthBar: paintBar,
     render,
     hold: frame.hold,
+    riseMark: () => yieldRiseMark(scene, rises, map.camera),
   });
 
   const grab = createMapGrab(scene, map, frame, {
@@ -1759,6 +1764,8 @@ export function createMapView(
     },
 
     sightOn: motion.sightOn,
+
+    takeDownRises: motion.takeDownRises,
 
     onPress(
       clicked: (found: PressedTile) => void,

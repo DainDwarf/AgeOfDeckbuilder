@@ -1,4 +1,4 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { preparedAs } from '../rules/enemies';
 import { type TileCoords, tileKey } from '../rules/map';
 import type { MapContent } from '../rules/map-kinds';
@@ -7,8 +7,9 @@ import type { Chronicle } from '../rules/state';
 import { pathTo, type Unit, unitAt, unitOf } from '../rules/units';
 import { EASE, ended } from './card-motion';
 import { positionOf, unitBadgeOf, unitHealthBarOf } from './map-marks';
-import type { Mark } from './map-own-marks';
+import { fadeYieldRise, type Mark, showYieldRise, type YieldRiseMark } from './map-own-marks';
 import { strengthsOn, walkLength } from './map-walk';
+import { riseStrengthAt, YIELD_RISE, type YieldRise, yieldGapsIn, yieldRiseOf } from './yield-rise';
 
 /**
  * What a tile's change plays on the tile itself: the tile newly drawn, painted whole, or the move
@@ -57,6 +58,8 @@ type MapInMotion = {
   paintHealthBar(marker: Phaser.GameObjects.Container, chronicle: Chronicle, unit: Unit): void;
   render(chronicle: Chronicle): void;
   hold(tiles: readonly TileCoords[]): Promise<void> | undefined;
+  /** A rise's mark newly made, standing where the rises stand in the map's order. */
+  riseMark(): YieldRiseMark;
 };
 
 /** Whether the map plays a stage on a tile: what it shows the player of that tile. */
@@ -76,6 +79,8 @@ export type MapMotion = {
   sightOn(chronicle: Chronicle, standing?: Chronicle): SightOn;
   /** What the map has in the air taken down: its settle paints nothing. */
   takeDown(): void;
+  /** Every yield rising over its tile taken off the map. */
+  takeDownRises(): void;
 };
 
 export function createMapMotion(
@@ -430,6 +435,54 @@ export function createMapMotion(
     });
   };
 
+  /** The marks of the yields rising, each with the motion carrying it, and the marks of rises ended. */
+  const yieldsRising = new Map<YieldRiseMark, Phaser.Tweens.Tween>();
+  const spare: YieldRiseMark[] = [];
+  const eased = Phaser.Tweens.Builders.GetEaseFunction(EASE) as (progress: number) => number;
+
+  /** A yield rising over its tile and fading, waited on by nothing, its mark spare once it ends. */
+  const riseOver = ({ tile, owed }: YieldRise): void => {
+    const mark = spare.pop() ?? view.riseMark();
+    const glyphs = showYieldRise(mark, tile, owed);
+    const resting = glyphs.map(({ y }) => y);
+    const end = (): void => {
+      yieldsRising.delete(mark);
+      mark.layer.setVisible(false);
+      spare.push(mark);
+    };
+    const carrying = scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: YIELD_RISE.length,
+      onUpdate: (counter) => {
+        const progress = counter.getValue() ?? 0;
+        const lift = YIELD_RISE.lift * eased(progress);
+        glyphs.forEach((glyph, at) => {
+          glyph.setY(resting[at] - lift);
+        });
+        fadeYieldRise(mark, riseStrengthAt(progress));
+      },
+      onComplete: end,
+      onStop: end,
+    });
+    yieldsRising.set(mark, carrying);
+  };
+
+  /** The stages of the incomes handed that hold a gap after them. */
+  const gapped = new WeakSet<Stage>();
+
+  /**
+   * A stock changed: its yield rising over its tile where it raises one, and the gap after it where
+   * its income holds one, the map drawn on what it leaves before the gap.
+   */
+  const stocked = (stage: Change): Promise<void> | undefined => {
+    const raised = yieldRiseOf(stage);
+    if (raised !== undefined) riseOver(raised);
+    if (!gapped.has(stage)) return undefined;
+    view.render(stage.chronicle);
+    return ended(scene.tweens.addCounter({ duration: YIELD_RISE.gap }));
+  };
+
   /**
    * One stage on units, the motion starting once the frame holds `held`, the tiles it plays on where
    * none are handed. A stage with none of `tiles` drawn live on the map as it stands or on the
@@ -465,13 +518,14 @@ export function createMapMotion(
         return tileChanged(stage.tile, stage.chronicle);
       case 'prepare':
         return staged([stage.tile], stage.chronicle, () => preparedOn(stage.tile, stage.chronicle));
+      case 'stock':
+        return stocked(stage);
       case 'refreshed':
       case 'action-spent':
       case 'wave-sent':
       case 'camp-joined':
       case 'held':
       case 'settled':
-      case 'stock':
       case 'population':
       case 'assigned':
       case 'added':
@@ -507,6 +561,9 @@ export function createMapMotion(
         return staged([stage.attacker, stage.target], stage.chronicle, () =>
           attack(stage.attacker, stage.target, stage.chronicle),
         );
+      case 'income':
+        for (const held of yieldGapsIn(stage)) gapped.add(held);
+        return undefined;
       case 'capstone-landing':
       case 'capstone-continued':
       case 'answer':
@@ -516,7 +573,6 @@ export function createMapMotion(
       case 'claim':
       case 'neutral-played':
       case 'strike':
-      case 'income':
       case 'grow':
       case 'turn':
       case 'enemy-phase':
@@ -550,6 +606,10 @@ export function createMapMotion(
 
     takeDown(): void {
       flight = undefined;
+    },
+
+    takeDownRises(): void {
+      for (const carrying of [...yieldsRising.values()]) carrying.stop();
     },
   };
 }

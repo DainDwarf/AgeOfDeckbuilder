@@ -117,7 +117,7 @@ type Entry = Reading &
      */
     readonly well: Phaser.GameObjects.NineSlice;
     readonly wellBox: Box;
-    /** What the value reads, as the number a rise ticks through; the text follows it. */
+    /** What the value reads, as the number a tick runs through; the text follows it. */
     readonly ticking: { count: number };
     /** What the reckoning reads, as the last reckoning left it. */
     readonly reckoned: { last: Reckoned };
@@ -222,7 +222,7 @@ export function createResourceBar(
   }
 
   /** The readings the bar has ticking; a render owns them and takes them down. */
-  let rising: Entry[] = [];
+  let readingsTicking: Entry[] = [];
 
   /** The resources the overlay holds latched, and the readings whose act in city mode is waiting. */
   let latched: ReadonlySet<Resource> = new Set();
@@ -268,8 +268,8 @@ export function createResourceBar(
   };
 
   const render = (chronicle: Chronicle): void => {
-    for (const entry of rising) stopMotion(scene, entry.ticking);
-    rising = [];
+    for (const entry of readingsTicking) stopMotion(scene, entry.ticking);
+    readingsTicking = [];
     for (const entry of entries) {
       const count = readingOf(chronicle, entry.key);
       entry.ticking.count = count;
@@ -282,15 +282,15 @@ export function createResourceBar(
   };
 
   /** Every reading that changed ticks to where it stands. */
-  const rise = (chronicle: Chronicle): Promise<void> | undefined => {
-    const ticking = entries.filter(
+  const tick = (chronicle: Chronicle): Promise<void> | undefined => {
+    const moved = entries.filter(
       (entry) => entry.ticking.count !== readingOf(chronicle, entry.key),
     );
-    if (ticking.length === 0) return undefined;
-    rising = ticking;
+    if (moved.length === 0) return undefined;
+    readingsTicking = moved;
 
     return Promise.all(
-      ticking.map((entry) =>
+      moved.map((entry) =>
         ended(
           scene.tweens.add({
             targets: entry.ticking,
@@ -304,22 +304,22 @@ export function createResourceBar(
       ),
     ).then(() => {
       // A render while these were ticking took them down and painted the readings it stands on.
-      if (rising === ticking) render(chronicle);
+      if (readingsTicking === moved) render(chronicle);
     });
   };
 
   /**
-   * The stages under a rise the bar played: it answers each of them with nothing to wait on and
-   * renders none of them, or every reading the rise ticked would snap back to theirs.
+   * The stages under a tick the bar played: it answers each of them with nothing to wait on and
+   * renders none of them, or every reading the tick moved would snap back to theirs.
    */
   const claimed = new Set<Stage>();
 
   const grouped = (stage: Group): Promise<void> | undefined => {
     switch (stage.name) {
-      case 'income':
       case 'grow':
         for (const held of walked(stage.stages)) claimed.add(held);
-        return rise(stage.chronicle);
+        return tick(stage.chronicle);
+      case 'income':
       case 'played':
       case 'refused':
       case 'assign':
@@ -687,7 +687,7 @@ function nameOf(chronicle: Chronicle, key: BarReading): string {
   }
 }
 
-/** The number a reading's rise ticks through: a stock, or the idle population. */
+/** The number a reading's tick runs through: a stock, or the idle population. */
 function readingOf(chronicle: Chronicle, key: BarReading): number {
   switch (key) {
     case 'idle':

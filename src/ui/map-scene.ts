@@ -12,7 +12,7 @@ export type MapStrata = {
   readonly units: Stratum;
   /**
    * The yield glyphs on their patches, over them the marks of the assigned tiles and the empty ones,
-   * and over those the culture threshold and what an aimed card would give.
+   * over those the culture threshold and what an aimed card would give, then the yields rising.
    */
   readonly yields: Stratum;
   readonly infopanel: Stratum;
