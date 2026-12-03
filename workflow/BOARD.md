@@ -16,6 +16,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The count of units still holding a move** — a count of the player's units still holding a move reads on the chronicle screen, on the resource bar or by the end-turn button.
-- **The key to the next unit** — a key jumps the camera to the next of the player's units still holding a move.
+- **The count of units still holding a move** — a silver button over End turn reads the count of the player's units the map does not dim, under the units' shield, down at none, on the settle phase, while a deal stands and from the End turn press until the next hand; resting on it reads `Units that can still act`, a press on it does nothing; the dim and the count are one rule in `src/rules/`; `e2e/units-count.spec.ts` green. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/MAP-SCREEN.md`. [board/count-of-units-holding-a-move.md](board/count-of-units-holding-a-move.md)
+- **The next unit, by key and by the count** — a key and a left click on the count's button select the next of the player's units the map does not dim, cycling through them, the map panning to centre on it as a log line's click does; the button wears its hover and pressed looks from then.
 - **The map's zoom decided again** — the map's default, minimum and maximum zoom decided again: with every graphical aspect reworked, the map can and should show more of itself.
