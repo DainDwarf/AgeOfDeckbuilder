@@ -16,7 +16,8 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **Into city mode and out of it** — entering city mode and leaving it pass through a transition in place of an instant swap.
+- **The collection's navbar as the other two** — the collection screen's navbar stands as the campaign and launch screens' do, reaching the window's edges, so it stands still between the three at every window shape.
+- **Into city mode and out of it** — entering city mode pans the city's border into view where it is not, then fades the frame in, spreads the map's city mode outward ring by ring and flies the city's badge and bars up into the panel; leaving plays it back; at the wall clock, a second press turning it back; the proof spec passing. Doc-impact: `docs/MAP-SCREEN.md`, `docs/CHRONICLE-SCREEN.md`, `docs/INTERFACE.md`. [board/into-city-mode-and-out-of-it.md](board/into-city-mode-and-out-of-it.md)
 - **The count of units still holding a move** — a count of the player's units still holding a move reads on the chronicle screen, on the resource bar or by the end-turn button.
 - **The key to the next unit** — a key jumps the camera to the next of the player's units still holding a move.
 - **The map's zoom decided again** — the map's default, minimum and maximum zoom decided again: with every graphical aspect reworked, the map can and should show more of itself.
