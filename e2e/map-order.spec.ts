@@ -22,7 +22,7 @@ import {
 
 const CAMPAIGN = campaignWith([HEAL]);
 
-/** What the map draws, from the ground up; an aim's rims stand only while a card is aimed. */
+/** What the map draws, from the ground up. */
 const ORDER = [
   'terrain',
   'hex-grid',
@@ -67,12 +67,10 @@ test('what the map draws stands in one order whatever is switched on, a ringed u
    * The map's groups in the order, each on the stratum it stood on in the state before, and the
    * city's unit and every unit ringed standing in the units group; the tiles ringed.
    */
-  const inOrder = async (aiming: boolean): Promise<string[]> => {
+  const inOrder = async (): Promise<string[]> => {
     await rested(page);
     const { groups, rings, markersIn } = await mapOrder(page, [cityKey]);
-    expect(groups.map(({ name }) => name)).toEqual(
-      ORDER.filter((name) => aiming || name !== 'aim-lit'),
-    );
+    expect(groups.map(({ name }) => name)).toEqual(ORDER);
     const was = before ?? groups;
     expect(groups.filter(({ name }) => was.some((one) => one.name === name))).toEqual(was);
     expect(markersIn).toEqual(Object.fromEntries([cityKey, ...rings].map((key) => [key, 'units'])));
@@ -82,23 +80,23 @@ test('what the map draws stands in one order whatever is switched on, a ringed u
 
   await click(page, `tile-${cityKey}`);
   await expect.poll(() => ringedTile(page)).toBe(cityKey);
-  expect(await inOrder(false)).toEqual(ringed);
+  expect(await inOrder()).toEqual(ringed);
 
   await page.keyboard.press('Tab');
   await expect.poll(() => latched(page)).toEqual([...RESOURCES]);
-  expect(await inOrder(false)).toEqual(ringed);
+  expect(await inOrder()).toEqual(ringed);
 
   await page.keyboard.press('Tab');
   await expect.poll(() => latched(page)).toEqual([]);
   await page.keyboard.press('c');
   await expect.poll(() => shows(page, 'city-mode')).toBe(true);
-  expect(await inOrder(false)).toEqual([]);
+  expect(await inOrder()).toEqual([]);
 
   await page.keyboard.press('Tab');
   await expect.poll(() => latched(page)).toEqual([...RESOURCES]);
   await dragOut(page, index);
   await aimed(page);
-  expect(await inOrder(true)).toContain(cityKey);
+  expect(await inOrder()).toContain(cityKey);
 
   expect(problems).toEqual([]);
 });

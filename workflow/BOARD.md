@@ -16,7 +16,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The selection and the aim breathe** — the selected tile's rim and an aimed card's rims breathe in glow and strength, the selected unit's ring and an aimed card's rings in size, the selection every 2 s and the aim every 1 s, at the wall clock's pace through any speed change, the aim's rims pooled; `e2e/breath.spec.ts` green. Doc-impact: `docs/LOOK.md`, `docs/CHRONICLE-SCREEN.md`, `docs/INTERFACE.md`. [board/the-selection-and-the-aim-breathe.md](board/the-selection-and-the-aim-breathe.md)
 - **The attack's rings breathe as an aim** — whether the red rings on the units the selected unit can attack breathe at the aim's pace, the attack read as an aim; they hold still until then.
 - **From one screen to the next** — every change of screen, into a chronicle, out of it and between the meta screens, passes through a transition in place of an instant swap.
 - **The count of units still holding a move** — a count of the player's units still holding a move reads on the chronicle screen, on the resource bar or by the end-turn button.

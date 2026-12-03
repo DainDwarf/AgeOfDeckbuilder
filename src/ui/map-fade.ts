@@ -7,8 +7,12 @@ import { hexagonOn, positionOf } from './map-marks';
 import { SQUASH, TILE_SIZE } from './marks';
 import { mipmappedSide } from './sheet';
 
-/** How deep the selection's rim fades in from the tile's edge, how many pixels of its texture make a unit, and how wide the texture is. */
+/**
+ * How deep the selection's rim fades in from the tile's edge at rest and at the deepest of its breath,
+ * how many pixels of its texture make a unit, and how wide the texture is.
+ */
 const RIM_DEPTH = 5;
+const RIM_DEEPEST = 9;
 const RIM_PIXELS = 4;
 const RIM_SIDE = 256;
 
@@ -75,26 +79,46 @@ export function tracedPolygon(context: CanvasRenderingContext2D, points: readonl
   context.closePath();
 }
 
+/** The selection's rims: the way to make one at rest on no tile, and the way to deepen one as it breathes. */
+export type SelectionRims = {
+  made(): Phaser.GameObjects.Image;
+  /** The rim's band painted that deep into its breath, from 0 at rest to 1 at its deepest. */
+  deepened(rim: Phaser.GameObjects.Image, deep: number): void;
+};
+
 /**
- * Paints the selection's rim once, the tile's hexagon faded in from its edge in the selection's
- * white at four pixels to the unit, and answers the way to make a rim of it on no tile, shown at a
- * quarter of its painting.
+ * The tile's hexagon faded in from its edge in the selection's white, at four pixels to the unit.
+ * Each depth of the band its breath shows, a pixel apart, is painted once, at its first showing:
+ * every upload of a canvas texture is paid in full, on the tests' software renderer too.
  */
-export function selectionRims(scene: Phaser.Scene): () => Phaser.GameObjects.Image {
-  const texture = sceneCanvas(scene, RIM_KEY, RIM_SIDE);
-  const context = texture.getContext();
-  const middle = positionOf(CENTRE);
-  context.setTransform(1, 0, 0, 1, RIM_SIDE / 2 - middle.x, RIM_SIDE / 2 - middle.y);
-  const hexagon = hexagonOn(CENTRE, TILE_SIZE * RIM_PIXELS);
-  paintFaded(
-    context,
-    (on) => tracedPolygon(on, hexagon),
-    LOOK.selected,
-    LOOK.selectionRim,
-    RIM_DEPTH * RIM_PIXELS,
-  );
-  texture.refresh();
-  return () => scene.add.image(0, 0, RIM_KEY).setScale(1 / RIM_PIXELS);
+export function selectionRims(scene: Phaser.Scene): SelectionRims {
+  const painted = new Set<number>();
+  const keyAt = (pixels: number): string => {
+    const key = `${RIM_KEY}-${pixels}`;
+    if (painted.has(pixels)) return key;
+    painted.add(pixels);
+    const texture = sceneCanvas(scene, key, RIM_SIDE);
+    const context = texture.getContext();
+    const middle = positionOf(CENTRE);
+    context.setTransform(1, 0, 0, 1, RIM_SIDE / 2 - middle.x, RIM_SIDE / 2 - middle.y);
+    const hexagon = hexagonOn(CENTRE, TILE_SIZE * RIM_PIXELS);
+    paintFaded(
+      context,
+      (on) => tracedPolygon(on, hexagon),
+      LOOK.selected,
+      LOOK.selectionRim,
+      pixels,
+    );
+    texture.refresh();
+    return key;
+  };
+  const atRest = RIM_DEPTH * RIM_PIXELS;
+  return {
+    made: () => scene.add.image(0, 0, keyAt(atRest)).setScale(1 / RIM_PIXELS),
+    deepened(rim, deep) {
+      rim.setTexture(keyAt(atRest + Math.round(deep * (RIM_DEEPEST - RIM_DEPTH) * RIM_PIXELS)));
+    },
+  };
 }
 
 /**

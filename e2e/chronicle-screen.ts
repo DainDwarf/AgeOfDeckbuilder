@@ -205,8 +205,8 @@ declare global {
     shownIn?: (name: string) => Phaser.GameObjects.GameObject[] | undefined;
     /** The keys of the tiles the map lights for a unit: the reach's landings and steps. */
     litKeys?: () => string[];
-    /** Each ring the map shows: the key of the tile its unit stands on, and the colour it is tinted. */
-    ringsShown?: () => RingShown[];
+    /** Each ring the map shows: the key of the tile its unit stands on, its colour and its size. */
+    ringsShown?: () => UnitRingShown[];
     /**
      * How many faces the map shows, the marks of its terrain named for their tile, the beaches and
      * the voids left out; and how many of them that tint darkens.
@@ -561,13 +561,15 @@ export async function readNames(page: Page): Promise<void> {
       });
     };
 
-    // A ring is a container carrying its tile's key around one image, which the tint colours.
+    // A ring is a container carrying its tile's key around one image, which the tint colours; a
+    // breath scales the container.
     window.ringsShown = () => {
       const rings = window.shownIn?.('rings') as Phaser.GameObjects.Container[] | undefined;
       if (rings === undefined) throw new Error('the map is not on the chronicle screen');
       return rings.map((ring) => ({
         tile: ring.getData('tile') as string,
         colour: (ring.list[0] as Phaser.GameObjects.Image).tint,
+        size: ring.scale,
       }));
     };
 
@@ -4211,6 +4213,9 @@ export function ringedLitAndInspecting(page: Page): Promise<{
 /** A ring the map shows: the key of the tile its unit stands on, and the colour it is tinted. */
 export type RingShown = { tile: string; colour: number };
 
+/** A unit's ring the map shows, and its size against its own. */
+export type UnitRingShown = RingShown & { size: number };
+
 /**
  * The tiles of the rings in the selection's white and of those in the attack's colour, each list by
  * tile key in key order; a ring in any other colour throws.
@@ -4248,18 +4253,19 @@ export async function selectionShown(page: Page): Promise<SelectionShown> {
     const selected = window.named?.('selected')?.object;
     const rings = window.ringsShown?.();
     const rim = window.shownIn?.('selected');
+    const aimed = window.shownIn?.('aim-lit');
     const lit = window.litKeys?.();
     const panel = window.named?.('infopanel')?.object as Phaser.GameObjects.Container | undefined;
     if (
       selected === undefined ||
       rings === undefined ||
       rim === undefined ||
+      aimed === undefined ||
       lit === undefined ||
       panel === undefined
     ) {
       throw new Error('the map is not on the chronicle screen');
     }
-    const aimed = window.shownIn?.('aim-lit') ?? [];
     const tileOf = (mark: Phaser.GameObjects.GameObject): string => mark.getData('tile') as string;
     return {
       selected: selected.getData('tile') as string | undefined,

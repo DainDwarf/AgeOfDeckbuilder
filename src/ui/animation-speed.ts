@@ -31,19 +31,36 @@ export function animationSpeed(): AnimationSpeed {
   return speedSet;
 }
 
+/** Every tween `atWallClock` was handed. */
+const wallClocked = new WeakSet<Phaser.Tweens.Tween>();
+
+/** The tween set back to the wall clock's pace under its manager's speed as it stands. */
+function wallClockUnder(
+  tweens: Phaser.Tweens.TweenManager,
+  tween: Phaser.Tweens.Tween,
+): Phaser.Tweens.Tween {
+  return tween.setTimeScale(1 / tweens.timeScale);
+}
+
 /**
- * Every tween of the chronicle screen's scenes set to the speed. Their clocks stay out of it: the hover
- * rests run on them (docs/PHASER.md). Written after all three have started: a start sets a scale back.
+ * Every tween of the chronicle screen's scenes set to the speed, those at the wall clock's pace kept
+ * at it. Their clocks stay out of it: the hover rests run on them (docs/PHASER.md). Written after all
+ * three have started: a start sets a scale back.
  */
 export function chronicleScreenAtSpeed(scenes: Phaser.Scenes.SceneManager): void {
   for (const key of ['map', 'ui', 'overlay']) {
-    scenes.getScene(key).tweens.timeScale = animationSpeed();
+    const { tweens } = scenes.getScene(key);
+    tweens.timeScale = animationSpeed();
+    for (const tween of tweens.getTweens()) {
+      if (wallClocked.has(tween)) wallClockUnder(tweens, tween);
+    }
   }
 }
 
-/** The tween played at the wall clock's pace, whatever speed its scene's tweens are set to. */
+/** The tween played at the wall clock's pace, whatever speed its scene's tweens are set to, then or later. */
 export function atWallClock(scene: Phaser.Scene, tween: Phaser.Tweens.Tween): Phaser.Tweens.Tween {
-  return tween.setTimeScale(1 / scene.tweens.timeScale);
+  wallClocked.add(tween);
+  return wallClockUnder(scene.tweens, tween);
 }
 
 /** The speed moved on and kept, and taken at once by a chronicle screen standing. */

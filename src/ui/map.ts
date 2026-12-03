@@ -62,6 +62,7 @@ import {
 } from '../rules/units';
 import { tileYield } from '../rules/yields';
 import type { Press } from './bindings';
+import { AIM_BREATH, type Breath, breathe, SELECTION_BREATH } from './breath';
 import { stopMotion } from './card-motion';
 import { CITY_BAR_STOCKS, type CityBarStock, cityBarOf } from './city-bar';
 import { cutTexts, filtersFollow, onResize, type Stratum, whileUp } from './design-space';
@@ -290,7 +291,8 @@ export type MapView = {
   ): void;
   /**
    * Rings the unit the map draws on the selected tile, in sight or kept in fog, and lights what it
-   * can do where `unit` asks for it, city mode is off and no deal waits, else rims the tile.
+   * can do where `unit` asks for it, city mode is off and no deal waits, else rims the tile; the
+   * ring or the rim breathes anew from rest.
    */
   markSelected(tile: TileCoords | undefined, unit: boolean): void;
   /** Whether `markSelected` on the tile, asking for its unit or not, would select what is selected. */
@@ -363,6 +365,9 @@ function pressedOn(tile: TileCoords): PressedTile {
 
 /** A selected tile, and whether the unit drawn on it is what is selected in its place. */
 type MapSelection = { readonly tile: TileCoords; readonly unit: boolean };
+
+/** The selection's rim: its band, and its line along the tile's edge. */
+type Rim = readonly [Phaser.GameObjects.Image, Phaser.GameObjects.Polygon];
 
 /**
  * A unit the lit unit marks, by its number and its tile, and the landing it would step to first where
@@ -486,6 +491,7 @@ export function createMapView(
   const reach = createReach(scene, group(strata.selection, 'lit'), chronicle.tiles);
   const rings = group(strata.selection, 'rings');
   const selected = group(strata.selection, 'selected');
+  const aimLit = group(strata.selection, 'aim-lit');
   const pathGroup = group(strata.selection, 'path');
   const path = createPath(scene, pathGroup);
   const logRings = createLogRings(scene, group(strata.selection, 'log-rings'));
@@ -563,20 +569,34 @@ export function createMapView(
   /** The piece each corner of a river wears on the chronicle the map stands on, by the corner's key, and what painted it. */
   let riversWorn = new Map<string, { readonly piece: RiverPiece; readonly painted: Mark[] }>();
 
-  const rimOn = selectionRims(scene);
-  /** The selection's rim and line on no tile. */
-  const selectionMarks = (): (Phaser.GameObjects.Image | Phaser.GameObjects.Polygon)[] => [
-    rimOn(),
+  const rims = selectionRims(scene);
+  /** The selection's rim and line on no tile, at rest. */
+  const rimOf = (): Rim => [
+    rims.made(),
     scene.add
       .polygon(0, 0, mapHexagon(TILE_SIZE - 0.5), 0, 0)
       .setStrokeStyle(1, LOOK.selected, LOOK.selectionLine),
   ];
-  const selectedRim = selectionMarks().map((mark) => mark.setVisible(false));
-  selected.add(selectedRim);
+  /** A rim that deep into its breath, from 0 at rest to 1 at its deepest. */
+  const rimBreathed = (rim: Rim, deep: number): void => {
+    rims.deepened(rim[0], deep);
+    for (const mark of rim) mark.setAlpha(1 - 0.25 * deep);
+  };
+  const selectedRim = rimOf();
+  for (const mark of selectedRim) mark.setVisible(false);
+  selected.add([...selectedRim]);
+  const aimRimPool = rootedPoolOf(aimLit, () => {
+    const rim = rimOf();
+    return { root: scene.add.container(0, 0, [...rim]), rim };
+  });
 
   const ringOn = unitRings(scene);
   // In a container: a take sets the scale back to one, and the ring is painted at four times its size.
   const ringPool = poolOf(rings, () => scene.add.container(0, 0, [ringOn()]));
+  /** A ring that deep into its breath, from 0 at rest to 1 at its deepest. */
+  const ringBreathed = (ring: Phaser.GameObjects.Container, deep: number): void => {
+    ring.setScale(1 + 0.2 * deep);
+  };
 
   const thresholdOnTile = thresholdMark(scene);
   thresholds.add(thresholdOnTile.root);
@@ -646,25 +666,44 @@ export function createMapView(
   /** The lit tile the pointer is on and what the play there would give; nothing while it is on none. */
   let plated: { readonly tile: TileCoords; readonly gives: readonly GivenTo[] } | undefined;
 
+  /** The breath of the selection's marks, and nothing while nothing is selected. */
+  let selectionBreath: Breath | undefined;
+  /** The breath of the aim's marks, and nothing while no card is aimed. */
+  let aimBreath: Breath | undefined;
+  /** The selected unit's ring and the rings the aim puts on units, as the last paint of the rings took them. */
+  let selectedUnitRing: Phaser.GameObjects.Container | undefined;
+  let aimRings: Phaser.GameObjects.Container[] = [];
+
   /**
-   * The ground every aim runs on: its own catcher, a group for its rims on the selection's stratum
-   * under the path, and the tile presses held off.
+   * The ground every aim runs on: its own catcher, a rim on each of these tiles breathing with the
+   * rings the aim puts on units, and the tile presses held off.
    */
-  const openAim = (): {
-    catcher: Phaser.GameObjects.Zone;
-    rims: Phaser.GameObjects.Layer;
-    close: () => void;
-  } => {
+  const openAim = (
+    rimmed: readonly TileCoords[],
+  ): { catcher: Phaser.GameObjects.Zone; close: () => void } => {
     presser?.disableInteractive();
     const catcher = frame.catcherZone('aim');
-    const rims = group(strata.selection, 'aim-lit');
-    strata.selection.layer.moveBelow(rims, pathGroup);
+    aimRimPool.hide();
+    const aimRims = rimmed.map((coord) => {
+      const { x, y } = positionOf(coord);
+      const { root, rim } = aimRimPool.take();
+      root.setPosition(x, y).setData('tile', tileKey(coord));
+      return rim;
+    });
+    const breath = breathe(scene, AIM_BREATH, (deep) => {
+      for (const rim of aimRims) rimBreathed(rim, deep);
+      for (const ring of aimRings) ringBreathed(ring, deep);
+    });
+    aimBreath = breath;
     return {
       catcher,
-      rims,
       close: (): void => {
         catcher.destroy();
-        rims.destroy();
+        breath.stop();
+        if (aimBreath === breath) {
+          aimBreath = undefined;
+          aimRimPool.hide();
+        }
         presser?.setInteractive();
       },
     };
@@ -1219,29 +1258,32 @@ export function createMapView(
     | undefined;
 
   /** A ring from the pool about the unit standing on the tile, in that colour. */
-  const ringAbout = (tile: TileCoords, colour: number): void => {
+  const ringAbout = (tile: TileCoords, colour: number): Phaser.GameObjects.Container => {
     const { x, y } = unitStandsAt(tile);
     const ring = ringPool.take().setPosition(x, y).setData('tile', tileKey(tile));
     ring.getAt<Phaser.GameObjects.Image>(0).setTint(colour);
+    return ring;
   };
 
   /**
    * The selection and the aim as the chronicle the map stands on wears them: the selected unit
-   * ringed, the selected tile's rim where no unit is selected, each unit the aim rings ringed, and
-   * each unit the lit unit marks ringed in the attack's colour.
+   * ringed, the selected tile's rim where no unit is selected, each unit the aim rings ringed, each
+   * where its breath stands, and each unit the lit unit marks ringed in the attack's colour.
    */
   const paintRings = (): void => {
     const onSelection = selectedUnit();
     for (const mark of selectedRim) {
       mark.setVisible(selection !== undefined && onSelection === undefined);
     }
-    const wearers = [
-      ...(onSelection === undefined ? [] : [onSelection]),
-      ...aimRinged.filter((tile) => wearerOn(tile) !== undefined),
-    ];
     ringPool.hide();
-    for (const tile of wearers) ringAbout(tile, LOOK.selected);
+    selectedUnitRing =
+      onSelection === undefined ? undefined : ringAbout(onSelection, LOOK.selected);
+    aimRings = aimRinged
+      .filter((tile) => wearerOn(tile) !== undefined)
+      .map((tile) => ringAbout(tile, LOOK.selected));
     for (const { tile } of lit?.targets ?? []) ringAbout(tile, LOOK.attack);
+    selectionBreath?.again();
+    aimBreath?.again();
   };
 
   /** What the lit unit's pointer reads, and nothing while it reads nothing. */
@@ -1815,9 +1857,15 @@ export function createMapView(
     markSelected(tile: TileCoords | undefined, unit: boolean): void {
       selection = tile === undefined ? undefined : selectionOn(tile, unit);
       selected.setData('tile', tile === undefined ? undefined : tileKey(tile));
+      selectionBreath?.stop();
+      selectionBreath = undefined;
       if (tile !== undefined) {
         const { x, y } = positionOf(tile);
         for (const mark of selectedRim) mark.setPosition(x, y);
+        selectionBreath = breathe(scene, SELECTION_BREATH, (deep) => {
+          rimBreathed(selectedRim, deep);
+          if (selectedUnitRing !== undefined) ringBreathed(selectedUnitRing, deep);
+        });
       }
       lightUnit(selectedUnit());
     },
@@ -1876,14 +1924,10 @@ export function createMapView(
       refused: (at: PressedTile) => void,
       released: () => void,
     ): () => void {
-      const { catcher, rims, close } = openAim();
       const drawnOnes = (tiles: readonly TileCoords[]): TileCoords[] =>
         tiles.filter((coord) => drawn.has(tileKey(coord)));
       const rimmed = drawnOnes(admitted.tiles);
-      for (const coord of rimmed) {
-        const { x, y } = positionOf(coord);
-        rims.add(scene.add.container(x, y, selectionMarks()).setData('tile', tileKey(coord)));
-      }
+      const { catcher, close } = openAim(rimmed);
       const ringing = drawnOnes(admitted.units);
       aimRinged = ringing;
       paintRings();
