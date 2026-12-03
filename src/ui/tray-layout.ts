@@ -120,16 +120,12 @@ export function layOutTray(screen: Screen, smallest: number, cardHeight: number)
   };
 }
 
-/**
- * The count of units to act's box over End turn's, centred on it: as wide as it asks, never narrower
- * than it is tall.
- */
+/** The count of units to act's box over End turn's, centred on it, as wide as it asks. */
 export function unitsToActOver(endTurn: Box, asks: number): Box {
-  const width = Math.max(TO_ACT_HEIGHT, asks);
   return {
-    x: endTurn.x + (endTurn.width - width) / 2,
+    x: endTurn.x + (endTurn.width - asks) / 2,
     y: endTurn.y - OVER_END_TURN - TO_ACT_HEIGHT,
-    width,
+    width: asks,
     height: TO_ACT_HEIGHT,
   };
 }

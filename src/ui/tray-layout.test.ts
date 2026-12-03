@@ -89,12 +89,6 @@ describe('the count of units to act', () => {
       }
     }
   });
-
-  it('stands never narrower than it is tall', () => {
-    const { endTurn } = layOutTray(SMALLEST, SMALLEST.width, CARD);
-    const count = unitsToActOver(endTurn, 1);
-    expect(count.width).toBe(count.height);
-  });
 });
 
 describe('the frame the map is held in', () => {
