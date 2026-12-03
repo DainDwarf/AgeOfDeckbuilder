@@ -292,7 +292,7 @@ export type MapView = {
   /**
    * Rings the unit the map draws on the selected tile, in sight or kept in fog, and lights what it
    * can do where `unit` asks for it, city mode is off and no deal waits, else rims the tile; the
-   * ring or the rim breathes anew from rest.
+   * ring or the rim breathes anew from rest, and the attack's rings with it.
    */
   markSelected(tile: TileCoords | undefined, unit: boolean): void;
   /** Whether `markSelected` on the tile, asking for its unit or not, would select what is selected. */
@@ -670,9 +670,13 @@ export function createMapView(
   let selectionBreath: Breath | undefined;
   /** The breath of the aim's marks, and nothing while no card is aimed. */
   let aimBreath: Breath | undefined;
-  /** The selected unit's ring and the rings the aim puts on units, as the last paint of the rings took them. */
+  /**
+   * The selected unit's ring, the rings the aim puts on units and the attack's rings, as the last
+   * paint of the rings took them.
+   */
   let selectedUnitRing: Phaser.GameObjects.Container | undefined;
   let aimRings: Phaser.GameObjects.Container[] = [];
+  let attackRings: Phaser.GameObjects.Container[] = [];
 
   /**
    * The ground every aim runs on: its own catcher, a rim on each of these tiles breathing with the
@@ -1267,8 +1271,8 @@ export function createMapView(
 
   /**
    * The selection and the aim as the chronicle the map stands on wears them: the selected unit
-   * ringed, the selected tile's rim where no unit is selected, each unit the aim rings ringed, each
-   * where its breath stands, and each unit the lit unit marks ringed in the attack's colour.
+   * ringed, the selected tile's rim where no unit is selected, each unit the aim rings ringed and
+   * each unit the lit unit marks ringed in the attack's colour, each where its breath stands.
    */
   const paintRings = (): void => {
     const onSelection = selectedUnit();
@@ -1281,7 +1285,7 @@ export function createMapView(
     aimRings = aimRinged
       .filter((tile) => wearerOn(tile) !== undefined)
       .map((tile) => ringAbout(tile, LOOK.selected));
-    for (const { tile } of lit?.targets ?? []) ringAbout(tile, LOOK.attack);
+    attackRings = (lit?.targets ?? []).map(({ tile }) => ringAbout(tile, LOOK.attack));
     selectionBreath?.again();
     aimBreath?.again();
   };
@@ -1862,10 +1866,23 @@ export function createMapView(
       if (tile !== undefined) {
         const { x, y } = positionOf(tile);
         for (const mark of selectedRim) mark.setPosition(x, y);
-        selectionBreath = breathe(scene, SELECTION_BREATH, (deep) => {
+        const own = breathe(scene, SELECTION_BREATH, (deep) => {
           rimBreathed(selectedRim, deep);
           if (selectedUnitRing !== undefined) ringBreathed(selectedUnitRing, deep);
         });
+        const attack = breathe(scene, AIM_BREATH, (deep) => {
+          for (const ring of attackRings) ringBreathed(ring, deep);
+        });
+        selectionBreath = {
+          again(): void {
+            own.again();
+            attack.again();
+          },
+          stop(): void {
+            own.stop();
+            attack.stop();
+          },
+        };
       }
       lightUnit(selectedUnit());
     },

@@ -208,7 +208,7 @@ test('an aimed card’s rims breathe as one from rest, at its deepest when a sel
   expect(problems).toEqual([]);
 });
 
-test('a selected unit’s ring grows to its largest half a breath on and back while the attack’s ring on the unit it marks holds still, and an aimed card’s rings grow as one at twice that pace', async ({
+test('a selected unit’s ring grows to its largest half a breath on and back, the attack’s ring on the unit it marks growing from rest with it to an aimed card’s ring’s largest a quarter through and back at rest at the half, and an aimed card’s rings grow as one at twice that pace', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -222,29 +222,43 @@ test('a selected unit’s ring grows to its largest half a breath on and back wh
   const at = await heldOn(page, city, chronicle, CAMPAIGN);
   const card = await onScreen(page, `hand-${index}`);
 
-  /** The rings shown in the selection's white at that size, and the attack's ring at its own on the enemy. */
+  /** The rings shown in the selection's white at that size. */
   const selectionRingsAt = (tiles: string[], size: number): UnitRingShown[] =>
     tiles.map((tile) => ({ tile, colour: LOOK.selected, size }));
-  const attackRing: UnitRingShown = { tile: enemyKey, colour: LOOK.attack, size: 1 };
-  const withAttack = (rings: UnitRingShown[]): UnitRingShown[] =>
-    [...rings, attackRing].sort((one, other) => one.tile.localeCompare(other.tile));
+  /** The selected unit's ring at that size and the attack's ring on the enemy at its own. */
+  const ringsAt = (selected: number, attack: number): UnitRingShown[] =>
+    [
+      ...selectionRingsAt([cityKey], selected),
+      { tile: enemyKey, colour: LOOK.attack, size: attack },
+    ].sort((one, other) => one.tile.localeCompare(other.tile));
+  const sizeOn = (rings: UnitRingShown[], key: string): number => {
+    const ring = rings.find(({ tile }) => tile === key);
+    if (ring === undefined) throw new Error(`no ring shows on ${key}`);
+    return ring.size;
+  };
 
   await page.mouse.click(at.x, at.y);
-  expect((await marksShown(page)).rings).toEqual(withAttack(selectionRingsAt([cityKey], 1)));
+  expect((await marksShown(page)).rings).toEqual(ringsAt(1, 1));
   await begun(page);
+  await ahead(page, SELECTION_BREATH / 4);
+  const quarter = (await marksShown(page)).rings;
+  const attackLargest = sizeOn(quarter, enemyKey);
+  expect(attackLargest).toBeGreaterThan(1);
+  expect(quarter).toEqual(ringsAt(sizeOn(quarter, cityKey), attackLargest));
+  await ahead(page, SELECTION_BREATH / 4);
+  const half = (await marksShown(page)).rings;
+  const grown = sizeOn(half, cityKey);
+  expect(grown).toBeGreaterThan(1);
+  expect(attackLargest).toBe(grown);
+  expect(half).toEqual(ringsAt(grown, 1));
   await ahead(page, SELECTION_BREATH / 2);
-  const largest = (await marksShown(page)).rings;
-  const [grown] = largest.filter(({ tile }) => tile === cityKey);
-  expect(grown.size).toBeGreaterThan(1);
-  expect(largest).toEqual(withAttack(selectionRingsAt([cityKey], grown.size)));
-  await ahead(page, SELECTION_BREATH / 2);
-  expect((await marksShown(page)).rings).toEqual(withAttack(selectionRingsAt([cityKey], 1)));
+  expect((await marksShown(page)).rings).toEqual(ringsAt(1, 1));
 
   await page.mouse.click(card.x, card.y);
   expect((await marksShown(page)).rings).toEqual(selectionRingsAt(healed, 1));
   await begun(page);
   await ahead(page, AIM_BREATH / 2);
-  expect((await marksShown(page)).rings).toEqual(selectionRingsAt(healed, grown.size));
+  expect((await marksShown(page)).rings).toEqual(selectionRingsAt(healed, grown));
   await ahead(page, AIM_BREATH / 2);
   expect((await marksShown(page)).rings).toEqual(selectionRingsAt(healed, 1));
 
