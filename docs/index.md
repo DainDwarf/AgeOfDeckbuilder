@@ -4,6 +4,7 @@ What the game **is**: the standing design. Not a journal of how it came to be �
 
 - [`DESIGN.md`](DESIGN.md) — the game in broad strokes. Names the other design pages; together they are the spec, every section marked decided or provisional, its rationale inline.
 - [`INTERFACE.md`](INTERFACE.md) — how any screen is worked.
+- [`PRESSES.md`](PRESSES.md) — how any screen is pressed.
 - [`META.md`](META.md) — the meta around a chronicle.
 - [`META-SCREENS.md`](META-SCREENS.md) — how the meta is shown and worked on its screens.
 - [`CHRONICLE.md`](CHRONICLE.md) — the rules a chronicle is played by.

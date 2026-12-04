@@ -248,7 +248,7 @@ const SIGNS: Readonly<Record<Commanded, Cursor>> = {
   aim: 'aim sign',
 };
 
-/** The picture the pointer wears over a thing: the first that holds, in the order of `docs/INTERFACE.md`. */
+/** The picture the pointer wears over a thing: the first that holds, in the order of `docs/PRESSES.md`. */
 function cursorOver({ refused, commands, takesHold, clicks, rests }: Pointing): Cursor {
   if (refused === true) return 'not-allowed sign';
   if (commands !== undefined) return SIGNS[commands];

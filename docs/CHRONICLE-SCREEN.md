@@ -1,6 +1,6 @@
 # Chronicle screen
 
-> How the chronicle is shown and worked on its screen, around the map: its windows, its bar, its hand and its piles. A design page, under [`DESIGN.md`](DESIGN.md)'s legend. How the map is shown and worked there is [`MAP-SCREEN.md`](MAP-SCREEN.md)'s; how any screen is worked is [`INTERFACE.md`](INTERFACE.md)'s; the rules this screen shows are [`CHRONICLE.md`](CHRONICLE.md)'s, [`MAP.md`](MAP.md)'s, [`FACTIONS.md`](FACTIONS.md)'s and [`SCHEDULE.md`](SCHEDULE.md)'s.
+> How the chronicle is shown and worked on its screen, around the map: its windows, its bar, its hand and its piles. A design page, under [`DESIGN.md`](DESIGN.md)'s legend. How the map is shown and worked there is [`MAP-SCREEN.md`](MAP-SCREEN.md)'s; how any screen is worked is [`INTERFACE.md`](INTERFACE.md)'s, and how it is pressed [`PRESSES.md`](PRESSES.md)'s; the rules this screen shows are [`CHRONICLE.md`](CHRONICLE.md)'s, [`MAP.md`](MAP.md)'s, [`FACTIONS.md`](FACTIONS.md)'s and [`SCHEDULE.md`](SCHEDULE.md)'s.
 
 ## The deal window ✅
 
@@ -88,7 +88,7 @@ A **summary** of what is selected stands in the screen's top right corner, under
 
 **A tile's summary** reads, on its first row, the name of the building standing on it, and at the row's right end its terrain's name; a tile with no building reads its terrain's name alone. Its second row reads what the tile yields, a plus sign and one glyph to each point, in the order the resource bar reads the resources: every part of it, its building's among them, read as the yield overlay reads a tile ([`MAP-SCREEN.md`](MAP-SCREEN.md)). After it, behind a minus sign, stands one glyph to each point of its building's upkeep, and last move's glyph and what entering the tile costs in move points, as the terrain card's disc reads it. A tile that yields nothing reads no plus, and one with no upkeep no minus.
 
-The pointer resting on one of a unit's four numbers, or on what entering a tile costs, raises that stat's tooltip, as on a card ([`INTERFACE.md`](INTERFACE.md)). The summary reacts to no press, and stops one as anything standing over the map does.
+The pointer resting on one of a unit's four numbers, or on what entering a tile costs, raises that stat's tooltip, as on a card ([`PRESSES.md`](PRESSES.md)). The summary reacts to no press, and stops one as anything standing over the map does.
 
 ## The log ✅
 

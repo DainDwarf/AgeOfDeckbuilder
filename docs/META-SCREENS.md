@@ -1,6 +1,6 @@
 # Meta screens
 
-> How the meta is shown and worked on its screens: the main menu, the navbar the three others wear, the campaign screen, the launch screen, the collection screen. A design page, under [`DESIGN.md`](DESIGN.md)'s legend. How any screen is worked is [`INTERFACE.md`](INTERFACE.md)'s; what these screens show is [`META.md`](META.md)'s.
+> How the meta is shown and worked on its screens: the main menu, the navbar the three others wear, the campaign screen, the launch screen, the collection screen. A design page, under [`DESIGN.md`](DESIGN.md)'s legend. How any screen is worked is [`INTERFACE.md`](INTERFACE.md)'s, and how it is pressed [`PRESSES.md`](PRESSES.md)'s; what these screens show is [`META.md`](META.md)'s.
 
 ## The main menu ✅
 
