@@ -2,7 +2,7 @@
 
 Where free art, sound, music and fonts come from when the look is built. [The dogmas](../DOGMAS.md) set the constraints; the paid packs the look is painted from are [`LOOK.md`](LOOK.md)'s.
 
-Licence shorthand: **CC0** needs nothing; **CC BY** needs the author credited, which the Credits window does, the licence record holding the title and the licence; **CC BY-SA** needs the same, and a recolour or a crop of the asset stays BY-SA, the game's code untouched; **OFL** is the open font licence, fonts embed freely; **Apache 2.0** and **MIT** ask for the licence's text beside the files and no credit, Apache 2.0 also that a changed file says it was changed. **NC**, **ND** and the **GPL** are out; a pack whose files may not be handed out on their own is kept in the store, never in the repository. Anything else is read per pack.
+Licence shorthand: **CC0** needs nothing; **CC BY** needs the author credited, which the Credits window does, the licence record holding the title and the licence; **CC BY-SA** needs the same, and a recolour or a crop of the asset stays BY-SA, the game's code untouched; **OFL** is the open font licence, fonts embed freely; **Apache 2.0** and **MIT** ask for the licence's text beside the files and no credit, Apache 2.0 also that a changed file says it was changed. What is out, and what is kept in the store, is the dogmas'. Anything else is read per pack.
 
 ## Art
 

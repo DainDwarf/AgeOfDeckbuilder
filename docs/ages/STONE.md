@@ -51,7 +51,7 @@ Its fall to the player deals three trophies, each several copies of one card, an
 ## The units 🔧
 
 - **The archer** attacks over a range the warrior does not have and holds less health: it is the unit that attacks from behind another.
-- **The leader** holds more health and more damage than the warrior and carries a bonus: it adds to the damage of the units of its band beside it. No card enters it; it comes with the siege.
+- **The leader** holds more health and more damage than the warrior and carries a bonus: it adds to the damage of the units of its faction beside it. No card enters it; it comes with the siege.
 - **The raft** stands on the water alone and attacks nothing: it crosses the coast slowly, holds little health and carries one unit.
 
 ## The cards 🔧

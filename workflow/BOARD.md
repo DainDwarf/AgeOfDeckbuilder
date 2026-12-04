@@ -15,3 +15,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
+
+- **The look's hands** — rewrite `docs/LOOK.md`'s picture rule: Baumgart's paintings are no longer the one hand with others as the exception, several styles are used in the game now (the age paintings beside his medallions, the region pictures); the brand marks on the links, drawn in the pale ink where their brands' rules ask black or white, come along.
+- **INTERFACE's presses on a page of their own** — split `docs/INTERFACE.md`: _The presses_ with _A card's names and its label_ into a page of their own, the menu and the rest staying.
