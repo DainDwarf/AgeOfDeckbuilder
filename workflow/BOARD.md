@@ -16,4 +16,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The map's zoom decided again** — the map's default, minimum and maximum zoom decided again: with every graphical aspect reworked, the map can and should show more of itself.
+- **The map's zoom decided again** — the chronicle screen opens on the map's middle tile at the zoom that holds every tile within 8 of it inside the frame; the wheel and the zoom keys go out no further than the whole region with half a tile round it, and in no closer than 5; a notch stays ×1.3; `npm run menu-picture` writes today's pictures unchanged; `e2e/map.spec.ts` green. Doc-impact: `docs/MAP-SCREEN.md`. [board/map-zoom-decided-again.md](board/map-zoom-decided-again.md)
