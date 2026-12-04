@@ -16,7 +16,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **A tool's Vite wipes the dev server's cache** — the tools' Vite servers (the forge, the menu picture, the tools' tests) share the dev server's dependency cache and wipe it under it, which then answers "504 Outdated Optimize Dep" until restarted; met three times, the visual check's forges among them.
+- **A tool's Vite wipes the dev server's cache** — with `node_modules/.vite/deps` standing, a forge run, a sim run over several seeds and a menu picture's game served leave it as it was, proven by one Vitest test under `tools/`. Doc-impact: none. [board/tool-vite-cache.md](board/tool-vite-cache.md)
 - **One ledger** — "ledger" names both the pinned achievements' ledger and the ending screen's ledger of what a chronicle pays; the ending one is renamed, on the pages and in the code, its word to be chosen.
 - **The look's hands** — rewrite `docs/LOOK.md`'s picture rule: Baumgart's paintings are no longer the one hand with others as the exception, several styles are used in the game now (the age paintings beside his medallions, the region pictures); the brand marks on the links, drawn in the pale ink where their brands' rules ask black or white, come along.
 - **INTERFACE's presses on a page of their own** — split `docs/INTERFACE.md`: _The presses_ with _A card's names and its label_ into a page of their own, the menu and the rest staying.
