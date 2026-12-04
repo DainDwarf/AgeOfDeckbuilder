@@ -21,7 +21,7 @@ Seven checks, in order; stop at the first that decides the line's fate:
 2. **Order.** Does a later line or rung rework the surface this line lays out or the content it fits? Ask in one sentence whether the line waits for it, before any mockup.
 3. **Wheel.** For a line that builds a tool, a script, an analysis or a format: name the tool on the machine or in the ecosystem that does the job, and say why it does not serve, before any design. A job such a tool does becomes a skill recipe, not code. A line that names the thing to build — "a verb", "a tool" — is the shape this check catches: the name is the todo's, not a decision.
 4. **Completability.** Can a done-condition be written — a state of the repo someone can check? If not, the line is docs content (a standing fact, a domain claim) or an idea: route it there and delete the line. A content line's checkable state is the content standing in its catalogue, the catalogue's coherence test passing and its age page saying so — never a test on the content: its numbers are tuning and change. A mechanism the content needs is held by one test on a fixture, and is its own line where it is a real boundary.
-5. **Scope.** Can one delivery session hold the whole thing? Split only on a real abstraction boundary, never to defer the hard part; each part becomes its own line, and this pass dossiers the first.
+5. **Scope.** Can one delivery session hold the whole thing? Split only on a real abstraction boundary, never to defer the hard part; each part becomes its own line, and this pass dossiers the first. Estimate the delivery's size from the plan and the traps, in lines of code changed: 200–400 is ~20 min of implementer time, 700+ is 45 min or more. A line estimated past 700 is said so to the user, with a cut proposed on a real boundary, before the dossier is written.
 6. **Novelty.** For a content line — an answer, a card, anything the rules resolve — does this content do something no content of its kind has done before? Then the mechanism is named in the dossier and gets its one test on the fixture: in this line where it is the one small helper the content needs, in a line ahead of it where it is a real boundary. A content line that reads as content alone and carries a mechanism unnamed is the shape this check catches.
 7. **Doc-impact.** Name the `docs/` pages the work will change, or "none".
 
@@ -43,12 +43,12 @@ Once every fork is settled and every likeness chosen, and not before, write `wor
 # <Title>
 
 **Line:** the board line, verbatim, with its done-condition.
-**Spec:** the `docs/` pages and section headings that are the spec, the sentences to add or change in them, written out, and every player-facing sentence the line foresees — a text-table entry, a card's text — written out, so the hand-back's _Authored_ list holds only what intake did not foresee.
+**Spec:** the `docs/` pages and section headings that are the spec, the sentences to add or change in them, written out at a page's altitude (`DOGMAS.md` _Docs_: no number of the content or the look, no list of cases, no example naming content, no door), and every player-facing sentence the line foresees — a text-table entry, a card's text — written out, so the hand-back's _Authored_ list holds only what intake did not foresee.
 **Doc-impact:** the pages, or "none — <why>".
 **Scope:** what is in, what is out, the corner cases decided here and how, and what the reconcile chose for each likeness.
 **Traps:** the non-local facts the implementer cannot see from the files it edits.
 **Plan:** the files the change touches and the order the work lands in, each step by what it leaves standing. Never a function, a signature, or which function owns what: the implementer reads the code once, at the delivery, and decides that.
-**Verify:** the commands to run; the one spec that proves the line, by name, or none; and the specs CI proves on the push, listed for the hand-back.
+**Verify:** the commands to run; the one spec that proves the line, by name, or none; and the specs CI proves on the push.
 ```
 
 Then rewrite the board line in its full form and link the dossier, the link relative to the board:

@@ -1,6 +1,6 @@
 ---
 name: deliver
-description: Execute one dossiered BOARD.md line end to end — implement through the implementer agent, land code + docs + line deletion as one change, get the egress-reviewer's verdict, commit and push, hand back while CI runs, stop. Use when asked to deliver, implement, do, or take the next line.
+description: Execute one dossiered BOARD.md line end to end — implement through the implementer agent, land code + docs + line deletion as one change, get the egress-reviewer's verdict, commit and push, hand back once CI and the visual check have landed, stop. Use when asked to deliver, implement, do, or take the next line.
 ---
 
 # Deliver
@@ -47,7 +47,7 @@ Fix omissions yourself if they are mechanical (a missed doc line, a leftover dos
 Spawn the `egress-reviewer` with: the diff (`git diff` plus the list of untracked files), the `docs/` page paths in the doc-impact, the board line text, the implementer's Verification section as given with the instruction to run no spec and no suite it shows green, its Deviations section as given, and nothing about the implementation conversation. End the turn; its verdict resumes you.
 
 - **Blocking findings** go back to the implementer agent that did the work, continued with SendMessage so it keeps its context, with the finding quoted. A fresh implementer is spawned only when that agent is gone. After two rejection rounds, stop and hand the disagreement to the user compressed to its inflexion point.
-- **What could be tidied** — an advisory finding or an implementer's discovery in the code or the tests that asks no design question — goes back to that implementer the same way and is tidied in the line, before the commit, and never offered as a follow-up line or parked; the hand-back names it tidied in one line.
+- **What could be tidied** — an advisory finding or an implementer's discovery in the code or the tests that asks no design question — goes back to that implementer the same way and is tidied in the line, before the commit, and never offered as a follow-up line or parked; the commit names it, and the hand-back counts it.
 - **Any other advisory finding** — one that touches a design page, a sentence the dossier wrote, or a choice the dossier made — is relayed in one line, not acted on unless the user says so.
 
 ## 5. Commit
@@ -56,11 +56,13 @@ Once the review is LOOKS GOOD (or its blocking findings are fixed): check `CLAUD
 
 ## 6. Hand back
 
-Report to the user, while the CI run goes on, what needs their eyes and nothing else: what was delivered, the commit and the run's id, the review's verdict in one word, every look and every pick, the authored sentences, each quoted with its key or page and one line on where a player or reader meets it, what to inspect and how, and what the next line would do. Every deviation, advisory and discovery is one of three: nothing, with the precedent it follows; look, with what to see on screen, folded into what to inspect; or pick, two options with a recommendation. A detail the design left open that changes what the screen looks like is a look. The items answered nothing are not relayed one by one: one line gives their count, and they stay in the conversation for the asking. The specs CI runs are not listed; the run's verdict covers them. Then stop — the user reads the report, answers the authored sentences, and orders what becomes a shave or a `/todo`; the next line is a new invocation.
+After the push, the visual check the dossier's Verify plans starts unasked, before any file under `src/` is edited, and the turn ends. The hand-back is written once the run's verdict and the visual check's report have both landed, and it holds the picks and the verdicts, nothing else:
 
-A visual check the dossier's Verify plans starts in the same turn as the hand-back, unasked, before any file under `src/` is edited; its report is relayed when it lands.
+- **the picks**, each two options with a recommendation. An authored sentence is a pick, quoted with its key or page and where a player or reader meets it: kept as written or reworded. A detail the design left open that changes what the screen looks like is a pick, with what to see on screen;
+- **the verdicts**, one line: the commit, the review's, CI's and the visual check's, one word each, a red spec or a failed check named;
+- one line counting the deviations, advisories, discoveries and tidies answered nothing, each by the precedent it follows; they stay in the conversation for the asking.
 
-The run's verdict is relayed the turn it lands, whatever the conversation is on; a red spec becomes a fold or a board line on the user's say.
+No summary of the work and no word on the next line. Then stop — the user answers the picks and orders what becomes a fold, a shave or a `/todo`; a red spec becomes a fold or a board line on the user's say; the next line is a new invocation.
 
 What the user leaves unordered — an advisory, a discovery, a question they did not answer — is parked in the project memory's `project-status.md`, one line under its heading, for `/upkeep`'s triage.
 

@@ -20,7 +20,7 @@ Code is the fourth lifespan, permanent, the source of truth for _how_. Nothing d
 
 - **`/todo`** — on the user's order, a request, bug or discovery becomes a board line — a title and one sentence, placed in order — a rung, or an idea. Never on Claude's own initiative.
 - **`/intake`** — one board line, the first without a dossier, gets its design settled with the user: forks, contradictions with the docs, scope. Ends in a dossier a delivery session executes with no design question left. Or one rung gets cut into its lines.
-- **`/deliver`** — take one dossiered line, implement through the `implementer` agent, land the trinity (code + `docs/` pages + line deleted), get the `egress-reviewer`'s verdict, commit and push, hand back while CI runs, stop.
+- **`/deliver`** — take one dossiered line, implement through the `implementer` agent, land the trinity (code + `docs/` pages + line deleted), get the `egress-reviewer`'s verdict, commit and push, hand back once CI and the visual check have landed, stop.
 - **`/upkeep`** — on the user's order; the delivery hand-back reminds them after 20 lines, 30 days, or 100 lines of parked leftovers since the last one: docs lint, board eviction, the **ratchet** — recurring corrections become `DOGMAS.md` lines — the memory lint with the leftovers' triage, and the upstream traps.
 
 ## Roles
