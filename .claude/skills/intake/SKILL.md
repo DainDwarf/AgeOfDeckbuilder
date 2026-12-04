@@ -43,7 +43,7 @@ Once every fork is settled and every likeness chosen, and not before, write `wor
 # <Title>
 
 **Line:** the board line, verbatim, with its done-condition.
-**Spec:** the `docs/` pages and section headings that are the spec, the sentences to add or change in them, written out at a page's altitude (`DOGMAS.md` _Docs_: no number of the content or the look, no list of cases, no example naming content, no door), and every player-facing sentence the line foresees — a text-table entry, a card's text — written out, so the hand-back's _Authored_ list holds only what intake did not foresee.
+**Spec:** the `docs/` pages and section headings that are the spec, the sentences to add or change in them, written out at a page's altitude (`DOGMAS.md` _Docs_: no number of the content or the look, no list of cases, no example naming content, no door), and every player-facing sentence the line foresees — a text-table entry, a card's text — written out.
 **Doc-impact:** the pages, or "none — <why>".
 **Scope:** what is in, what is out, the corner cases decided here and how, and what the reconcile chose for each likeness.
 **Traps:** the non-local facts the implementer cannot see from the files it edits.

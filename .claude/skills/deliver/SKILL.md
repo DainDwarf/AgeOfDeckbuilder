@@ -35,8 +35,7 @@ On the agent's report, check that the unit of work is whole:
 - the design pages untouched except where the line's done-condition is a design change;
 - the board line deleted and its dossier removed;
 - the board is no longer than you found it minus this line — a discovery is in the report, never on the board;
-- the report's _Deviations_ section is present, and every item in it is relayed to the user;
-- the report's _Authored_ section is present and complete: every entry the diff adds or changes in `src/ui/text.ts` or `src/ui/event-text.ts` and every sentence it adds or changes under `docs/` or in `DOGMAS.md` is either verbatim in the dossier's Spec or listed there; one that is neither is added to the list yourself before the hand-back.
+- the report's _Deviations_ section is present.
 
 A deviation or a discovery in the report that states a fact about the game is checked against the tree and the `docs/` page that owns it before it is relayed; one that cannot be checked cheaply is relayed as unverified.
 
@@ -58,7 +57,7 @@ Once the review is LOOKS GOOD (or its blocking findings are fixed): check `CLAUD
 
 After the push, the visual check the dossier's Verify plans starts unasked, before any file under `src/` is edited, and the turn ends. The hand-back is written once the run's verdict and the visual check's report have both landed, and it holds the picks and the verdicts, nothing else:
 
-- **the picks**, each two options with a recommendation. An authored sentence is a pick, quoted with its key or page and where a player or reader meets it: kept as written or reworded. A detail the design left open that changes what the screen looks like is a pick, with what to see on screen;
+- **the picks**, each two options with a recommendation;
 - **the verdicts**, one line: the commit, the review's, CI's and the visual check's, one word each, a red spec or a failed check named;
 - one line counting the deviations, advisories, discoveries and tidies answered nothing, each by the precedent it follows; they stay in the conversation for the asking.
 
