@@ -89,7 +89,7 @@ test('a press on a tile an aim refuses says one reason over it, and the card sta
 
   const note = await onScreen(page, 'refusal');
   expect(note.y).toBeLessThan(face.y);
-  expect(Math.round(note.x - face.x)).toBe(0);
+  expect(note.x - face.x).toBeCloseTo(0, 0);
 
   expect(problems).toEqual([]);
 });

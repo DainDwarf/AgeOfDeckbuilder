@@ -742,12 +742,12 @@ export async function readNames(page: Page): Promise<void> {
 
     /** Where a point of the camera's world sits on the page, and what one unit of it measures there. */
     const onPage = (camera: Phaser.Cameras.Scene2D.Camera, x: number, y: number): OnScreen => {
-      // The camera converts canvas pixels into its own surface; two points walk that backwards.
       const origin = camera.getWorldPoint(0, 0);
-      const stepped = camera.getWorldPoint(1, 1);
       const canvas = camera.scene.game.canvas;
       const rect = canvas.getBoundingClientRect();
-      const unit = rect.width / canvas.width / (stepped.x - origin.x);
+      // Not the difference of two world points: that rounds at the scroll's magnitude, so a pan alone
+      // would move the unit read.
+      const unit = (rect.width / canvas.width) * camera.zoomX;
       return { x: rect.left + (x - origin.x) * unit, y: rect.top + (y - origin.y) * unit, unit };
     };
 
@@ -1798,13 +1798,14 @@ export function westOf({ q, r }: TileCoords): TileCoords {
 }
 
 /**
- * A point beside the tiles: down and left of the centre, inside the map's frame, far enough out for
+ * A point beside the tiles: up and left of the centre, inside the map's frame, far enough out for
  * the nearest tile to be well outside the map's disc, and under nothing of the chronicle screen that
  * takes the pointer; one under such a thing throws, naming it.
  */
 export async function besideTiles(page: Page): Promise<{ x: number; y: number }> {
-  const city = await onScreen(page, `tile-${tileKey(CENTRE)}`);
-  const at = { x: city.x - 440 * city.unit, y: city.y + 160 * city.unit };
+  const middle = await onScreen(page, `tile-${tileKey(CENTRE)}`);
+  // Over the ledger's top: under it, down the screen's left side, the ledger and the log stand.
+  const at = { x: middle.x - 480 * middle.unit, y: middle.y - 200 * middle.unit };
   const over = await takersAt(page, at);
   if (over.length > 0)
     throw new Error(`the point beside the tiles stands under ${over.join(', ')}`);

@@ -401,13 +401,14 @@ test("a chord is the browser's, and binds nothing", async ({ page }) => {
     }),
   ).toBeCloseTo(1, 2);
 
-  expect(Math.abs(await heldBy(page, 'k', 'Control'))).toBeLessThan(1);
-  // The frame pans up, so what stands on the map comes down the screen.
-  expect(await heldBy(page, 'k')).toBeGreaterThan(40);
-
+  // The button is held over the bare tile, which a held pan may carry off the canvas: it goes first.
   expect(Math.abs(await heldByButton(page, 'middle', 'Control'))).toBeLessThan(1);
-  // The button pans the frame back down, so what stands on the map goes up the screen again.
+  // The button pans the frame down, so what stands on the map goes up the screen.
   expect(await heldByButton(page, 'middle')).toBeLessThan(-40);
+
+  expect(Math.abs(await heldBy(page, 'k', 'Control'))).toBeLessThan(1);
+  // The frame pans back up, so what stands on the map comes down the screen again.
+  expect(await heldBy(page, 'k')).toBeGreaterThan(40);
 
   expect(problems).toEqual([]);
 });
