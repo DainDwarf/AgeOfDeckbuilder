@@ -17,6 +17,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 ## Lines
 
 - **A tool's Vite wipes the dev server's cache** — with `node_modules/.vite/deps` standing, a forge run, a sim run over several seeds and a menu picture's game served leave it as it was, proven by one Vitest test under `tools/`. Doc-impact: none. [board/tool-vite-cache.md](board/tool-vite-cache.md)
-- **One ledger** — "ledger" names both the pinned achievements' ledger and the ending screen's ledger of what a chronicle pays; the ending one is renamed, on the pages and in the code, its word to be chosen.
+- **One ledger** — "ledger" names the pinned achievements' ledger alone and the ending screen's list of what a chronicle pays is its payout, on the pages and in the code, "payout" naming nothing else; check, test and lint pass. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/META-SCREENS.md`, `docs/LOOK.md`, `docs/META.md`. [board/one-ledger.md](board/one-ledger.md)
 - **The look's hands** — rewrite `docs/LOOK.md`'s picture rule: Baumgart's paintings are no longer the one hand with others as the exception, several styles are used in the game now (the age paintings beside his medallions, the region pictures); the brand marks on the links, drawn in the pale ink where their brands' rules ask black or white, come along.
 - **INTERFACE's presses on a page of their own** — split `docs/INTERFACE.md`: _The presses_ with _A card's names and its label_ into a page of their own, the menu and the rest staying.
