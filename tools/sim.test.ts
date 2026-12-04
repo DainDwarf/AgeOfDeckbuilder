@@ -1,8 +1,6 @@
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { paidInto } from '../src/rules/campaign';
 import { featureAmong, featureRemoved, gained, throughWorker } from '../src/rules/cards';
@@ -100,6 +98,7 @@ import { followed, type Stage, unchanged, walked } from '../src/rules/stages';
 import { type Chronicle, cardKeyed, cardsInPiles } from '../src/rules/state';
 import { type Faction, type UnitStats, unitAt } from '../src/rules/units';
 import { CLAIMED, chartingWalks, GAIN_PLAYED } from './builder';
+import { entryPrinted } from './entry-printed';
 import { PERSONAS } from './personas';
 import { chronicleColumns, reshaped, simulated } from './sim-body';
 import { type Driven, type Persona, playedBy } from './sim-driver';
@@ -969,9 +968,6 @@ test('a command whose stages hold a runtime error stops the chronicle on the one
 });
 
 test('the simulator run on the game’s content writes the cell’s record, the header and one row per seed, and its trace the record carrying the seed traced, one line per command landed and one for the ending or the stop', () => {
-  const entry = fileURLToPath(new URL('./sim.ts', import.meta.url));
-  const run = (args: readonly string[]): string =>
-    execFileSync(process.execPath, [entry, ...args], { encoding: 'utf8' });
   const record = (closing: string): RegExp =>
     new RegExp(
       `^# \\{"age":"[^"]+","region":"[^"]+","civilization":"[^"]+","learned":\\[[^\\]]*\\],"persona":"idle","turns":60,${closing}\\}$`,
@@ -979,7 +975,7 @@ test('the simulator run on the game’s content writes the cell’s record, the 
   const folder = mkdtempSync(join(tmpdir(), 'sim-'));
   try {
     const out = join(folder, 'rows.csv');
-    run(['--seeds', '1', '--out', out]);
+    entryPrinted('sim.ts', ['--seeds', '1', '--out', out]);
     const [cell, header, ...rows] = readFileSync(out, 'utf8').trimEnd().split('\n');
     expect(cell).toMatch(record('"seeds":1'));
     expect(header).toMatch(
@@ -999,7 +995,7 @@ test('the simulator run on the game’s content writes the cell’s record, the 
     rmSync(folder, { recursive: true, force: true });
   }
 
-  const [traced, ...trace] = run(['--trace', '1']).trimEnd().split('\n');
+  const [traced, ...trace] = entryPrinted('sim.ts', ['--trace', '1']).trimEnd().split('\n');
   expect(traced).toMatch(record('"trace":1'));
   const last = trace.pop();
   for (const line of trace) expect(line).toMatch(/^turn \d+ \| [^|]+ \| \{.+\}( \| \S+)?$/);

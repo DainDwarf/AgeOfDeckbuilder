@@ -19,6 +19,8 @@ export async function runBody<Body>(
     configFile: false,
     root: ROOT,
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    // An optimiser writing to the dev server's cache, `node_modules/.vite`, wipes it under the dev server.
+    optimizeDeps: { noDiscovery: true },
     logLevel: 'error',
   });
   const runner = createServerModuleRunner(server.environments.ssr, { hmr: false });
@@ -38,6 +40,8 @@ export async function runBody<Body>(
 export async function gameServed(): Promise<{ readonly address: string; close(): Promise<void> }> {
   const server = await createServer({
     root: ROOT,
+    // Not the dev server's cache, `node_modules/.vite`: an optimiser writing there wipes it under it.
+    cacheDir: 'node_modules/.vite-tools',
     server: { port: 0, strictPort: false, hmr: false, watch: null },
     logLevel: 'error',
   });

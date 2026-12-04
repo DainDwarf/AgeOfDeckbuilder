@@ -1,17 +1,11 @@
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { CATALOGUE } from '../src/content/catalogue';
 import { technologyOf } from '../src/rules/catalogue';
 import { readSaveFile } from '../src/rules/save-file';
-
-function forged(args: readonly string[]): string {
-  const entry = fileURLToPath(new URL('./forge-save.ts', import.meta.url));
-  return execFileSync(process.execPath, [entry, ...args], { encoding: 'utf8' });
-}
+import { entryPrinted } from './entry-printed';
 
 function needsOf(technology: string): string[] {
   return technologyOf(CATALOGUE, technology).needs.flatMap((need) => [need, ...needsOf(need)]);
@@ -25,7 +19,7 @@ test('the forge writes a save file the game reads whole, holding the technology 
   const folder = mkdtempSync(join(tmpdir(), 'forge-save-'));
   try {
     const out = join(folder, 'forged.adbsave');
-    forged(['--influence', '7', '--out', out, technology]);
+    entryPrinted('forge-save.ts', ['--influence', '7', '--out', out, technology]);
     const { save, dropped } = readSaveFile(CATALOGUE, readFileSync(out, 'utf8'));
     expect(dropped).toEqual([]);
     expect(save?.campaign.technologies).toEqual(
@@ -37,7 +31,7 @@ test('the forge writes a save file the game reads whole, holding the technology 
   }
 
   const sections: [string, string[]][] = [];
-  for (const line of forged(['--list']).trim().split('\n')) {
+  for (const line of entryPrinted('forge-save.ts', ['--list']).trim().split('\n')) {
     if (line.startsWith('- ')) sections[sections.length - 1][1].push(line.slice(2));
     else sections.push([line.slice(0, -1), []]);
   }
