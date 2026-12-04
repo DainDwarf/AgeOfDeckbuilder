@@ -58,7 +58,7 @@ import { BUTTON_HEIGHT, createButton } from './menu';
 import { resetMenu, warnOfLaunch } from './menu-scene';
 import { groundBox, wearNavbar } from './navbar';
 import { overlayOf } from './overlay-scene';
-import { abandonLedgerOf } from './payment-ledger';
+import { abandonPayoutOf } from './payout';
 import { awayUnder, CLICKS, COVERED, NO_REACTION, onClick, RESTS, reactsTo } from './pointer';
 import { REGION_PIXELS, REGION_SHEET_KEY, ROUND_PIXELS, regionFramesOf } from './region-pictures';
 import { campaignHeld, type Opening, savedOpening } from './save-entry';
@@ -624,7 +624,7 @@ export class LaunchScreen extends Phaser.Scene {
         open(chosen);
         return;
       }
-      warnOfLaunch(this, abandonLedgerOf(CATALOGUE, campaignHeld(), held.resumed), () =>
+      warnOfLaunch(this, abandonPayoutOf(CATALOGUE, campaignHeld(), held.resumed), () =>
         open(chosen),
       );
     });

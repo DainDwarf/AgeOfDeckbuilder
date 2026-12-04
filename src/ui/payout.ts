@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { type Campaign, type HeldCopies, type Payment, paidAbandoned } from '../rules/campaign';
+import { type Campaign, type Payment, paidAbandoned } from '../rules/campaign';
 import { achievementOf, type Catalogue } from '../rules/catalogue';
 import type { Chronicle } from '../rules/state';
 import { inCollectionOrder } from './collection-layout';
@@ -47,90 +47,63 @@ export function laidLine(
 }
 
 /**
- * One row of the ledger: what it reads, the influence it reads, and whether it was kept to an ending
+ * One row of a payout: what it reads, the influence it reads, and whether it was kept to an ending
  * that did not pay it.
  */
-export type LedgerRow = CountedLine & { readonly influence: number; readonly unpaid: boolean };
+export type PayoutRow = CountedLine & { readonly influence: number; readonly unpaid: boolean };
+
+/** The payout of a payment: its rows, and the influence paid in all. */
+export type Payout = { readonly rows: readonly PayoutRow[]; readonly influence: number };
 
 /**
- * An influence card a ledger row reads: its copies, the influence they carry, and, on a chronicle
- * that has ended, whether that ending paid it.
+ * The payout of a chronicle of the age: a row per achievement reached, then one per
+ * influence card kept that carries influence, in the collection's order.
  */
-export type LedgerCard = HeldCopies & { readonly influence: number } & (
-    | { readonly ended: false }
-    | { readonly ended: true; readonly paid: boolean }
-  );
-
-/**
- * The ledger's rows: one per achievement of the age reached, then one per influence card kept that
- * carries influence, in the collection's order.
- */
-export function ledgerRowsOf(
-  catalogue: Catalogue,
-  age: string,
-  achievements: readonly string[],
-  cards: readonly LedgerCard[],
-): LedgerRow[] {
-  const reached = achievements.map((id): LedgerRow => {
+export function payoutOf(catalogue: Catalogue, age: string, payment: Payment): Payout {
+  const reached = payment.achievements.map((id): PayoutRow => {
     const { technology, influence } = achievementOf(catalogue, age, id);
     const achievement = technologyName(technology);
     return { reads: text('achievement.reached', { achievement }), influence, unpaid: false };
   });
-  const carrying = cards.filter(({ influence }) => influence > 0);
+  const carrying = payment.cards.filter(({ influence }) => influence > 0);
   const kept = inCollectionOrder(catalogue, carrying, cardName).map(
-    (card): LedgerRow => ({
+    (card): PayoutRow => ({
       reads: cardName(card.id),
       copies: card.copies,
       influence: card.influence,
-      unpaid: card.ended && !card.paid,
+      unpaid: !card.paid,
     }),
   );
-  return [...reached, ...kept];
+  return { rows: [...reached, ...kept], influence: payment.influence };
 }
 
-/** The ledger of a payment as it reads: its rows, and the influence paid in all. */
-export type PaymentLedger = { readonly rows: readonly LedgerRow[]; readonly influence: number };
-
-/** The ledger of what a chronicle of the age paid. */
-export function paymentLedgerOf(
-  catalogue: Catalogue,
-  age: string,
-  payment: Payment,
-): PaymentLedger {
-  const cards = payment.cards.map((card) => ({ ...card, ended: true as const }));
-  return {
-    rows: ledgerRowsOf(catalogue, age, payment.achievements, cards),
-    influence: payment.influence,
-  };
-}
-
-/** The ledger of what abandoning the chronicle in progress pays into the campaign. */
-export function abandonLedgerOf(
+/** The payout of abandoning the chronicle in progress. */
+export function abandonPayoutOf(
   catalogue: Catalogue,
   campaign: Campaign,
   chronicle: Chronicle,
-): PaymentLedger {
-  return paymentLedgerOf(catalogue, chronicle.age, paidAbandoned(catalogue, campaign, chronicle));
+): Payout {
+  return payoutOf(catalogue, chronicle.age, paidAbandoned(catalogue, campaign, chronicle));
 }
 
 /**
- * How a payment's ledger is drawn where it stands: the type and the ink of its words, and how tall a
- * row stands.
+ * How a payout is drawn where it stands: the type and the ink of its words, and how tall a row
+ * stands.
  */
-export type PaymentLedgerLook = { readonly style: SizedStyle; readonly pitch: number };
+export type PayoutLook = { readonly style: SizedStyle; readonly pitch: number };
 
 /** A game object that stands at a place of its own. */
 export type Positioned = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform;
 
 /**
- * The payment's ledger centred across the design space from `top` down, its objects named after
- * `name`: its rows, each with its influence at its end where it reads any, a row kept unpaid greyed
- * and crossed out end to end, then the influence paid in all, under a rule where a row stands over it.
+ * The payout centred across the design space from `top` down, its objects named after `name`: its
+ * rows, each with its influence at its end where it reads any, a row kept unpaid greyed and crossed
+ * out end to end, then the influence paid in all, under a rule where a row stands over it.
  */
-export function drawPaymentLedger(
+export function drawPayout(
   scene: Phaser.Scene,
-  { rows, influence }: PaymentLedger,
-  { style, pitch }: PaymentLedgerLook,
+  { rows, influence }: Payout,
+  { style, pitch }: PayoutLook,
   name: string,
   top: number,
 ): { parts: Positioned[]; totalMiddle: number; totalBottom: number } {

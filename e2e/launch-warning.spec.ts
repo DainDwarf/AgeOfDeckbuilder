@@ -67,7 +67,7 @@ async function keptAs(
     .toEqual({ campaign, chronicle: { chronicle, civilization } });
 }
 
-test('Launch over a saved chronicle that has reached an achievement and holds a trophy and a challenge raises the warning reading the ledger of what that defeat pays, each row’s influence, the challenge’s row struck and the influence paid in all; Back, the back key and a press on the scrim each take it down onto the choices and the save as they were, and Launch gone through opens the new chronicle on those choices and the campaign so paid', async ({
+test('Launch over a saved chronicle that has reached an achievement and holds a trophy and a challenge raises the warning reading the payout of that defeat, each row’s influence, the challenge’s row struck and the influence paid in all; Back, the back key and a press on the scrim each take it down onto the choices and the save as they were, and Launch gone through opens the new chronicle on those choices and the campaign so paid', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -126,7 +126,7 @@ test('Launch over a saved chronicle that has reached an achievement and holds a 
   expect(problems).toEqual([]);
 });
 
-test('Launch over a saved chronicle that has reached no achievement and holds only a trophy that gains none raises the warning reading its sentence alone over Launch and Back, no line and no ledger, and Launch gone through opens the new chronicle on the campaign as it was', async ({
+test('Launch over a saved chronicle that has reached no achievement and holds only a trophy that gains none raises the warning reading its sentence alone over Launch and Back, no line and no payout, and Launch gone through opens the new chronicle on the campaign as it was', async ({
   page,
 }) => {
   const problems = watch(page);

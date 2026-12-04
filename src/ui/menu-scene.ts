@@ -18,7 +18,7 @@ import {
   type Warning,
 } from './menu';
 import { type CoversOverlay, type MetaScreen, openMetaScreen } from './overlay-scene';
-import type { PaymentLedger } from './payment-ledger';
+import type { Payout } from './payout';
 import { createScrim, stopsThePointer } from './pointer';
 import { clearSave, keepSave, readSaveFileText, saveFileText } from './save-entry';
 import { onRefused } from './storage';
@@ -29,8 +29,8 @@ export type ChronicleUnderMenu = Phaser.Scene & {
   leave(to: MetaScreen): void;
   /** Whether the chronicle is in progress as the rules have left it, whatever the screen still shows. */
   readonly inProgress: boolean;
-  /** The ledger of what abandoning the chronicle pays. */
-  abandonPays(): PaymentLedger;
+  /** The payout of abandoning the chronicle. */
+  abandonPays(): Payout;
   /** The chronicle abandoned where it stands, the play-out in flight cut to its end first. */
   abandon(): void;
 };
@@ -69,10 +69,10 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
   raiseWindow!: (which: MainMenuWindow) => void;
 
   /**
-   * The launch warning raised over the launch screen, reading the ledger of what launching pays where
+   * The launch warning raised over the launch screen, reading the payout of launching where
    * it holds a row; going through launches.
    */
-  warnOfLaunch!: (pays: PaymentLedger, launch: () => void) => void;
+  warnOfLaunch!: (pays: Payout, launch: () => void) => void;
 
   /** The warning that a press declares war, raised over the chronicle screen; going through lands it. */
   warnOfWar!: (press: WarPress, declare: () => void) => void;
@@ -320,11 +320,11 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
 }
 
 /**
- * What a warning of an abandon reads after its sentence: the ledger of what the abandon pays, under
- * its line, where that ledger holds a row, and nothing where it holds none.
+ * What a warning of an abandon reads after its sentence: the payout of the abandon, under
+ * its line, where that payout holds a row, and nothing where it holds none.
  */
-function abandonSaid(pays: PaymentLedger): Said {
-  return pays.rows.length === 0 ? {} : { ledger: { heading: 'abandon.pays', ledger: pays } };
+function abandonSaid(pays: Payout): Said {
+  return pays.rows.length === 0 ? {} : { payout: { heading: 'abandon.pays', payout: pays } };
 }
 
 /** The text handed to the player as a file of that name, through the browser's own download. */
@@ -359,7 +359,7 @@ export function openTab(address: string): void {
 }
 
 /** The launch warning raised over the launch screen, for the scene standing it. */
-export function warnOfLaunch(scene: Phaser.Scene, pays: PaymentLedger, launch: () => void): void {
+export function warnOfLaunch(scene: Phaser.Scene, pays: Payout, launch: () => void): void {
   scene.game.scene.getScene<MenuScene>('menu').warnOfLaunch(pays, launch);
 }
 

@@ -140,7 +140,7 @@ export type Look = {
   readonly greyedButton: number;
   readonly greyedButtonInk: number;
   /**
-   * The ink a row of the ending screen's ledger reads in for a card kept that this ending does not
+   * The ink a row of the ending screen's payout reads in for a card kept that this ending does not
    * pay, and the line that crosses that row out.
    */
   readonly unpaidInk: number;

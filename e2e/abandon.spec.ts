@@ -101,7 +101,7 @@ test('the menu over a chronicle in progress lists Abandon chronicle last, under 
   expect(problems).toEqual([]);
 });
 
-test('Abandon chronicle over a chronicle that has reached an achievement and holds a trophy and a challenge raises the warning reading the ledger of what that defeat pays; Back, the back key and a press on the scrim each step back onto the menu, the save as it was; gone through, the defeat’s ending screen reads that the city was abandoned on its turn, the save holds the campaign so paid and no chronicle, and the menu over it lists no Abandon chronicle', async ({
+test('Abandon chronicle over a chronicle that has reached an achievement and holds a trophy and a challenge raises the warning reading the payout of that defeat; Back, the back key and a press on the scrim each step back onto the menu, the save as it was; gone through, the defeat’s ending screen reads that the city was abandoned on its turn, the save holds the campaign so paid and no chronicle, and the menu over it lists no Abandon chronicle', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -157,7 +157,7 @@ test('Abandon chronicle over a chronicle that has reached an achievement and hol
   expect(problems).toEqual([]);
 });
 
-test('Abandon chronicle over a chronicle on the settle phase, its city standing, that holds nothing its ledger would read raises the warning reading its sentence alone over its two presses, and the ending screen reads that the chronicle was abandoned in the settle phase', async ({
+test('Abandon chronicle over a chronicle on the settle phase, its city standing, that holds nothing its payout would read raises the warning reading its sentence alone over its two presses, and the ending screen reads that the chronicle was abandoned in the settle phase', async ({
   page,
 }) => {
   const problems = watch(page);

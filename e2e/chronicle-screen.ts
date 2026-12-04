@@ -3306,7 +3306,7 @@ export function holdingEverything(campaign: Campaign): Chronicle {
 }
 
 /**
- * A row of a payment's ledger as a window of the menu reads it: its words, copies and influence, the
+ * A row of a payout as a window of the menu reads it: its words, copies and influence, the
  * ink of its words and of its influence, and whether it is struck.
  */
 export type WindowRowRead = {
@@ -3319,7 +3319,7 @@ export type WindowRowRead = {
 };
 
 /**
- * The rows the ledger of the payment reads in a window of the menu, the achievements of the age then
+ * The rows the payout of the payment reads in a window of the menu, the achievements of the age then
  * the influence cards that carry influence in the collection's order, in the window's ink, a card the
  * payment did not pay struck in the unpaid ink.
  */
@@ -3355,7 +3355,7 @@ export function windowRowsOf(payment: Payment, age: string): WindowRowRead[] {
 }
 
 /**
- * What a warning of the menu reads: its title, its sentence, the line over its ledger, the ledger's
+ * What a warning of the menu reads: its title, its sentence, the line over its payout, the payout's
  * rows, whether a row stands past those counted, its total under its word, and its two presses.
  */
 export type WarningRead = {
@@ -3372,7 +3372,7 @@ export type WarningRead = {
 
 /**
  * What the warning named `warning` reads, its sentence the entry named `sentence` and `rows` of its
- * ledger's rows counted, in one question to the page.
+ * payout's rows counted, in one question to the page.
  */
 export async function warningRead(
   page: Page,

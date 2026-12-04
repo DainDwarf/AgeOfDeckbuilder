@@ -49,7 +49,7 @@ import { createMenuButton, raiseMenu } from './menu';
 import { type ChronicleUnderMenu, resetMenu, warnOfWar } from './menu-scene';
 import { createOverlay } from './overlay';
 import { type MetaScreen, openMetaScreen, overlayOf, screenAhead } from './overlay-scene';
-import { abandonLedgerOf, type PaymentLedger } from './payment-ledger';
+import { abandonPayoutOf, type Payout } from './payout';
 import { createPiles } from './piles';
 import { createPinnedAchievements } from './pinned-achievement';
 import {
@@ -163,8 +163,8 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     return this.latest.ending === undefined;
   }
 
-  abandonPays(): PaymentLedger {
-    return abandonLedgerOf(CATALOGUE, campaignHeld(), this.latest);
+  abandonPays(): Payout {
+    return abandonPayoutOf(CATALOGUE, campaignHeld(), this.latest);
   }
 
   /** The play-out the screen was in the middle of let go of, its tail committing nothing. */

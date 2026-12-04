@@ -16,7 +16,7 @@ import {
 } from './design-space';
 import { css, LOOK } from './look';
 import { BUTTON_HEIGHT, createButton } from './menu';
-import { drawPaymentLedger, type Positioned, paymentLedgerOf } from './payment-ledger';
+import { drawPayout, type Positioned, payoutOf } from './payout';
 import { defeatLine, text, victoryLine } from './text';
 
 /** What the ending screen is handed: what the chronicle paid once it has ended, and the way out. */
@@ -129,8 +129,8 @@ const STYLE: SizedStyle = {
 const OUTCOME_ROOM = 82;
 
 /**
- * The chronicle ended, on the screen that says so: the outcome on its ribbon, under it the ledger of
- * what it paid and under that its button, one block centred on the screen. The button is drawn dead.
+ * The chronicle ended, on the screen that says so: the outcome on its ribbon, under it its payout and
+ * under that its button, one block centred on the screen. The button is drawn dead.
  */
 function drawEnding(
   scene: Phaser.Scene,
@@ -144,15 +144,15 @@ function drawEnding(
   outcome.place(DESIGN_WIDTH / 2, OUTCOME_ROOM / 2);
   const line = addText(scene, DESIGN_WIDTH / 2, OUTCOME_ROOM + 24, said.line, STYLE);
   line.setOrigin(0.5, 0).setName('ending-line');
-  const ledger = drawPaymentLedger(
+  const payout = drawPayout(
     scene,
-    paymentLedgerOf(catalogue, on.age, on.payment),
+    payoutOf(catalogue, on.age, on.payment),
     { style: STYLE, pitch: 34 },
     'ending',
     line.y + line.height + gap,
   );
 
-  const buttonY = ledger.totalBottom + gap + BUTTON_HEIGHT / 2;
+  const buttonY = payout.totalBottom + gap + BUTTON_HEIGHT / 2;
   const button = createButton(
     scene,
     'gold',
@@ -167,7 +167,7 @@ function drawEnding(
     outcome.ribbon,
     outcome.title,
     line,
-    ...ledger.parts,
+    ...payout.parts,
     button.face,
     button.label,
   ];

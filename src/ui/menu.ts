@@ -49,7 +49,7 @@ import { faintRule } from './drawn-lines';
 import { asGlyph, glyphMark, SIGN_SHARE } from './glyphs';
 import { interfaceSize, pressInterfaceSize, sizeRead } from './interface-size';
 import { css, LOOK } from './look';
-import { drawPaymentLedger, type PaymentLedger, type PaymentLedgerLook } from './payment-ledger';
+import { drawPayout, type Payout, type PayoutLook } from './payout';
 import { CLICKS, onClick, onHover, reactsTo } from './pointer';
 import { type TextKey, text } from './text';
 import { STANDOFF, type Tooltip } from './tooltip';
@@ -171,16 +171,16 @@ const WINDOWS: Record<
   'attack-warning': { title: 'declare-war.title', lines: ['declare-war.warning'] },
 };
 
-/** A payment's ledger under the line heading it. */
-export type HeadedLedger = { readonly heading: TextKey; readonly ledger: PaymentLedger };
+/** A payout under the line heading it. */
+export type HeadedPayout = { readonly heading: TextKey; readonly payout: Payout };
 
 /**
- * What a window reads besides what it always does: a line after its own, a ledger after that, a
+ * What a window reads besides what it always does: a line after its own, a payout after that, a
  * button listed after its own, and a line under its buttons.
  */
 export type Said = {
   readonly over?: TextKey;
-  readonly ledger?: HeadedLedger;
+  readonly payout?: HeadedPayout;
   readonly listed?: MenuPress;
   readonly under?: TextKey;
 };
@@ -287,8 +287,8 @@ const LINE_STYLE: SizedStyle = {
   wordWrap: balancedWrap(ROOM),
 };
 
-/** A payment's ledger in a window: in the ink of the window's lines, its rows close. */
-const PAYMENT_LEDGER_LOOK: PaymentLedgerLook = {
+/** A payout in a window: in the ink of the window's lines, its rows close. */
+const PAYOUT_LOOK: PayoutLook = {
   style: { fontFamily: UI_FONT, fontSize: '18px', color: INK },
   pitch: 24,
 };
@@ -864,18 +864,18 @@ function creditsLaid(scene: Phaser.Scene, on: Presses): CentredRead {
   };
 }
 
-/** A payment's ledger under its heading, half a row of room under its total. */
-function headedLedgerLaid(
+/** A payout under its heading, half a row of room under its total. */
+function headedPayoutLaid(
   scene: Phaser.Scene,
   which: MenuWindow,
-  { heading, ledger }: HeadedLedger,
+  { heading, payout }: HeadedPayout,
 ): CentredRead {
   const line = entryLine(scene, heading);
-  const drawn = drawPaymentLedger(scene, ledger, PAYMENT_LEDGER_LOOK, which, line.height + 4);
+  const drawn = drawPayout(scene, payout, PAYOUT_LOOK, which, line.height + 4);
   let placed = 0;
   return {
     parts: [line, ...drawn.parts],
-    height: drawn.totalMiddle + PAYMENT_LEDGER_LOOK.pitch / 2,
+    height: drawn.totalMiddle + PAYOUT_LOOK.pitch / 2,
     place(top) {
       line.setPosition(DESIGN_WIDTH / 2, top);
       for (const part of drawn.parts) part.y += top - placed;
@@ -953,7 +953,7 @@ export function linksRow(
 }
 
 /**
- * One window: its panel with the gold band, its title on the gold, its lines, the ledger said or the
+ * One window: its panel with the gold band, its title on the gold, its lines, the payout said or the
  * Credits list, its buttons, the links, the line said under them, and the version at its foot. The
  * caller takes the window down.
  */
@@ -971,9 +971,9 @@ function layWindow(
   const over = [...(shape.lines ?? []), ...(said.over === undefined ? [] : [said.over])].map(
     (key) => entryLine(scene, key),
   );
-  const ledger =
-    said.ledger === undefined ? undefined : headedLedgerLaid(scene, which, said.ledger);
-  const ledgerHeight = ledger === undefined ? 0 : PADDING + ledger.height;
+  const payout =
+    said.payout === undefined ? undefined : headedPayoutLaid(scene, which, said.payout);
+  const payoutHeight = payout === undefined ? 0 : PADDING + payout.height;
   const credits = which === 'credits' ? creditsLaid(scene, on) : undefined;
   const creditsHeight = credits === undefined ? 0 : PADDING + credits.height;
   const linksHeight = shape.linked === undefined ? 0 : LINKS_HEIGHT;
@@ -984,7 +984,7 @@ function layWindow(
   const height =
     READ_FROM +
     linesHeight(over) +
-    ledgerHeight +
+    payoutHeight +
     creditsHeight +
     bodyHeight(which, laid) +
     linksHeight +
@@ -1000,8 +1000,8 @@ function layWindow(
     line.setPosition(middle, y + PADDING);
     y += PADDING + line.height;
   }
-  ledger?.place(y + PADDING);
-  y += ledgerHeight;
+  payout?.place(y + PADDING);
+  y += payoutHeight;
   credits?.place(y + PADDING);
   y += creditsHeight;
   const body = y + PADDING;
@@ -1019,7 +1019,7 @@ function layWindow(
       ...chrome,
       title,
       ...over,
-      ...(ledger?.parts ?? []),
+      ...(payout?.parts ?? []),
       ...(credits?.parts ?? []),
       ...under,
       ...(version === undefined ? [] : [version]),

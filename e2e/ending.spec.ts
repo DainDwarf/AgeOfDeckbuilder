@@ -124,7 +124,7 @@ test('the play that ends the chronicle pays it into the campaign: the ending scr
   expect(problems).toEqual([]);
 });
 
-test('a defeat keeps on the ledger the challenge it kept, greyed, reading what its copies would have paid and crossed out end to end, while the trophy it kept reads as paid and the total reads what was paid', async ({
+test('a defeat keeps on the payout the challenge it kept, greyed, reading what its copies would have paid and crossed out end to end, while the trophy it kept reads as paid and the total reads what was paid', async ({
   page,
 }) => {
   const problems = watch(page);
