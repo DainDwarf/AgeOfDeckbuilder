@@ -18,6 +18,7 @@ import {
   CENTRE,
   type Corner,
   cornersOf,
+  discAround,
   edgesAlong,
   neighbours,
   sameTile,
@@ -38,6 +39,7 @@ import type { Chronicle } from '../src/rules/state';
 import { unitAt } from '../src/rules/units';
 import { citySectionBuildings } from '../src/ui/face';
 import { LOOK } from '../src/ui/look';
+import { CLOSEST_ZOOM, OPENED_RADIUS, ZOOM_PER_NOTCH } from '../src/ui/map-zoom';
 import {
   buildingPaintingsOf,
   clearingsOf,
@@ -55,6 +57,7 @@ import {
   PONDS,
   paintingsOf,
   shorePaintingsOf,
+  TILE_SIZE,
   tintedName,
 } from '../src/ui/marks';
 import {
@@ -76,13 +79,17 @@ import {
   eastOf,
   endTurn,
   enter,
+  type Frame,
   firstSeed,
   freeGround,
   idsOf,
   inCityMode,
   inside,
+  type LatticeOnScreen,
+  latticeOnScreen,
   mapFrame,
   neutralCampaign,
+  onLattice,
   onScreen,
   openSaved,
   pieceOnScreen,
@@ -113,8 +120,11 @@ const BARE = { at: { q: 0, r: -3 }, key: '0,-3' };
 /** A bare tile the opening charts, clear of the same three: what a press picks out. */
 const CHARTED = { at: { q: 1, r: -2 }, key: '1,-2' };
 
-/** What one wheel notch multiplies the zoom by. */
-const NOTCH = 1.3;
+/** Notches enough to carry the map from the zoom it opens on past either end of its zoom. */
+const PAST_EITHER_END = 10;
+
+/** How far a place read off the page strays from where it stands, at the most, in pixels of the page. */
+const STRAY = 0.5;
 
 /** The card the worker plays where it stands. */
 const GATHER = 'gather';
@@ -184,6 +194,27 @@ function pinnedRead(chronicle: Chronicle): string {
   if (technology === undefined)
     throw new Error(`the ${chronicle.age} age reads no achievement a new campaign pins`);
   return pinnedAchievement(technology);
+}
+
+/**
+ * How far the faces of the tiles reach past the edge of the frame they reach furthest past, the
+ * lattice standing where it was read; below zero where every face stands inside it.
+ */
+function pastTheFrame(
+  lattice: LatticeOnScreen,
+  tiles: readonly TileCoords[],
+  frame: Frame,
+): number {
+  const half = TILE_SIZE * lattice.middle.unit;
+  const at = tiles.map((tile) => onLattice(lattice, tile));
+  const xs = at.map(({ x }) => x);
+  const ys = at.map(({ y }) => y);
+  return Math.max(
+    frame.x - (Math.min(...xs) - half),
+    Math.max(...xs) + half - (frame.x + frame.width),
+    frame.y - (Math.min(...ys) - half),
+    Math.max(...ys) + half - (frame.y + frame.height),
+  );
 }
 
 /** Whether the named object stands over the one tile and clear of the other, read in one question. */
@@ -1302,8 +1333,67 @@ test('a wheel notch zooms the map about the pointer', async ({ page }) => {
   // What the pointer stood on stays under it, and the map grows out from there by one notch.
   expect(Math.abs(after.x - before.x)).toBeLessThan(2);
   expect(Math.abs(after.y - before.y)).toBeLessThan(2);
-  expect(after.unit / before.unit).toBeCloseTo(NOTCH, 2);
-  expect((eastAfter.x - after.x) / (east.x - before.x)).toBeCloseTo(NOTCH, 2);
+  expect(after.unit / before.unit).toBeCloseTo(ZOOM_PER_NOTCH, 2);
+  expect((eastAfter.x - after.x) / (east.x - before.x)).toBeCloseTo(ZOOM_PER_NOTCH, 2);
+
+  expect(problems).toEqual([]);
+});
+
+test('the chronicle screen opens on the middle tile, every tile within the opened radius of it inside the frame and a tile a row further south outside it', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  await openSaved(page, OPENED);
+
+  const frame = await mapFrame(page);
+  const lattice = await latticeOnScreen(page);
+  expect(lattice.middle.x).toBeCloseTo(frame.x + frame.width / 2, 0);
+  expect(lattice.middle.y).toBeCloseTo(frame.y + frame.height / 2, 0);
+  expect(pastTheFrame(lattice, discAround(CENTRE, OPENED_RADIUS), frame)).toBeLessThan(STRAY);
+  const beyond = { q: CENTRE.q, r: CENTRE.r + OPENED_RADIUS + 1 };
+  expect(inside(onLattice(lattice, beyond), frame)).toBe(false);
+
+  expect(problems).toEqual([]);
+});
+
+test('wheeled out to the end, the whole region stands inside the frame, and a notch more zooms the map out no further', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  await openSaved(page, OPENED);
+
+  const frame = await mapFrame(page);
+  await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2);
+  for (let notch = 0; notch < PAST_EITHER_END; notch++) await page.mouse.wheel(0, 100);
+  await rested(page);
+  const furthest = await latticeOnScreen(page);
+  expect(pastTheFrame(furthest, OPENED.tiles, frame)).toBeLessThan(STRAY);
+
+  await page.mouse.wheel(0, 100);
+  await rested(page);
+  expect((await latticeOnScreen(page)).middle.unit).toBeCloseTo(furthest.middle.unit, 4);
+
+  expect(problems).toEqual([]);
+});
+
+test('wheeled in to the end, a tile stands the closest zoom times the width it stands at a zoom of one, and a notch more zooms the map in no closer', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  await openSaved(page, OPENED);
+
+  const frame = await mapFrame(page);
+  await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2);
+  for (let notch = 0; notch < PAST_EITHER_END; notch++) await page.mouse.wheel(0, -100);
+  await rested(page);
+  const middle = `tile-${tileKey(CENTRE)}`;
+  const closest = await readings(page, [middle, 'end-turn']);
+  const zoom = closest(middle).onScreen.unit / closest('end-turn').onScreen.unit;
+  expect(zoom).toBeCloseTo(CLOSEST_ZOOM, 4);
+
+  await page.mouse.wheel(0, -100);
+  await rested(page);
+  expect((await onScreen(page, middle)).unit).toBeCloseTo(closest(middle).onScreen.unit, 4);
 
   expect(problems).toEqual([]);
 });

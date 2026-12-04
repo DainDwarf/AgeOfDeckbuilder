@@ -1743,18 +1743,36 @@ export async function cursorAt(page: Page, at: { x: number; y: number }): Promis
  * Where the map's lattice stands on the page: the middle tile's face and the faces one step from it
  * along q and along r. The three are charted from the settle phase on, so they can always be measured.
  */
-export async function latticeOnScreen(
-  page: Page,
-): Promise<{ middle: OnScreen; alongQ: OnScreen; alongR: OnScreen }> {
+export async function latticeOnScreen(page: Page): Promise<LatticeOnScreen> {
+  const [middle, alongQ, alongR] = [
+    CENTRE,
+    { q: CENTRE.q + 1, r: CENTRE.r },
+    { q: CENTRE.q, r: CENTRE.r + 1 },
+  ].map((tile) => `tile-${tileKey(tile)}`);
+  const seen = await readings(page, [middle, alongQ, alongR]);
   return {
-    middle: await onScreen(page, `tile-${tileKey(CENTRE)}`),
-    alongQ: await onScreen(page, `tile-${tileKey({ q: CENTRE.q + 1, r: CENTRE.r })}`),
-    alongR: await onScreen(page, `tile-${tileKey({ q: CENTRE.q, r: CENTRE.r + 1 })}`),
+    middle: seen(middle).onScreen,
+    alongQ: seen(alongQ).onScreen,
+    alongR: seen(alongR).onScreen,
   };
 }
 
+/** Where the map's lattice stands on the page: its middle tile's face and the two one step from it. */
+export type LatticeOnScreen = {
+  readonly middle: OnScreen;
+  readonly alongQ: OnScreen;
+  readonly alongR: OnScreen;
+};
+
 export async function tileOnScreen(page: Page, coord: TileCoords): Promise<OnScreen> {
-  const { middle: origin, alongQ, alongR } = await latticeOnScreen(page);
+  return onLattice(await latticeOnScreen(page), coord);
+}
+
+/** Where a tile's middle sits on the page, the map's lattice standing where it was read. */
+export function onLattice(
+  { middle: origin, alongQ, alongR }: LatticeOnScreen,
+  coord: TileCoords,
+): OnScreen {
   const q = coord.q - CENTRE.q;
   const r = coord.r - CENTRE.r;
   return {

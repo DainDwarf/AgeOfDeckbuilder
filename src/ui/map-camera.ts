@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CENTRE, type Tile, type TileCoords } from '../rules/map';
+import { CENTRE, discAround, type Tile, type TileCoords } from '../rules/map';
 import { atWallClock } from './animation-speed';
 import { trayNow } from './band';
 import { boundTo, type Control, type Press, pressOf } from './bindings';
@@ -14,16 +14,10 @@ import {
 } from './design-space';
 import { onHeldKeys, onKeyDown } from './keys';
 import { positionOf } from './map-marks';
+import { allowedZoom, fitting, type MapBox, OPENED_RADIUS, ZOOM_PER_NOTCH } from './map-zoom';
 import { TILE_SIZE } from './marks';
 import { dragged, onLetGoOffCanvas, tookHold } from './pointer';
 import { PAN_SPEED } from './scroll';
-
-/** How close the map comes and how far it goes, on top of the factor the design space renders at. */
-const MIN_ZOOM = 0.75;
-const MAX_ZOOM = 3.5;
-
-/** What one notch of zoom multiplies the zoom by. */
-const ZOOM_PER_NOTCH = 1.3;
 
 /** How much of the map stays inside the frame however far it is panned, in design pixels. */
 const KEPT = 360;
@@ -43,13 +37,8 @@ const PANS: readonly { control: Control; x: number; y: number }[] = [
   { control: 'pan-right', x: 1, y: 0 },
 ];
 
-/** Everything the map covers in its own space: the faces of its tiles, and nothing else. */
-function boxOf(tiles: readonly Tile[]): {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-} {
+/** Everything the tiles cover in the map's own space: their faces, and nothing else. */
+function boxOf(tiles: readonly TileCoords[]): MapBox {
   const centres = tiles.map((tile) => positionOf(tile));
   const xs = centres.map(({ x }) => x);
   const ys = centres.map(({ y }) => y);
@@ -141,8 +130,10 @@ export function createMapCamera(
   let taking = true;
 
   const box = boxOf(tiles);
+  /** That zoom brought inside what the frame allows, which moves with every change of window. */
+  const allowed = (at: number): number => allowedZoom(at, box, trayNow().mapFrame);
   const centre = positionOf(CENTRE);
-  let zoom = 1;
+  let zoom = allowed(fitting(boxOf(discAround(CENTRE, OPENED_RADIUS)), trayNow().mapFrame));
   const catchers = new Set<Phaser.GameObjects.Zone>();
 
   /** Where the middle of the frame may sit on one axis: KEPT design pixels of the map stay in it. */
@@ -183,17 +174,19 @@ export function createMapCamera(
     for (const catcher of catchers)
       catcher.setPosition(topLeft.x, topLeft.y).setSize(seen.x, seen.y);
   };
-  onResize(scene, place);
-
-  /** A pan carries what stands on the map by the camera; only a zoom changes what it measures in. */
+  /**
+   * The frame carried to that middle at that zoom, brought inside what the frame allows. A pan carries
+   * what stands on the map by the camera; only a zoom changes what it measures in.
+   */
   const moveTo = (x: number, y: number, next: number): void => {
     const was = zoom;
     centre.x = x;
     centre.y = y;
-    zoom = next;
+    zoom = allowed(next);
     place();
     if (zoom !== was) zoomed();
   };
+  onResize(scene, () => moveTo(centre.x, centre.y, zoom));
 
   /**
    * Where the middle of the frame goes on one axis for the tiles between `lo` and `hi` to stand
@@ -239,7 +232,7 @@ export function createMapCamera(
 
   const zoomBy = (notches: number): void => {
     if (!taking) return;
-    const next = Math.min(Math.max(zoom * ZOOM_PER_NOTCH ** notches, MIN_ZOOM), MAX_ZOOM);
+    const next = allowed(zoom * ZOOM_PER_NOTCH ** notches);
     const pointer = scene.input.activePointer;
     const at = map.at(pointer.x, pointer.y);
     const away = zoom / next;

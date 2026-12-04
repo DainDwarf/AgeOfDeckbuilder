@@ -57,18 +57,33 @@ export function sidesOffTheMap(
 }
 
 /**
- * A region's picture's box on the page about the map's middle tile, in whole pixels of the page: as
- * many map units as the picture shows, a map unit being a pixel of the page.
+ * A box about the map's middle tile, in whole map units: where its top left corner stands from the
+ * tile's middle, its width and its height.
  */
-export function regionPictureBox({ middle }: Lattice): PageBox {
+export type MapCut = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+};
+
+/** A region's picture's cut: as many map units as the picture shows, about the map's middle tile. */
+export function regionPictureCut(): MapCut {
   const width = Math.round(REGION_PICTURE.width * REGION_PICTURE.mapUnitsPerPixel);
   const height = Math.round(REGION_PICTURE.height * REGION_PICTURE.mapUnitsPerPixel);
-  return {
-    x: Math.round(middle.x - width / 2),
-    y: Math.round(middle.y - height / 2),
-    width,
-    height,
-  };
+  return { x: Math.round(-width / 2), y: Math.round(-height / 2), width, height };
+}
+
+/**
+ * The cut's box on the page, in whole pixels of the page: the map's middle tile standing at `middle`,
+ * and a map unit being `unit` pixels of the page across.
+ */
+export function cutOnPage(cut: MapCut, middle: Point, unit: number): PageBox {
+  // Chromium cuts a clip's size to whole pixels of the page before it scales it to the density, so a
+  // box of 819.05 by 380.95 comes out 3440 by 1596, and one of 819 by 381 comes out 3440 by 1600.
+  const x = Math.round(middle.x + cut.x * unit);
+  const y = Math.round(middle.y + cut.y * unit);
+  return { x, y, width: Math.round(cut.width * unit), height: Math.round(cut.height * unit) };
 }
 
 /** Where a place on the page stands in steps of the lattice about its middle tile. */

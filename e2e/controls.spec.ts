@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { Wheeled } from '../src/ui/bindings';
+import { ZOOM_PER_NOTCH } from '../src/ui/map-zoom';
 import {
   bareTile,
   browse,
@@ -66,9 +67,6 @@ const LISTED = [
   'next-unit',
   'back',
 ];
-
-/** What one notch of zoom multiplies the map's size by, a press of a zoom key or of the wheel. */
-const NOTCH = 1.3;
 
 /** Every slot the Controls window lists, row by row, as it reads them. */
 async function rows(page: Page): Promise<string[][]> {
@@ -394,7 +392,7 @@ test("a chord is the browser's, and binds nothing", async ({ page }) => {
   expect(await ringedTile(page)).toBeUndefined();
   expect(await shownCard(page)).toBeUndefined();
 
-  expect(await grewBy(page, () => page.mouse.wheel(0, -100))).toBeCloseTo(NOTCH, 2);
+  expect(await grewBy(page, () => page.mouse.wheel(0, -100))).toBeCloseTo(ZOOM_PER_NOTCH, 2);
   expect(
     await grewBy(page, async () => {
       await page.keyboard.down('Control');
@@ -476,9 +474,9 @@ test('the zooms stand on = and -, the wheel zooms beside them, and a slot listen
 
   await openSaved(page, OPENED);
 
-  expect(await grewBy(page, () => page.keyboard.press('='))).toBeCloseTo(NOTCH, 2);
-  expect(await grewBy(page, () => page.keyboard.press('-'))).toBeCloseTo(1 / NOTCH, 2);
-  expect(await grewBy(page, () => page.mouse.wheel(0, -100))).toBeCloseTo(NOTCH, 2);
+  expect(await grewBy(page, () => page.keyboard.press('='))).toBeCloseTo(ZOOM_PER_NOTCH, 2);
+  expect(await grewBy(page, () => page.keyboard.press('-'))).toBeCloseTo(1 / ZOOM_PER_NOTCH, 2);
+  expect(await grewBy(page, () => page.mouse.wheel(0, -100))).toBeCloseTo(ZOOM_PER_NOTCH, 2);
 
   await intoControls(page);
   await click(page, 'controls-zoom-in-1');
@@ -492,8 +490,8 @@ test('the zooms stand on = and -, the wheel zooms beside them, and a slot listen
   expect(await slotReads(page, 'zoom-in', 0)).toBe('=');
   await outOfControls(page);
 
-  expect(await grewBy(page, () => page.keyboard.press('e'))).toBeCloseTo(NOTCH, 2);
-  expect(await grewBy(page, () => page.mouse.wheel(0, -100))).toBeCloseTo(NOTCH, 2);
+  expect(await grewBy(page, () => page.keyboard.press('e'))).toBeCloseTo(ZOOM_PER_NOTCH, 2);
+  expect(await grewBy(page, () => page.mouse.wheel(0, -100))).toBeCloseTo(ZOOM_PER_NOTCH, 2);
 
   expect(problems).toEqual([]);
 });
@@ -504,7 +502,10 @@ test('a notch zooms the map over the Menu button and over a small card raised fr
   const problems = watch(page);
 
   await openSaved(page, launchedAs(1));
-  expect(await notchedOver(page, await onScreen(page, 'menu-button'))).toBeCloseTo(NOTCH, 2);
+  expect(await notchedOver(page, await onScreen(page, 'menu-button'))).toBeCloseTo(
+    ZOOM_PER_NOTCH,
+    2,
+  );
 
   const card = await onScreen(page, 'hand-0');
   const lying = await nameOnScreen(page, 'hand-0');
@@ -512,7 +513,10 @@ test('a notch zooms the map over the Menu button and over a small card raised fr
   const name = await liftedName(page, lying);
   await page.mouse.move(name.x, name.y, { steps: 5 });
   await expect.poll(() => standing(page, 'small-card-0')).toBe(true);
-  expect(await notchedOver(page, await onScreen(page, 'small-card-0'))).toBeCloseTo(NOTCH, 2);
+  expect(await notchedOver(page, await onScreen(page, 'small-card-0'))).toBeCloseTo(
+    ZOOM_PER_NOTCH,
+    2,
+  );
   expect(await standing(page, 'small-card-0')).toBe(true);
 
   expect(problems).toEqual([]);
@@ -540,7 +544,7 @@ test('under a browse the map hears no pan, no zoom and no notch, and a pan key h
 
   await page.keyboard.press('Escape');
   await expect.poll(() => standing(page, 'browse')).toBe(false);
-  expect(await grewBy(page, () => page.keyboard.press('='))).toBeCloseTo(NOTCH, 2);
+  expect(await grewBy(page, () => page.keyboard.press('='))).toBeCloseTo(ZOOM_PER_NOTCH, 2);
 
   expect(problems).toEqual([]);
 });
@@ -566,7 +570,7 @@ test('a press on a row of the wheel turns the map or what scrolls the other way,
   await reloadedOnCapstone(page);
   await capstoneClosed(page);
 
-  expect(await grewBy(page, () => page.mouse.wheel(0, -100))).toBeCloseTo(1 / NOTCH, 2);
+  expect(await grewBy(page, () => page.mouse.wheel(0, -100))).toBeCloseTo(1 / ZOOM_PER_NOTCH, 2);
 
   await browse(page, 'draw-pile');
   const { overflow } = await scrolled(page);
@@ -585,7 +589,7 @@ test('a press on a row of the wheel turns the map or what scrolls the other way,
   expect(await wheelReads(page, 'scroll')).toBe('Up scrolls up');
   await outOfControls(page);
 
-  expect(await grewBy(page, () => page.mouse.wheel(0, -100))).toBeCloseTo(NOTCH, 2);
+  expect(await grewBy(page, () => page.mouse.wheel(0, -100))).toBeCloseTo(ZOOM_PER_NOTCH, 2);
   await browse(page, 'draw-pile');
   await wheel(page, 120);
   await expect.poll(() => offsetOf(page)).toBeGreaterThan(0);

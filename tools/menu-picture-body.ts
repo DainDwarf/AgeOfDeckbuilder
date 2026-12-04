@@ -3,11 +3,13 @@ import { dirname, resolve } from 'node:path';
 import { chromium, type Page } from '@playwright/test';
 import {
   consoleKey,
-  continued,
+  dealMinimized,
   enter,
   latticeOnScreen,
-  plantSaved,
+  onScreen,
+  openSaved,
   rested,
+  standing,
   tileOnScreen,
 } from '../e2e/chronicle-screen';
 import { CATALOGUE } from '../src/content/catalogue';
@@ -15,16 +17,26 @@ import { type Campaign, type Choices, civilizationIn, openingChoices } from '../
 import { aimOf } from '../src/rules/cards';
 import { ageOf, type Catalogue, cardOf, catalogued } from '../src/rules/catalogue';
 import { admitted, launched, launchedFromCampaign } from '../src/rules/chronicle';
-import { CENTRE, type TileCoords } from '../src/rules/map';
+import { CENTRE, type TileCoords, tileKey } from '../src/rules/map';
 import { freshCampaign } from '../src/rules/save';
 import { type Chronicle, onSettlePhase } from '../src/rules/state';
 import type { Point } from '../src/ui/border-loops';
+import { CARD_WIDTH } from '../src/ui/card-frames';
+import { heightOf } from '../src/ui/card-shape';
 import { MAIN_MENU_PICTURE } from '../src/ui/main-menu-picture';
+import { CLOSEST_ZOOM, ZOOM_PER_NOTCH } from '../src/ui/map-zoom';
 import { REGION_PICTURE, regionPictureOf } from '../src/ui/region-pictures';
+import { mapFrameOf } from '../src/ui/tray-layout';
 import { ranked, tileOrder } from './builder';
 import { civilizationHandedIn, type FlagValues, readFlags, stringFlag, wholeFlag } from './flags';
 import { learnedWithNeeds, technologiesReaching, technologyUnlocking } from './learned-with-needs';
-import { type Lattice, type PageBox, regionPictureBox, sidesOffTheMap } from './menu-picture-cut';
+import {
+  cutOnPage,
+  type Lattice,
+  type MapCut,
+  regionPictureCut,
+  sidesOffTheMap,
+} from './menu-picture-cut';
 import { PERSONAS } from './personas';
 import { type Gambit, playedBy } from './sim-driver';
 import { gameServed } from './vite-boot';
@@ -51,9 +63,6 @@ const UNITS_PER_MAP_UNIT = 2.5;
 
 /** How far right of the main menu's picture's middle the map's middle tile stands, in units of the design. */
 const MIDDLE_TILE_RIGHT = 170;
-
-/** The window the chronicle screen is shot on, where a map unit at the zoom it opens on is a pixel of the page. */
-const WINDOW = { width: 1280, height: 720 };
 
 /** The density the main menu's picture is shot at: its pixels to a map unit. */
 const DENSITY = UNITS_PER_MAP_UNIT / MAIN_MENU_PICTURE.unitsPerPixel;
@@ -140,7 +149,7 @@ async function mainMenuPicture(values: FlagValues): Promise<void> {
     picture: MAIN_MENU_PICTURE,
     density: DENSITY,
     quality: 80,
-    cut: (lattice) => shotBox(lattice.middle),
+    cut: mainMenuCut(),
     out,
     told: async (page, { middle }) =>
       `seed ${seed} on turn ${chronicle.turn}, ${await cityRead(page, middle, chronicle.city)}`,
@@ -183,7 +192,7 @@ async function regionPicture(values: FlagValues, region: string): Promise<void> 
     picture: REGION_PICTURE,
     density: 1 / REGION_PICTURE.mapUnitsPerPixel,
     quality: 86,
-    cut: regionPictureBox,
+    cut: regionPictureCut(),
     out,
     told: async () => `the region ${region} of the age ${age} dealt bare from seed ${seed}`,
   });
@@ -216,16 +225,17 @@ type Shooting = {
   readonly picture: { readonly width: number; readonly height: number };
   readonly density: number;
   readonly quality: number;
-  readonly cut: (lattice: Lattice) => PageBox;
+  readonly cut: MapCut;
   readonly out: string;
   /** What the run says of the chronicle shot, read off the page once the shot is taken. */
   readonly told: (page: Page, lattice: Lattice) => Promise<string>;
 };
 
 /**
- * The chronicle opened on the running game, its map shot with both veils off and nothing of the
- * interface drawn, cut to its box, and the shot written as the picture. A box reaching past the map's
- * last tile and a shot of another size than the picture's are refused before anything is written.
+ * The chronicle opened on the running game, its map zoomed in to the closest about its middle tile and
+ * shot with both veils off and nothing of the interface drawn, cut to its box, and the shot written as
+ * the picture. A map standing at any other zoom, a box reaching past the map's last tile and a shot of
+ * another size than the picture's are refused before anything is written.
  */
 async function shotWritten({
   chronicle,
@@ -243,12 +253,21 @@ async function shotWritten({
   try {
     const page = await browser.newPage({
       baseURL: game.address,
-      viewport: WINDOW,
-      deviceScaleFactor: density,
+      viewport: windowFor(cut),
+      deviceScaleFactor: density / CLOSEST_ZOOM,
     });
-    await plantSaved(page, chronicle, campaign, choices);
-    await continued(page);
-    await rested(page);
+    await openSaved(page, chronicle, campaign, choices);
+    // A deal standing keeps the map from zooming, and minimized it lets it zoom unanswered.
+    if (await standing(page, 'deal')) await dealMinimized(page);
+    const opened = await onScreen(page, `tile-${tileKey(CENTRE)}`);
+    await page.mouse.move(opened.x, opened.y);
+    // Enough to carry a zoom of one to the closest: the screen opens on no zoom further out.
+    for (let press = 0; press < Math.log(CLOSEST_ZOOM) / Math.log(ZOOM_PER_NOTCH); press++) {
+      await page.keyboard.press('=');
+      await rested(page);
+    }
+    // Off the page, so the pointer stands on nothing, as it does before its first move.
+    await page.mouse.move(-1, -1);
     await consoleKey(page);
     await enter(page, 'uncharted');
     await enter(page, 'fog');
@@ -258,7 +277,12 @@ async function shotWritten({
     }, OVER_THE_MAP);
     await rested(page);
     const lattice = await latticeOnScreen(page);
-    const box = cut(lattice);
+    if (Math.abs(lattice.middle.unit - CLOSEST_ZOOM) > 1e-3) {
+      throw new Error(
+        `a map unit stands ${lattice.middle.unit} pixels of the page across, not ${CLOSEST_ZOOM} at the closest zoom`,
+      );
+    }
+    const box = cutOnPage(cut, lattice.middle, CLOSEST_ZOOM);
     const off = sidesOffTheMap(chronicle.tiles, lattice, box);
     if (off.length > 0) {
       throw new Error(
@@ -284,32 +308,42 @@ async function shotWritten({
 
 /**
  * Where the city stands from the map's middle tile on the page, in map units east and north: on the
- * window shot, a map unit is a pixel of the page.
+ * window shot, a map unit is as many pixels of the page as the closest zoom.
  */
 async function cityRead(page: Page, middle: Point, city: TileCoords | undefined): Promise<string> {
   if (city === undefined) return 'the city standing nowhere';
   const at = await tileOnScreen(page, city);
-  const east = Math.round(at.x - middle.x);
-  const north = Math.round(middle.y - at.y);
+  const east = Math.round((at.x - middle.x) / CLOSEST_ZOOM);
+  const north = Math.round((middle.y - at.y) / CLOSEST_ZOOM);
   return `the city ${east} map units east and ${north} north of the map's middle tile`;
 }
 
 /**
- * The main menu's picture's box on the page, in whole pixels of the page: as many of the shot's pixels
- * as the picture holds, the map's middle tile standing right of its middle as far as the picture says,
- * at its height.
+ * The main menu's picture's cut: as many map units as the picture holds at its density, the map's
+ * middle tile standing right of its middle as far as the picture says, at its height.
  */
-function shotBox(middle: Point): PageBox {
-  // Chromium cuts a clip's size to whole pixels of the page before it scales it to the density, so a
-  // box of 819.05 by 380.95 comes out 3440 by 1596, and one of 819 by 381 comes out 3440 by 1600.
+function mainMenuCut(): MapCut {
   const width = Math.round(MAIN_MENU_PICTURE.width / DENSITY);
   const height = Math.round(MAIN_MENU_PICTURE.height / DENSITY);
   return {
-    x: Math.round(middle.x - MIDDLE_TILE_RIGHT / UNITS_PER_MAP_UNIT - width / 2),
-    y: Math.round(middle.y - height / 2),
+    x: Math.round(-MIDDLE_TILE_RIGHT / UNITS_PER_MAP_UNIT - width / 2),
+    y: Math.round(-height / 2),
     width,
     height,
   };
+}
+
+/**
+ * The window the chronicle screen is shot on: one holding the cut whole about the middle of the frame
+ * the map opens centred in, at the closest zoom.
+ */
+function windowFor(cut: MapCut): { width: number; height: number } {
+  const across = Math.max(-cut.x, cut.x + cut.width) * CLOSEST_ZOOM;
+  const down = Math.max(-cut.y, cut.y + cut.height) * CLOSEST_ZOOM;
+  const width = 2 * across;
+  // The frame stands as tall as the window less what the tray takes, whatever the window's height.
+  const tray = -mapFrameOf({ width, height: 0 }, heightOf(CARD_WIDTH)).height;
+  return { width, height: 2 * down + tray };
 }
 
 /** How many pixels wide and tall a JPEG's text says it is, read off its first frame's header. */
