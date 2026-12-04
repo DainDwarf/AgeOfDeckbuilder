@@ -16,5 +16,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The look's hands** — `docs/LOOK.md` gives each painted hand its job, Baumgart's the world and what is taken from it, the ages' landscapes an age's ground, a job painted by its one hand and two hands never sharing a picture; the link marks wear the pale ink on the page as in the game; `docs/index.md`'s entry says the same; lint passes. Doc-impact: `docs/LOOK.md`, `docs/index.md`. [board/look-hands.md](board/look-hands.md)
 - **INTERFACE's presses on a page of their own** — split `docs/INTERFACE.md`: _The presses_ with _A card's names and its label_ into a page of their own, the menu and the rest staying.
