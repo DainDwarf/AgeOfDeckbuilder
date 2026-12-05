@@ -15,11 +15,11 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The city settled** — a flourish as the player's city is settled, where it is drawn at once today.
 - **An achievement reached** — a flourish on the achievement's row of the ledger as it is reached, where the row changes at once today.
 - **War declared** — a flourish as the player declares war and the neutral turns hostile, where nothing plays after the warning today.
 - **The turn's banner** — the new turn announced as it opens, its number on a banner, beyond the roll in the End turn button's chip.
 - **A building built** — a flourish of its own as a building is built, apart from what any other change of a tile plays.
+- **The city settled** — a flourish as the player's city is settled, where it is drawn at once today.
 - **A unit killed** — a flourish as a unit is killed, past the shrink it leaves the map by today.
 - **The city grows** — a flourish on the player's city as it grows, where the badge's number is swapped at once today.
 - **A capture** — a flourish as a site, a camp or a city is captured, one line for the three.
