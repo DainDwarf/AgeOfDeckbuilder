@@ -211,6 +211,8 @@ declare global {
     litKeys?: () => string[];
     /** Each ring the map shows: the key of the tile its unit stands on, its colour and its size. */
     ringsShown?: () => UnitRingShown[];
+    /** Each flourish of a tile entering a border the map shows. */
+    flourishesShown?: () => FlourishShown[];
     /**
      * How many faces the map shows, the marks of its terrain named for their tile, the beaches and
      * the voids left out; and how many of them that tint darkens.
@@ -573,6 +575,30 @@ export async function readNames(page: Page): Promise<void> {
         colour: (ring.list[0] as Phaser.GameObjects.Image).tint,
         size: ring.scale,
       }));
+    };
+
+    // A flourish is `flourishMark`'s in `src/ui/map-flourish.ts`, named for its tile: the tile lit,
+    // laid then added, the line, then the glints.
+    window.flourishesShown = () => {
+      const flourishes = window.shownIn?.('flourishes') as Phaser.GameObjects.Layer[] | undefined;
+      if (flourishes === undefined) throw new Error('the map is not on the chronicle screen');
+      return flourishes.map((flourish) => {
+        const [laid, added, , ...glints] = flourish.list as [
+          Phaser.GameObjects.Polygon,
+          Phaser.GameObjects.Polygon,
+          Phaser.GameObjects.Image,
+          ...Phaser.GameObjects.Image[],
+        ];
+        return {
+          tile: flourish.name.replace(/^flourish-/, ''),
+          colours: [
+            ...new Set([laid.fillColor, added.fillColor, ...glints.map(({ tint }) => tint)]),
+          ],
+          glints: glints
+            .filter((glint) => isShown(glint as Parented))
+            .map((glint) => ({ x: glint.x - laid.x, y: glint.y - laid.y })),
+        };
+      });
     };
 
     window.faceCounts = (fog) => {
@@ -4518,6 +4544,31 @@ export function ringedLitAndInspecting(page: Page): Promise<{
   });
 }
 
+/**
+ * A flourish the map shows: the key of its tile, the colours its marks wear, and where each glint
+ * shown stands about the tile's middle.
+ */
+export type FlourishShown = { tile: string; colours: number[]; glints: Point[] };
+
+/** Every flourish the map shows, in one question to the page. */
+export function flourishesShown(page: Page): Promise<FlourishShown[]> {
+  return page.evaluate(() => {
+    const shown = window.flourishesShown?.();
+    if (shown === undefined) throw new Error('the map is not on the chronicle screen');
+    return shown;
+  });
+}
+
+/** In the page: whether the map shows a flourish. */
+export function flourishing(): boolean {
+  return (window.shownIn?.('flourishes') ?? []).length > 0;
+}
+
+/** In the page: whether the map shows no flourish. */
+export function noFlourish(): boolean {
+  return (window.shownIn?.('flourishes') ?? []).length === 0;
+}
+
 /** A ring the map shows: the key of the tile its unit stands on, and the colour it is tinted. */
 export type RingShown = { tile: string; colour: number };
 
@@ -4552,11 +4603,13 @@ export type SelectionShown = {
 };
 
 /**
- * In one question: the tile selected; the tiles ringed in white; the tiles wearing the selection's
- * rim, the selected one and an aimed card's; the tiles lit; the tiles ringed in the attack's colour,
- * each by tile key, in key order; and the infopanel's card, if up.
+ * In one question, once no flourish shows: the tile selected; the tiles ringed in white; the tiles
+ * wearing the selection's rim, the selected one and an aimed card's; the tiles lit; the tiles ringed
+ * in the attack's colour, each by tile key, in key order; and the infopanel's card, if up.
  */
 export async function selectionShown(page: Page): Promise<SelectionShown> {
+  // A claim's tile wears its rim only once its flourish has ended.
+  await page.waitForFunction(noFlourish);
   const { rings, ...shown } = await page.evaluate(() => {
     const selected = window.named?.('selected')?.object;
     const rings = window.ringsShown?.();

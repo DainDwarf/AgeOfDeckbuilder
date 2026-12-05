@@ -48,6 +48,7 @@ const ORDER = [
   'assigned-marks',
   'thresholds',
   'rises',
+  'flourishes',
   'infopanel',
   'tooltip-map',
 ];

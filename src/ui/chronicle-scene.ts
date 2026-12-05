@@ -43,7 +43,14 @@ import { createHand } from './hand';
 import { type Card, cardsOf, createInfoPanel } from './infopanel';
 import { onKeyDown, onWheel, onWheelNotches } from './keys';
 import { createLog } from './log';
-import { type AimShown, type ClaimShown, createMapView, type Drawn, type PressedTile } from './map';
+import {
+  type AimShown,
+  type ClaimShown,
+  createMapView,
+  type Drawn,
+  type PressedTile,
+  type RimDrawing,
+} from './map';
 import { mapOf } from './map-scene';
 import { createMenuButton, raiseMenu } from './menu';
 import { type ChronicleUnderMenu, resetMenu, warnOfWar } from './menu-scene';
@@ -403,9 +410,9 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     };
 
     /**
-     * The play-out in flight let go of, its skipped lines logged, every yield rising taken down, the
-     * screen standing on what it leaves. Its motions are dropped, not stopped: a stop would run what
-     * each chains after it over that screen.
+     * The play-out in flight let go of, its skipped lines logged, every yield rising and every
+     * flourish taken down, the screen standing on what it leaves. Its motions are dropped, not
+     * stopped: a stop would run what each chains after it over that screen.
      */
     const jumpToEnd = (): void => {
       const running = this.sequence;
@@ -413,7 +420,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       this.sequence = undefined;
       dropWaitedMotion(this);
       dropWaitedMotion(map);
-      view.takeDownRises();
+      view.takeDownRisesAndFlourishes();
       log.cutShort();
       stand(running.leaves);
     };
@@ -450,9 +457,12 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       );
     };
 
-    /** The selection standing marked on the map, the unit on its tile where `unit`, and summarised. */
-    const markSelection = (unit: boolean): void => {
-      view.markSelected(selection?.tile, unit);
+    /**
+     * The selection standing marked on the map, the unit on its tile where `unit`, its rim held until
+     * the tile's flourish ends where `rim` says so, and summarised.
+     */
+    const markSelection = (unit: boolean, rim: RimDrawing = 'drawn'): void => {
+      view.markSelected(selection?.tile, unit, rim);
       summarise();
     };
 
@@ -465,6 +475,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       found: PressedTile | 'claim' | undefined,
       unit = true,
       inspected: 'dropped' | 'kept' = 'dropped',
+      rim: RimDrawing = 'drawn',
     ): void => {
       if (found !== undefined && found !== 'claim' && view.isSelected(found.tile, unit)) return;
       selection = found === 'claim' ? undefined : found;
@@ -472,7 +483,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       if (inspected === 'dropped') uninspect();
       hand.unselect();
       aimClaim(found === 'claim');
-      markSelection(unit);
+      markSelection(unit, rim);
     };
 
     /** The unit being aimed let go of: selected no more, the inspection standing. */
@@ -549,7 +560,12 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
         return;
       }
       if (!(await playOut(command))) return;
-      select(view.pressedOn(found.tile));
+      select(
+        view.pressedOn(found.tile),
+        true,
+        'dropped',
+        command.type === 'claim' ? 'held' : 'drawn',
+      );
     };
 
     /** The claim as the map shows it while it is being aimed: the rules' answer at a tile, and the act. */

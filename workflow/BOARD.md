@@ -15,7 +15,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **A tile claimed** — a tile entering a city's border plays, in that border's colour, a line of light run round it from where the border reached it, the tile lit then fading and glints along its edge, over everything on the tiles and waited on by nothing; the tile a claim selects wears the selection's rim once the flourish has ended; Kenney's two star textures stand in the repository with their licence record, and Kenney on the Credits window; `e2e/claim.spec.ts` passes. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`, `public/assets/LICENSES.md`. [board/a-tile-claimed.md](board/a-tile-claimed.md)
 - **The city settled** — a flourish as the player's city is settled, where it is drawn at once today.
 - **An achievement reached** — a flourish on the achievement's row of the ledger as it is reached, where the row changes at once today.
 - **War declared** — a flourish as the player declares war and the neutral turns hostile, where nothing plays after the warning today.

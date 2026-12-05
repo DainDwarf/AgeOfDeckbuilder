@@ -82,6 +82,7 @@ import {
 } from './map-border';
 import { createMapCamera } from './map-camera';
 import { selectionRims, unitRings } from './map-fade';
+import { flourishMark } from './map-flourish';
 import { createMapGrab } from './map-grab';
 import {
   asBuildingPatch,
@@ -251,8 +252,11 @@ export type MapView = {
    * chronicle the map would stand on for a stage that never played.
    */
   sightOn(chronicle: Chronicle, standing?: Chronicle): SightOn;
-  /** Every yield rising over its tile taken off the map; a render takes none down. */
-  takeDownRises(): void;
+  /**
+   * Every yield rising over its tile and every flourish of a tile entering a border taken off the
+   * map; a render takes none down.
+   */
+  takeDownRisesAndFlourishes(): void;
   /**
    * Lights the tiles it is given and rings the units, those the map draws, aims at their tiles,
    * plates what the lit tile the pointer is on would give, and answers the way to let the aim go,
@@ -295,10 +299,10 @@ export type MapView = {
   ): void;
   /**
    * Rings the unit the map draws on the selected tile, in sight or kept in fog, and lights what it
-   * can do where `unit` asks for it, city mode is off and no deal waits, else rims the tile; the
-   * ring or the rim breathes anew from rest, and the attack's rings with it.
+   * can do where `unit` asks for it, city mode is off and no deal waits, else rims the tile, the rim
+   * held until the tile's flourish ends where `rim` says so; each breathes anew from rest, the attack's rings with it.
    */
-  markSelected(tile: TileCoords | undefined, unit: boolean): void;
+  markSelected(tile: TileCoords | undefined, unit: boolean, rim?: RimDrawing): void;
   /** Whether `markSelected` on the tile, asking for its unit or not, would select what is selected. */
   isSelected(tile: TileCoords, unit: boolean): boolean;
   /** Whether what is selected is the unit drawn on the selected tile, and not the tile. */
@@ -387,6 +391,9 @@ type MapSelection = { readonly tile: TileCoords; readonly unit: boolean };
 
 /** The selection's rim: its band, and its line along the tile's edge. */
 type Rim = readonly [Phaser.GameObjects.Image, Phaser.GameObjects.Polygon];
+
+/** A selected tile's rim drawn at once, or held until the flourish playing on its tile ends. */
+export type RimDrawing = 'drawn' | 'held';
 
 /**
  * A unit the lit unit marks, by its number and its tile, and the landing it would step to first where
@@ -538,6 +545,9 @@ export function createMapView(
   const assignedLayer = group(strata.yields, 'assigned-marks');
   const thresholds = group(strata.yields, 'thresholds');
   const rises = group(strata.yields, 'rises');
+  const flourishes = group(strata.yields, 'flourishes');
+  /** How many flourishes' marks the map has made, each line's canvas under a key of its own. */
+  let flourishesMade = 0;
 
   /** What each tile of the disc keeps, by its key. */
   const tileObjects: Record<string, TileObjects> = Object.fromEntries(
@@ -737,8 +747,10 @@ export function createMapView(
   /** The lit tile the pointer is on and what the play there would give; nothing while it is on none. */
   let plated: { readonly tile: TileCoords; readonly gives: readonly GivenTo[] } | undefined;
 
-  /** The breath of the selection's marks, and nothing while nothing is selected. */
+  /** The breath of the selection's marks, and nothing while nothing is selected or its rim is held. */
   let selectionBreath: Breath | undefined;
+  /** The selection whose rim waits for its tile's flourish to end, and nothing while no rim waits. */
+  let rimHeld: symbol | undefined;
   /** The breath of the aim's marks, and nothing while no card is aimed. */
   let aimBreath: Breath | undefined;
   /**
@@ -1463,7 +1475,9 @@ export function createMapView(
   const paintRings = (): void => {
     const onSelection = selectedUnit();
     for (const mark of selectedRim) {
-      mark.setVisible(selection !== undefined && onSelection === undefined);
+      mark.setVisible(
+        selection !== undefined && onSelection === undefined && rimHeld === undefined,
+      );
     }
     ringPool.hide();
     selectedUnitRing =
@@ -1474,6 +1488,27 @@ export function createMapView(
     attackRings = (lit?.targets ?? []).map(({ tile }) => ringAbout(tile, LOOK.attack));
     selectionBreath?.again();
     aimBreath?.again();
+  };
+
+  /** The selection's marks breathing from rest, and the attack's rings with them. */
+  const breatheSelection = (): void => {
+    const own = breathe(scene, SELECTION_BREATH, (deep) => {
+      rimBreathed(selectedRim, deep);
+      if (selectedUnitRing !== undefined) ringBreathed(selectedUnitRing, deep);
+    });
+    const attack = breathe(scene, AIM_BREATH, (deep) => {
+      for (const ring of attackRings) ringBreathed(ring, deep);
+    });
+    selectionBreath = {
+      again(): void {
+        own.again();
+        attack.again();
+      },
+      stop(): void {
+        own.stop();
+        attack.stop();
+      },
+    };
   };
 
   /** What the lit unit's pointer reads, and nothing while it reads nothing. */
@@ -2029,6 +2064,7 @@ export function createMapView(
     },
     hold: frame.hold,
     riseMark: () => yieldRiseMark(scene, rises),
+    flourishMark: () => flourishMark(scene, flourishes, `flourish-line-${flourishesMade++}`),
   });
 
   const grab = createMapGrab(scene, map, frame, {
@@ -2079,7 +2115,7 @@ export function createMapView(
 
     sightOn: motion.sightOn,
 
-    takeDownRises: motion.takeDownRises,
+    takeDownRisesAndFlourishes: motion.takeDownRisesAndFlourishes,
 
     onPress(
       clicked: (found: PressedTile) => void,
@@ -2126,31 +2162,29 @@ export function createMapView(
       grab.onPress(catcher, commandUnitOn, reassigned);
     },
 
-    markSelected(tile: TileCoords | undefined, unit: boolean): void {
+    markSelected(tile: TileCoords | undefined, unit: boolean, rim: RimDrawing = 'drawn'): void {
       selection = tile === undefined ? undefined : selectionOn(tile, unit);
       selected.setData('tile', tile === undefined ? undefined : tileKey(tile));
       selectionBreath?.stop();
       selectionBreath = undefined;
+      const flourishing =
+        rim === 'held' && selection !== undefined && !selection.unit
+          ? motion.flourishEnding(selection.tile)
+          : undefined;
+      const hold = flourishing === undefined ? undefined : Symbol('rim held');
+      rimHeld = hold;
       if (tile !== undefined) {
         const { x, y } = positionOf(tile);
         for (const mark of selectedRim) mark.setPosition(x, y);
-        const own = breathe(scene, SELECTION_BREATH, (deep) => {
-          rimBreathed(selectedRim, deep);
-          if (selectedUnitRing !== undefined) ringBreathed(selectedUnitRing, deep);
-        });
-        const attack = breathe(scene, AIM_BREATH, (deep) => {
-          for (const ring of attackRings) ringBreathed(ring, deep);
-        });
-        selectionBreath = {
-          again(): void {
-            own.again();
-            attack.again();
-          },
-          stop(): void {
-            own.stop();
-            attack.stop();
-          },
-        };
+        if (flourishing === undefined) breatheSelection();
+        else {
+          void flourishing.then((how) => {
+            if (how === 'left' || rimHeld !== hold) return;
+            rimHeld = undefined;
+            breatheSelection();
+            paintRings();
+          });
+        }
       }
       lightUnit(selectedUnit());
     },

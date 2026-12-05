@@ -117,3 +117,10 @@ Every pack in this folder is recorded here the moment it enters the repository, 
 - **What:** three marks, white on nothing, in `simple-icons/`: itch.io's, GitHub's and Discord's.
 - **From:** Simple Icons, <https://simpleicons.org>, `itchdotio`, `github` and `discord`, the `simple-icons` package at the version current on the day they entered, 16.38.1, each file changed in one thing, its path filled white.
 - **Licence:** CC0 1.0 for the set, as its `LICENSE.md` has it; its `DISCLAIMER.md` leaves each mark to its brand's own rules, read on 2026-11-24. GitHub's, <https://brand.github.com/foundations/logo>: "Use the Invertocat logo as a social button to link to your GitHub profile or project", in white or black, unmodified, with no shadow and no gradient. Discord's, <https://discord.com/branding>: "Use the Discord Marks to inform people that you are a Discord user and/or that you have a Discord server", "in color, black or white", never edited or recoloured. itch.io's, <https://itch.io/press-kit>: black and white versions handed out, "do not distort, add additional effects, or resize without preserving the aspect ratio", no rule stated on linking. No credit is required.
+
+## Kenney's Particle Pack
+
+- **What:** two particle textures, white on nothing, in `kenney-particle-pack/`, Kenney's licence file beside them: `star_01` and `star_06`.
+- **From:** Kenney Vleugels, <https://kenney.nl/assets/particle-pack>, Particle Pack 1.1, the transparent PNG files as released.
+- **Licence:** CC0 1.0, <http://creativecommons.org/publicdomain/zero/1.0/>, as the pack's `License.txt` has it: "Credit (Kenney or www.kenney.nl) would be nice but is not mandatory." No credit is required; the Credits window gives one.
+- **Credit:** Particles: Kenney, [kenney.nl](https://kenney.nl)

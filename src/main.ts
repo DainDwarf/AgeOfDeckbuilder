@@ -5,6 +5,7 @@ import { CATALOGUE } from './content/catalogue';
 import { booted } from './failed-boot';
 import { agePaintingsOf, paintingToComeOf } from './ui/age-paintings';
 import { artSheet } from './ui/art-sheet';
+import { GLINT_FILES } from './ui/border-flourish';
 import { CampaignScreen } from './ui/campaign-screen';
 import { CARDS_SHEET } from './ui/card-frames';
 import { CHROME_SHEET } from './ui/chrome-kit';
@@ -128,6 +129,7 @@ const WHOLES: readonly WholeFile[] = [
   MAIN_MENU_PICTURE,
   ...agePaintingsOf(CATALOGUE),
   paintingToComeOf(CATALOGUE),
+  ...GLINT_FILES,
 ];
 
 // Before the game: a Text keeps the fallback's measures for a face loaded after it (docs/PHASER.md).
