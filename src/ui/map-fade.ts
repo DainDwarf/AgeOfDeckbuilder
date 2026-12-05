@@ -37,11 +37,16 @@ export function sceneCanvas(
   return texture;
 }
 
+/** How far inside its path `paintFaded` paints a fade that deep, in the canvas's pixels. */
+export function fadedReach(depth: number): number {
+  return 2.5 * depth;
+}
+
 // Not the context's `filter`: Safari ships it disabled.
 /**
  * A path faded inward from its line, bell-shaped, kept inside the path alone: strokes of it widest
- * first, one to each pixel out to two and a half depths, each adding to the ones before it what
- * brings the fade to `fadedAt` there. `depth` is in the canvas's pixels.
+ * first, one to each pixel out to its reach, each adding to the ones before it what brings the fade
+ * to `fadedAt` there. `depth` is in the canvas's pixels.
  */
 export function paintFaded(
   context: CanvasRenderingContext2D,
@@ -50,7 +55,7 @@ export function paintFaded(
   strength: number,
   depth: number,
 ): void {
-  const extent = 2.5 * depth;
+  const extent = fadedReach(depth);
   const steps = Math.ceil(extent);
   context.save();
   context.beginPath();

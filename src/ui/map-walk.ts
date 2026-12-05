@@ -1,5 +1,8 @@
 import type { TileCoords } from '../rules/map';
 
+/** How long a tile's painting takes to change at the designed speed. */
+export const PAINTING_CHANGE = 400;
+
 /** How long a walk of that many steps takes at the designed speed. */
 export function walkLength(steps: number): number {
   return Math.max(350, 175 * steps);

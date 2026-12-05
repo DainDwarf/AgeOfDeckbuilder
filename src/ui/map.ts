@@ -1694,6 +1694,12 @@ export function createMapView(
   whileUp(scene, scene.events, Phaser.Scenes.Events.UPDATE, followClaim);
 
   /**
+   * The tile the border the next render paints takes, giving way to it: asked by a stage the map
+   * answers nothing for, which the scene renders straight after.
+   */
+  let borderTaking: TileCoords | undefined;
+
+  /**
    * Every border on the chronicle the map stands on, darkened in fog: both cities' around each one's
    * tiles as the map draws them, and the enemies' around every face it draws carrying the age's
    * camp; painted again on every render.
@@ -1711,7 +1717,8 @@ export function createMapView(
       if (holder !== undefined) worn[holder].push({ tile, inFog });
       if (face.tile.building === camp) worn.enemy.push({ tile, inFog });
     }
-    border.paint(worn);
+    border.paint(worn, borderTaking);
+    borderTaking = undefined;
   };
 
   /** The marker of the unit of that number, and nothing where the map keeps none. */
@@ -2017,6 +2024,9 @@ export function createMapView(
     },
     paintHealthBar: paintBar,
     render,
+    borderTakes: (tile) => {
+      borderTaking = tile;
+    },
     hold: frame.hold,
     riseMark: () => yieldRiseMark(scene, rises),
   });

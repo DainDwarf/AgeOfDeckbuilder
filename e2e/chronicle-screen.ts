@@ -84,6 +84,7 @@ import {
   type ChronicleAchievement,
   type ChronicleCard,
   type Deal,
+  holderOf,
   idle,
   playable,
 } from '../src/rules/state';
@@ -276,9 +277,7 @@ export function reachedByClaims(campaign: Campaign): Chronicle {
     let chronicle = settledOn(seed, [], campaign);
     while (!rowOf(chronicle, HOLDING).reached) {
       const counted = countOn(CATALOGUE, chronicle, rowOf(chronicle, HOLDING));
-      const culture = gained(chronicle, {
-        culture: cultureThreshold(chronicle, 'player'),
-      }).chronicle;
+      const culture = cultureGained(chronicle);
       const next = claimable(CATALOGUE, culture, 'player')
         .map((tile) => outcome(apply(CATALOGUE, culture, { type: 'claim', tile })))
         .find((claimed) => {
@@ -2669,6 +2668,36 @@ export function campsWorn(
   return campsOf(chronicle, faces).map((tile) => ({ tile, whose: 'enemy', inFog: inFog(tile) }));
 }
 
+/**
+ * Every tile the map draws of the chronicle wearing a border, the uncharted among them where the
+ * console shows them: a tile in fog as last seen, the enemies' on every face carrying the camp.
+ */
+export function wornAsDrawn(chronicle: Chronicle, uncharted = false): Worn[] {
+  const seen = inSight(CATALOGUE, chronicle);
+  const kept = new Map(chronicle.snapshots.map((snapshot) => [tileKey(snapshot), snapshot]));
+  const inFog = (tile: TileCoords): boolean => !seen.has(tileKey(tile));
+  const drawn = chronicle.tiles.flatMap((tile) => {
+    const snapshot = kept.get(tileKey(tile));
+    if (snapshot === undefined) {
+      return uncharted ? [{ tile, face: tile, holder: holderOf(chronicle, tile) }] : [];
+    }
+    return inFog(tile)
+      ? [{ tile, face: snapshot.tile, holder: snapshot.holder }]
+      : [{ tile, face: tile, holder: holderOf(chronicle, tile) }];
+  });
+  const held = drawn.flatMap(({ tile, holder }): Worn[] =>
+    holder === undefined ? [] : [{ tile, whose: holder, inFog: inFog(tile) }],
+  );
+  return [
+    ...held,
+    ...campsWorn(
+      chronicle,
+      drawn.map(({ face }) => face),
+      inFog,
+    ),
+  ];
+}
+
 /** One stroke of a line of the map's borders: its colour, its width, and the points it runs through. */
 export type BorderStroke = {
   readonly colour: number;
@@ -2719,29 +2748,44 @@ export function graphicsCommands(buffer: readonly number[]): GraphicsCommand[] {
   return commands;
 }
 
+/** A stroke of a line of the map's borders, and the strength it stands at. */
+export type BorderStrokeShown = BorderStroke & { readonly strength: number };
+
+/** In the page: whether every line of the map's borders stands at its full strength, none giving way. */
+export function borderWhole(): boolean {
+  const border = window.shownIn?.('border');
+  if (border === undefined) throw new Error('there is no border on the chronicle screen');
+  return border.every(
+    (object) => object.type !== 'Graphics' || (object as Phaser.GameObjects.Graphics).alpha === 1,
+  );
+}
+
 /**
- * What the lines of the map's borders were told to draw: how many line styles each colour was set
- * by, by the colour's value, and every stroke.
+ * What the lines of the map's borders were told to draw, as they stand: how many line styles each
+ * colour was set by, by the colour's value, and every stroke at its strength.
  */
-async function borderDrawn(
+async function borderShown(
   page: Page,
-): Promise<{ styles: Record<number, number>; strokes: BorderStroke[] }> {
-  const buffers = await page.evaluate(() => {
+): Promise<{ styles: Record<number, number>; strokes: BorderStrokeShown[] }> {
+  const lines = await page.evaluate(() => {
     const border = window.shownIn?.('border');
     if (border === undefined) throw new Error('there is no border on the chronicle screen');
     return border
       .filter((object) => object.type === 'Graphics')
-      .map((object) => (object as Phaser.GameObjects.Graphics).commandBuffer as number[]);
+      .map((object) => {
+        const line = object as Phaser.GameObjects.Graphics;
+        return { buffer: line.commandBuffer as number[], strength: line.alpha };
+      });
   });
   const styles: Record<number, number> = {};
-  const strokes: BorderStroke[] = [];
-  for (const buffer of buffers) {
-    let style: { colour: number; width: number } | undefined;
+  const strokes: BorderStrokeShown[] = [];
+  for (const { buffer, strength: shown } of lines) {
+    let style: { colour: number; width: number; strength: number } | undefined;
     let points: Point[] = [];
     for (const { name, args } of graphicsCommands(buffer)) {
       switch (name) {
         case 'LINE_STYLE':
-          style = { width: args[0], colour: args[1] };
+          style = { width: args[0], colour: args[1], strength: args[2] * shown };
           styles[style.colour] = (styles[style.colour] ?? 0) + 1;
           break;
         case 'BEGIN_PATH':
@@ -2815,14 +2859,28 @@ export async function hexGridFills(page: Page): Promise<HexGridFill[][]> {
   });
 }
 
-/** How many stretches of the map's borders are drawn in each colour, by the colour's value. */
+/**
+ * How many stretches of the map's borders are drawn in each colour, by the colour's value, once no
+ * border gives way.
+ */
 export async function borderColours(page: Page): Promise<Record<number, number>> {
-  return (await borderDrawn(page)).styles;
+  await page.waitForFunction(borderWhole);
+  return (await borderShown(page)).styles;
 }
 
-/** Every stroke the lines of the map's borders were told to draw. */
+/** Every stroke the lines of the map's borders were told to draw, once no border gives way. */
 export async function borderStrokes(page: Page): Promise<BorderStroke[]> {
-  return (await borderDrawn(page)).strokes;
+  await page.waitForFunction(borderWhole);
+  return (await borderShown(page)).strokes.map(({ colour, width, points }) => ({
+    colour,
+    width,
+    points,
+  }));
+}
+
+/** Every stroke the lines of the map's borders stand drawn with now, at its strength, giving way or not. */
+export async function borderStrokesShown(page: Page): Promise<BorderStrokeShown[]> {
+  return (await borderShown(page)).strokes;
 }
 
 /** How many faces the map shows, and how many of them the fog's tint darkens. */
@@ -3693,9 +3751,14 @@ export function onDeer(
   return { chronicle: onFeature(chronicle, tile, feature, improvements), tile };
 }
 
+/** The chronicle with a claim's culture gained. */
+export function cultureGained(chronicle: Chronicle): Chronicle {
+  return gained(chronicle, { culture: cultureThreshold(chronicle, 'player') }).chronicle;
+}
+
 /** The chronicle with a claim's culture gained and the tile claimed, or nothing where it cannot be. */
 export function claimedAt(chronicle: Chronicle, tile: TileCoords): Chronicle | undefined {
-  const cultured = gained(chronicle, { culture: cultureThreshold(chronicle, 'player') }).chronicle;
+  const cultured = cultureGained(chronicle);
   const claimed = outcome(apply(CATALOGUE, cultured, { type: 'claim', tile }));
   return claimed === cultured ? undefined : claimed;
 }

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { cornersOf, type TileCoords, tileKey } from '../rules/map';
+import { CENTRE, cornersOf, neighbours, type TileCoords, tileKey } from '../rules/map';
 import type { Faction } from '../rules/units';
 import {
   borderLoops,
@@ -11,10 +11,13 @@ import {
   type Point,
   type Stretch,
 } from './border-loops';
+import { EASE } from './card-motion';
 import { LOOK } from './look';
-import { paintFaded, sceneCanvas, tracedPolygon } from './map-fade';
+import { fadedReach, paintFaded, sceneCanvas, tracedPolygon } from './map-fade';
 import { cornerAt, darkened, FACTION_COLOURS, fogDark, hexagonOn, positionOf } from './map-marks';
+import { PAINTING_CHANGE } from './map-walk';
 import { TILE_SIZE } from './marks';
+import { blankCanvas } from './sheet';
 
 /** How wide a border's line is, and how deep its band fades inside it. */
 const LINE = 1.5;
@@ -35,18 +38,23 @@ const STRETCH_SEGMENTS = 8;
 const SEAM = 0.5;
 
 const BAND_KEY = 'border-band';
+const GIVING_WAY_KEY = 'border-giving-way';
 const REACH_KEY = 'reach-band';
 const CLAIM_KEY = 'claim-band';
 
 /** A tile the map draws wearing a border, and whether it draws it in fog. */
 export type WornAsDrawn = { readonly tile: TileCoords; readonly inFog: boolean };
 
+/** Each faction's tiles as the map draws them wearing its border. */
+type Worn = Readonly<Record<Faction, readonly WornAsDrawn[]>>;
+
 export type BorderView = {
   /**
    * Each faction's border around the tiles the map draws wearing it: each city's round the tiles it
-   * holds, the enemies' round their camps; drawn again only where those changed.
+   * holds, the enemies' round their camps; drawn again only where those changed, giving way from
+   * the one last drawn where `taking` names a tile entering a border, and standing at once otherwise.
    */
-  paint(worn: Readonly<Record<Faction, readonly WornAsDrawn[]>>): void;
+  paint(worn: Worn, taking?: TileCoords): void;
 };
 
 /** The tiles a unit's reach lights, its landings and its steps, and the tile it stands on. */
@@ -147,18 +155,20 @@ function stroked(line: Phaser.GameObjects.Graphics, stretch: Stretch, width: num
   throw new Error(`no stretch runs ${JSON.stringify(unlisted)}`);
 }
 
+/** A stretch of a line, and the colour it is stroked in. */
+type Stroked = { readonly stretch: Stretch; readonly colour: number };
+
 /** A line along these stretches, that wide, each stretch stroked in its own colour at that strength. */
 function paintLine(
   line: Phaser.GameObjects.Graphics,
-  stretches: readonly Stretch[],
+  stretches: readonly Stroked[],
   width: number,
-  colourOf: (stretch: Stretch) => number,
   strength: number,
 ): void {
   line.clear();
-  for (const stretch of stretches) {
+  for (const { stretch, colour } of stretches) {
     // One `lineStyle` per stretch: `borderColours` in `e2e/chronicle-screen.ts` counts them.
-    line.lineStyle(width, colourOf(stretch), strength);
+    line.lineStyle(width, colour, strength);
     stroked(line, stretch, width);
   }
   line.setVisible(stretches.length > 0);
@@ -211,33 +221,65 @@ export function createHexGrid(
   };
 }
 
-/** Every point a stretch of these loops is traced through, a curved one's control among them. */
-function pointsOf(loops: readonly Stretch[][]): Point[] {
-  return loops.flat().flatMap((stretch): Point[] => {
-    switch (stretch.kind) {
-      case 'straight':
-        return [stretch.from, stretch.to];
-      case 'curved':
-        return [stretch.from, stretch.control, stretch.to];
-    }
-    const unlisted: never = stretch;
-    throw new Error(`no stretch runs ${JSON.stringify(unlisted)}`);
-  });
+/** Every point a stretch is traced through, a curved one's control among them. */
+function pointsOn(stretch: Stretch): Point[] {
+  switch (stretch.kind) {
+    case 'straight':
+      return [stretch.from, stretch.to];
+    case 'curved':
+      return [stretch.from, stretch.control, stretch.to];
+  }
+  const unlisted: never = stretch;
+  throw new Error(`no stretch runs ${JSON.stringify(unlisted)}`);
 }
+
+/** A box of a canvas's pixels, from its left and top edges to its right and bottom ones. */
+type Cut = {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+};
+
+// Drawn small, a canvas is read through its mipmaps, whose level-n texel spans 2^n pixels from a
+// multiple of 2^n: on a cut snapped out to 16 no texel up to level 4 straddles an edge, which the
+// map's least zoom reaches on a window down to about 110 by 60.
+const TEXEL = 16;
+
+/** The box round these points of a canvas that side, snapped out to `TEXEL` and `beyond` more, kept inside it. */
+function snappedCut(points: readonly Point[], side: number, beyond: number): Cut {
+  const xs = points.map(({ x }) => x);
+  const ys = points.map(({ y }) => y);
+  return {
+    left: Math.max(0, TEXEL * Math.floor(Math.min(...xs) / TEXEL) - beyond),
+    top: Math.max(0, TEXEL * Math.floor(Math.min(...ys) / TEXEL) - beyond),
+    right: Math.min(side, TEXEL * Math.ceil(Math.max(...xs) / TEXEL) + beyond),
+    bottom: Math.min(side, TEXEL * Math.ceil(Math.max(...ys) / TEXEL) + beyond),
+  };
+}
+
+/** An image cut to that box of its frame; whether the box holds anything. */
+function cutTo(image: Phaser.GameObjects.Image, { left, top, right, bottom }: Cut): boolean {
+  const [width, height] = [Math.max(0, right - left), Math.max(0, bottom - top)];
+  image.setCrop(left, top, width, height);
+  return width > 0 && height > 0;
+}
+
+/** A canvas over the disc: its image, where its top left pixel stands on the map's own surface, and its side. */
+type DiscCanvas = {
+  readonly image: Phaser.GameObjects.Image;
+  readonly origin: Point;
+  readonly side: number;
+  /** Clears it, hands `draw` its context set to paint on the map's own surface, and answers the box round the loops handed. */
+  paint(loops: readonly Stretch[][], draw: (context: CanvasRenderingContext2D) => void): Cut;
+};
 
 /**
  * A canvas over the disc these tiles make, painted at a pixel to the unit, its image standing over
- * the disc; `paint` clears it, hands `draw` its context set to paint on the map's own surface, and
- * cuts the image to the box round the loops handed, inside which `draw` paints all it paints.
+ * the disc and cut by `paint` to the box round the loops handed, inside which `draw` paints all it
+ * paints.
  */
-function discCanvas(
-  scene: Phaser.Scene,
-  key: string,
-  tiles: readonly TileCoords[],
-): {
-  readonly image: Phaser.GameObjects.Image;
-  paint(loops: readonly Stretch[][], draw: (context: CanvasRenderingContext2D) => void): void;
-} {
+function discCanvas(scene: Phaser.Scene, key: string, tiles: readonly TileCoords[]): DiscCanvas {
   const corners = tiles.flatMap(cornersOf).map(cornerAt);
   const xs = corners.map(({ x }) => x);
   const ys = corners.map(({ y }) => y);
@@ -253,24 +295,22 @@ function discCanvas(
   const image = scene.add.image(middle.x, middle.y, key);
   return {
     image,
+    origin,
+    side,
     paint(loops, draw) {
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, side, side);
       context.setTransform(1, 0, 0, 1, -origin.x, -origin.y);
       draw(context);
       texture.refresh();
-      const points = pointsOf(loops);
-      const across = points.map(({ x }) => x - origin.x);
-      const down = points.map(({ y }) => y - origin.y);
-      // Drawn small, the image is read through its mipmaps, whose level-n texel spans 2^n pixels from
-      // a multiple of 2^n: snapped out to 16 and 16 more, no texel up to level 4 straddles the box,
-      // which the map's least zoom reaches on a window down to about 110 by 60.
-      const texel = 16;
-      const left = Math.max(0, texel * Math.floor(Math.min(...across) / texel) - texel);
-      const top = Math.max(0, texel * Math.floor(Math.min(...down) / texel) - texel);
-      const right = Math.min(side, texel * Math.ceil(Math.max(...across) / texel) + texel);
-      const bottom = Math.min(side, texel * Math.ceil(Math.max(...down) / texel) + texel);
-      image.setCrop(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
+      const points = loops.flat().flatMap(pointsOn);
+      const cut = snappedCut(
+        points.map(({ x, y }) => ({ x: x - origin.x, y: y - origin.y })),
+        side,
+        TEXEL,
+      );
+      cutTo(image, cut);
+      return cut;
     },
   };
 }
@@ -292,6 +332,185 @@ function loopsOf(whose: Faction, tiles: readonly TileCoords[]): Stretch[][] {
   }
 }
 
+/** The stretches of a faction's line as drawn, each keyed by where it runs and its colour. */
+type LineDrawn = readonly (Stroked & { readonly key: string })[];
+
+/** A border as drawn: what it was drawn from, each faction's tiles worn, and its loops and line. */
+type Drawing = {
+  readonly from: string;
+  readonly worn: Worn;
+  readonly loops: Readonly<Record<Faction, Stretch[][]>>;
+  readonly lines: Readonly<Record<Faction, LineDrawn>>;
+};
+
+/** What a border is drawn from: each faction's tiles as the map draws them. */
+function drawnFrom(worn: Worn): string {
+  return WEARERS.map((whose) =>
+    worn[whose].map(({ tile, inFog }) => `${tileKey(tile)}${inFog ? '~' : ''}`).join(' '),
+  ).join('|');
+}
+
+/** Each faction's border round its tiles, a stretch of its line darkened where its tile is in fog. */
+function drawingOf(from: string, worn: Worn): Drawing {
+  const loops = Object.fromEntries(
+    WEARERS.map((whose) => [
+      whose,
+      loopsOf(
+        whose,
+        worn[whose].map(({ tile }) => tile),
+      ),
+    ]),
+  ) as Record<Faction, Stretch[][]>;
+  const lines = Object.fromEntries(
+    WEARERS.map((whose): [Faction, LineDrawn] => {
+      const fogged = new Set(
+        worn[whose].filter(({ inFog }) => inFog).map(({ tile }) => tileKey(tile)),
+      );
+      const line = loops[whose].flat().map((stretch) => {
+        const inFog = fogged.has(tileKey(stretch.tile));
+        const colour = darkened(FACTION_COLOURS[whose], fogDark(inFog));
+        const runs = pointsOn(stretch).map(({ x, y }) => `${x},${y}`);
+        return { stretch, colour, key: [...runs, colour].join(' ') };
+      });
+      return [whose, line];
+    }),
+  ) as Record<Faction, LineDrawn>;
+  return { from, worn, loops, lines };
+}
+
+/** Every faction's band of a border, darkened over its tiles in fog. */
+function paintBands(context: CanvasRenderingContext2D, { worn, loops }: Drawing): void {
+  for (const whose of WEARERS) {
+    paintBand(
+      context,
+      loops[whose],
+      [false, true].map((inFog) => ({
+        tiles: worn[whose].filter((drawn) => drawn.inFog === inFog).map(({ tile }) => tile),
+        colour: darkened(FACTION_COLOURS[whose], fogDark(inFog)),
+      })),
+    );
+  }
+}
+
+/** The stretches of a line that another line runs too, and those it alone runs. */
+function sharedWith(line: LineDrawn, other: LineDrawn): { both: LineDrawn; alone: LineDrawn } {
+  const runs = new Set(other.map(({ key }) => key));
+  return {
+    both: line.filter(({ key }) => runs.has(key)),
+    alone: line.filter(({ key }) => !runs.has(key)),
+  };
+}
+
+/** The four parts of a cut outside another: above it, below it, left of it and right of it. */
+function cutAround(whole: Cut, hole: Cut): Cut[] {
+  const kept = (at: number, from: number, to: number): number => Math.min(Math.max(at, from), to);
+  const top = kept(hole.top, whole.top, whole.bottom);
+  const bottom = kept(hole.bottom, whole.top, whole.bottom);
+  const left = kept(hole.left, whole.left, whole.right);
+  const right = kept(hole.right, whole.left, whole.right);
+  return [
+    { ...whole, bottom: top },
+    { ...whole, top: bottom },
+    { left: whole.left, top, right: left, bottom },
+    { left: right, top, right: whole.right, bottom },
+  ];
+}
+
+/** How far past the box it shows the band giving way is painted, so its texels along the box's edges read what lies past them. */
+const GIVING_WAY_BEYOND = TEXEL;
+
+/**
+ * The corners of the box on the map's own surface that a tile entering a border may change the band
+ * in: round it and the tiles beside it, out to the band's reach past them. A held tile gives sight to
+ * itself alone (`src/rules/sight.ts`), so the claim changes the fog on no tile beyond it.
+ */
+function changedRound(tile: TileCoords): [Point, Point] {
+  const points = [tile, ...neighbours(tile)].flatMap((one) => hexagonOn(one, TILE_SIZE + SEAM));
+  const xs = points.map(({ x }) => x);
+  const ys = points.map(({ y }) => y);
+  const reach = fadedReach(BAND_DEPTH);
+  return [
+    { x: Math.min(...xs) - reach, y: Math.min(...ys) - reach },
+    { x: Math.max(...xs) + reach, y: Math.max(...ys) + reach },
+  ];
+}
+
+/**
+ * The band giving way inside a box of its canvas, on a canvas of its own at a pixel to the unit: the
+ * band it wore and the one it takes each painted once, and the two mixed at each step of the change.
+ */
+function bandGivingWay(
+  scene: Phaser.Scene,
+  band: DiscCanvas,
+): {
+  readonly image: Phaser.GameObjects.Image;
+  /** The box of the band's canvas giving way as the tile enters a border. */
+  boxFor(tile: TileCoords): Cut;
+  /** The band each drawing paints, over that box and past it, its image standing over the box. */
+  paint(was: Drawing, is: Drawing, box: Cut): void;
+  /** The two mixed, the one it takes making up that share of it. */
+  mixed(share: number): void;
+} {
+  const [low, high] = changedRound(CENTRE);
+  const span = Math.max(high.x - low.x, high.y - low.y) + 2 * (TEXEL + GIVING_WAY_BEYOND);
+  const texture = sceneCanvas(scene, GIVING_WAY_KEY, span);
+  const side = texture.width;
+  const context = texture.getContext();
+  const [wore, takes] = [blankCanvas(side, side), blankCanvas(side, side)];
+  const image = scene.add.image(0, 0, GIVING_WAY_KEY).setVisible(false);
+  const { origin } = band;
+  return {
+    image,
+    boxFor(tile) {
+      const corners = changedRound(tile).map(({ x, y }) => ({ x: x - origin.x, y: y - origin.y }));
+      return snappedCut(corners, band.side, 0);
+    },
+    paint(was, is, box) {
+      const at = {
+        x: origin.x + box.left - GIVING_WAY_BEYOND,
+        y: origin.y + box.top - GIVING_WAY_BEYOND,
+      };
+      for (const [on, drawing] of [
+        [wore, was],
+        [takes, is],
+      ] as const) {
+        on.setTransform(1, 0, 0, 1, 0, 0);
+        on.clearRect(0, 0, side, side);
+        on.setTransform(1, 0, 0, 1, -at.x, -at.y);
+        paintBands(on, drawing);
+      }
+      image.setPosition(at.x + side / 2, at.y + side / 2);
+      const shown = cutTo(image, {
+        left: GIVING_WAY_BEYOND,
+        top: GIVING_WAY_BEYOND,
+        right: GIVING_WAY_BEYOND + box.right - box.left,
+        bottom: GIVING_WAY_BEYOND + box.bottom - box.top,
+      });
+      image.setVisible(shown);
+    },
+    mixed(share) {
+      context.save();
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, side, side);
+      context.globalAlpha = 1 - share;
+      context.drawImage(wore.canvas, 0, 0);
+      // Added, not laid over: two bands laid one over the other let the ground through where they agree.
+      context.globalCompositeOperation = 'lighter';
+      context.globalAlpha = share;
+      context.drawImage(takes.canvas, 0, 0);
+      context.restore();
+      texture.refresh();
+    },
+  };
+}
+
+/** A faction's line: the stretches it stands on, and those it gives up and takes while it gives way. */
+type FactionLine = {
+  readonly standing: Phaser.GameObjects.Graphics;
+  readonly going: Phaser.GameObjects.Graphics;
+  readonly coming: Phaser.GameObjects.Graphics;
+};
+
 /**
  * Every faction's border on the map's own surface, on this layer: the bands painted on one canvas
  * over the disc, at a pixel to the unit, and each faction's line over them.
@@ -303,55 +522,99 @@ export function createBorder(
 ): BorderView {
   const canvas = discCanvas(scene, BAND_KEY, tiles);
   const band = canvas.image.setVisible(false);
+  /** The band's image and three more of its canvas, standing round the box giving way while it does. */
+  const around = [
+    band,
+    ...[1, 2, 3].map(() => scene.add.image(band.x, band.y, BAND_KEY).setVisible(false)),
+  ];
+  const givingWay = bandGivingWay(scene, canvas);
   const lines = Object.fromEntries(
-    WEARERS.map((whose) => [whose, scene.add.graphics().setVisible(false)]),
-  ) as Record<Faction, Phaser.GameObjects.Graphics>;
-  on.add([band, ...WEARERS.map((whose) => lines[whose])]);
+    WEARERS.map((whose) => {
+      const [standing, going, coming] = [1, 2, 3].map(() => scene.add.graphics().setVisible(false));
+      return [whose, { standing, going, coming }];
+    }),
+  ) as Record<Faction, FactionLine>;
+  on.add([
+    ...around,
+    givingWay.image,
+    ...WEARERS.flatMap((whose) => {
+      const { standing, going, coming } = lines[whose];
+      return [standing, going, coming];
+    }),
+  ]);
 
-  /** What the border was last drawn from: each faction's tiles as the map drew them. */
-  let drawnFrom: string | undefined;
+  /** The border last drawn, and the box its band was cut to. */
+  let drawn: { drawing: Drawing; cut: Cut } | undefined;
+
+  /** The change of the border giving way, while it does. */
+  let giving: Phaser.Tweens.Tween | undefined;
+
+  /** The border standing whole on the drawing its canvas holds. */
+  const stand = (drawing: Drawing, cut: Cut): void => {
+    cutTo(band, cut);
+    band.setVisible(WEARERS.some((whose) => drawing.loops[whose].length > 0));
+    for (const part of [...around.slice(1), givingWay.image]) part.setVisible(false);
+    for (const whose of WEARERS) {
+      const { standing, going, coming } = lines[whose];
+      paintLine(standing, drawing.lines[whose], LINE, 1);
+      for (const line of [going, coming]) line.clear().setVisible(false);
+    }
+  };
+
+  /** The border giving way from what it wore round a tile entering it to the drawing its canvas holds. */
+  const giveWay = (was: Drawing, drawing: Drawing, cut: Cut, taking: TileCoords): void => {
+    const box = givingWay.boxFor(taking);
+    givingWay.paint(was, drawing, box);
+    givingWay.mixed(0);
+    cutAround(cut, box).forEach((part, at) => {
+      around[at].setVisible(cutTo(around[at], part));
+    });
+    for (const whose of WEARERS) {
+      const { standing, going, coming } = lines[whose];
+      const kept = sharedWith(drawing.lines[whose], was.lines[whose]);
+      paintLine(standing, kept.both, LINE, 1);
+      paintLine(going, sharedWith(was.lines[whose], drawing.lines[whose]).alone, LINE, 1);
+      paintLine(coming, kept.alone, LINE, 1);
+      going.setAlpha(1);
+      coming.setAlpha(0);
+    }
+    giving = scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: PAINTING_CHANGE,
+      ease: EASE,
+      onUpdate: (counter) => {
+        const share = counter.getValue() ?? 0;
+        givingWay.mixed(share);
+        for (const whose of WEARERS) {
+          lines[whose].going.setAlpha(1 - share);
+          lines[whose].coming.setAlpha(share);
+        }
+      },
+      onComplete: () => {
+        giving = undefined;
+        stand(drawing, cut);
+      },
+    });
+  };
 
   return {
-    paint(worn): void {
-      const from = WEARERS.map((whose) =>
-        worn[whose].map(({ tile, inFog }) => `${tileKey(tile)}${inFog ? '~' : ''}`).join(' '),
-      ).join('|');
-      if (from === drawnFrom) return;
-      drawnFrom = from;
-
-      const loops = Object.fromEntries(
-        WEARERS.map((whose) => [
-          whose,
-          loopsOf(
-            whose,
-            worn[whose].map(({ tile }) => tile),
-          ),
-        ]),
-      ) as Record<Faction, Stretch[][]>;
-      canvas.paint(
-        WEARERS.flatMap((whose) => loops[whose]),
+    paint(worn, taking): void {
+      const from = drawnFrom(worn);
+      if (from === drawn?.drawing.from) return;
+      const was = drawn?.drawing;
+      const drawing = drawingOf(from, worn);
+      const cut = canvas.paint(
+        WEARERS.flatMap((whose) => drawing.loops[whose]),
         (context) => {
-          for (const whose of WEARERS) {
-            paintBand(
-              context,
-              loops[whose],
-              [false, true].map((inFog) => ({
-                tiles: worn[whose].filter((drawn) => drawn.inFog === inFog).map(({ tile }) => tile),
-                colour: darkened(FACTION_COLOURS[whose], fogDark(inFog)),
-              })),
-            );
-          }
+          paintBands(context, drawing);
         },
       );
-      for (const whose of WEARERS) {
-        const fogged = new Set(
-          worn[whose].filter(({ inFog }) => inFog).map(({ tile }) => tileKey(tile)),
-        );
-        const colourOf = (stretch: Stretch): number =>
-          darkened(FACTION_COLOURS[whose], fogDark(fogged.has(tileKey(stretch.tile))));
-        paintLine(lines[whose], loops[whose].flat(), LINE, colourOf, 1);
-      }
-      band.setVisible(WEARERS.some((whose) => loops[whose].length > 0));
+      drawn = { drawing, cut };
+      giving?.stop();
+      giving = undefined;
+      if (was === undefined || taking === undefined) stand(drawing, cut);
+      else giveWay(was, drawing, cut, taking);
     },
   };
 }
@@ -395,7 +658,8 @@ export function createReach(
           REACH_DEPTH,
         );
       });
-      paintLine(line, loops.flat(), REACH_LINE, () => LOOK.selected, LOOK.reachLine);
+      const stretches = loops.flat().map((stretch) => ({ stretch, colour: LOOK.selected }));
+      paintLine(line, stretches, REACH_LINE, LOOK.reachLine);
     },
   };
 }
@@ -438,7 +702,12 @@ export function createClaimMarks(
         paintBand(context, loops, [{ tiles: claimable, colour }]);
       });
       const along = lineAlong(roundings, (tile) => keys.has(tileKey(tile)));
-      paintLine(line, along, LINE, () => colour, 1);
+      paintLine(
+        line,
+        along.map((stretch) => ({ stretch, colour })),
+        LINE,
+        1,
+      );
     },
   };
 }

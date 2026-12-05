@@ -61,8 +61,8 @@ import {
   unitEntered,
   unitMarksOn,
   WARRIOR,
-  type Worn,
   watch,
+  wornAsDrawn,
 } from './chronicle-screen';
 
 /** The warning a step onto a tile the neutral holds raises at peace. */
@@ -229,22 +229,11 @@ test('the map draws the neutral’s border in the neutral’s colour beside the 
   const { chronicle: claimed, first } = claimedUnseen();
   const { neutral } = claimed;
   if (neutral === undefined) throw new Error('seed 1 opens with no neutral');
-  const seen = inSight(CATALOGUE, claimed);
-  const kept = new Map(claimed.snapshots.map((snapshot) => [tileKey(snapshot), snapshot]));
-  const inFog = (tile: TileCoords): boolean => !seen.has(tileKey(tile));
-  const drawn = claimed.tiles.map((tile) => {
-    const snapshot = kept.get(tileKey(tile));
-    return !inFog(tile) || snapshot === undefined
-      ? { tile, face: tile, holder: holderOf(claimed, tile) }
-      : { tile, face: snapshot.tile, holder: snapshot.holder };
-  });
-  const held = drawn.flatMap(({ tile, holder }): Worn[] =>
-    holder === undefined ? [] : [{ tile, whose: holder, inFog: inFog(tile) }],
-  );
-  const faces = drawn.map(({ face }) => face);
   expect(holderOf(claimed, first)).toBe('neutral');
-  expect(seen.has(tileKey(first))).toBe(false);
-  expect(kept.get(tileKey(first))?.holder).toBeUndefined();
+  expect(inSight(CATALOGUE, claimed).has(tileKey(first))).toBe(false);
+  expect(
+    claimed.snapshots.find((snapshot) => tileKey(snapshot) === tileKey(first))?.holder,
+  ).toBeUndefined();
 
   await openSaved(page, claimed, CAMPAIGN);
   await consoleKey(page);
@@ -252,9 +241,7 @@ test('the map draws the neutral’s border in the neutral’s colour beside the 
   await consoleKey(page);
   await rested(page);
 
-  expect(await borderColours(page)).toEqual(
-    borderStretches([...held, ...campsWorn(claimed, faces, inFog)]),
-  );
+  expect(await borderColours(page)).toEqual(borderStretches(wornAsDrawn(claimed, true)));
 
   await consoleKey(page);
   await enter(page, 'fog');

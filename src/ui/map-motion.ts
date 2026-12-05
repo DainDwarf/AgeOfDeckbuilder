@@ -3,12 +3,12 @@ import { preparedAs } from '../rules/enemies';
 import { type TileCoords, tileKey } from '../rules/map';
 import type { MapContent } from '../rules/map-kinds';
 import { type Change, type Group, type Stage, walked } from '../rules/stages';
-import type { Chronicle } from '../rules/state';
+import { type Chronicle, cityRows, holderOf } from '../rules/state';
 import { pathTo, type Unit, unitAt, unitOf } from '../rules/units';
 import { EASE, ended } from './card-motion';
 import { positionOf, unitBadgeOf, unitHealthBarOf } from './map-marks';
 import { fadeYieldRise, type Mark, showYieldRise, type YieldRiseMark } from './map-own-marks';
-import { strengthsOn, walkLength } from './map-walk';
+import { PAINTING_CHANGE, strengthsOn, walkLength } from './map-walk';
 import { riseStrengthAt, YIELD_RISE, type YieldRise, yieldGapsIn, yieldRiseOf } from './yield-rise';
 
 /**
@@ -57,6 +57,8 @@ type MapInMotion = {
   /** The health bar of a marker painted as the map draws this unit's on this chronicle, the rest of the marker left as it stands. */
   paintHealthBar(marker: Phaser.GameObjects.Container, chronicle: Chronicle, unit: Unit): void;
   render(chronicle: Chronicle): void;
+  /** The border the next render paints giving way as it takes this tile, where it changes. */
+  borderTakes(tile: TileCoords): void;
   hold(tiles: readonly TileCoords[]): Promise<void> | undefined;
   /** A rise's mark newly made, standing where the rises stand in the map's order. */
   riseMark(): YieldRiseMark;
@@ -66,7 +68,6 @@ type MapInMotion = {
 export type SightOn = (tile: TileCoords) => boolean;
 
 type Move = Extract<Change, { readonly name: 'move' }>;
-
 /** The stages the map plays. */
 export type MapMotion = {
   /** Nothing answered is the scene's word to render the stage itself. */
@@ -366,7 +367,9 @@ export function createMapMotion(
   const fade = (painted: readonly Mark[], to: 0 | 1): Promise<void> => {
     if (painted.length === 0) return Promise.resolve();
     for (const object of painted) object.setAlpha(1 - to);
-    return ended(scene.tweens.add({ targets: painted, alpha: to, duration: 400, ease: EASE }));
+    return ended(
+      scene.tweens.add({ targets: painted, alpha: to, duration: PAINTING_CHANGE, ease: EASE }),
+    );
   };
 
   const fadeIn = (painted: readonly Mark[]): Promise<void> => fade(painted, 1);
@@ -498,6 +501,17 @@ export function createMapMotion(
     return heldThen(held, chronicle, motion);
   };
 
+  /**
+   * A tile taken into a border: the border gives way to it where it stood before and the tile is in
+   * sight, the render the scene makes of the change, which waits on nothing, painting it.
+   */
+  const taken = (stage: Change & { readonly tile: TileCoords }): undefined => {
+    const whose = holderOf(stage.chronicle, stage.tile);
+    const stood = whose !== undefined && (cityRows(stage.before, whose)?.held.length ?? 0) > 0;
+    if (stood && sightOn(stage.chronicle)(stage.tile)) view.borderTakes(stage.tile);
+    return undefined;
+  };
+
   const changed = (stage: Change, ahead: Stage | undefined): Promise<void> | undefined => {
     switch (stage.name) {
       case 'move':
@@ -520,11 +534,12 @@ export function createMapMotion(
         return staged([stage.tile], stage.chronicle, () => preparedOn(stage.tile, stage.chronicle));
       case 'stock':
         return stocked(stage);
+      case 'held':
+        return taken(stage);
       case 'refreshed':
       case 'action-spent':
       case 'wave-sent':
       case 'camp-joined':
-      case 'held':
       case 'settled':
       case 'population':
       case 'assigned':
