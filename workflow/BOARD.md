@@ -15,6 +15,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
+- **A window of the menu that scrolls** — a tallest height for a window of the menu, the Credits window first and the menu after it, its rows scrolling inside it past that: the Credits window runs off the screen since Kenney's credit was added.
 - **The city settled** — a flourish as the player's city is settled, where it is drawn at once today.
 - **An achievement reached** — a flourish on the achievement's row of the ledger as it is reached, where the row changes at once today.
 - **War declared** — a flourish as the player declares war and the neutral turns hostile, where nothing plays after the warning today.
