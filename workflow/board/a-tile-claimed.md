@@ -1,6 +1,6 @@
 # A tile claimed
 
-**Line:** a flourish as a tile enters a border, over the border giving way. Done when a tile entering a city's border on the map plays, in that border's colour, a line of light run round the tile from where the border reached it, the tile lit then fading, and glints along its edge, over everything the map draws on its tiles and waited on by nothing; the tile a claim selects wears the selection's rim once the flourish has ended; Kenney's two star textures stand in the repository with their licence record; the proof spec passing.
+**Line:** a flourish as a tile enters a border, over the border giving way. Done when a tile entering a city's border on the map plays, in that border's colour, a line of light run round the tile from where the border reached it, the tile lit then fading, and glints along its edge, over everything the map draws on its tiles and waited on by nothing; the tile a claim selects wears the selection's rim once the flourish has ended; Kenney's two star textures stand in the repository with their licence record, and Kenney on the Credits window; the proof spec passing.
 
 **Spec:**
 
@@ -22,9 +22,12 @@ Same page → _The map's order_: "…a yield rising from a tile; and the infopan
 >
 > - **What:** two particle textures, white on nothing, in `kenney-particle-pack/`, Kenney's licence file beside them: `star_01` and `star_06`.
 > - **From:** Kenney Vleugels, <https://kenney.nl/assets/particle-pack>, Particle Pack 1.1, the transparent PNG files as released.
-> - **Licence:** CC0 1.0, <http://creativecommons.org/publicdomain/zero/1.0/>, as the pack's `License.txt` has it: "Credit (Kenney or www.kenney.nl) would be nice but is not mandatory." No credit is required.
+> - **Licence:** CC0 1.0, <http://creativecommons.org/publicdomain/zero/1.0/>, as the pack's `License.txt` has it: "Credit (Kenney or www.kenney.nl) would be nice but is not mandatory." No credit is required; the Credits window gives one.
+> - **Credit:** Particles: Kenney, [kenney.nl](https://kenney.nl)
 
-No Credit line: `docs/LOOK.md` → _The packs_ already says the pack asks nothing. No other player-facing text.
+The Credit line is the one player-facing text: the Credits window reads "Particles: Kenney, kenney.nl", the user's call on 2026-12-05.
+
+[`docs/LOOK.md`](../../docs/LOOK.md) → _The packs_: "- **Kenney's Particle Pack and Smoke Particles**, CC0: the effects' particle textures. They ask nothing." becomes "- **Kenney's Particle Pack and Smoke Particles**, CC0: the effects' particle textures. They ask nothing, and Kenney is credited on the Credits window."
 
 **Doc-impact:** `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`, `public/assets/LICENSES.md`.
 
@@ -46,7 +49,7 @@ No Credit line: `docs/LOOK.md` → _The packs_ already says the pack asks nothin
 
 - This is the first effect in the tree and the first particle texture: nothing throws one today. `docs/PHASER.md` holds nothing on particle emitters; the bundled page is `node_modules/phaser/skills/particles/SKILL.md` if an emitter is chosen, and ten glints the same at every claim need none. An emitter runs on its scene's clock, which the Animation speed does not scale (`docs/PHASER.md` → _Time and tweens_): whatever plays the flourish runs on the map scene's tween manager's time, as a yield's rise does (`riseOver` in `src/ui/map-motion.ts`, a counter tween driving pooled marks).
 - `docs/PHASER.md` → _Textures_: the game loads no file through Phaser's loader; the boot decodes its files as images of the page and paints its sheets (`src/ui/sheet.ts`), and a texture under a key that never loaded draws Phaser's placeholder and throws nothing. A power-of-two texture is mipmapped; a glint is drawn far smaller than the 512-pixel file.
-- Kenney's transparent files are white with their light in the alpha, so a tint colours them as it colours a glyph. `star_01` and `star_06` are read from `C:\Users\daind\OneDrive\Bureau\Bought Assets\Kenney Animations\Particles\PNG (Transparent)\`, the licence from `Particles\License.txt`; CC0 files sit in the repository under `public/assets/`, never in the store. `src/ui/credits.test.ts` and `e2e/credits.spec.ts` read the licence record's entries.
+- Kenney's transparent files are white with their light in the alpha, so a tint colours them as it colours a glyph. `star_01` and `star_06` are read from `C:\Users\daind\OneDrive\Bureau\Bought Assets\Kenney Animations\Particles\PNG (Transparent)\`, the licence from `Particles\License.txt`; CC0 files sit in the repository under `public/assets/`, never in the store. The Credits window is drawn from the licence record's Credit lines (`src/ui/menu.ts` reads the record), and `src/ui/credits.test.ts` and `e2e/credits.spec.ts` read its entries: the new line takes its place on the window with no other change, and the window is looked at for its fit with one line more.
 - `docs/PHASER.md` → _Shapes and Graphics_: a Graphics has no curve, no clip and no blur, and joins a stroke's segments only above a width of 2 in its own units; the glow's blur is a canvas's or a texture's. _Filters and masks_: a filter costs a pass over its camera's whole frame, 9 ms a frame under software, so the glow is no filter.
 - Added light in a dark colour adds little: the neutral's blue reads on the page because its strokes stack. The flourish is judged in both colours.
 - The border's own colour is darkened on a held tile in fog; a tile entering a border in sight is never in fog, so the flourish takes the colour whole.
