@@ -20,6 +20,8 @@ Under what the menu lists, set apart by a rule, stand three **links**, to the ga
 
 The **version** stands at the foot of the menu's first window, of Credits and of the main menu's panel, the version the build was made at: a version's own name on a version, and between two the last one's name, how many commits came since and the commit's own id.
 
+**A window never stands taller than the screen holds**, a margin kept clear over it and under it. Where Credits' list or Controls' rows ask for more than that, they scroll inside their window as a browse scrolls: the title over them, the window's two buttons and the version under them hold still, and a window the screen holds whole stands as it always does. While such a window stands the wheel scrolls it wherever the pointer is, and so do the two keys that pan the map up and down. A press held on the rows that drags scrolls them and presses nothing, wherever it landed, and let go of it runs them on; a press let go of where it landed reacts as on any row. In Controls a slot listening takes its key first, and that key scrolls nothing while it is held. A window opens on its first row and stays scrolled where it is for as long as it stands, and a change of the window lays it out again for the screen as it then is.
+
 ## The address ✅
 
 The address is the developer's door and the test suite's: one that names `continue` opens the chronicle the save holds straight, and the boot fails where the save holds none; any other address boots on the main menu, whatever else it names; and the chronicle screen writes nothing into the address.

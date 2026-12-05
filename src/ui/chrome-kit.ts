@@ -280,7 +280,7 @@ export const WINDOW_RIM = 0.24;
 export const WINDOW_BAND_FOOT = 54;
 
 /** How tall the kit's dark line under the band is drawn, in units, and in the band's pixels. */
-const LINE_UNDER = 4;
+export const LINE_UNDER = 4;
 const LINE_PIXELS = Math.round(LINE_UNDER / WINDOW_RIM);
 
 /** How tall the gold band is painted inside the rim, at a window's rim, in the kit's pixels. */

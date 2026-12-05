@@ -6,6 +6,7 @@ import {
   browse,
   capstoneClosed,
   click,
+  heldFor,
   intoControls,
   launchedAs,
   liftedName,
@@ -15,6 +16,7 @@ import {
   openSaved,
   outOfControls,
   overflowingPiles,
+  pannedToEndsThenTapped,
   pieceOnScreenOf,
   pieceWorn,
   pieceWornOf,
@@ -23,12 +25,14 @@ import {
   rested,
   ringedTile,
   scrolled,
+  scrolledInto,
   settledOn,
   shownCard,
   slotReads,
   standing,
   textOf,
   tileOnScreen,
+  waitGameClock,
   watch,
   wheel,
 } from './chronicle-screen';
@@ -565,6 +569,7 @@ test('a press on a row of the wheel turns the map or what scrolls the other way,
   await click(page, 'controls-wheel-zoom');
   await expect.poll(() => wheelReads(page, 'zoom')).toBe('Up zooms out');
   expect(await slotReads(page, 'pan-up', 0)).toBe('W');
+  await scrolledInto(page, 'controls', 'controls-wheel-scroll');
   await click(page, 'controls-wheel-scroll');
   await expect.poll(() => wheelReads(page, 'scroll')).toBe('Up scrolls down');
 
@@ -657,6 +662,41 @@ test('a press anywhere else lets go of the slot that was listening', async ({ pa
   await rested(page);
   await rested(page);
   expect(await rows(page)).toEqual(AS_FOUND);
+
+  expect(problems).toEqual([]);
+});
+
+test('the two pan keys scroll the rows of the window, the wheel scrolls them while a slot listens, and a key a slot takes scrolls nothing until it is let go of', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const panel = 'controls-rows';
+  const frame = `${panel}-frame`;
+
+  await openSaved(page, OPENED);
+  await intoControls(page);
+  const { overflow, offset } = await scrolled(page, panel);
+  expect(offset).toBe(0);
+  await pannedToEndsThenTapped(page, overflow, panel);
+  await wheel(page, -4000, frame);
+  await expect.poll(() => offsetOf(page, panel)).toBe(0);
+
+  await click(page, 'controls-pan-down-1');
+  await expect.poll(() => slotReads(page, 'pan-down', 1)).toBe('Press a key');
+  await wheel(page, 4000, frame);
+  await expect.poll(() => offsetOf(page, panel)).toBe(overflow);
+  expect(await slotReads(page, 'pan-down', 1)).toBe('Press a key');
+  await wheel(page, -4000, frame);
+  await expect.poll(() => offsetOf(page, panel)).toBe(0);
+
+  await page.keyboard.down('k');
+  await expect.poll(() => slotReads(page, 'pan-down', 1)).toBe('K');
+  await waitGameClock(page, 200);
+  expect(await offsetOf(page, panel)).toBe(0);
+  await page.keyboard.up('k');
+  await rested(page);
+
+  expect(await heldFor(page, 'k', 200, panel)).toBeGreaterThan(0);
 
   expect(problems).toEqual([]);
 });

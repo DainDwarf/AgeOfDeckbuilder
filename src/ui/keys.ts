@@ -191,26 +191,31 @@ export function onKeyUp(scene: Phaser.Scene, released: (press: Bind) => void): v
 
 /**
  * Every frame while the scene is up, whether a key carries a control — one held down, or one tapped
- * since the last frame, so a tap moves one frame — and how long the frame lasted.
+ * since the last frame, so a tap moves one frame — and how long the frame lasted. What it hands back
+ * lets a key just pressed carry nothing until it is released.
  */
 export function onHeldKeys(
   scene: Phaser.Scene,
   frame: (pressing: (control: Control) => boolean, delta: number) => void,
-): void {
+): (press: Bind) => void {
   const held = new Set<string>();
   const tapped = new Set<string>();
+  const deadUntilUp = new Set<string>();
   onKeyDown(scene, (press) => {
+    if (deadUntilUp.has(press.code)) return;
     held.add(press.code);
     tapped.add(press.code);
   });
   onKeyUp(scene, (press) => {
     held.delete(press.code);
+    deadUntilUp.delete(press.code);
   });
   // A window that loses focus under a held key is never sent that key's release, and what it moves
   // would move on for ever.
   whileUp(scene, scene.game.events, Phaser.Core.Events.BLUR, () => {
     held.clear();
     tapped.clear();
+    deadUntilUp.clear();
   });
   const carries = (slot: Bind | undefined): boolean =>
     slot !== undefined && (held.has(slot.code) || tapped.has(slot.code));
@@ -218,17 +223,29 @@ export function onHeldKeys(
     frame((control) => bindings()[control].some(carries), delta);
     tapped.clear();
   });
+  return (press) => {
+    held.delete(press.code);
+    tapped.delete(press.code);
+    deadUntilUp.add(press.code);
+  };
 }
+
+/** What scrolls, handed a frame of a key held and a turn of the wheel, down above zero. */
+export type Scroller = {
+  pan(way: number, delta: number): void;
+  wheel(by: number): void;
+};
 
 /**
  * Every frame while the scene is up in which the two keys that pan the map up and down carry what
- * scrolls, the way they carry it, down above zero, and how long the frame lasted.
+ * scrolls, the way they carry it, down above zero, and how long the frame lasted. What it hands back
+ * lets a key just pressed carry nothing until it is released.
  */
 export function onScrollKeys(
   scene: Phaser.Scene,
   frame: (way: number, delta: number) => void,
-): void {
-  onHeldKeys(scene, (pressing, delta) => {
+): (press: Bind) => void {
+  return onHeldKeys(scene, (pressing, delta) => {
     const way = (pressing('pan-down') ? 1 : 0) - (pressing('pan-up') ? 1 : 0);
     if (way !== 0) frame(way, delta);
   });

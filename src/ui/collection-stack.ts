@@ -17,7 +17,7 @@ import { asGlyph, type GlyphPaint } from './glyphs';
 import { css, dimmedTo, LOOK, type Tone, untoned } from './look';
 import type { Held } from './panel';
 import { chipAt, READING_GLYPH } from './resource-bar';
-import { type Laying, type Reactions, reactionsAround } from './stack';
+import { type Laying, lightingReactions, reactionsAround } from './stack';
 import { text } from './text';
 
 const UNDER_MOST = 3;
@@ -57,19 +57,6 @@ export type Cell<Laid extends InLine = InLine> = (at: {
   readonly left: number;
   readonly top: number;
 }) => Laid;
-
-/** What a button on a reading line reacts to: the pointer on it, and no rest and no right click. */
-function buttonReactionsOf(button: DrawnButton): Reactions {
-  return {
-    point(at) {
-      button.point(at !== undefined);
-    },
-    rests() {
-      return false;
-    },
-    inspect() {},
-  };
-}
 
 /** How wide this many stacks stand side by side. */
 export function spanOf(across: number): number {
@@ -340,7 +327,7 @@ function lineButtonOf(
   parts: readonly (Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible)[],
   { box, press }: { readonly box: () => Box; readonly press: () => (() => void) | undefined },
 ): LineButton {
-  const reactions = buttonReactionsOf(drawn);
+  const reactions = lightingReactions((on) => drawn.point(on));
   let shown = true;
   return {
     box,

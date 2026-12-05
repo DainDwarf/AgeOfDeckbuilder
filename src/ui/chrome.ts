@@ -161,8 +161,11 @@ export function standChromeFrame(
   lay(frame, MODE_FRAMES[stood], { x: 0, y: 0, ...screen }, FRAME_SCALE, FRAME_MARGIN);
 }
 
+/** How far inside a window's edge its rim reaches. */
+export const WINDOW_INSET = RIM.breadth * WINDOW_RIM;
+
 /** How far under a window's top the middle of its gold band stands, between the rim's inner edge and the band's foot. */
-export const WINDOW_GOLD_MIDDLE = (RIM.breadth * WINDOW_RIM + WINDOW_BAND_FOOT) / 2;
+export const WINDOW_GOLD_MIDDLE = (WINDOW_INSET + WINDOW_BAND_FOOT) / 2;
 
 /** The type and the ink a window's title reads in, on its gold band or on a ribbon. */
 export const WINDOW_TITLE: SizedStyle = {
@@ -233,24 +236,34 @@ export function createLargeRibbon(scene: Phaser.Scene, reads: string, name: stri
   );
 }
 
+/** A window of the menu's pieces, and the window stood on another box. */
+export type ChromeWindow = {
+  readonly parts: readonly Phaser.GameObjects.NineSlice[];
+  stand(box: Box): void;
+};
+
 /**
  * A window of the menu on the box: a panel at the window's rim, taking the pointer so that a press on
  * it is no press on what stands under it, and the gold band laid inside its top edge, the dark line
  * under it.
  */
-export function createChromeWindow(scene: Phaser.Scene, box: Box): Phaser.GameObjects.NineSlice[] {
-  const panel = takesThePointer(standChromePanel(createChromePanel(scene, WINDOW_RIM), box));
-  const inset = RIM.breadth * WINDOW_RIM;
+export function createChromeWindow(scene: Phaser.Scene, box: Box): ChromeWindow {
+  const panel = takesThePointer(createChromePanel(scene, WINDOW_RIM));
   const { frame, cuts } = WINDOW_BAND;
   const { left, top, right, bottom } = cuts;
-  const across = (box.width - 2 * inset) / WINDOW_RIM;
-  const down = (WINDOW_BAND_FOOT - inset) / WINDOW_RIM + bottom;
+  const down = (WINDOW_BAND_FOOT - WINDOW_INSET) / WINDOW_RIM + bottom;
   const band = scene.add
-    .nineslice(0, 0, CHROME_SHEET_KEY, frame, across, down, left, right, top, bottom)
+    .nineslice(0, 0, CHROME_SHEET_KEY, frame, 1, down, left, right, top, bottom)
     .setOrigin(0, 0)
-    .setScale(WINDOW_RIM)
-    .setPosition(box.x + inset, box.y + inset);
-  return [panel, band];
+    .setScale(WINDOW_RIM);
+  const stand = (at: Box): void => {
+    standChromePanel(panel, at);
+    band
+      .setSlices((at.width - 2 * WINDOW_INSET) / WINDOW_RIM, down, left, right, top, bottom)
+      .setPosition(at.x + WINDOW_INSET, at.y + WINDOW_INSET);
+  };
+  stand(box);
+  return { parts: [panel, band], stand };
 }
 
 /** What a well is drawn as: the kit's inactive tab, a button's gold, or the kit's field. */
@@ -332,27 +345,33 @@ export function veilOverStripRow(
   );
 }
 
-/** A well a press lands on: its face, and the veil it wears under the pointer. */
-export type PressableWell = {
+/** A well told where the pointer is by what holds it: its face, and the veil it wears under the pointer. */
+export type LitWell = {
   readonly face: Phaser.GameObjects.NineSlice;
   readonly veil: Phaser.GameObjects.Rectangle;
   /** The well standing as the kit's field in its place, wearing nothing under the pointer; or as a well again. */
   field(on: boolean): void;
+  /** The pointer on the well, or off it. */
+  light(on: boolean): void;
 };
 
+/** A well whose face takes the pointer itself, lit by it. */
+export type PressableWell = Omit<LitWell, 'light'>;
+
 /**
- * A well on the box, its face named `name`, reacting to a left click, lighter under the pointer
- * through a veil fitted to its rounded box; it wears no pressed look.
+ * A well on the box, its face named `name`, lighter while the pointer is on it through a veil fitted
+ * to its rounded box; it wears no pressed look and takes no pointer of its own, what holds it telling
+ * it where the pointer is.
  */
-export function createPressableWell(scene: Phaser.Scene, box: Box, name: string): PressableWell {
-  const face = reactsTo(takesThePointer(createChromeWell(scene, name)), () => CLICKS);
+export function createLitWell(scene: Phaser.Scene, box: Box, name: string): LitWell {
+  const face = createChromeWell(scene, name);
   placeChromeWell(face, 'inactive-tab', box);
   const veil = veilOverFitted(createVeil(scene, `${name}-veil`), INACTIVE_TAB, box);
   let fielded = false;
+  let lit = false;
   const dress = (): void => {
-    veil.setVisible(hover.hovered && !fielded);
+    veil.setVisible(lit && !fielded);
   };
-  const hover = onHover(face, dress, dress);
   return {
     face,
     veil,
@@ -362,7 +381,23 @@ export function createPressableWell(scene: Phaser.Scene, box: Box, name: string)
       placeChromeWell(face, on ? 'field' : 'inactive-tab', box);
       dress();
     },
+    light(on: boolean): void {
+      lit = on;
+      dress();
+    },
   };
+}
+
+/** A lit well whose face takes the pointer, reacting to a left click, lighter under the pointer. */
+export function createPressableWell(scene: Phaser.Scene, box: Box, name: string): PressableWell {
+  const well = createLitWell(scene, box, name);
+  reactsTo(takesThePointer(well.face), () => CLICKS);
+  onHover(
+    well.face,
+    () => well.light(true),
+    () => well.light(false),
+  );
+  return well;
 }
 
 /** The kit's counter chip, drawn nowhere until `placeChromeCounter` lays it. */

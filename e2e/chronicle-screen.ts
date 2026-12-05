@@ -5044,6 +5044,22 @@ export async function wheel(page: Page, by: number, frame = 'browse-frame'): Pro
 }
 
 /**
+ * The rows of the named window of the menu wheeled, Wheel scroll as it begins, until the named object
+ * stands between their cuts: by as far as it stands past the cut it lies beyond.
+ */
+export async function scrolledInto(page: Page, window: string, name: string): Promise<void> {
+  const frame = `${window}-rows-frame`;
+  const read = await readings(page, [frame, name]);
+  const cut = read(frame).boundsOnScreen;
+  const thing = read(name).boundsOnScreen;
+  const past =
+    Math.max(0, thing.y + thing.height - (cut.y + cut.height)) - Math.max(0, cut.y - thing.y);
+  if (past === 0) return;
+  await wheel(page, Math.sign(past) * Math.ceil(Math.abs(past) / read(frame).onScreen.unit), frame);
+  await rested(page);
+}
+
+/**
  * Waits for the chronicle screen to have played out whatever the last gesture handed it, first
  * giving that gesture a frame to reach the scene: the hand and the button are dead for the length
  * of a play-out, so a spec that presses either of them straight after would press nothing.

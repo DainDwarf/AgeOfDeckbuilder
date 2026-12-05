@@ -298,6 +298,17 @@ export type Reactions = {
   inspect(at: Point): void;
 };
 
+/** What a thing lit under the pointer reacts with: the pointer on it or off it, and no rest and no right click. */
+export function lightingReactions(light: (on: boolean) => void): Reactions {
+  return {
+    point(at) {
+      light(at !== undefined);
+    },
+    rests: () => false,
+    inspect: () => {},
+  };
+}
+
 /**
  * The rest on a name raises its small card, and the right click on a name shows the named thing
  * large; nothing reacts off the names.

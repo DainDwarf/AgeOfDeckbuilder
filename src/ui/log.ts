@@ -40,6 +40,7 @@ import { createPanel, type Held, type Panel } from './panel';
 import { LEDGER, LOG } from './pinned-layout';
 import { type Pool, poolOf, rootedPoolOf } from './pool';
 import { signedCount } from './resource-bar';
+import { lightingReactions } from './stack';
 import {
   buildingName,
   cardName,
@@ -213,13 +214,7 @@ export function createLog(
   /** What of the log reacts to the pointer for a line naming a unit, laid that high and that many rows tall. */
   const heldOf = (reading: LogReading, top: number, rows: number): Held => ({
     box: { x: 0, y: top, width: LEDGER.width, height: rows * ROW },
-    reactions: {
-      point(at) {
-        light(at === undefined ? undefined : reading);
-      },
-      rests: () => false,
-      inspect: () => {},
-    },
+    reactions: lightingReactions((on) => light(on ? reading : undefined)),
     press: () => {
       map.centreOn(namedIn(reading).map(({ tile }) => tile));
     },

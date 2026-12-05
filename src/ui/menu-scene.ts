@@ -3,7 +3,7 @@ import type { Command } from '../rules/chronicle';
 import { saveFileName } from '../rules/save-file';
 import { type Bind, boundTo, keyPressed } from './bindings';
 import { holdDesignSpace, stratumOf, whileUp } from './design-space';
-import { readsKeys, takesMouseKeys } from './keys';
+import { onScrollKeys, onWheel, readsKeys, type Scroller, takesMouseKeys } from './keys';
 import {
   behind,
   createRefusedSaveWindow,
@@ -263,6 +263,19 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
       else raise(step);
     };
 
+    /** What scrolls the window of the menu standing, while no refused-save window stands over it. */
+    const scrolled = (): Scroller | undefined =>
+      refusedSave === undefined ? standing?.laid.scrolls : undefined;
+
+    // Ahead of takesMouseKeys below, which takes every mouse key: a mouse key taken is heard by no
+    // listener after it, and one bound to a pan would scroll nothing.
+    const dropUntilUp = onScrollKeys(this, (way, delta) => {
+      scrolled()?.pan(way, delta);
+    });
+    onWheel(this, (by) => {
+      scrolled()?.wheel(by);
+    });
+
     /**
      * Every press taken while a window stands: the back key takes the refused-save window down while
      * it stands; under a window of the menu alone a slot listening binds it, the back key steps back.
@@ -272,7 +285,11 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
         if (boundTo(press, 'back')) takeDownRefusedSave();
         return;
       }
-      if (standing === undefined || standing.laid.binds(press)) return;
+      if (standing === undefined) return;
+      if (standing.laid.binds(press)) {
+        dropUntilUp(press);
+        return;
+      }
       if (boundTo(press, 'back')) back();
     };
 

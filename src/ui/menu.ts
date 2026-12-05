@@ -17,16 +17,19 @@ import {
 } from './bindings';
 import type { ButtonSign } from './cast';
 import {
+  type ChromeWindow,
   createChromeButton,
   createChromeWindow,
+  createLitWell,
   createPressableWell,
   createSignButton,
-  type PressableWell,
+  type LitWell,
   type SignButton,
   WINDOW_GOLD_MIDDLE,
+  WINDOW_INSET,
   WINDOW_TITLE,
 } from './chrome';
-import { type ButtonPiece, WINDOW_BAND_FOOT } from './chrome-kit';
+import { type ButtonPiece, LINE_UNDER, WINDOW_BAND_FOOT } from './chrome-kit';
 import { CORNER_SQUARE, type CornerLayout, layOutCorner } from './corner-layout';
 import { type Credit, creditsListed, LINKS, type Link, type MakersLine } from './credits';
 import {
@@ -42,15 +45,20 @@ import {
   type SizedStyle,
   type Stratum,
   screenSize,
+  stratumOf,
   UI_FONT,
   whileUp,
 } from './design-space';
 import { faintRule } from './drawn-lines';
 import { asGlyph, glyphMark, SIGN_SHARE } from './glyphs';
 import { interfaceSize, pressInterfaceSize, sizeRead } from './interface-size';
+import type { Scroller } from './keys';
 import { css, LOOK } from './look';
+import { createPanel, type Held } from './panel';
 import { drawPayout, type Payout, type PayoutLook } from './payout';
-import { CLICKS, onClick, onHover, reactsTo } from './pointer';
+import { onClick, onHover } from './pointer';
+import { pointInBox } from './scroll';
+import { lightingReactions } from './stack';
 import { type TextKey, text } from './text';
 import { STANDOFF, type Tooltip } from './tooltip';
 
@@ -199,6 +207,15 @@ const ROOM = WINDOW_WIDTH - 2 * PADDING;
 /** How far under a window's top what it reads under its title starts: a little over the band's foot. */
 const READ_FROM = WINDOW_BAND_FOOT - 4;
 
+/** How far a window kept as tall as the screen holds stands clear of the screen's top and of its foot. */
+const SCREEN_CLEAR = 32;
+
+/** How far under a window's top its rows are cut where they scroll: a little under the dark line at the band's foot. */
+const CUT_OVER = WINDOW_BAND_FOOT + LINE_UNDER + 4;
+
+/** How far over a window's buttons its rows are cut where they scroll, the faint rule standing on the cut. */
+const CUT_UNDER = 16;
+
 /** A button standing alone across a window, its height, and how far two buttons stand apart. */
 export const BUTTON_WIDTH = 320;
 export const BUTTON_HEIGHT = 40;
@@ -310,6 +327,8 @@ export type Opened = {
   readonly root: Phaser.GameObjects.Container;
   /** A key pressed while a slot listens binds there and is taken; nothing listens, nothing taken. */
   binds(press: Bind): boolean;
+  /** What the wheel and the two keys that pan the map up and down scroll, in a window whose rows scroll. */
+  readonly scrolls?: Scroller;
 };
 
 /**
@@ -446,22 +465,58 @@ function rowLabel(scene: Phaser.Scene, reads: string, y: number): Phaser.GameObj
   return addText(scene, ROW_LEFT, y, reads, LABEL_STYLE).setOrigin(0, 0.5);
 }
 
+/** A well's words on its middle, named after the well, and what the well stands as. */
+function wellRead(
+  scene: Phaser.Scene,
+  box: Box,
+  name: string,
+  well: Pick<LitWell, 'face' | 'veil'>,
+): { label: Phaser.GameObjects.Text; parts: Phaser.GameObjects.GameObject[] } {
+  const label = addText(scene, box.x + box.width / 2, box.y + box.height / 2, '', WELL_STYLE)
+    .setOrigin(0.5)
+    .setName(`${name}-label`);
+  return { label, parts: [well.face, well.veil, label] };
+}
+
 /** A well a press turns on the box, named `name`, its words on its middle. */
 function wellOn(
   scene: Phaser.Scene,
   box: Box,
   name: string,
   pressed: () => void,
-): { well: PressableWell; label: Phaser.GameObjects.Text; parts: Phaser.GameObjects.GameObject[] } {
+): { label: Phaser.GameObjects.Text; parts: Phaser.GameObjects.GameObject[] } {
   const well = createPressableWell(scene, box, name);
   onClick(well.face, pressed);
-  const label = addText(scene, box.x + box.width / 2, box.y + box.height / 2, '', WELL_STYLE)
-    .setOrigin(0.5)
-    .setName(`${name}-label`);
-  return { well, label, parts: [well.face, well.veil, label] };
+  return wellRead(scene, box, name, well);
 }
 
-/** A row a press turns: its label, and its one well right of it, as wide as a control's two slots. */
+/**
+ * A well a press turns on the box, named `name`, its words on its middle, held by the panel it stands
+ * in: lighter while the panel points at it, a left click through the panel turning it.
+ */
+function heldWellOn(
+  scene: Phaser.Scene,
+  box: Box,
+  name: string,
+  pressed: () => void,
+): {
+  well: LitWell;
+  label: Phaser.GameObjects.Text;
+  parts: Phaser.GameObjects.GameObject[];
+  held: Held;
+} {
+  const well = createLitWell(scene, box, name);
+  const held = { box, reactions: lightingReactions((on) => well.light(on)), press: pressed };
+  return { well, ...wellRead(scene, box, name, well), held };
+}
+
+/** The box of a row's one well, right of its label, as wide as a control's two slots. */
+function turningBox(y: number): Box {
+  const width = 2 * SLOT_WIDTH + SLOT_GAP;
+  return { x: ROW_RIGHT - width, y: y - ROW_HEIGHT / 2, width, height: ROW_HEIGHT };
+}
+
+/** A row a press turns: its label, and its one well right of it. */
 function turningRow(
   scene: Phaser.Scene,
   y: number,
@@ -469,11 +524,20 @@ function turningRow(
   reads: string,
   pressed: () => void,
 ): { parts: Phaser.GameObjects.GameObject[]; label: Phaser.GameObjects.Text } {
-  const width = 2 * SLOT_WIDTH + SLOT_GAP;
-  const box = { x: ROW_RIGHT - width, y: y - ROW_HEIGHT / 2, width, height: ROW_HEIGHT };
-  const { parts, label } = wellOn(scene, box, name, pressed);
+  const { parts, label } = wellOn(scene, turningBox(y), name, pressed);
   return { parts: [rowLabel(scene, reads, y), ...parts], label };
 }
+
+/**
+ * What a window holds that scrolls where the screen holds the window not whole: its parts, the things
+ * among them a press reacts to, and how far down the window's buttons stand under them as the window
+ * asks.
+ */
+type WindowRows = {
+  readonly parts: readonly Phaser.GameObjects.GameObject[];
+  readonly held: readonly Held[];
+  readonly buttons: number;
+};
 
 /**
  * The Controls window's body: its rows, each its label on the left, the rule over the wheel's two, and
@@ -482,24 +546,28 @@ function turningRow(
  */
 function layControls(
   scene: Phaser.Scene,
-  root: Phaser.GameObjects.Container,
   top: number,
   back: () => void,
-): (press: Bind) => boolean {
+): {
+  readonly rows: WindowRows;
+  readonly buttons: readonly Phaser.GameObjects.GameObject[];
+  binds(press: Bind): boolean;
+} {
   /** The slot waiting for a key, and nothing while none waits. */
   let listening: { control: Control; slot: number } | undefined;
   const slots: {
     control: Control;
     slot: number;
-    well: PressableWell;
+    well: LitWell;
     label: Phaser.GameObjects.Text;
   }[] = [];
   const wheels: { wheeled: Wheeled; label: Phaser.GameObjects.Text }[] = [];
+  const held: Held[] = [];
 
   const paint = (): void => {
-    const held = bindings();
+    const bound = bindings();
     for (const each of slots) {
-      const bind = held[each.control][each.slot];
+      const bind = bound[each.control][each.slot];
       const waiting = listening?.control === each.control && listening.slot === each.slot;
       each.well.field(waiting);
       each.label.setText(
@@ -525,71 +593,69 @@ function layControls(
               width: SLOT_WIDTH,
               height: ROW_HEIGHT,
             };
-            const { well, label, parts } = wellOn(scene, box, `controls-${control}-${slot}`, () => {
+            const name = `controls-${control}-${slot}`;
+            const drawn = heldWellOn(scene, box, name, () => {
               listening = { control, slot };
               paint();
             });
-            slots.push({ control, slot, well, label });
-            return parts;
+            slots.push({ control, slot, well: drawn.well, label: drawn.label });
+            held.push(drawn.held);
+            return drawn.parts;
           }),
         ];
       }
       case 'wheel': {
         const { wheeled } = row;
-        const { parts, label } = turningRow(
-          scene,
-          y,
-          `controls-wheel-${wheeled}`,
-          text(WHEEL_READS[wheeled].row),
-          () => {
-            listening = undefined;
-            invert(wheeled);
-            paint();
-          },
-        );
-        wheels.push({ wheeled, label });
-        return parts;
+        const drawn = heldWellOn(scene, turningBox(y), `controls-wheel-${wheeled}`, () => {
+          listening = undefined;
+          invert(wheeled);
+          paint();
+        });
+        wheels.push({ wheeled, label: drawn.label });
+        held.push(drawn.held);
+        return [rowLabel(scene, text(WHEEL_READS[wheeled].row), y), ...drawn.parts];
       }
     }
   };
 
-  ROWS.forEach((row, index) => {
-    root.add(rowOf(row, rowAt(top, index, CONTROLS.length)));
-  });
+  const rows = ROWS.flatMap((row, index) => rowOf(row, rowAt(top, index, CONTROLS.length)));
   const ruleTop = rowAt(top, CONTROLS.length - 1) + ROW_HEIGHT / 2 + (RULE_ROOM - 1) / 2;
-  root.add(faintRule(scene, ROW_LEFT, ruleTop, ROOM).setName('controls-rule'));
+  rows.push(faintRule(scene, ROW_LEFT, ruleTop, ROOM).setName('controls-rule'));
+  const buttonsTop = top + ROWS_HEIGHT + PADDING;
 
-  root.add(
-    sideBySide(scene, top + ROWS_HEIGHT + PADDING + BUTTON_HEIGHT / 2, [
-      {
-        name: 'controls-default',
-        reads: text('controls.default'),
-        piece: 'silver',
-        pressed: () => {
-          listening = undefined;
-          restoreDefaults();
-          paint();
-        },
+  const buttons = sideBySide(scene, buttonsTop + BUTTON_HEIGHT / 2, [
+    {
+      name: 'controls-default',
+      reads: text('controls.default'),
+      piece: 'silver',
+      pressed: () => {
+        listening = undefined;
+        restoreDefaults();
+        paint();
       },
-      {
-        name: 'controls-back',
-        reads: text('control.back'),
-        piece: pieceOf('back'),
-        pressed: () => {
-          listening = undefined;
-          back();
-        },
+    },
+    {
+      name: 'controls-back',
+      reads: text('control.back'),
+      piece: pieceOf('back'),
+      pressed: () => {
+        listening = undefined;
+        back();
       },
-    ]),
-  );
+    },
+  ]);
 
   paint();
-  return (press: Bind): boolean => {
-    if (listening === undefined) return false;
-    rebind(listening.control, listening.slot, press);
-    listening = undefined;
-    paint();
-    return true;
+  return {
+    rows: { parts: rows, held, buttons: buttonsTop },
+    buttons,
+    binds(press) {
+      if (listening === undefined) return false;
+      rebind(listening.control, listening.slot, press);
+      listening = undefined;
+      paint();
+      return true;
+    },
   };
 }
 
@@ -750,6 +816,9 @@ type CentredRead = {
   place(top: number): void;
 };
 
+/** A run of the Credits list, and the addresses on it a press reacts to, where it now stands. */
+type CreditsRead = CentredRead & { held(): readonly Held[] };
+
 /** What keeps an address on one row of its line: its spaces, drawn as spaces that break nothing. */
 const UNBROKEN = ' ';
 
@@ -758,7 +827,7 @@ const UNBROKEN = ' ';
  * each address on it underlined by a thin line of its ink, thicker under the pointer, a left click on
  * it opening its site.
  */
-function makersLaid(scene: Phaser.Scene, line: MakersLine, name: string, on: Presses): CentredRead {
+function makersLaid(scene: Phaser.Scene, line: MakersLine, name: string, on: Presses): CreditsRead {
   const drawn = line
     .map(({ reads, opens }) => (opens === undefined ? reads : reads.replaceAll(' ', UNBROKEN)))
     .join('');
@@ -784,26 +853,15 @@ function makersLaid(scene: Phaser.Scene, line: MakersLine, name: string, on: Pre
     const before = shown[row].slice(0, at - starts[row]);
     const x = DESIGN_WIDTH / 2 - Math.ceil(measure(shown[row])) / 2 + measure(before);
     const width = measure(reads);
-    const { height } = rows[row];
-    const zone = reactsTo(
-      scene.add.zone(x, 0, width, height).setOrigin(0, 0).setName(`${name}-address-${index}`),
-      () => CLICKS,
-    ).setInteractive();
     const rule = scene.add
       .rectangle(x, 0, width, 1, LOOK.charcoalInk)
       .setOrigin(0, 0)
       .setName(`${name}-address-${index}-rule`);
-    onHover(
-      zone,
-      () => rule.setSize(width, 2),
-      () => rule.setSize(width, 1),
-    );
-    onClick(zone, () => on.open(opens));
-    return [{ row, zone, rule }];
+    return [{ row, x, width, rule, opens }];
   });
 
   return {
-    parts: [...rows, ...addresses.flatMap(({ zone, rule }) => [rule, zone])],
+    parts: [...rows, ...addresses.map(({ rule }) => rule)],
     height: rows.reduce((sum, row) => sum + row.height, 0),
     place(top) {
       let y = top;
@@ -811,12 +869,17 @@ function makersLaid(scene: Phaser.Scene, line: MakersLine, name: string, on: Pre
         row.setPosition(DESIGN_WIDTH / 2, y);
         y += row.height;
       }
-      for (const { row, zone, rule } of addresses) {
+      for (const { row, rule } of addresses) {
         const label = rows[row];
-        zone.setY(label.y);
         rule.setY(ownBoxOf(label).y + label.getTextMetrics().ascent + 2);
       }
     },
+    held: () =>
+      addresses.map(({ row, x, width, rule, opens }) => ({
+        box: { x, y: rows[row].y, width, height: rows[row].height },
+        reactions: lightingReactions((lit) => rule.setSize(width, lit ? 2 : 1)),
+        press: () => on.open(opens),
+      })),
   };
 }
 
@@ -826,7 +889,7 @@ function creditLaid(
   { heading, lines }: Credit,
   name: string,
   on: Presses,
-): CentredRead {
+): CreditsRead {
   const label = addText(scene, 0, 0, heading, CREDITS_HEADING_STYLE)
     .setOrigin(0.5, 0)
     .setName(name);
@@ -842,11 +905,12 @@ function creditLaid(
         y += each.height;
       }
     },
+    held: () => makers.flatMap((each) => each.held()),
   };
 }
 
 /** The Credits window's list, read off the packs' licence record, each heading's block a little apart. */
-function creditsLaid(scene: Phaser.Scene, on: Presses): CentredRead {
+function creditsLaid(scene: Phaser.Scene, on: Presses): CreditsRead {
   const credits = creditsListed(RECORD).map((credit, index) =>
     creditLaid(scene, credit, `credits-${index}`, on),
   );
@@ -861,6 +925,7 @@ function creditsLaid(scene: Phaser.Scene, on: Presses): CentredRead {
         y += each.height + CREDITS_APART;
       }
     },
+    held: () => credits.flatMap((each) => each.held()),
   };
 }
 
@@ -1015,25 +1080,110 @@ function layWindow(
   version?.setPosition(middle, y + VERSION_GAP);
 
   const root = scene.add
-    .container(0, 0, [
-      ...chrome,
-      title,
-      ...over,
-      ...(payout?.parts ?? []),
-      ...(credits?.parts ?? []),
-      ...under,
-      ...(version === undefined ? [] : [version]),
-    ])
+    .container(0, 0, [...chrome.parts, title, ...over, ...(payout?.parts ?? []), ...under])
     .setName(which);
-  root.add(buttonsLaid(scene, which, laid, body));
+  const foot = [
+    ...buttonsLaid(scene, which, laid, body),
+    ...(version === undefined ? [] : [version]),
+  ];
   if (shape.linked !== undefined) {
     root.add(ruleOver(scene, links, 'menu-links-rule'));
     root.add(linksRow(scene, links + LINKS_RULE_ROOM, on));
   }
-
   if (which === 'graphics') layGraphics(scene, root, body);
-  const binds = which === 'controls' ? layControls(scene, root, body, on.back) : () => false;
-  return { root: aboutTheMiddle(root), binds };
+
+  const asked = { root, chrome, top, height };
+  if (credits !== undefined) {
+    const rows = { parts: credits.parts, held: credits.held(), buttons: body };
+    return { root, binds: () => false, scrolls: heldOnScreen(scene, which, asked, rows, foot) };
+  }
+  if (which === 'controls') {
+    const controls = layControls(scene, body, on.back);
+    const buttons = [...foot, ...controls.buttons];
+    const scrolls = heldOnScreen(scene, which, asked, controls.rows, buttons);
+    return { root, binds: controls.binds, scrolls };
+  }
+  root.add(foot);
+  return { root: aboutTheMiddle(root), binds: () => false };
+}
+
+/**
+ * The window laid from `top` as tall as it asks, stood about the middle of the screen no taller than it
+ * holds, now and at every change of window, its rows scrolling in a panel; the root going takes it down.
+ */
+function heldOnScreen(
+  scene: Phaser.Scene,
+  which: MenuWindow,
+  {
+    root,
+    chrome,
+    top,
+    height,
+  }: {
+    readonly root: Phaser.GameObjects.Container;
+    readonly chrome: ChromeWindow;
+    readonly top: number;
+    readonly height: number;
+  },
+  rows: WindowRows,
+  foot: readonly Phaser.GameObjects.GameObject[],
+): Scroller {
+  /** Where the rows end as the window asks, a little over their buttons. */
+  const rowsFoot = rows.buttons - CUT_UNDER;
+  const rule = faintRule(scene, ROW_LEFT, rowsFoot, ROOM).setName(`${which}-rows-rule`);
+  const under = scene.add.container(0, 0, [...foot, rule]);
+  root.add(under);
+  // After the root: a layer added later stands over it.
+  const layer = scene.add.layer();
+  const holder = scene.add.container(0, 0, [...rows.parts]);
+  const held = rows.held.map((thing) => ({
+    ...thing,
+    liesUnder: (x: number, y: number) => {
+      const at = holder.getLocalPoint(x, y);
+      return pointInBox(thing.box, at.x, at.y);
+    },
+  }));
+
+  /**
+   * How the window stands on the screen as it now is: how far across and down from where it was laid,
+   * how far its foot is raised, and the frame its rows are cut at.
+   */
+  const standing = () => {
+    const off = offMiddle();
+    const tall = Math.min(height, Math.floor(screenSize().height - 2 * SCREEN_CLEAR));
+    const raised = height - tall;
+    const down = off.y + Math.round((DESIGN_HEIGHT - tall) / 2) - top;
+    // A whole cut: the panel reads its reach as the rows' foot less the cut, and a fraction carried by
+    // both leaves a sliver of reach, and a scrollbar, on rows standing whole.
+    const cut = Math.round(top + CUT_OVER + down);
+    const frame = {
+      x: windowBox(top, tall).x + WINDOW_INSET + off.x,
+      y: cut,
+      width: WINDOW_WIDTH - 2 * WINDOW_INSET,
+      height: rowsFoot - raised - top - CUT_OVER,
+    };
+    return { across: off.x, down, tall, raised, frame, foot: cut + rowsFoot - top - CUT_OVER };
+  };
+
+  const at = standing();
+  const panel = createPanel(
+    { scene, on: stratumOf(layer, scene.cameras.main), follow: () => {} },
+    { name: `${which}-rows`, frame: at.frame, parts: [holder], held, foot: at.foot },
+  );
+  placedWhileUp(root, () => {
+    const { across, down, tall, raised, frame, foot: to } = standing();
+    root.setPosition(across, down);
+    chrome.stand(windowBox(top, tall));
+    under.setY(-raised);
+    rule.setVisible(raised > 0);
+    holder.setY(down);
+    panel.place(frame, across, to);
+  });
+  root.once(Phaser.GameObjects.Events.DESTROY, () => {
+    panel.down();
+    layer.destroy();
+  });
+  return panel;
 }
 
 /** A window laid out about the middle of 1280 by 720, standing about the middle of the screen. */
@@ -1073,27 +1223,24 @@ export function createRefusedSaveWindow(
     back,
   );
   return aboutTheMiddle(
-    scene.add.container(0, 0, [...chrome, title, line, face, label]).setName('refused-save'),
+    scene.add.container(0, 0, [...chrome.parts, title, line, face, label]).setName('refused-save'),
   );
 }
 
-/**
- * A window as wide as every window, centred across the design space, that tall from `top` down, its
- * title's middle on the middle of its gold band.
- */
+/** The box of a window as wide as every window, centred across the design space, that tall from `top` down. */
+function windowBox(top: number, height: number): Box {
+  return { x: (DESIGN_WIDTH - WINDOW_WIDTH) / 2, y: top, width: WINDOW_WIDTH, height };
+}
+
+/** A window on `windowBox`'s box, its title's middle on the middle of its gold band. */
 function titledWindow(
   scene: Phaser.Scene,
   title: Phaser.GameObjects.Text,
   top: number,
   height: number,
-): Phaser.GameObjects.NineSlice[] {
+): ChromeWindow {
   title.setPosition(DESIGN_WIDTH / 2, top + WINDOW_GOLD_MIDDLE);
-  return createChromeWindow(scene, {
-    x: (DESIGN_WIDTH - WINDOW_WIDTH) / 2,
-    y: top,
-    width: WINDOW_WIDTH,
-    height,
-  });
+  return createChromeWindow(scene, windowBox(top, height));
 }
 
 /** The buttons at the screen's top right corner, as the screen now stands. */

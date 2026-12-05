@@ -2,17 +2,23 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { freshCampaign } from '../src/rules/save';
-import { creditsListed, LINKS, lineRead } from '../src/ui/credits';
+import { SHADOW_MARGIN } from '../src/ui/chrome-kit';
+import { creditsListed, LINKS, lineRead, type MakersLine } from '../src/ui/credits';
 import { text } from '../src/ui/text';
 import { buildVersion } from '../tools/version';
 import {
   click,
   cursorAt,
+  offsetOf,
   onScreen,
   openSaved,
   PAST_REST,
+  pieceOnScreenOf,
   readings,
+  resizedTo,
   rested,
+  scrolled,
+  scrolledInto,
   settledOn,
   standing,
   titleOf,
@@ -20,10 +26,83 @@ import {
   tooltipUp,
   waitGameClock,
   watch,
+  wheel,
 } from './chronicle-screen';
 
 const LICENCE = readFileSync(new URL('../LICENSE', import.meta.url), 'utf-8');
 const RECORD = readFileSync(new URL('../public/assets/LICENSES.md', import.meta.url), 'utf-8');
+const LISTED = creditsListed(RECORD);
+
+/** The names a makers' line's rows may take: one more than its words, those it does not need standing nowhere. */
+function rowsOf(heading: number, at: number, line: MakersLine): string[] {
+  const words = lineRead(line).split(' ').length;
+  return Array.from({ length: words + 1 }, (_, row) => `credits-${heading}-${at}-${row}`);
+}
+
+/** Every name the Credits list may give, top down: each heading, then its lines' rows. */
+const NAMES = LISTED.flatMap(({ lines }, heading) => [
+  `credits-${heading}`,
+  ...lines.flatMap((line, at) => rowsOf(heading, at, line)),
+]);
+
+/** An address on the Credits list: its underline's name, the rows its line may take, and its site. */
+type Address = { readonly rule: string; readonly rows: readonly string[]; readonly opens: string };
+
+const ADDRESSES: readonly Address[] = LISTED.flatMap(({ lines }, heading) =>
+  lines.flatMap((line, at) =>
+    line.flatMap(({ opens }, stretch) =>
+      opens === undefined
+        ? []
+        : [
+            {
+              rule: `credits-${heading}-${at}-address-${stretch}-rule`,
+              rows: rowsOf(heading, at, line),
+              opens,
+            },
+          ],
+    ),
+  ),
+);
+
+/** Where an address stands on the page: across the middle of its underline, down the middle of the row it underlines. */
+async function addressAt(page: Page, { rule, rows }: Address): Promise<{ x: number; y: number }> {
+  const read = await readings(page, [rule, ...rows]);
+  const under = read(rule).boundsOnScreen;
+  const row = rows
+    .map(read)
+    .filter(({ standing }) => standing)
+    .map(({ boundsOnScreen }) => boundsOnScreen)
+    .find(({ y, height }) => y <= under.y && under.y <= y + height);
+  if (row === undefined) throw new Error(`${rule} underlines no row`);
+  return { x: under.x + under.width / 2, y: row.y + row.height / 2 };
+}
+
+/** The last row the Credits list stands. */
+async function lastRow(page: Page): Promise<string> {
+  const seen = await readings(page, NAMES);
+  const last = NAMES.filter((name) => seen(name).standing).at(-1);
+  if (last === undefined) throw new Error('the Credits list stands no row');
+  return last;
+}
+
+/** How far the named window stands clear of the screen's top and of its foot, in units, its shadow left out. */
+function clearOfScreen(page: Page, which: string): Promise<{ over: number; under: number }> {
+  return page.evaluate(
+    ([name, margin]) => {
+      const found = window.named?.(name);
+      // A window's panel is its first part (`createChromeWindow` in `src/ui/chrome.ts`).
+      const panel = (found?.object as Phaser.GameObjects.Container | undefined)?.list[0] as
+        | Phaser.GameObjects.NineSlice
+        | undefined;
+      if (found === undefined || panel === undefined) throw new Error(`no ${name} stands`);
+      const box = panel.getBounds();
+      const shadow = margin * panel.scaleY;
+      const { worldView } = found.camera;
+      return { over: box.y + shadow - worldView.y, under: worldView.bottom - box.bottom + shadow };
+    },
+    [which, SHADOW_MARGIN] as const,
+  );
+}
 
 /**
  * The chronicle a new campaign settles on its first seed, opened as the save the boot finds it, every
@@ -93,35 +172,28 @@ test('the menu lists Credits between Settings and Main menu over the version, an
   expect(menu('menu-version').text).toBe(buildVersion());
 
   await creditsOpened(page);
-  const listed = creditsListed(RECORD);
-  const rowsOf = (heading: number, line: number, words: number): string[] =>
-    Array.from({ length: words + 1 }, (_, row) => `credits-${heading}-${line}-${row}`);
-  const names = listed.flatMap(({ lines }, heading) => [
-    `credits-${heading}`,
-    ...lines.flatMap((line, at) => rowsOf(heading, at, lineRead(line).split(' ').length)),
-  ]);
   const seen = await readings(page, [
-    ...names,
-    `credits-${listed.length}`,
+    ...NAMES,
+    `credits-${LISTED.length}`,
     'credits-licences',
     'credits-licences-label',
     'credits-back',
     'credits-back-label',
     'credits-version',
   ]);
-  const shown = names.filter((name) => seen(name).standing);
+  const shown = NAMES.filter((name) => seen(name).standing);
   expect(
-    listed.map(({ lines }, heading) => ({
+    LISTED.map(({ lines }, heading) => ({
       heading: seen(`credits-${heading}`).text,
       lines: lines.map((line, at) =>
-        rowsOf(heading, at, lineRead(line).split(' ').length)
+        rowsOf(heading, at, line)
           .filter((name) => seen(name).standing)
           .map((name) => seen(name).text)
           .join(' '),
       ),
     })),
-  ).toEqual(listed.map(({ heading, lines }) => ({ heading, lines: lines.map(lineRead) })));
-  expect(seen(`credits-${listed.length}`).standing).toBe(false);
+  ).toEqual(LISTED.map(({ heading, lines }) => ({ heading, lines: lines.map(lineRead) })));
+  expect(seen(`credits-${LISTED.length}`).standing).toBe(false);
   const tops = shown.map((name) => seen(name).onScreen.y);
   expect(tops).toEqual([...tops].sort((one, other) => one - other));
 
@@ -180,25 +252,102 @@ test('an address on the Credits list is the pointing hand under the pointer, its
   await openedOn(page, baseURL ?? '');
   await menuRaised(page);
   await creditsOpened(page);
+  const title = await onScreen(page, 'credits-title');
 
-  const addresses = creditsListed(RECORD).flatMap(({ lines }, heading) =>
-    lines.flatMap((line, at) =>
-      line.flatMap(({ opens }, stretch) =>
-        opens === undefined ? [] : [{ name: `credits-${heading}-${at}-address-${stretch}`, opens }],
-      ),
-    ),
-  );
-  expect(addresses).not.toEqual([]);
-  for (const { name, opens } of addresses) {
-    const resting = (await readings(page, [`${name}-rule`]))(`${name}-rule`);
-    const at = await onScreen(page, name);
+  expect(ADDRESSES).not.toEqual([]);
+  for (const address of ADDRESSES) {
+    await scrolledInto(page, 'credits', address.rule);
+    await page.mouse.move(title.x, title.y);
+    await rested(page);
+    const resting = (await readings(page, [address.rule]))(address.rule);
+    const at = await addressAt(page, address);
     expect(await cursorAt(page, at)).toBe('pointing hand');
-    const pointed = (await readings(page, [`${name}-rule`]))(`${name}-rule`);
+    const pointed = (await readings(page, [address.rule]))(address.rule);
     expect(pointed.boundsOnScreen.height).toBeGreaterThan(resting.boundsOnScreen.height);
 
-    expect(await addressOpenedAt(page, at)).toBe(new URL(opens).href);
+    expect(await addressOpenedAt(page, at)).toBe(new URL(address.opens).href);
     expect(await standing(page, 'credits')).toBe(true);
   }
+
+  expect(problems).toEqual([]);
+});
+
+test('on the least screen Credits stands clear of its top and foot alike, its list scrolling under the wheel between the band and a rule over Licences and Back, which hold still; an address cut at rest opens once scrolled to, a drag of the list opens nothing, and on a screen that holds it Credits stands whole, wearing no rule and no scrollbar', async ({
+  page,
+  baseURL,
+}) => {
+  const problems = watch(page);
+  await openedOn(page, baseURL ?? '');
+  await menuRaised(page);
+  await creditsOpened(page);
+
+  const clear = await clearOfScreen(page, 'credits');
+  expect(clear.over).toBeGreaterThan(0);
+  expect(clear.under).toBeCloseTo(clear.over, 0);
+
+  const last = await lastRow(page);
+  const rules = ADDRESSES.map(({ rule }) => rule);
+  const rest = await readings(page, [
+    last,
+    'credits-rows-rule',
+    'credits-rows-track',
+    'credits-back',
+    ...rules,
+  ]);
+  expect(rest('credits-rows-rule').standing).toBe(true);
+  expect(rest('credits-rows-track').standing).toBe(true);
+  const cut = rest('credits-rows-rule').boundsOnScreen.y;
+  expect(rest(last).boundsOnScreen.y).toBeGreaterThan(cut);
+  const back = rest('credits-back').onScreen;
+  const cutAtRest = ADDRESSES.find(({ rule }) => rest(rule).boundsOnScreen.y > cut);
+  if (cutAtRest === undefined) throw new Error('every address stands over the cut at rest');
+
+  const { overflow } = await scrolled(page, 'credits-rows');
+  await wheel(page, overflow, 'credits-rows-frame');
+  await expect.poll(() => offsetOf(page, 'credits-rows')).toBe(overflow);
+  const end = await readings(page, [last, 'credits-rows-rule', 'credits-back']);
+  const lastRowAtEnd = end(last).boundsOnScreen;
+  expect(lastRowAtEnd.y + lastRowAtEnd.height).toBeLessThanOrEqual(
+    end('credits-rows-rule').boundsOnScreen.y,
+  );
+  expect(end('credits-back').onScreen).toEqual(back);
+
+  const at = await addressAt(page, cutAtRest);
+  expect(await addressOpenedAt(page, at)).toBe(new URL(cutAtRest.opens).href);
+
+  const tabs = page.context().pages().length;
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x, at.y + lastRowAtEnd.height / 2, { steps: 5 });
+  await page.mouse.move(at.x, at.y + lastRowAtEnd.height, { steps: 5 });
+  await page.mouse.up();
+  await rested(page);
+  await rested(page);
+  expect(page.context().pages().length).toBe(tabs);
+  expect(await offsetOf(page, 'credits-rows')).toBeLessThan(overflow);
+
+  const viewport = page.viewportSize();
+  if (viewport === null) throw new Error('the page has no viewport');
+  await resizedTo(page, {
+    width: viewport.width,
+    height: viewport.height + Math.ceil(overflow * back.unit),
+  });
+  await expect.poll(async () => (await scrolled(page, 'credits-rows')).overflow).toBe(0);
+  const whole = await readings(page, [
+    last,
+    'credits-rows-rule',
+    'credits-rows-track',
+    'credits-back',
+  ]);
+  expect(whole('credits-rows-rule').standing).toBe(false);
+  expect(whole('credits-rows-track').standing).toBe(false);
+  const lastRowWhole = whole(last).boundsOnScreen;
+  expect(lastRowWhole.y + lastRowWhole.height).toBeLessThan(
+    pieceOnScreenOf(whole('credits-back')).y,
+  );
+  const clearWhole = await clearOfScreen(page, 'credits');
+  expect(clearWhole.over).toBeGreaterThan(0);
+  expect(clearWhole.under).toBeCloseTo(clearWhole.over, 0);
 
   expect(problems).toEqual([]);
 });

@@ -15,7 +15,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **A window of the menu that scrolls** — a window of the menu never stands taller than the screen less a margin over and under: past that, Credits' list and Controls' rows scroll inside their window by the wheel, the two keys that pan up and down and a drag, cut under the dark line at the gold band's foot and over a faint rule standing over the buttons, a browse's scrollbar inside the rim, the title, the two buttons and the version holding still; a window the screen holds whole stands as it did; `e2e/credits.spec.ts` proves it. Doc-impact: `docs/INTERFACE.md`, `docs/LOOK.md`. [board/a-window-of-the-menu-that-scrolls.md](board/a-window-of-the-menu-that-scrolls.md)
 - **The city settled** — a flourish as the player's city is settled, where it is drawn at once today.
 - **An achievement reached** — a flourish on the achievement's row of the ledger as it is reached, where the row changes at once today.
 - **War declared** — a flourish as the player declares war and the neutral turns hostile, where nothing plays after the warning today.

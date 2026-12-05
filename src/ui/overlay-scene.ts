@@ -1,18 +1,12 @@
 import Phaser from 'phaser';
 import { type Bind, keyPressed } from './bindings';
 import { holdDesignSpace, type Shape, type Stratum, shapeScreen, stratumOf } from './design-space';
-import { onScrollKeys, onWheel, readsKeys, takesMouseKeys } from './keys';
+import { onScrollKeys, onWheel, readsKeys, type Scroller, takesMouseKeys } from './keys';
 import { stopsThePointer } from './pointer';
 import { changeScreen, type Darkened } from './screen-change';
 
 /** What the overlay asks of the menu scene, and all it ever holds of it: whether a window of it stands. */
 export type CoversOverlay = Phaser.Scene & { covered(): boolean };
-
-/** What scrolls on the overlay, handed a frame of a key held and a turn of the wheel, down above zero. */
-export type Scroller = {
-  pan(way: number, delta: number): void;
-  wheel(by: number): void;
-};
 
 /** The overlay's strata, in the order they stand, all painted by its one camera. */
 export type Strata = {
