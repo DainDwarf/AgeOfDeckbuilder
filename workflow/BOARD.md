@@ -15,7 +15,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **An achievement reached** — a pinned achievement reached on screen plays its flourish on its row of the ledger while the row closes to its one line under it, nothing waiting for it; with the ledger folded its row comes out of the screen's edge by itself, plays, stays and goes back, the tab then reading the new tally; a ledger at rest stands as it stands today; `e2e/reached.spec.ts` green. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`, `docs/PRESSES.md`, `docs/INTERFACE.md`. [board/an-achievement-reached.md](board/an-achievement-reached.md)
 - **War declared** — a flourish as the player declares war and the neutral turns hostile, where nothing plays after the warning today.
 - **The turn's banner** — the new turn announced as it opens, its number on a banner, beyond the roll in the End turn button's chip.
 - **A building built** — a flourish of its own as a building is built, apart from what any other change of a tile plays.

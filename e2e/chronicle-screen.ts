@@ -272,25 +272,40 @@ export function rowOf(chronicle: Chronicle, technology: string): ChronicleAchiev
 
 /**
  * The first seed's chronicle launched from the campaign as `settledOn` launches it, settled bare and
- * taken by claims alone to the achievement earning `HOLDING`.
+ * taken by claims alone to the one that reaches the achievement earning `HOLDING`: the chronicle
+ * before that claim's culture is gained, the tile it claims, and the chronicle it leaves.
  */
-export function reachedByClaims(campaign: Campaign): Chronicle {
+export function lastClaimToHolding(campaign: Campaign): {
+  before: Chronicle;
+  tile: TileCoords;
+  reached: Chronicle;
+} {
   return firstSeed(`reaches the achievement earning ${HOLDING} by claims`, (seed) => {
     let chronicle = settledOn(seed, [], campaign);
-    while (!rowOf(chronicle, HOLDING).reached) {
+    for (;;) {
       const counted = countOn(CATALOGUE, chronicle, rowOf(chronicle, HOLDING));
       const culture = cultureGained(chronicle);
       const next = claimable(CATALOGUE, culture, 'player')
-        .map((tile) => outcome(apply(CATALOGUE, culture, { type: 'claim', tile })))
-        .find((claimed) => {
+        .map((tile) => ({
+          tile,
+          claimed: outcome(apply(CATALOGUE, culture, { type: 'claim', tile })),
+        }))
+        .find(({ claimed }) => {
           const row = rowOf(claimed, HOLDING);
           return row.reached || countOn(CATALOGUE, claimed, row) > counted;
         });
       if (next === undefined) return undefined;
-      chronicle = next;
+      if (rowOf(next.claimed, HOLDING).reached) {
+        return { before: chronicle, tile: next.tile, reached: next.claimed };
+      }
+      chronicle = next.claimed;
     }
-    return chronicle;
   });
+}
+
+/** The chronicle `lastClaimToHolding` reaches. */
+export function reachedByClaims(campaign: Campaign): Chronicle {
+  return lastClaimToHolding(campaign).reached;
 }
 
 /**
@@ -1553,6 +1568,37 @@ export async function clockAhead(page: Page, span: number): Promise<void> {
   for (let left = span; left > 0; left -= CLOCK_STEP) {
     await page.clock.fastForward(Math.min(CLOCK_STEP, left));
   }
+}
+
+/**
+ * The page's clock moved on a frame at a time until `done` answers in the page, handed `arg`, the
+ * chronicle screen drawing a frame at each; how long that took.
+ */
+export async function framesUntil<T = undefined>(
+  page: Page,
+  done: (arg: T) => boolean,
+  what: string,
+  arg?: T,
+): Promise<number> {
+  let took = 0;
+  while (!(await page.evaluate(done as (handed: unknown) => boolean, arg))) {
+    if (took > 3000) throw new Error(`${what} never came`);
+    await clockAhead(page, FRAME);
+    took += FRAME;
+  }
+  return took;
+}
+
+/**
+ * The claim aimed by a press on culture, city mode come in on the page's clock, and the tile claimed
+ * by a left click on it.
+ */
+export async function claimedOnScreen(page: Page, tile: TileCoords): Promise<void> {
+  await click(page, 'reading-culture');
+  await framesUntil(page, cityModeChanged, 'city mode');
+  expect(await claimMarked(page)).toContain(tileKey(tile));
+  const at = await tileOnScreen(page, tile);
+  await page.mouse.click(at.x, at.y);
 }
 
 /**
@@ -5106,6 +5152,30 @@ export async function dragBetween(
 ): Promise<void> {
   await carriedBetween(page, from, to);
   await page.mouse.up();
+}
+
+/**
+ * Carries the map by a drag off the tile until the tile stands under the middle of the named object,
+ * so a press that fell through the object would land on it.
+ */
+export async function carriedUnder(page: Page, tile: TileCoords, name: string): Promise<void> {
+  await carriedTo(page, tile, await onScreen(page, name), name);
+}
+
+/** Carries the map by a drag off the tile until the tile stands at that point of the page, on `what`. */
+export async function carriedTo(
+  page: Page,
+  tile: TileCoords,
+  to: { x: number; y: number },
+  what: string,
+): Promise<void> {
+  const face = `tile-${tileKey(tile)}`;
+  await dragBetween(page, await onScreen(page, face), to);
+  await rested(page);
+  const now = await onScreen(page, face);
+  if (Math.hypot(now.x - to.x, now.y - to.y) >= 2) {
+    throw new Error(`the map stops short of carrying ${face} under ${what}`);
+  }
 }
 
 /** A left press landed on one page point and carried to another past the drag slack, still held. */

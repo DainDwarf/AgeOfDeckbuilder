@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { createChromeButton } from './chrome';
+import type { Point } from './border-loops';
+import { createChromeButton, createDrawnButton } from './chrome';
 import { addText, type Box, ownBoxOf, type Stratum, UI_FONT } from './design-space';
 import { glyphOf } from './glyphs';
 import { css, LOOK } from './look';
@@ -24,6 +25,28 @@ const TAB = {
 /** How tall a panel a tab stands on stands at the least: the tab, and its drop over and under it. */
 export const TAB_ROOM = TAB.drop + TAB.shows.height + TAB.drop;
 
+/** How far past its panel's outer edge a tab shows, unfolded. */
+export const TAB_OUTSIDE = TAB.shows.width;
+
+/** The box a tab's face is laid on to show that box, its body hidden under its panel. */
+function faceOver(showing: Box): Box {
+  return {
+    x: showing.x - TAB.hidden,
+    y: showing.y,
+    width: showing.width + TAB.hidden,
+    height: showing.height,
+  };
+}
+
+/** What shows of the tab unfolded on a panel whose top stands that far down, and where its sign stands. */
+function unfoldedAt(top: number): { readonly showing: Box; readonly sign: Point } {
+  const showing = { x: LEDGER.width, y: top + TAB.drop, ...TAB.shows };
+  return {
+    showing,
+    sign: { x: showing.x + showing.width / 2 - TAB.toward, y: showing.y + showing.height / 2 },
+  };
+}
+
 const TALLY_STYLE = {
   fontFamily: UI_FONT,
   fontSize: '14px',
@@ -41,6 +64,11 @@ export type FoldTab = {
   lay(top: number, tally: string | undefined): void;
   /** The tab standing, or gone with what it folds. */
   show(on: boolean): void;
+  /**
+   * The tab giving way by that share, faded from whole at 0 to gone at 1 and taking no pointer; whole
+   * and taking the pointer again where none is handed.
+   */
+  giveWay(share: number | undefined): void;
 };
 
 /**
@@ -99,41 +127,76 @@ export function createFoldTab(
       return folded;
     },
     lay(top, tallied) {
-      const tabTop = top + TAB.drop;
       const { folded: closed } = TAB;
       tally.setText(tallied ?? '').setVisible(folded && tallied !== undefined);
-      showing = folded
-        ? {
-            x: 0,
-            y: tabTop,
-            width:
-              tallied === undefined
-                ? closed.least
-                : Math.max(closed.least, ownBoxOf(tally).width + closed.past),
-            height: closed.height,
-          }
-        : { x: LEDGER.width, y: tabTop, ...TAB.shows };
-      tab.place({
-        x: showing.x - TAB.hidden,
-        y: showing.y,
-        width: showing.width + TAB.hidden,
-        height: showing.height,
-      });
+      if (!folded) {
+        const unfolded = unfoldedAt(top);
+        showing = unfolded.showing;
+        tab.place(faceOver(showing));
+        sign.setPosition(unfolded.sign.x, unfolded.sign.y).setAngle(0);
+        return;
+      }
+      showing = {
+        x: 0,
+        y: top + TAB.drop,
+        width:
+          tallied === undefined
+            ? closed.least
+            : Math.max(closed.least, ownBoxOf(tally).width + closed.past),
+        height: closed.height,
+      };
+      tab.place(faceOver(showing));
       const across = showing.x + showing.width / 2;
       const middle = showing.y + showing.height / 2;
-      if (folded) {
-        tally.setPosition(across, middle - closed.apart);
-        sign
-          .setPosition(across, tallied === undefined ? middle : middle + closed.apart)
-          .setAngle(180);
-      } else {
-        sign.setPosition(across - TAB.toward, middle).setAngle(0);
-      }
+      tally.setPosition(across, middle - closed.apart);
+      sign
+        .setPosition(across, tallied === undefined ? middle : middle + closed.apart)
+        .setAngle(180);
     },
     show(shown) {
       tab.face.setVisible(shown);
       sign.setVisible(shown);
       tally.setVisible(shown && folded && tally.text !== '');
+    },
+    giveWay(share) {
+      for (const part of [tab.face, sign, tally]) part.setAlpha(1 - (share ?? 0));
+      const live = share === undefined;
+      if (tab.face.input?.enabled === live) return;
+      if (live) tab.face.setInteractive();
+      else tab.face.disableInteractive();
+    },
+  };
+}
+
+/** A tab's look as it stands unfolded, named `<name>-tab`, drawn and taking no pointer. */
+export type TabLook = {
+  /** Laid on its panel's outer edge, the panel's top standing that far down the screen, moved `across`. */
+  lay(top: number, across: number): void;
+  show(on: boolean): void;
+};
+
+/** A tab's look as it stands unfolded on a panel against the screen's left edge, the panel drawn over its inner end. */
+export function createTabLook(scene: Phaser.Scene, on: Stratum, name: string): TabLook {
+  const live = true;
+  const tab = createDrawnButton(
+    scene,
+    'silver',
+    { x: 0, y: 0, width: 1, height: 1 },
+    `${name}-tab`,
+    live,
+  );
+  const sign = glyphOf(scene, 'fold-tab', TAB.sign).setName(`${name}-tab-sign`);
+  on.layer.add([tab.face, sign]);
+  return {
+    lay(top, across) {
+      const unfolded = unfoldedAt(top);
+      const face = faceOver(unfolded.showing);
+      tab.place({ ...face, x: face.x + across });
+      sign.setPosition(unfolded.sign.x + across, unfolded.sign.y);
+    },
+    show(shown) {
+      tab.face.setVisible(shown);
+      sign.setVisible(shown);
     },
   };
 }

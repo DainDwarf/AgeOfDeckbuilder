@@ -1,18 +1,14 @@
 import Phaser from 'phaser';
 import { type TileCoords, tileKey } from '../rules/map';
 import {
-  drawnTo,
   FLOURISH_LINE,
   FLOURISH_LIT,
   flourishPaths,
   GLINT_STARS,
   glintsAt,
   LINE_REACH,
-  lineAt,
-  litAt,
 } from './border-flourish';
-import type { Point } from './border-loops';
-import { css } from './look';
+import { lineAt, litAt, paintLine } from './flourish';
 import { sceneCanvas } from './map-fade';
 import { positionOf } from './map-marks';
 import { mapHexagon } from './map-own-marks';
@@ -55,42 +51,6 @@ export function flourishMark(
   return { layer, lit, line, canvas, glints };
 }
 
-/** The two paths of the line painted on its canvas in a colour, each drawn out to that share of it. */
-function paintLine(
-  canvas: Phaser.Textures.CanvasTexture,
-  paths: readonly (readonly Point[])[],
-  drawn: number,
-  colour: number,
-): void {
-  const context = canvas.getContext();
-  context.setTransform(1, 0, 0, 1, 0, 0);
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  context.setTransform(LINE_PIXELS, 0, 0, LINE_PIXELS, canvas.width / 2, canvas.height / 2);
-  context.globalCompositeOperation = 'lighter';
-  context.lineCap = 'round';
-  context.lineJoin = 'round';
-  context.strokeStyle = css(colour);
-  context.shadowColor = css(colour);
-  const strokes = [
-    { width: FLOURISH_LINE.glow, blur: FLOURISH_LINE.blur, strength: FLOURISH_LINE.glowStrength },
-    { width: FLOURISH_LINE.core, blur: 0, strength: FLOURISH_LINE.coreStrength },
-  ];
-  for (const { width, blur, strength } of strokes) {
-    context.lineWidth = width;
-    // A shadow's blur is in the canvas's own pixels, whatever the transform.
-    context.shadowBlur = blur * LINE_PIXELS;
-    context.globalAlpha = strength;
-    for (const path of paths) {
-      const [from, ...to] = drawnTo(path, drawn);
-      context.beginPath();
-      context.moveTo(from.x, from.y);
-      for (const { x, y } of to) context.lineTo(x, y);
-      context.stroke();
-    }
-  }
-  canvas.refresh();
-}
-
 /**
  * A flourish's marks made to stand on a tile, named for it, in a colour, from the corner at `start`,
  * drawing nothing yet; and the way to draw them at a share of the flourish.
@@ -107,6 +67,10 @@ export function showFlourish(
   for (const glint of glints) glint.setTint(colour);
   layer.setName(`flourish-${tileKey(tile)}`).setVisible(true);
   const paths = flourishPaths(start);
+  const lining = {
+    pixels: LINE_PIXELS,
+    origin: { x: canvas.width / 2, y: canvas.height / 2 },
+  };
   let painted: number | undefined;
   return (progress) => {
     const { laid, added } = litAt(progress);
@@ -115,7 +79,7 @@ export function showFlourish(
     const { drawn, strength } = lineAt(progress);
     if (drawn !== painted) {
       painted = drawn;
-      paintLine(canvas, paths, drawn, colour);
+      paintLine(canvas, lining, FLOURISH_LINE, paths, drawn, colour);
     }
     line.setAlpha(strength);
     glintsAt(start, progress).forEach((glint, at) => {

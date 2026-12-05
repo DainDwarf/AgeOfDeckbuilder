@@ -20,6 +20,8 @@ import {
   browse,
   cardOnFace,
   carriedBetween,
+  carriedTo,
+  carriedUnder,
   chronicleOf,
   click,
   cursorAt,
@@ -107,30 +109,6 @@ function steppedOntoTheAim(): { moved: Chronicle; index: number; tile: TileCoord
     (stepped, at) => admits(stepped, inHand(stepped, tilePlayable), at),
   );
   return { moved, index: inHand(moved, tilePlayable), tile };
-}
-
-/**
- * Carries the map by a drag off the tile until the tile stands under the middle of the named object,
- * so a press that fell through the object would land on it.
- */
-async function carriedUnder(page: Page, tile: TileCoords, name: string): Promise<void> {
-  await carriedTo(page, tile, await onScreen(page, name), name);
-}
-
-/** Carries the map by a drag off the tile until the tile stands at that point of the page, on `what`. */
-async function carriedTo(
-  page: Page,
-  tile: TileCoords,
-  to: { x: number; y: number },
-  what: string,
-): Promise<void> {
-  const face = `tile-${tileKey(tile)}`;
-  await dragBetween(page, await onScreen(page, face), to);
-  await rested(page);
-  const now = await onScreen(page, face);
-  if (Math.hypot(now.x - to.x, now.y - to.y) >= 2) {
-    throw new Error(`the map stops short of carrying ${face} under ${what}`);
-  }
 }
 
 /** A point on the resource bar's paper: between the bar's left end and its first reading, food. */

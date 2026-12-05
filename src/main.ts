@@ -5,7 +5,6 @@ import { CATALOGUE } from './content/catalogue';
 import { booted } from './failed-boot';
 import { agePaintingsOf, paintingToComeOf } from './ui/age-paintings';
 import { artSheet } from './ui/art-sheet';
-import { GLINT_FILES } from './ui/border-flourish';
 import { CampaignScreen } from './ui/campaign-screen';
 import { CARDS_SHEET } from './ui/card-frames';
 import { CHROME_SHEET } from './ui/chrome-kit';
@@ -14,6 +13,7 @@ import { CollectionScreen } from './ui/collection-screen';
 import { fetchCursors } from './ui/cursor';
 import { DebugConsole } from './ui/debug-console';
 import { backingSize, followPixelRatio, followWindow, UI_FAMILY } from './ui/design-space';
+import { GLINT_FILES } from './ui/flourish';
 import { readMouseKeys } from './ui/keys';
 import { LaunchScreen } from './ui/launch-screen';
 import { css, LOOK } from './ui/look';
@@ -33,6 +33,7 @@ import { MenuScene } from './ui/menu-scene';
 import { OverlayScene, standMetaScreen } from './ui/overlay-scene';
 import { followPointer, releaseOnBlur } from './ui/pointer';
 import { regionSheet } from './ui/region-pictures';
+import { FLARE_FILE } from './ui/row-flourish';
 import { type Saved, savedOpening } from './ui/save-entry';
 import { openFirst, ScreenChange } from './ui/screen-change';
 import { assetAt, decodedFiles, drawSheets, type Sheet, type WholeFile } from './ui/sheet';
@@ -130,6 +131,7 @@ const WHOLES: readonly WholeFile[] = [
   ...agePaintingsOf(CATALOGUE),
   paintingToComeOf(CATALOGUE),
   ...GLINT_FILES,
+  FLARE_FILE,
 ];
 
 // Before the game: a Text keeps the fallback's measures for a face loaded after it (docs/PHASER.md).

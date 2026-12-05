@@ -218,6 +218,29 @@ export type Panel = {
 };
 
 /**
+ * The container cut to a stencil drawn on the camera handed, the stencil going with it: the stencil,
+ * placed and sized where the cut is to stand, and the mask cutting it.
+ */
+export function cutToStencil(
+  scene: Phaser.Scene,
+  cut: Phaser.GameObjects.Container,
+  camera: Phaser.Cameras.Scene2D.Camera,
+): {
+  readonly stencil: Phaser.GameObjects.Rectangle;
+  readonly mask: Phaser.Filters.Mask | undefined;
+} {
+  // Off every display list, or it paints; the mask's destroy leaves it standing (docs/PHASER.md).
+  const stencil = new Phaser.GameObjects.Rectangle(scene, 0, 0, 1, 1, 0xffffff);
+  cut.once(Phaser.GameObjects.Events.DESTROY, () => {
+    stencil.destroy();
+  });
+  // The mask's source is drawn without its camera's place (docs/PHASER.md): every camera a cut stands
+  // on is cut at the canvas's corner, which `heldByCamera` keeps so.
+  const mask = cut.enableFilters().filters?.external.addMask(stencil, false, camera);
+  return { stencil, mask };
+}
+
+/**
  * A panel cut at its frame and scrolled as a browse is, from the offset handed as far as it reaches,
  * the thing under the pointer reacting through its frame to every press on it, and a press held on
  * a thing that carries handed to the carrier.
@@ -232,14 +255,7 @@ export function createPanel(
   let held = laidHeld;
   const root = scene.add.container(0, 0, [...parts]).setName(name);
   on.layer.add(root);
-  // Off every display list, or it paints; the mask's destroy leaves it standing (docs/PHASER.md).
-  const stencil = new Phaser.GameObjects.Rectangle(scene, 0, 0, 1, 1, 0xffffff);
-  root.once(Phaser.GameObjects.Events.DESTROY, () => {
-    stencil.destroy();
-  });
-  // The mask's source is drawn without its camera's place (docs/PHASER.md): every camera a panel stands
-  // on is cut at the canvas's corner, which `heldByCamera` keeps so.
-  root.enableFilters().filters?.external.addMask(stencil, false, on.camera);
+  const { stencil } = cutToStencil(scene, root, on.camera);
 
   const zone = scene.add
     .zone(0, 0, 1, 1)

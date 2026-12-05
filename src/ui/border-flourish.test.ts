@@ -1,16 +1,8 @@
 import { expect, test } from 'vitest';
 import { cornerKey, cornersOf, neighbours, sameTile, type TileCoords } from '../rules/map';
-import {
-  BORDER_FLOURISH,
-  drawnTo,
-  flourishPaths,
-  flourishStart,
-  GLINT_STARS,
-  glintsAt,
-  lineAt,
-  litAt,
-} from './border-flourish';
+import { flourishPaths, flourishStart, GLINT_STARS, glintsAt } from './border-flourish';
 import type { Point } from './border-loops';
+import { drawnTo, FLOURISH, lineAt, litAt } from './flourish';
 import { TILE_SIZE } from './marks';
 
 const TILE: TileCoords = { q: 2, r: -1 };
@@ -90,7 +82,7 @@ test('the line is drawn out quickly then slowly over six tenths of the flourish,
 
 test('the tile lit rises to its full strength over a fifth of the flourish and falls evenly to nothing at the end, laid twice as strong as it is added', () => {
   expect(litAt(0)).toEqual({ laid: 0, added: 0 });
-  expect(litAt(0.2).laid).toBeCloseTo(BORDER_FLOURISH.strength / 2);
+  expect(litAt(0.2).laid).toBeCloseTo(FLOURISH.strength / 2);
   expect(litAt(0.1).laid).toBeCloseTo(litAt(0.2).laid / 2);
   expect(litAt(0.6).laid).toBeCloseTo(litAt(0.2).laid / 2);
   expect(litAt(0.6).added).toBeCloseTo(litAt(0.6).laid / 2);
@@ -121,7 +113,7 @@ test('the glints nearest the start corner spark first, the rest in turn round bo
   const near = Array.from({ length: 101 }, (_, step) => glintsAt(start, step / 100)[0]).reduce(
     (strongest, glint) => (glint.strength > strongest.strength ? glint : strongest),
   );
-  expect(near.strength).toBeCloseTo(BORDER_FLOURISH.strength);
+  expect(near.strength).toBeCloseTo(FLOURISH.strength);
   const wide = Math.sqrt(3) * TILE_SIZE;
   expect(near.width).toBeGreaterThanOrEqual(0.42 * wide);
   expect(near.width).toBeLessThanOrEqual(0.62 * wide);

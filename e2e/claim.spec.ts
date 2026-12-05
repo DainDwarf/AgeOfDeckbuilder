@@ -17,9 +17,9 @@ import { charted, inSight } from '../src/rules/sight';
 import { type Change, type Stage, walked } from '../src/rules/stages';
 import { assignedTo, type Chronicle, holderOf } from '../src/rules/state';
 import { ANIMATION_SPEEDS } from '../src/ui/animation-speed';
-import { BORDER_FLOURISH } from '../src/ui/border-flourish';
 import type { Point } from '../src/ui/border-loops';
 import type { ChronicleScene } from '../src/ui/chronicle-scene';
+import { FLOURISH } from '../src/ui/flourish';
 import { LOOK } from '../src/ui/look';
 import { PAINTING_CHANGE } from '../src/ui/map-walk';
 import { cornerOnLattice, latticeAt } from '../src/ui/marks';
@@ -32,10 +32,8 @@ import {
   borderStrokesShown,
   borderWhole,
   chronicleOf,
-  cityModeChanged,
   claimedAt,
-  claimMarked,
-  click,
+  claimedOnScreen,
   clockAhead,
   cultureGained,
   dragOut,
@@ -45,6 +43,7 @@ import {
   firstSeed,
   flourishesShown,
   flourishing,
+  framesUntil,
   freeFor,
   heldClock,
   idsOf,
@@ -114,20 +113,6 @@ function flourishOn(
   );
 }
 
-/**
- * The page's clock moved on a frame at a time until `done` answers in the page, the chronicle screen
- * drawing a frame at each; how long that took.
- */
-async function framesUntil(page: Page, done: () => boolean, what: string): Promise<number> {
-  let took = 0;
-  while (!(await page.evaluate(done))) {
-    if (took > 3000) throw new Error(`${what} never came`);
-    await clockAhead(page, FRAME);
-    took += FRAME;
-  }
-  return took;
-}
-
 /** The chronicle opened on the page's clock, its border read whole, and the clock held there. */
 async function openedOnHeldClock(page: Page, chronicle: Chronicle): Promise<BorderStroke[]> {
   await page.clock.install();
@@ -135,15 +120,6 @@ async function openedOnHeldClock(page: Page, chronicle: Chronicle): Promise<Bord
   const wore = await borderStrokes(page);
   await heldClock(page);
   return wore;
-}
-
-/** The claim aimed by a press on culture, city mode come in, and the tile claimed by a left click on it. */
-async function claimedOnScreen(page: Page, tile: TileCoords): Promise<void> {
-  await click(page, 'reading-culture');
-  await framesUntil(page, cityModeChanged, 'city mode');
-  expect(await claimMarked(page)).toContain(tileKey(tile));
-  const at = await tileOnScreen(page, tile);
-  await page.mouse.click(at.x, at.y);
 }
 
 /** Seed 1's turn 1, the city settled, with a claim's culture gained and charted as a command is. */
@@ -325,8 +301,8 @@ for (const speed of [ANIMATION_SPEEDS[0], ANIMATION_SPEEDS[ANIMATION_SPEEDS.leng
 
     expect(await page.evaluate(rimOn, tileKey(tile))).toBe(false);
     const flourished = took + (await framesUntil(page, noFlourish, 'the flourish ending'));
-    expect(flourished).toBeGreaterThanOrEqual(BORDER_FLOURISH.length / speed - 2 * FRAME);
-    expect(flourished).toBeLessThanOrEqual(BORDER_FLOURISH.length / speed + 2 * FRAME);
+    expect(flourished).toBeGreaterThanOrEqual(FLOURISH.length / speed - 2 * FRAME);
+    expect(flourished).toBeLessThanOrEqual(FLOURISH.length / speed + 2 * FRAME);
     expect(await page.evaluate(rimOn, tileKey(tile))).toBe(true);
 
     expect(problems).toEqual([]);

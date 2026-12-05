@@ -5,8 +5,9 @@ import type { MapContent } from '../rules/map-kinds';
 import { type Change, type Group, type Stage, walked } from '../rules/stages';
 import { type Chronicle, cityRows, holderOf } from '../rules/state';
 import { pathTo, type Unit, unitAt, unitOf } from '../rules/units';
-import { BORDER_FLOURISH, flourishStart } from './border-flourish';
+import { flourishStart } from './border-flourish';
 import { EASE, ended } from './card-motion';
+import { FLOURISH } from './flourish';
 import { type FlourishMark, showFlourish } from './map-flourish';
 import { FACTION_COLOURS, positionOf, unitBadgeOf, unitHealthBarOf } from './map-marks';
 import { fadeYieldRise, type Mark, showYieldRise, type YieldRiseMark } from './map-own-marks';
@@ -517,7 +518,7 @@ export function createMapMotion(
     const carrying = scene.tweens.addCounter({
       from: 0,
       to: 1,
-      duration: BORDER_FLOURISH.length,
+      duration: FLOURISH.length,
       onUpdate: (counter) => {
         drawAt(counter.getValue() ?? 0);
       },
