@@ -1112,7 +1112,8 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       if (now.width === shaped.width && now.height === shaped.height) return;
       shaped = now;
       jumpToEnd();
-      // Outside the play-out's: a row's flourish outlives the play-out that reached it.
+      // Outside the play-out's: a flourish outlives the play-out that raised it.
+      view.takeDownRisesAndFlourishes();
       ledger.takeDown();
     });
   }
