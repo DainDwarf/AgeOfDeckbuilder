@@ -8,10 +8,24 @@ Before intake: `- **Title** — what it is about.` After intake: `- **Title** �
 
 The look's pool — the ideas each rung takes, the fits and colour readings accepted until this version, the cursor finding — is [`LOOK.md`](LOOK.md), read at each rung's cut and deleted at the close.
 
-- **The flourishes** — a beat of its own for each moment that passes flat today, an achievement reached, a building standing up and a victory among them, cut one moment a line from the pool's list.
 - **Life at rest** — idle motion where nothing is happening: the player's unspent units swaying until they dim, herds wandering in their tiles and the pool's other candidates, each loop at its own pace whatever the Animation speed.
 - **The Nomadic tutorial** — a tutorial teaching the Nomadic Age, city mode among what it explains, its first chronicle's goal being to capture a site.
 - **Sound and music** — last, so a version closed early still looks whole.
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
+
+- **A tile claimed** — a flourish as a claim lands and the border takes the tile, where the border is redrawn at once today.
+- **The city settled** — a flourish as the player's city is settled, where it is drawn at once today.
+- **An achievement reached** — a flourish on the achievement's row of the ledger as it is reached, where the row changes at once today.
+- **War declared** — a flourish as the player declares war and the neutral turns hostile, where nothing plays after the warning today.
+- **The turn's banner** — the new turn announced as it opens, its number on a banner, beyond the roll in the End turn button's chip.
+- **A building built** — a flourish of its own as a building is built, apart from what any other change of a tile plays.
+- **A unit killed** — a flourish as a unit is killed, past the shrink it leaves the map by today.
+- **The city grows** — a flourish on the player's city as it grows, where the badge's number is swapped at once today.
+- **A capture** — a flourish as a site, a camp or a city is captured, one line for the three.
+- **The capstone's standing effect** — what a landed capstone does on every turn shown on the screen while it lasts, a standing reading and no motion: the rule it lays over the tiles, the cards it adds, the raid on its way.
+- **The capstone lands** — a flourish of its own as the capstone lands, where its window rises as any deal's today.
+- **Victory and defeat** — the ending rising differently for a victory and for a defeat, each judged against the other.
+- **A technology learned** — a flourish on the campaign screen as a technology is learned.
+- **A card bought** — a flourish on the collection screen as a card is bought.

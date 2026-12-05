@@ -13,6 +13,8 @@ Everything drawn is one of two families, and each has one job.
 
 **The chrome** is neither either: DRStudios' metal kit, a piece of the interface from another hand, drawn round every panel, window and button the screens are worked through (_The chrome_, below).
 
+**An effect** is neither: what a motion throws or lights to mark a moment, a puff of dust, a glint, a ring. It is made of light and plain shapes that code draws, of **Kenney's particle textures**, neutral white shapes thrown small and tinted by code, or of both, and of nothing else: a tinted particle has no style of its own, where an animation drawn by another hand would stand its drawing beside Baumgart's paintings.
+
 A painted world under flat symbols is the convention of the genre, and neither the two families nor the hands read as several styles, because none of them does another's job.
 
 ## The cast ✅
@@ -221,6 +223,7 @@ Every word the game shows is set in **Source Sans 3**, regular and bold: Adobe's
 - **Nice Card Game Template 2**, chicogames', bought: the cards' fronts and back, the name's plate, the disc, and the heart and the crossed swords. Creative Commons Attribution-ShareAlike 3.0: chicogames is credited, and a file the game changes, a front turned to a kind's colour and its glass thinned among them, stays under the same terms. The files live in the store with the bought packs.
 - **DRStudios' UIForge kits**, a bundle of nine, bought: the metal kit draws the chrome, its panel, its banner's rim, its window's gold band, its gold and bright silver buttons with their hover and pressed looks, its disabled gold button, its inactive tab, its counter chip, its badge and its focused input field. Its terms: free and commercial games allowed, as many as are made, the raw files never handed out on their own. The files the game draws live in the store with the bought packs.
 - **Fantasy RPG Cursors (gold)**, by Leonid Androshcuk (Deburger), bought: the pointer's nine pictures, the help sign made from two of his. His terms: free and commercial games allowed, the pictures changed at will, never handed out on their own, never given to a model to learn from or to make pictures with; a game that succeeds takes a licence of its own, which this purchase is. The files the game draws live in the store with the bought packs.
+- **Kenney's Particle Pack**, CC0: the effects' particle textures. It asks nothing.
 - **game-icons.net**, CC BY 3.0: each glyph's author is named on the Credits window, and its title and its licence in the licence record, which the licences' page shows.
 - **Material Design Icons**, the Pictogrammers' set, Apache 2.0 for every icon but those of its Brand / Logos category, which the game takes none of: each glyph's categories are read in the set's `meta.json` as it enters, its author is named in the licence record, a file the game changed says so, and the licence ships beside the files.
 - **Source Sans 3**, Adobe's, under the SIL Open Font License 1.1: the licence ships beside the files, and a modified version may not keep the name.
