@@ -15,7 +15,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The turn's banner** — the new turn announced as it opens, its number on a banner, beyond the roll in the End turn button's chip.
+- **The turn's banner** — as a turn opens, the first after the settle phase as any other, a banner reading the turn lands over the map while the turn rolls in on End turn's chip, stays and fades, the draw playing under it and a window the turn opens waiting for it; `docs/CHRONICLE-SCREEN.md` and `docs/LOOK.md` say so, and a spec sees the banner stand reading the turn the rules give and the deal's window stand only once it has gone. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`. [board/the-turns-banner.md](board/the-turns-banner.md)
 - **War declared** — a flourish as the player declares war and the neutral turns hostile, where nothing plays after the warning today.
 - **A building built** — a flourish of its own as a building is built, apart from what any other change of a tile plays.
 - **The city settled** — a flourish as the player's city is settled, where it is drawn at once today.
