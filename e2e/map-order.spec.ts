@@ -49,6 +49,7 @@ const ORDER = [
   'thresholds',
   'rises',
   'flourishes',
+  'war-stamps',
   'infopanel',
   'tooltip-map',
 ];

@@ -425,19 +425,20 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
 
     /**
      * War declared announced on a stage playing a declaration not among those `announced`, which takes
-     * it, its stamps going out from the tile pressed or else the player's city; answers once the
-     * banner has gone.
+     * it, its stamps going out from the tile pressed or else the player's city: the chronicle the
+     * declaration leaves, and what answers once the banner has gone.
      */
     const announcesWar = (
       stage: Stage,
       pressed: TileCoords | undefined,
       announced: Set<Change>,
-    ): Promise<void> | undefined => {
+    ): { readonly chronicle: Chronicle; readonly gone: Promise<void> } | undefined => {
       const declaration = declarationIn(stage);
       if (declaration === undefined || announced.has(declaration)) return undefined;
       announced.add(declaration);
-      view.stampWar(declaration.chronicle, pressed ?? declaration.chronicle.city);
-      return turnBanner.land(text('chronicle.war-declared'), true);
+      const { chronicle } = declaration;
+      view.stampWar(chronicle, pressed ?? chronicle.city);
+      return { chronicle, gone: turnBanner.land(text('chronicle.war-declared'), true) };
     };
 
     // The button and the hand are dead for the whole play-out: a card played or hovered under it would
@@ -478,14 +479,17 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
             const flourish = starter.holds(stage);
             if (flourish !== undefined) flourishes.push(flourish);
           }
-          // Held ahead of a group's own motion, the lunge; a change's renders first, the screen
-          // standing on the neutral hostile, and holds what follows it.
-          const declared = announcesWar(stage, pressed, announced);
-          if (declared !== undefined && !settles) {
-            await declared;
+          // A group's declaration is one of its own stages, met after the group's motion, the lunge:
+          // the screen stands on it here and holds the lunge. A change's renders first and holds
+          // what follows it.
+          const war = announcesWar(stage, pressed, announced);
+          if (war !== undefined && !settles) {
+            this.current = war.chronicle;
+            for (const part of parts) part.render(this.current);
+            await war.gone;
             if (this.sequence !== running) return false;
           }
-          const motions: Promise<void>[] = declared !== undefined && settles ? [declared] : [];
+          const motions: Promise<void>[] = war !== undefined && settles ? [war.gone] : [];
           for (const part of parts) {
             const motion = part.play?.(stage);
             if (motion !== undefined) motions.push(motion);

@@ -33,7 +33,7 @@ export function warStampMark(
 ): WarStampMark {
   const flare = scene.add
     .image(0, 0, FLARE_FILE.key)
-    .setTint(LOOK.logRing.enemy)
+    .setTint(LOOK.warLight)
     .setBlendMode(Phaser.BlendModes.ADD);
   const ring = scene.add.circle(0, 0, 1).setBlendMode(Phaser.BlendModes.ADD);
   const glyph = glyphOf(scene, 'hostile', glyphWidth, { outlined: true, ...paint });
@@ -51,7 +51,7 @@ export function drawWarStamp(
   glyph.setScale(at.scale).setAlpha(at.glyph);
   ring
     .setRadius(at.ring.radius * unit)
-    .setStrokeStyle(at.ring.width * unit, LOOK.logRing.enemy, at.ring.strength)
+    .setStrokeStyle(at.ring.width * unit, LOOK.warLight, at.ring.strength)
     .setVisible(at.ring.strength > 0);
   const wide = at.flare.width * unit;
   flare
@@ -79,7 +79,7 @@ export function createWarStamps(scene: Phaser.Scene, on: Phaser.GameObjects.Laye
 
   const made = (): WarStampMark => {
     const mark = warStampMark(scene, MAP_GLYPH.width * TILE_WIDTH, {
-      colour: LOOK.logRing.enemy,
+      colour: LOOK.warLight,
       added: true,
     });
     on.add(mark.root);

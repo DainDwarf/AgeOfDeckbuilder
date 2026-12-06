@@ -56,6 +56,8 @@ export type Look = {
   readonly logRing: Readonly<Record<Faction, number>>;
   /** The strength the dark edge under the log's ring rests at. */
   readonly logRingEdge: number;
+  /** The light war declared stamps with: the ring, the flash, and the glyph on the map. */
+  readonly warLight: number;
   readonly pin: number;
   /** The dark line on each side of a pinned medallion's edge. */
   readonly pinEdge: number;
@@ -294,6 +296,7 @@ export const LOOK: Look = {
   hexGridEdge: 0.7,
   logRing: { player: 0xf0b94e, enemy: 0xe8564a, neutral: 0x5b93d6 },
   logRingEdge: 0.8,
+  warLight: 0xe8564a,
   pin: 0xf2f6ff,
   pinEdge: 0x0d1014,
   thresholdInk: 0xf2f6ff,
