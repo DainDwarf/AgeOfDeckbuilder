@@ -173,14 +173,15 @@ function outlineOf(scene: Phaser.Scene, symbol: CastSymbol, square: number): str
 
 /**
  * How a glyph is drawn beside its symbol and its square: what its colours go through, the colour it
- * is drawn in where it is not its symbol's, whether that colour is drained to its grey, and whether
- * it wears its outline.
+ * is drawn in where it is not its symbol's, whether that colour is drained to its grey, whether it
+ * wears its outline, and whether the glyph is light added to what it is drawn over.
  */
 export type GlyphPaint = {
   readonly tone?: Tone;
   readonly colour?: number;
   readonly grey?: boolean;
   readonly outlined?: boolean;
+  readonly added?: boolean;
 };
 
 /** A glyph drawing nothing yet, about its middle: its outline, then the glyph itself. */
@@ -205,6 +206,7 @@ export function asGlyph(
     colour = colourOf(symbol),
     grey = false,
     outlined = outlinedOf(symbol),
+    added = false,
   }: GlyphPaint = {},
 ): Phaser.GameObjects.Container {
   const [outline, glyph] = mark.list as Phaser.GameObjects.Image[];
@@ -213,6 +215,7 @@ export function asGlyph(
     .setTexture(GLYPH_SHEET.key, glyphFileOf(symbol))
     .setScale(scale)
     .setTint(tone(grey ? drained(colour) : colour))
+    .setBlendMode(added ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL)
     .setVisible(true);
   outline.setVisible(outlined);
   if (outlined) {

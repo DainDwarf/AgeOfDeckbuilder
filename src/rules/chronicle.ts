@@ -700,7 +700,7 @@ export function drawPileEmptied(): Required<Pick<Achievement, 'tallies' | 'count
 }
 
 /** The tile a play was aimed at, the one its unit stands on for a play aimed at a unit. */
-function tileAimed(aimed: Aimed): TileCoords | undefined {
+export function tileAimed(aimed: Aimed): TileCoords | undefined {
   switch (aimed.aim) {
     case 'tile':
     case 'unit':

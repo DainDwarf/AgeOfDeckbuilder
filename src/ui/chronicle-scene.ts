@@ -11,12 +11,13 @@ import {
   declaresWar,
   outcome,
   refusalOf,
+  tileAimed,
   type UnitCommand,
 } from '../rules/chronicle';
 import { cityCommand, type ReassignCommand, tileCost, tileRefusal } from '../rules/city';
 import { sameTile, type TileCoords, type TilesBeside, tileAt, tileKey } from '../rules/map';
 import { RESOURCES, type Resource } from '../rules/resources';
-import { leaf, runtimeErrors, type Stage, walked } from '../rules/stages';
+import { type Change, leaf, runtimeErrors, type Stage, walked } from '../rules/stages';
 import {
   type Chronicle,
   cityOn,
@@ -75,6 +76,7 @@ import { changeScreen } from './screen-change';
 import { createSmallCards } from './small-card';
 import { createModeFrame, createSettlePanel } from './standing';
 import { createSummary } from './summary';
+import { text } from './text';
 import { createTooltip } from './tooltip';
 import { createTurnBanner } from './turn-banner';
 import { createUnitsToAct } from './units-to-act';
@@ -118,6 +120,41 @@ function samePlace(one: Place, other: Place): boolean {
       return other.kind === 'tile' && tileKey(other.tile) === tileKey(one.tile);
     case 'beside':
       return other.kind === 'beside';
+  }
+}
+
+/** The tile a command was pressed on, and nothing for one pressed on none. */
+function tilePressedBy(command: Command): TileCoords | undefined {
+  switch (command.type) {
+    case 'move':
+    case 'attack':
+    case 'assign':
+    case 'claim':
+      return command.tile;
+    case 'reassign':
+      return command.to;
+    case 'play':
+      return tileAimed(command);
+    case 'end-turn':
+    case 'take':
+      return undefined;
+  }
+}
+
+/**
+ * The declaration of war a stage plays: a `relations` change, or the one an `attack` group holds,
+ * whose lunge the map plays at the group's own cue; nothing for any other stage.
+ */
+function declarationIn(stage: Stage): Change | undefined {
+  switch (stage.kind) {
+    case 'change':
+      return stage.name === 'relations' ? stage : undefined;
+    case 'group':
+      return stage.name === 'attack'
+        ? stage.stages.find(
+            (held): held is Change => held.kind === 'change' && held.name === 'relations',
+          )
+        : undefined;
   }
 }
 
@@ -379,13 +416,38 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     /** The command played out, and whether its play-out ran to its end: none starts over another. */
     const playOut = async (command: Command): Promise<boolean> => {
       if (this.sequence !== undefined) return false;
-      return playStages(apply(CATALOGUE, this.current, command), reckonsThrough(command));
+      return playStages(
+        apply(CATALOGUE, this.current, command),
+        reckonsThrough(command),
+        tilePressedBy(command),
+      );
+    };
+
+    /**
+     * War declared announced on a stage playing a declaration not among those `announced`, which takes
+     * it, its stamps going out from the tile pressed or else the player's city; answers once the
+     * banner has gone.
+     */
+    const announcesWar = (
+      stage: Stage,
+      pressed: TileCoords | undefined,
+      announced: Set<Change>,
+    ): Promise<void> | undefined => {
+      const declaration = declarationIn(stage);
+      if (declaration === undefined || announced.has(declaration)) return undefined;
+      announced.add(declaration);
+      view.stampWar(declaration.chronicle, pressed ?? declaration.chronicle.city);
+      return turnBanner.land(text('chronicle.war-declared'), true);
     };
 
     // The button and the hand are dead for the whole play-out: a card played or hovered under it would
     // be animated, reverted, and kill the very tweens the stages wait on. A play-out the screen has let
     // go of commits nothing from its tail, and answers that it did not run to its end.
-    const playStages = async (stages: readonly Stage[], reckoning: boolean): Promise<boolean> => {
+    const playStages = async (
+      stages: readonly Stage[],
+      reckoning: boolean,
+      pressed?: TileCoords,
+    ): Promise<boolean> => {
       logRuntimeErrors(stages);
       const after = outcome(stages);
       if (after !== this.current) this.payment = keepChronicle(this.choices, after);
@@ -394,6 +456,8 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       log.hear(stages);
       let held = false;
       const flourishes: Promise<void>[] = [];
+      // The walk meets an attack's declaration twice, in its group and as the group's own change.
+      const announced = new Set<Change>();
 
       try {
         endTurn.live(false);
@@ -414,7 +478,14 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
             const flourish = starter.holds(stage);
             if (flourish !== undefined) flourishes.push(flourish);
           }
-          const motions: Promise<void>[] = [];
+          // Held ahead of a group's own motion, the lunge; a change's renders first, the screen
+          // standing on the neutral hostile, and holds what follows it.
+          const declared = announcesWar(stage, pressed, announced);
+          if (declared !== undefined && !settles) {
+            await declared;
+            if (this.sequence !== running) return false;
+          }
+          const motions: Promise<void>[] = declared !== undefined && settles ? [declared] : [];
           for (const part of parts) {
             const motion = part.play?.(stage);
             if (motion !== undefined) motions.push(motion);

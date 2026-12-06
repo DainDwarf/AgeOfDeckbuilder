@@ -4,6 +4,7 @@ import { lineAt, lineReach, paintLine } from './flourish';
 import { LOOK } from './look';
 import { sceneCanvas } from './map-fade';
 import {
+  CHECK_MARK_STAMP,
   FLARE_FILE,
   ROW_GLINT_STARS,
   ROW_LINE,
@@ -105,7 +106,7 @@ export function showRowFlourish(
         .setAlpha(glint.strength)
         .setVisible(glint.strength > 0);
     });
-    const stamped = stampAt(progress);
+    const stamped = stampAt(progress, CHECK_MARK_STAMP);
     ring
       .setPosition(x + stamp.x, y + stamp.y)
       .setRadius(stamped.ring.radius)

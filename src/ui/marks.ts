@@ -90,6 +90,9 @@ export const PAINTING = { width: 256, height: 384, middle: 256 };
 
 export const TILE_SIZE = 24;
 
+/** A tile's width on the map, across its two upright edges. */
+export const TILE_WIDTH = Math.sqrt(3) * TILE_SIZE;
+
 /** How much the map's lattice is squashed down: rows three quarters of a tile's width apart (docs/LOOK.md). */
 export const SQUASH = 0.75 / (Math.sqrt(3) / 2);
 
@@ -97,19 +100,19 @@ export const SQUASH = 0.75 / (Math.sqrt(3) / 2);
 const FACE_OVERLAP = 1.04;
 
 /** How much smaller than his file anything painted beside his tile is drawn: a tile's width to his. */
-export const PAINTED_SCALE = (Math.sqrt(3) * TILE_SIZE) / PAINTING.width;
+export const PAINTED_SCALE = TILE_WIDTH / PAINTING.width;
 
 /** How much smaller than his file a face is drawn, and anything painted at his tile's scale. */
 export const FACE_SCALE = PAINTED_SCALE * FACE_OVERLAP;
 
 /** Where a tile's middle stands on the map's lattice about the middle of the tile at its centre. */
 export function latticeAt({ q, r }: TileCoords): { x: number; y: number } {
-  return { x: Math.sqrt(3) * TILE_SIZE * (q + r / 2), y: 1.5 * TILE_SIZE * SQUASH * r };
+  return { x: TILE_WIDTH * (q + r / 2), y: 1.5 * TILE_SIZE * SQUASH * r };
 }
 
 /** Where a corner of the tile lattice stands about the middle of the tile at the map's centre. */
 export function cornerOnLattice({ x, y }: Corner): Point {
-  return { x: x * (Math.sqrt(3) / 2) * TILE_SIZE, y: ((y * TILE_SIZE) / 2) * SQUASH };
+  return { x: (x * TILE_WIDTH) / 2, y: ((y * TILE_SIZE) / 2) * SQUASH };
 }
 
 /** What a feature looks like; a feature with no icon is refused. */

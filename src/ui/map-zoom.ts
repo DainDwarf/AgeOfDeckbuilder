@@ -1,7 +1,7 @@
 /** How far the map's zoom goes and what it opens on, read off the frame the map is held in. */
 
 import type { Box } from './design-space';
-import { TILE_SIZE } from './marks';
+import { TILE_WIDTH } from './marks';
 
 /** How close the map comes, on top of the factor the design space renders at. */
 export const CLOSEST_ZOOM = 5;
@@ -13,7 +13,7 @@ export const OPENED_RADIUS = 8;
 export const ZOOM_PER_NOTCH = 1.3;
 
 /** The room round the whole region at the furthest the map goes, on each side: half a tile's width. */
-const ROOM = (Math.sqrt(3) * TILE_SIZE) / 2;
+const ROOM = TILE_WIDTH / 2;
 
 /** A box of the map's own space, by its four sides. */
 export type MapBox = {

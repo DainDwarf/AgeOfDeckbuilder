@@ -453,6 +453,7 @@ const TEXT = {
     'Each chronicle is a new colony. Whether it stands or falls, the campaign keeps what it reaches',
   'launch.continue': 'Continue',
   'chronicle.turn': 'Turn {turn}',
+  'chronicle.war-declared': 'War declared',
   'launch.settle-phase': 'Settle phase',
   'launch.warning': 'Launching ends the chronicle in progress as a defeat. This cannot be undone.',
   'declare-war.title': 'Declare War',

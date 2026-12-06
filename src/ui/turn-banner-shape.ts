@@ -15,10 +15,14 @@ export const TURN_BANNER_LENGTH = CHECK_MARK_LANDING + STAY + FADE;
 
 /**
  * The turn's banner that long after it began at the designed speed: how large it stands against its
- * own size, and how strong.
+ * own size, how strong, and how much of it its fade has left.
  */
-export function turnBannerAt(elapsed: number): { readonly scale: number; readonly alpha: number } {
+export function turnBannerAt(elapsed: number): {
+  readonly scale: number;
+  readonly alpha: number;
+  readonly unfaded: number;
+} {
   const landed = easedOut(elapsed / CHECK_MARK_LANDING);
-  const faded = clampedShare((elapsed - CHECK_MARK_LANDING - STAY) / FADE);
-  return { scale: FROM - (FROM - 1) * landed, alpha: landed * (1 - faded) };
+  const unfaded = 1 - clampedShare((elapsed - CHECK_MARK_LANDING - STAY) / FADE);
+  return { scale: FROM - (FROM - 1) * landed, alpha: landed * unfaded, unfaded };
 }

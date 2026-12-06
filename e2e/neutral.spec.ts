@@ -1,11 +1,10 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { ageOf, cardOf, neutralOf, neutralWorkerKind } from '../src/rules/catalogue';
 import { apply, byHand, declaresWar, outcome, type UnitCommand } from '../src/rules/chronicle';
 import { bordered, warDeclared, yielded } from '../src/rules/city';
 import { neighbours, type TileCoords, tileAt, tileKey, tilesBeside, water } from '../src/rules/map';
 import { neutralBuilding } from '../src/rules/map-kinds';
-import { unitDamaged } from '../src/rules/schedule';
 import { chartedAt, inSight } from '../src/rules/sight';
 import { followed, walked } from '../src/rules/stages';
 import { type Chronicle, type CityFaction, holderOf } from '../src/rules/state';
@@ -18,14 +17,17 @@ import { captureLore } from '../src/ui/lore';
 import { buildingName, text } from '../src/ui/text';
 import {
   type BorderStroke,
+  besideTheNeutralCity,
   borderColours,
   borderStretches,
   borderStrokes,
+  broughtIn,
   campaignWith,
   campBeside,
   campsOf,
   campsWorn,
   chronicleOf,
+  cityFreed,
   click,
   consoleKey,
   embarkedOnRaft,
@@ -34,9 +36,8 @@ import {
   enter,
   firstSeed,
   idsOf,
-  inside,
+  kindEntered,
   litFor,
-  mapFrame,
   marksIn,
   neutralAge,
   neutralCampaign,
@@ -51,6 +52,7 @@ import {
   restedOnDeal,
   ringedAndLit,
   ringedTile,
+  seedOneFreed,
   settledOn,
   shownCard,
   sitesOf,
@@ -71,37 +73,6 @@ const WARNING = 'move-warning';
 const AGE = neutralAge();
 
 const CAMPAIGN = neutralCampaign();
-
-/**
- * Carries the map by right-button drags from the middle of its frame, a third of the frame at most
- * each, until the tile stands in the frame's middle half.
- */
-async function broughtIn(page: Page, coord: TileCoords): Promise<void> {
-  const frame = await mapFrame(page);
-  const middle = { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 };
-  const half = {
-    x: frame.x + frame.width / 4,
-    y: frame.y + frame.height / 4,
-    width: frame.width / 2,
-    height: frame.height / 2,
-  };
-  const step = (off: number, span: number): number => Math.max(-span / 3, Math.min(span / 3, off));
-  for (let pass = 0; pass < 6; pass++) {
-    const at = await tileOnScreen(page, coord);
-    if (inside(at, half)) return;
-    const to = {
-      x: middle.x + step(middle.x - at.x, frame.width),
-      y: middle.y + step(middle.y - at.y, frame.height),
-    };
-    await page.mouse.move(middle.x, middle.y);
-    await page.mouse.down({ button: 'right' });
-    await page.mouse.move((middle.x + to.x) / 2, (middle.y + to.y) / 2, { steps: 5 });
-    await page.mouse.move(to.x, to.y, { steps: 5 });
-    await page.mouse.up({ button: 'right' });
-    await rested(page);
-  }
-  throw new Error(`the map never carried ${tileKey(coord)} into the middle of its frame`);
-}
 
 test('the map draws the neutral’s city once the uncharted veil is off, among the camps, the sites and the city, and its tile inspected shows its building’s face', async ({
   page,
@@ -133,32 +104,6 @@ test('the map draws the neutral’s city once the uncharted veil is off, among t
 
   expect(problems).toEqual([]);
 });
-
-/**
- * The chronicle with the unit standing on the neutral's city's tile killed, as an attack's damage
- * kills one, and that tile.
- */
-function cityFreed(chronicle: Chronicle): { chronicle: Chronicle; city: TileCoords } {
-  const city = chronicle.neutral?.city;
-  if (city === undefined) throw new Error(`seed ${chronicle.seed} opens with no neutral`);
-  const standing = unitAt(chronicle.units, city);
-  if (standing === undefined) return { chronicle, city };
-  return { chronicle: unitDamaged(chronicle, city, standing.stats.health).chronicle, city };
-}
-
-/** Seed 1's turn 1 on the campaign with the neutral's city's tile freed, and that tile. */
-function seedOneFreed(): { chronicle: Chronicle; city: TileCoords } {
-  return cityFreed(settledOn(1, [], CAMPAIGN));
-}
-
-/** The kind of the unit the neutral's script enters on this chronicle. */
-function kindEntered(chronicle: Chronicle): string {
-  const { script, ratio } = neutralOf(CATALOGUE, AGE);
-  const card = script.enters(CATALOGUE, chronicle, ratio);
-  const kind = ratio.find((row) => row.card === card)?.kind;
-  if (kind === undefined) throw new Error(`the neutral of the age ${AGE} enters no unit`);
-  return kind;
-}
 
 test('a unit of the neutral’s entered on its city stands on the map in the neutral’s colour, and its tile inspected shows the face of the card that places its kind, the unit in the neutral’s colour in its window', async ({
   page,
@@ -317,29 +262,6 @@ test('where the neutral’s tiles meet the city’s, the map draws the two borde
   expect(apart).toBeLessThanOrEqual(width + width / 10);
   expect(problems).toEqual([]);
 });
-
-/**
- * Seed 1's turn with the neutral's city's tile free and a warrior of the player's entered on the
- * first tile beside it that its move lands it on the city's tile from, and the command that lands it
- * there.
- */
-function besideTheNeutralCity(): { chronicle: Chronicle; move: UnitCommand; from: TileCoords } {
-  const { chronicle: opened, city } = seedOneFreed();
-  for (const from of neighbours(city)) {
-    if (tileAt(opened.tiles, from) === undefined || unitAt(opened.units, from) !== undefined) {
-      continue;
-    }
-    if (holderOf(opened, from) !== undefined) continue;
-    const chronicle = unitEntered(opened, { type: WARRIOR, faction: 'player', tile: from });
-    const unit = unitAt(chronicle.units, from);
-    if (unit === undefined) continue;
-    const landsOn = byHand(CATALOGUE, chronicle, unit).landings.some(
-      ({ tile }) => tileKey(tile) === tileKey(city),
-    );
-    if (landsOn) return { chronicle, move: { type: 'move', unit: unit.id, tile: city }, from };
-  }
-  throw new Error('no warrior of the player’s beside the neutral’s city on seed 1 lands on it');
-}
 
 test('a unit of the player’s pressed onto the neutral’s city at peace raises the Declare War warning over the map; Back, the back key and a press on the scrim each take it down with nothing moved, the unit selected and lit as it was, and the press gone through lands the unit there with the neutral hostile', async ({
   page,

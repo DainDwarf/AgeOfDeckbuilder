@@ -1,6 +1,6 @@
 import type { Catalogue } from '../rules/catalogue';
 import { PANEL_PICTURE } from './launch-layout';
-import { TILE_SIZE } from './marks';
+import { TILE_WIDTH } from './marks';
 import type { Made, Sheet } from './sheet';
 
 /**
@@ -44,7 +44,7 @@ export function regionFramesOf(region: string): { readonly round: string; readon
 function roundMade(region: string): Made {
   const { file } = regionPictureOf(region);
   const side = ROUND_PIXELS;
-  const cut = (ROUND_TILES * Math.sqrt(3) * TILE_SIZE) / REGION_PICTURE.mapUnitsPerPixel;
+  const cut = (ROUND_TILES * TILE_WIDTH) / REGION_PICTURE.mapUnitsPerPixel;
   return {
     frame: regionFramesOf(region).round,
     width: side,

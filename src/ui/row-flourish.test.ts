@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { FLOURISH } from './flourish';
 import {
+  CHECK_MARK_STAMP,
   ROW_AT_REST,
   ROW_GLINT_STARS,
   rowChangeAt,
@@ -56,19 +57,21 @@ test('the glints spark two by two, one on each edge, the nearer the screen’s e
 
 test('the check mark lands from 2.4 times its size to its size over the first 220 ms, its ring opening as it fades out by seven tenths of the flourish, its flare fullest at fifteen hundredths and gone by half', () => {
   const at = (ms: number): number => ms / FLOURISH.length;
-  expect(stampAt(0).scale).toBeCloseTo(2.4);
-  expect(stampAt(at(110)).scale).toBeLessThan(1.4 * 0.5 + 1);
-  expect(stampAt(at(220)).scale).toBe(1);
-  expect(stampAt(1).scale).toBe(1);
+  const stamped = (progress: number): ReturnType<typeof stampAt> =>
+    stampAt(progress, CHECK_MARK_STAMP);
+  expect(stamped(0).scale).toBeCloseTo(2.4);
+  expect(stamped(at(110)).scale).toBeLessThan(1.4 * 0.5 + 1);
+  expect(stamped(at(220)).scale).toBe(1);
+  expect(stamped(1).scale).toBe(1);
 
-  expect(stampAt(0.35).ring.radius).toBeGreaterThan(stampAt(0.1).ring.radius);
-  expect(stampAt(0.35).ring.strength).toBeLessThan(stampAt(0.1).ring.strength);
-  expect(stampAt(0.7).ring.strength).toBe(0);
+  expect(stamped(0.35).ring.radius).toBeGreaterThan(stamped(0.1).ring.radius);
+  expect(stamped(0.35).ring.strength).toBeLessThan(stamped(0.1).ring.strength);
+  expect(stamped(0.7).ring.strength).toBe(0);
 
-  expect(stampAt(0.15).flare.width).toBeCloseTo(46);
-  expect(stampAt(0.15).flare.strength).toBeCloseTo(0.8 * FLOURISH.strength);
-  expect(stampAt(0.1).flare.width).toBeLessThan(stampAt(0.15).flare.width);
-  expect(stampAt(0.5).flare.strength).toBe(0);
+  expect(stamped(0.15).flare.width).toBeCloseTo(46);
+  expect(stamped(0.15).flare.strength).toBeCloseTo(0.8 * FLOURISH.strength);
+  expect(stamped(0.1).flare.width).toBeLessThan(stamped(0.15).flare.width);
+  expect(stamped(0.5).flare.strength).toBe(0);
 });
 
 test('a row closes to its name line over 300 ms eased in and out, its goal and count gone by six tenths of the closing, the check mark in over 150 ms, the name turning to the reached ink over the 300 ms after the flourish, and at rest after that', () => {

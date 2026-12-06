@@ -70,7 +70,7 @@ import {
   riverPieceAt,
   riverPieceLaying,
   rowOf,
-  TILE_SIZE,
+  TILE_WIDTH,
   UNIT_SHEET,
   unitPaintingOf,
 } from './marks';
@@ -126,7 +126,7 @@ const PIXELS = BODY.width / CARD_WIDTH;
 /** How many of a front's pixels one of the map's units spans in that window's art box. */
 export function artScaleOf(window: FrontWindow): number {
   const { width, height } = FRONTS[window].window;
-  return (TILE_SHARE * Math.max(width, height)) / (Math.sqrt(3) * TILE_SIZE);
+  return (TILE_SHARE * Math.max(width, height)) / TILE_WIDTH;
 }
 
 /** What stands on a picture's ground. */

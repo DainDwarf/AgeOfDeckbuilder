@@ -99,25 +99,41 @@ export function rowGlintsAt(paths: readonly (readonly Point[])[], progress: numb
 }
 
 /**
- * The check mark stamped at a share of the flourish: how large it stands against its own size; the
- * ring of light opening round it, its radius, width and strength; and the flare under it, its width
- * and strength.
+ * A stamp's sizes, in the units of what it is stamped on: its ring's radius as it opens and once
+ * opened, the ring's width, and the flare's width at its fullest.
  */
-export function stampAt(progress: number): {
+export type StampSizes = {
+  readonly ring: { readonly from: number; readonly to: number; readonly width: number };
+  readonly flare: number;
+};
+
+/** The check mark's stamp, in the ledger's units. */
+export const CHECK_MARK_STAMP: StampSizes = { ring: { from: 5, to: 29, width: 1.8 }, flare: 46 };
+
+/**
+ * A stamp of those sizes at a share of the flourish, as the check mark is stamped: how large what is
+ * stamped stands against its own size; the ring of light opening round it, its radius, width and
+ * strength; and the flare under it, its width and strength.
+ */
+export function stampAt(
+  progress: number,
+  sizes: StampSizes,
+): {
   readonly scale: number;
   readonly ring: { readonly radius: number; readonly width: number; readonly strength: number };
   readonly flare: { readonly width: number; readonly strength: number };
 } {
   const opening = progress / 0.7;
   const flash = bell(progress / 0.5, 0.3);
+  const { ring } = sizes;
   return {
     scale: 1 + 1.4 * (1 - easedOut((progress * FLOURISH.length) / CHECK_MARK_LANDING)),
     ring: {
-      radius: 5 + 24 * easedOut(opening),
-      width: 1.8,
+      radius: ring.from + (ring.to - ring.from) * easedOut(opening),
+      width: ring.width,
       strength: FLOURISH.strength * (1 - clampedShare(opening)) ** 1.5,
     },
-    flare: { width: 46 * flash, strength: 0.8 * FLOURISH.strength * flash },
+    flare: { width: sizes.flare * flash, strength: 0.8 * FLOURISH.strength * flash },
   };
 }
 

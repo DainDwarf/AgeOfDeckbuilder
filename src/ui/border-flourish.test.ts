@@ -3,7 +3,7 @@ import { cornerKey, cornersOf, neighbours, sameTile, type TileCoords } from '../
 import { flourishPaths, flourishStart, GLINT_STARS, glintsAt } from './border-flourish';
 import type { Point } from './border-loops';
 import { drawnTo, FLOURISH, lineAt, litAt } from './flourish';
-import { TILE_SIZE } from './marks';
+import { TILE_WIDTH } from './marks';
 
 const TILE: TileCoords = { q: 2, r: -1 };
 
@@ -114,9 +114,8 @@ test('the glints nearest the start corner spark first, the rest in turn round bo
     (strongest, glint) => (glint.strength > strongest.strength ? glint : strongest),
   );
   expect(near.strength).toBeCloseTo(FLOURISH.strength);
-  const wide = Math.sqrt(3) * TILE_SIZE;
-  expect(near.width).toBeGreaterThanOrEqual(0.42 * wide);
-  expect(near.width).toBeLessThanOrEqual(0.62 * wide);
+  expect(near.width).toBeGreaterThanOrEqual(0.42 * TILE_WIDTH);
+  expect(near.width).toBeLessThanOrEqual(0.62 * TILE_WIDTH);
 });
 
 test('the first and the last glints stand either side of the start corner, on the edge', () => {

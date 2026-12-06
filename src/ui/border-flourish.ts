@@ -11,16 +11,13 @@ import {
   lineReach,
   scatter,
 } from './flourish';
-import { cornerOnLattice, latticeAt, TILE_SIZE } from './marks';
-
-/** A tile's width on the map, every measure of the flourish a share of it. */
-const WIDE = Math.sqrt(3) * TILE_SIZE;
+import { cornerOnLattice, latticeAt, TILE_WIDTH } from './marks';
 
 /** The line of light, in the map's units. */
 export const FLOURISH_LINE: FlourishLine = {
-  core: 0.03 * WIDE,
-  glow: 0.07 * WIDE,
-  blur: 0.13 * WIDE,
+  core: 0.03 * TILE_WIDTH,
+  glow: 0.07 * TILE_WIDTH,
+  blur: 0.13 * TILE_WIDTH,
 };
 
 /** How large the tile lit stands against its tile. */
@@ -91,7 +88,7 @@ export function glintsAt(start: number, progress: number): GlintAt[] {
     return {
       x,
       y,
-      width: WIDE * (0.42 + 0.2 * scatter(at)) * own,
+      width: TILE_WIDTH * (0.42 + 0.2 * scatter(at)) * own,
       strength: FLOURISH.strength * own,
       turn: glintTurn(at),
     };

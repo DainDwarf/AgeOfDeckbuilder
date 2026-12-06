@@ -176,6 +176,7 @@ import {
 import { type Commanded, NO_REACTION, type Pointing, reactsTo, thingUnder } from './pointer';
 import { asPainted, poolOf, rootedPoolOf } from './pool';
 import { VEILS_ON, type Veils } from './veils';
+import { createWarStamps } from './war-stamps';
 
 /** How far over its tile's row a face crossfading in stands, short of the row in front. */
 const CROSSFADE_RISE = 0.5;
@@ -253,10 +254,15 @@ export type MapView = {
    */
   sightOn(chronicle: Chronicle, standing?: Chronicle): SightOn;
   /**
-   * Every yield rising over its tile and every flourish of a tile entering a border taken off the
-   * map; a render takes none down.
+   * Every yield rising over its tile, every flourish of a tile entering a border and every stamp of
+   * war declared taken off the map; a render takes none down.
    */
   takeDownRisesAndFlourishes(): void;
+  /**
+   * The Hostile glyph stamped over each unit of the neutral's on a tile drawn live on this chronicle
+   * and over its city where the map draws it, nearer `from` first, waited on by nothing.
+   */
+  stampWar(chronicle: Chronicle, from: TileCoords | undefined): void;
   /**
    * Lights the tiles it is given and rings the units, those the map draws, aims at their tiles,
    * plates what the lit tile the pointer is on would give, and answers the way to let the aim go,
@@ -548,6 +554,7 @@ export function createMapView(
   const flourishes = group(strata.yields, 'flourishes');
   /** How many flourishes' marks the map has made, each line's canvas under a key of its own. */
   let flourishesMade = 0;
+  const warStamps = createWarStamps(scene, group(strata.yields, 'war-stamps'));
 
   /** What each tile of the disc keeps, by its key. */
   const tileObjects: Record<string, TileObjects> = Object.fromEntries(
@@ -2115,7 +2122,21 @@ export function createMapView(
 
     sightOn: motion.sightOn,
 
-    takeDownRisesAndFlourishes: motion.takeDownRisesAndFlourishes,
+    takeDownRisesAndFlourishes(): void {
+      motion.takeDownRisesAndFlourishes();
+      warStamps.takeDown();
+    },
+
+    stampWar(on: Chronicle, from: TileCoords | undefined): void {
+      const seen = drawing(on);
+      const marked = new Map<string, TileCoords>();
+      for (const { faction, tile } of on.units) {
+        if (faction === 'neutral' && seen.live.has(tileKey(tile))) marked.set(tileKey(tile), tile);
+      }
+      const city = on.neutral?.city;
+      if (city !== undefined && seen.drawn.has(tileKey(city))) marked.set(tileKey(city), city);
+      warStamps.stamp([...marked.values()], from);
+    },
 
     onPress(
       clicked: (found: PressedTile) => void,

@@ -1,23 +1,32 @@
 import type Phaser from 'phaser';
 import type { Stage } from '../rules/stages';
-import { createLargeRibbon } from './chrome';
+import { createLargeRibbon, LARGE_RIBBON_HEIGHT } from './chrome';
 import { onResize, type Stratum, screenSize } from './design-space';
+import { LOOK } from './look';
 import { text } from './text';
 import { TURN_BANNER_LENGTH, turnBannerAt } from './turn-banner-shape';
+import { BANNER_GLYPH, BANNER_STAMP, warStampAt } from './war-declared-shape';
+import { drawWarStamp, warStampMark } from './war-stamps';
 
 export type TurnBanner = {
   /**
-   * The banner landed reading the turn the `turn` group opens, the one standing taken down; answers
-   * once it has gone or been taken down, and nothing for any other stage.
+   * The banner landed reading the turn the `turn` group opens; answers once it has gone or been
+   * taken down, and nothing for any other stage.
    */
   holds(stage: Stage): Promise<void> | undefined;
+  /**
+   * The banner landed reading the words, the Hostile glyph stamped over it where `stamped`, the one
+   * standing taken down; answers once it has gone or been taken down.
+   */
+  land(reads: string, stamped: boolean): Promise<void>;
   /** The banner standing taken down at once. */
   takeDown(): void;
 };
 
 /**
  * The turn's banner, on the larger ribbon, in the middle of the screen's width and a quarter down
- * its height; see-through, since nothing of it takes the pointer.
+ * its height, and the stamp over its top edge, the flare under the ring and the glyph, which keeps
+ * its own size as the banner lands; see-through, since nothing of either takes the pointer.
  */
 export function createTurnBanner(scene: Phaser.Scene, on: Stratum): TurnBanner {
   const words = createLargeRibbon(scene, '', 'turn-banner');
@@ -25,10 +34,13 @@ export function createTurnBanner(scene: Phaser.Scene, on: Stratum): TurnBanner {
     .container(0, 0, [words.ribbon, words.title])
     .setName('turn-banner')
     .setVisible(false);
-  on.layer.add(banner);
+  const stamp = warStampMark(scene, BANNER_GLYPH.width, { colour: LOOK.charcoalInk });
+  stamp.root.setName('turn-banner-stamp');
+  on.layer.add([banner, stamp.root]);
   onResize(scene, () => {
     const { width, height } = screenSize();
     banner.setPosition(width / 2, height / 4);
+    stamp.root.setPosition(width / 2, height / 4 - LARGE_RIBBON_HEIGHT / 2 - BANNER_GLYPH.over);
   });
 
   /** The banner standing: its motion, and its end, which hides it and answers whoever waits on it. */
@@ -41,20 +53,24 @@ export function createTurnBanner(scene: Phaser.Scene, on: Stratum): TurnBanner {
     was.motion.stop();
   };
 
-  const shownAt = (elapsed: number): void => {
-    const { scale, alpha } = turnBannerAt(elapsed);
+  const shownAt = (elapsed: number, stamped: boolean): void => {
+    const { scale, alpha, unfaded } = turnBannerAt(elapsed);
     banner.setScale(scale).setAlpha(alpha);
+    if (!stamped) return;
+    drawWarStamp(stamp, warStampAt(elapsed, BANNER_GLYPH.late, BANNER_STAMP), 1);
+    stamp.root.setAlpha(unfaded);
   };
 
-  const land = (turn: number): Promise<void> => {
+  const land = (reads: string, stamped: boolean): Promise<void> => {
     takeDown();
-    words.title.setText(text('chronicle.turn', { turn }));
+    words.title.setText(reads);
     words.place(0, 0);
     return new Promise((gone) => {
       const end = (): void => {
         if (standing?.end !== end) return;
         standing = undefined;
         banner.setVisible(false);
+        stamp.root.setVisible(false);
         gone();
       };
       // On the tween manager's time, so the stay follows the Animation speed as the landing and the
@@ -64,13 +80,13 @@ export function createTurnBanner(scene: Phaser.Scene, on: Stratum): TurnBanner {
         to: TURN_BANNER_LENGTH,
         duration: TURN_BANNER_LENGTH,
         onUpdate: (counter) => {
-          shownAt(counter.getValue() ?? 0);
+          shownAt(counter.getValue() ?? 0, stamped);
         },
         onComplete: end,
         onStop: end,
       });
       standing = { motion, end };
-      shownAt(0);
+      shownAt(0, stamped);
       banner.setVisible(true);
     });
   };
@@ -78,9 +94,10 @@ export function createTurnBanner(scene: Phaser.Scene, on: Stratum): TurnBanner {
   return {
     holds(stage) {
       return stage.kind === 'group' && stage.name === 'turn'
-        ? land(stage.chronicle.turn)
+        ? land(text('chronicle.turn', { turn: stage.chronicle.turn }), false)
         : undefined;
     },
+    land,
     takeDown,
   };
 }
