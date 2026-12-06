@@ -15,8 +15,8 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **War declared** — a flourish as the player declares war and the neutral turns hostile, where nothing plays after the warning today.
 - **The turn's banner** — the new turn announced as it opens, its number on a banner, beyond the roll in the End turn button's chip.
+- **War declared** — a flourish as the player declares war and the neutral turns hostile, where nothing plays after the warning today.
 - **A building built** — a flourish of its own as a building is built, apart from what any other change of a tile plays.
 - **The city settled** — a flourish as the player's city is settled, where it is drawn at once today.
 - **A unit killed** — a flourish as a unit is killed, past the shrink it leaves the map by today.
