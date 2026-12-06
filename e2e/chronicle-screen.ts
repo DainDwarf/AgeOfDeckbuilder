@@ -5141,10 +5141,20 @@ export async function outOfControls(page: Page): Promise<void> {
 
 /** What one slot of the Controls window reads. */
 export async function slotReads(page: Page, control: string, slot: number): Promise<string> {
-  const name = `controls-${control}-${slot}-label`;
-  const label = await textOf(page, name);
-  if (label === undefined) throw new Error(`there is no ${name}`);
-  return label;
+  return (await slotsRead(page, [control]))[0][slot];
+}
+
+/** What both slots of each control handed read in the Controls window, row by row, in one question to the page. */
+export async function slotsRead(page: Page, controls: readonly string[]): Promise<string[][]> {
+  const rows = controls.map((control) => [0, 1].map((slot) => `controls-${control}-${slot}-label`));
+  const seen = await readings(page, rows.flat());
+  return rows.map((names) =>
+    names.map((name) => {
+      const label = seen(name).text;
+      if (label === undefined) throw new Error(`there is no ${name}`);
+      return label;
+    }),
+  );
 }
 
 /** The infopanel raised on the tile by a right click, its first card the unit's. */

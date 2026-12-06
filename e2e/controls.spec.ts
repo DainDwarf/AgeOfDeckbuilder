@@ -29,6 +29,7 @@ import {
   settledOn,
   shownCard,
   slotReads,
+  slotsRead,
   standing,
   textOf,
   tileOnScreen,
@@ -71,15 +72,6 @@ const LISTED = [
   'next-unit',
   'back',
 ];
-
-/** Every slot the Controls window lists, row by row, as it reads them. */
-async function rows(page: Page): Promise<string[][]> {
-  const read: string[][] = [];
-  for (const control of LISTED) {
-    read.push([await slotReads(page, control, 0), await slotReads(page, control, 1)]);
-  }
-  return read;
-}
 
 /** How far the map moved down the screen under a press held for a dozen frames. */
 async function heldThrough(
@@ -198,7 +190,7 @@ test('a slot takes the next key pressed, and keeps it across a reload', async ({
 
   await openSaved(page, OPENED);
   await intoControls(page);
-  expect(await rows(page)).toEqual(AS_FOUND);
+  expect(await slotsRead(page, LISTED)).toEqual(AS_FOUND);
 
   await click(page, 'controls-pan-up-1');
   await expect.poll(() => slotReads(page, 'pan-up', 1)).toBe('Press a key');
@@ -444,7 +436,7 @@ test('Default puts every key back where it began', async ({ page }) => {
   await expect.poll(() => slotReads(page, 'back', 0)).toBe('B');
 
   await click(page, 'controls-default');
-  await expect.poll(() => rows(page)).toEqual(AS_FOUND);
+  await expect.poll(() => slotsRead(page, LISTED)).toEqual(AS_FOUND);
 
   expect(problems).toEqual([]);
 });
@@ -657,11 +649,11 @@ test('a press anywhere else lets go of the slot that was listening', async ({ pa
   expect(await slotReads(page, 'pan-up', 0)).toBe('W');
 
   await click(page, 'controls-default');
-  await expect.poll(() => rows(page)).toEqual(AS_FOUND);
+  await expect.poll(() => slotsRead(page, LISTED)).toEqual(AS_FOUND);
   await page.keyboard.press('k');
   await rested(page);
   await rested(page);
-  expect(await rows(page)).toEqual(AS_FOUND);
+  expect(await slotsRead(page, LISTED)).toEqual(AS_FOUND);
 
   expect(problems).toEqual([]);
 });
