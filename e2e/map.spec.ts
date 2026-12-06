@@ -638,7 +638,7 @@ test('a clay pit stands as his clay on a pale disc, a unit from a feature’s di
     const disc = seen(`improvement-disc-${CLAY_PIT}-${tileKey(tile)}`);
     const icon = seen(`improvement-${CLAY_PIT}-${tileKey(tile)}`);
     expect([disc.standing, icon.standing]).toEqual([true, true]);
-    expect(disc.fill).toBe(LOOK.built);
+    expect(disc.fill).toBe(LOOK.workedStone);
     expect(icon.frame).toBe(look.icon);
     expect(icon.across.right - icon.across.left).toBeCloseTo(look.width, 3);
   }
@@ -850,7 +850,7 @@ async function expectToldOnFeature(
     const disc = seen(marks(tile).disc);
     const icon = seen(marks(tile).icon);
     expect([disc.count, icon.count]).toEqual([1, 1]);
-    expect(disc.fill).toBe(LOOK.built);
+    expect(disc.fill).toBe(LOOK.workedStone);
     expect(icon.frame).toBe(worn.icon);
     expect(icon.across.right - icon.across.left).toBeCloseTo(worn.width, 3);
     expect(disc.place.x).toBeCloseTo(middle, 3);
@@ -973,7 +973,7 @@ test('an irrigation stands as his river cut round on a pale disc, lays no painti
     const disc = seen(marks(tile).disc);
     const icon = seen(marks(tile).icon);
     expect([disc.count, icon.count]).toEqual([1, 1]);
-    expect(disc.fill).toBe(LOOK.built);
+    expect(disc.fill).toBe(LOOK.workedStone);
     expect(icon.frame).toBe(look.icon);
     expect(icon.across.right - icon.across.left).toBeCloseTo(look.width, 3);
     for (const name of Object.values(paintingNames(IRRIGATION, tile))) {

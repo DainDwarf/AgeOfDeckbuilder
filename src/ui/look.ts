@@ -135,7 +135,8 @@ export type Look = {
   readonly borderBand: number;
   /** The strength a unit's halo rests at on its painting's outline. */
   readonly unitHalo: number;
-  readonly built: number;
+  /** The stone everything worked is: the disc an improvement's icon stands on. */
+  readonly workedStone: number;
   readonly population: number;
   readonly influence: number;
   readonly greyedInk: number;
@@ -344,7 +345,7 @@ export const LOOK: Look = {
   unassigned: 0x344d70,
   borderBand: 0.6,
   unitHalo: 0.9,
-  built: 0xcfc6b4,
+  workedStone: 0xcfc6b4,
   population: 0xf092b5,
   influence: 0xd9a441,
   greyedInk: 0x2a2e34,

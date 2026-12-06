@@ -360,7 +360,7 @@ test('every painting and mark a tile in fog carries is darkened by the fog’s t
   expect(read(`feature-${wildInFogKey}`).tint).toBe(LOOK.fog);
   expect(read(`herd-${wildInFogKey}-0`).tint).toBe(LOOK.fog);
   expect(read(`feature-disc-${wildInFogKey}`).fill).toBe(fogged(LOOK.featureDisc.colour));
-  expect(read(`improvement-disc-${TRAPPING}-${trappedKey}`).fill).toBe(fogged(LOOK.built));
+  expect(read(`improvement-disc-${TRAPPING}-${trappedKey}`).fill).toBe(fogged(LOOK.workedStone));
   expect(read(`improvement-${TRAPPING}-${trappedKey}`).tint).toBe(LOOK.fog);
   expect(read(`improvement-painting-${TRAPPING}-alone-${trappedKey}`).tint).toBe(LOOK.fog);
   expect(read(`building-${campKey}`).tint).toBe(LOOK.fog);
@@ -374,7 +374,7 @@ test('every painting and mark a tile in fog carries is darkened by the fog’s t
   expect(read(`feature-${wildKey}`).tint).toBeUndefined();
   expect(read(`herd-${wildKey}-0`).tint).toBeUndefined();
   expect(read(`feature-disc-${wildKey}`).fill).toBe(LOOK.featureDisc.colour);
-  expect(read(`improvement-disc-${TRAPPING}-${litKey}`).fill).toBe(LOOK.built);
+  expect(read(`improvement-disc-${TRAPPING}-${litKey}`).fill).toBe(LOOK.workedStone);
   expect(read(`improvement-${TRAPPING}-${litKey}`).tint).toBeUndefined();
   expect(read(`improvement-painting-${TRAPPING}-alone-${litKey}`).tint).toBeUndefined();
   expect(read(`building-${cityKey}`).tint).toBeUndefined();

@@ -78,7 +78,7 @@ export const FEATURE_DISC: DiscLook = { fill: LOOK.featureDisc, rim: LOOK.featur
 
 /** The disc an improvement's icon stands on: pale, in the stone everything worked is, with a dark rim. */
 export const IMPROVEMENT_DISC: DiscLook = {
-  fill: { colour: LOOK.built, strength: LOOK.improvementDisc },
+  fill: { colour: LOOK.workedStone, strength: LOOK.improvementDisc },
   rim: { colour: LOOK.mapOutline, strength: LOOK.improvementDiscRim },
 };
 
