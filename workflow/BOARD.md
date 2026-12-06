@@ -15,7 +15,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **War declared** — a flourish as the player declares war and the neutral turns hostile, where nothing plays after the warning today.
+- **War declared** — as the player declares war, however it is declared, a banner as the turn's lands reading `War declared` with the Hostile glyph stamped over it, the same glyph is stamped on each of the neutral's in sight, and the play-out holds for the whole of it; `docs/CHRONICLE-SCREEN.md` and `docs/LOOK.md` say so, and a spec sees the banner stand over a unit that has not yet moved, a stamp stand on one of theirs in sight, and the unit land only once the banner has gone. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`. [board/war-declared.md](board/war-declared.md)
 - **A building built** — a flourish of its own as a building is built, apart from what any other change of a tile plays.
 - **The city settled** — a flourish as the player's city is settled, where it is drawn at once today.
 - **A unit killed** — a flourish as a unit is killed, past the shrink it leaves the map by today.
