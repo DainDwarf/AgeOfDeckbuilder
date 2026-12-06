@@ -30,7 +30,7 @@ export const ROW_GLINT_STARS: readonly string[] = Array.from(
 );
 
 /** How long the check mark takes to land, at the designed speed. */
-const LANDING = 220;
+export const CHECK_MARK_LANDING = 220;
 
 /** How long the row takes to close to its name line, at the designed speed. */
 const CLOSING = 300;
@@ -111,7 +111,7 @@ export function stampAt(progress: number): {
   const opening = progress / 0.7;
   const flash = bell(progress / 0.5, 0.3);
   return {
-    scale: 1 + 1.4 * (1 - easedOut((progress * FLOURISH.length) / LANDING)),
+    scale: 1 + 1.4 * (1 - easedOut((progress * FLOURISH.length) / CHECK_MARK_LANDING)),
     ring: {
       radius: 5 + 24 * easedOut(opening),
       width: 1.8,

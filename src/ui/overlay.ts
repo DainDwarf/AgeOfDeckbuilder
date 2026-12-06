@@ -102,6 +102,11 @@ export type Overlay = {
    * screen on the stage that ends the chronicle.
    */
   play(stage: Stage): Promise<void> | undefined;
+  /**
+   * Whether a window rises on the stage: the capstone's at its landing, and the deal window at the
+   * change that deals, which the render the play-out ends on raises.
+   */
+  raisesWindow(stage: Stage): boolean;
 };
 
 /**
@@ -787,6 +792,14 @@ export function createOverlay({
       // card's before what its play reads — so the window waits for the render the play-out ends
       // on, which a render of this stage would pre-empt.
       return dealWaiting(stage.chronicle) ? Promise.resolve() : undefined;
+    },
+    raisesWindow(stage: Stage): boolean {
+      switch (stage.kind) {
+        case 'change':
+          return dealWaiting(stage.chronicle) && !dealWaiting(stage.before);
+        case 'group':
+          return stage.name === 'capstone-landing';
+      }
     },
   };
 }

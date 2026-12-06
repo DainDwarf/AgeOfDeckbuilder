@@ -76,6 +76,7 @@ import { createSmallCards } from './small-card';
 import { createModeFrame, createSettlePanel } from './standing';
 import { createSummary } from './summary';
 import { createTooltip } from './tooltip';
+import { createTurnBanner } from './turn-banner';
 import { createUnitsToAct } from './units-to-act';
 
 type Part = {
@@ -86,7 +87,15 @@ type Part = {
    * for it. A part plays a group or the stages it holds, never both.
    */
   play?(stage: Stage): Promise<void> | undefined;
+  /** Whether this part raises a window on the stage, which waits for every flourish holding the play-out. */
+  raisesWindow?(stage: Stage): boolean;
 };
+
+/**
+ * What starts a flourish on a stage, which a window rising later in the play-out waits for, and
+ * nothing for a stage it starts none on: nothing else of the play-out waits for it.
+ */
+type Holding = { holds(stage: Stage): Promise<void> | undefined };
 
 /** Every `runtime-error` among the stages, on the console with the group holding it where one does. */
 function logRuntimeErrors(stages: readonly Stage[]): void {
@@ -211,6 +220,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       hung: stratum(),
       bar: stratum(),
       endTurn: stratum(),
+      turnBanner: stratum(),
       /** The deal window's ribbon and its button, while the window stands minimized. */
       minimized: stratum(),
       flight: stratum(),
@@ -283,6 +293,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     };
 
     const parts: Part[] = [];
+    const holding: Holding[] = [];
     const view = createMapView(map, map.strata, CATALOGUE, this.current, {
       discs: iconsButton.shown(),
       signs: signs(),
@@ -382,6 +393,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       this.sequence = running;
       log.hear(stages);
       let held = false;
+      const flourishes: Promise<void>[] = [];
 
       try {
         endTurn.live(false);
@@ -392,8 +404,16 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
 
         for (const stage of walked(stages)) {
           if (this.sequence !== running) return false;
+          if (parts.some((part) => part.raisesWindow?.(stage) === true)) {
+            await Promise.all(flourishes);
+            if (this.sequence !== running) return false;
+          }
           const settles = leaf(stage);
           if (settles) this.current = stage.chronicle;
+          for (const starter of holding) {
+            const flourish = starter.holds(stage);
+            if (flourish !== undefined) flourishes.push(flourish);
+          }
           const motions: Promise<void>[] = [];
           for (const part of parts) {
             const motion = part.play?.(stage);
@@ -409,10 +429,17 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       return held;
     };
 
+    /** Every yield rising and every flourish taken down, those a play-out that has ended raised among them. */
+    const takeDownFlourishes = (): void => {
+      view.takeDownRisesAndFlourishes();
+      ledger.takeDown();
+      turnBanner.takeDown();
+    };
+
     /**
-     * The play-out in flight let go of, its skipped lines logged, every yield rising and every
-     * flourish taken down, the screen standing on what it leaves. Its motions are dropped, not
-     * stopped: a stop would run what each chains after it over that screen.
+     * The play-out in flight let go of, its skipped lines logged, every flourish taken down, the
+     * screen standing on what it leaves. Its motions are dropped, not stopped: a stop would run what
+     * each chains after it over that screen.
      */
     const jumpToEnd = (): void => {
       const running = this.sequence;
@@ -420,8 +447,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       this.sequence = undefined;
       dropWaitedMotion(this);
       dropWaitedMotion(map);
-      view.takeDownRisesAndFlourishes();
-      ledger.takeDown();
+      takeDownFlourishes();
       log.cutShort();
       stand(running.leaves);
     };
@@ -439,6 +465,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
 
     this.abandon = () => {
       jumpToEnd();
+      takeDownFlourishes();
       const reckoning = false;
       void playStages(abandoned(this.current).stages, reckoning);
     };
@@ -677,6 +704,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
         overlay.bringBack();
       },
     });
+    const turnBanner = createTurnBanner(this, ui.turnBanner);
     /**
      * The unit the count counts next selected, the inspection standing, and the map centred on it;
      * nothing while a command plays out or a held press carries what it took hold of.
@@ -1102,6 +1130,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       ledger,
       overlay,
     );
+    holding.push(turnBanner);
     paint();
 
     // A motion runs to the place its target held as it began (`travel`): a play-out a change of
@@ -1112,9 +1141,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       if (now.width === shaped.width && now.height === shaped.height) return;
       shaped = now;
       jumpToEnd();
-      // Outside the play-out's: a flourish outlives the play-out that raised it.
-      view.takeDownRisesAndFlourishes();
-      ledger.takeDown();
+      takeDownFlourishes();
     });
   }
 }
