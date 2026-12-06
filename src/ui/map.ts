@@ -64,6 +64,7 @@ import {
 import { tileYield } from '../rules/yields';
 import type { Press } from './bindings';
 import { AIM_BREATH, type Breath, breathe, SELECTION_BREATH } from './breath';
+import { builtFoot } from './built-flourish';
 import { stopMotion } from './card-motion';
 import { CITY_BAR_STOCKS, type CityBarStock, cityBarOf } from './city-bar';
 import { between, CITY_PIECES, type CityPiece } from './city-mode-change';
@@ -82,7 +83,7 @@ import {
 } from './map-border';
 import { createMapCamera } from './map-camera';
 import { selectionRims, unitRings } from './map-fade';
-import { flourishMark } from './map-flourish';
+import { borderFlourishMark, builtFlourishMark } from './map-flourish';
 import { createMapGrab } from './map-grab';
 import {
   asBuildingPatch,
@@ -91,6 +92,7 @@ import {
   asUnit,
   asUnitHealthBar,
   fogDark,
+  paintedBoxOf,
   positionOf,
   type TileDark,
   tileFace,
@@ -99,6 +101,7 @@ import {
   unitStandsAt,
 } from './map-marks';
 import {
+  type Coming,
   createMapMotion,
   type FaceChange,
   type SightOn,
@@ -172,6 +175,7 @@ import {
   rowOf,
   SQUASH,
   TILE_SIZE,
+  TILE_WIDTH,
 } from './marks';
 import { type Commanded, NO_REACTION, type Pointing, reactsTo, thingUnder } from './pointer';
 import { asPainted, poolOf, rootedPoolOf } from './pool';
@@ -254,8 +258,8 @@ export type MapView = {
    */
   sightOn(chronicle: Chronicle, standing?: Chronicle): SightOn;
   /**
-   * Every yield rising over its tile, every flourish of a tile entering a border and every stamp of
-   * war declared taken off the map; a render takes none down.
+   * Every yield rising over its tile, every flourish of a tile entering a border or of a building
+   * built and every stamp of war declared taken off the map; a render takes none down.
    */
   takeDownRisesAndFlourishes(): void;
   /**
@@ -453,12 +457,25 @@ type Drawing = {
   readonly charted: ReadonlyMap<string, Snapshot>;
 };
 
+/** What a mark of a tile's face is a mark of. */
+type FaceMarkKind =
+  | 'feature-lying'
+  | 'feature'
+  | 'improvement-lying'
+  | 'ditch'
+  | 'improvement'
+  | 'building-patch'
+  | 'building'
+  | 'city-building'
+  | 'site-pointer';
+
 /**
- * One mark a tile's face wears: what it is, alike on two faces wearing it, the layer it stands in and
- * the names its objects stand under there, where it stands across the tile, the way to paint it, and
- * the way to darken what a paint of it painted, touching nothing else of it.
+ * One mark a tile's face wears: what it is a mark of and what it is, alike on two faces wearing it,
+ * the layer it stands in and the names its objects stand under there, where it stands across the
+ * tile, the way to paint it, and the way to darken what a paint of it painted, touching nothing else.
  */
 type FaceMark = {
+  readonly kind: FaceMarkKind;
   readonly is: string;
   readonly on: Phaser.GameObjects.Layer;
   readonly names: readonly string[];
@@ -470,6 +487,40 @@ type FaceMark = {
 /** Images of the map darkened by their tile's dark. */
 function tinted(images: readonly Mark[], dark: TileDark): void {
   for (const image of images) asDarkened(image as Phaser.GameObjects.Image, dark);
+}
+
+/**
+ * What a mark of a tile's face is in a build: stamped and lit as a building or as what an improvement
+ * lies as, stamped alone as a ditch, the patch under the building, or growing as any mark comes.
+ */
+type BuildPart = 'building' | 'lying' | 'ditch' | 'patch' | 'growing';
+
+/** A mark of that kind's part in a build, and whether its coming makes the tile's change a build. */
+function inBuild(kind: FaceMarkKind): { readonly part: BuildPart; readonly builds: boolean } {
+  switch (kind) {
+    case 'building':
+      return { part: 'building', builds: true };
+    case 'improvement':
+      return { part: 'growing', builds: true };
+    case 'improvement-lying':
+      return { part: 'lying', builds: false };
+    case 'ditch':
+      return { part: 'ditch', builds: false };
+    case 'building-patch':
+      return { part: 'patch', builds: false };
+    case 'feature-lying':
+    case 'feature':
+    case 'city-building':
+    case 'site-pointer':
+      return { part: 'growing', builds: false };
+  }
+}
+
+/** The paintings a stamped mark shows: an image alone, or every image its container shows. */
+function paintingsIn(mark: Mark): Phaser.GameObjects.Image[] {
+  if (!(mark instanceof Phaser.GameObjects.Container)) return [mark as Phaser.GameObjects.Image];
+  // A container from a pool keeps the pieces a larger building wanted, hidden.
+  return (mark.list as Phaser.GameObjects.Image[]).filter(({ visible }) => visible);
 }
 
 /** The phase city mode stands at on a ring: out of it, partway, or in it. */
@@ -552,8 +603,8 @@ export function createMapView(
   const thresholds = group(strata.yields, 'thresholds');
   const rises = group(strata.yields, 'rises');
   const flourishes = group(strata.yields, 'flourishes');
-  /** How many flourishes' marks the map has made, each line's canvas under a key of its own. */
-  let flourishesMade = 0;
+  /** How many border flourishes' marks the map has made, each line's canvas under a key of its own. */
+  let borderFlourishesMade = 0;
   const warStamps = createWarStamps(scene, group(strata.yields, 'war-stamps'));
 
   /** What each tile of the disc keeps, by its key. */
@@ -1133,6 +1184,11 @@ export function createMapView(
   const isSite = (chronicle: Chronicle, building: BuildingTypeId | undefined): boolean =>
     building !== undefined && captureOf(catalogue, chronicle.age, building)?.takes === 'site';
 
+  /** Whether a face's building is a city's own: the player's city's, or the neutral's of the chronicle's age. */
+  const isCityBuilding = (chronicle: Chronicle, building: BuildingTypeId): boolean =>
+    building === chronicle.citySection.building ||
+    building === ageOf(catalogue, chronicle.age).neutral?.building;
+
   /**
    * A building standing on its tile, darkened by its tile's dark: its pieces from the pool, the front
    * one named for the tile and each behind it for its place.
@@ -1177,6 +1233,7 @@ export function createMapView(
       const own = tileObjects[key];
       marks.push(
         {
+          kind: 'feature-lying',
           is: `feature-lying:${told}`,
           on: lying,
           names: laid.map(({ name }) => name),
@@ -1185,6 +1242,7 @@ export function createMapView(
           darken: tinted,
         },
         {
+          kind: 'feature',
           is: `feature:${told}`,
           on: features,
           names: Object.values(featureMarksOn(key)),
@@ -1208,6 +1266,7 @@ export function createMapView(
     }
     for (const laid of improvementLyingOf(face, tile)) {
       marks.push({
+        kind: 'improvement-lying',
         is: `improvement-lying:${laid.name}`,
         on: lying,
         names: [laid.name],
@@ -1218,6 +1277,7 @@ export function createMapView(
     }
     for (const laid of ditchesOf(face, tile, chronicle.rivers)) {
       marks.push({
+        kind: 'ditch',
         is: `ditch:${laid.name}`,
         on: ditches,
         names: [laid.name],
@@ -1235,6 +1295,7 @@ export function createMapView(
       const slot = row.improvements[index];
       const { names, icon, width } = improvementMarksOn(improvement, face.feature, key);
       marks.push({
+        kind: 'improvement',
         is: `improvement:${improvement}`,
         on: improvements,
         names: [names.disc, names.icon],
@@ -1258,6 +1319,7 @@ export function createMapView(
       const patch = `building-patch-${key}`;
       if (onBuildingPatch(building)) {
         marks.push({
+          kind: 'building-patch',
           is: 'building-patch',
           on: built,
           names: [patch],
@@ -1272,6 +1334,7 @@ export function createMapView(
         });
       }
       marks.push({
+        kind: isCityBuilding(chronicle, building) ? 'city-building' : 'building',
         is: `building:${building}`,
         on: built,
         names: [buildingStandsAs(key)],
@@ -1287,6 +1350,7 @@ export function createMapView(
     }
     if (isSite(chronicle, building)) {
       marks.push({
+        kind: 'site-pointer',
         is: 'site-pointer',
         on: sitePointers,
         names: [sitePointerAs(key)],
@@ -1978,8 +2042,35 @@ export function createMapView(
           shownAs(mark).map((object) => ({ mark: object, x: slot })),
         ),
       }),
-      coming: () => coming.flatMap((mark) => mark.paint(dark)),
+      coming: (stamping) =>
+        stamping && coming.some(({ kind }) => inBuild(kind).builds)
+          ? builtOn(coord, coming, dark)
+          : { growing: coming.flatMap((mark) => mark.paint(dark)), built: undefined },
     };
+  };
+
+  /**
+   * The marks a build brings onto a tile, painted where they stand: the paintings of a building and
+   * whatever an improvement lies as, stamped and lit, the patch under the building, and the rest growing.
+   */
+  const builtOn = (coord: TileCoords, coming: readonly FaceMark[], dark: TileDark): Coming => {
+    const parts: Record<BuildPart, Mark[]> = {
+      building: [],
+      lying: [],
+      ditch: [],
+      patch: [],
+      growing: [],
+    };
+    for (const mark of coming) parts[inBuild(mark.kind).part].push(...mark.paint(dark));
+    const { building, lying, ditch, patch, growing } = parts;
+    const foot = builtFoot(
+      positionOf(coord),
+      TILE_WIDTH,
+      paintedBoxOf(building.flatMap(paintingsIn)),
+      paintedBoxOf(lying.flatMap(paintingsIn)),
+    );
+    const stamped = [...building, ...lying, ...ditch];
+    return { growing, built: { stamped, patch, lit: stamped.flatMap(paintingsIn), foot } };
   };
 
   /**
@@ -2071,7 +2162,9 @@ export function createMapView(
     },
     hold: frame.hold,
     riseMark: () => yieldRiseMark(scene, rises),
-    flourishMark: () => flourishMark(scene, flourishes, `flourish-line-${flourishesMade++}`),
+    borderFlourishMark: () =>
+      borderFlourishMark(scene, flourishes, `flourish-line-${borderFlourishesMade++}`),
+    builtFlourishMark: () => builtFlourishMark(scene, flourishes),
   });
 
   const grab = createMapGrab(scene, map, frame, {
@@ -2190,7 +2283,7 @@ export function createMapView(
       selectionBreath = undefined;
       const flourishing =
         rim === 'held' && selection !== undefined && !selection.unit
-          ? motion.flourishEnding(selection.tile)
+          ? motion.borderFlourishEnding(selection.tile)
           : undefined;
       const hold = flourishing === undefined ? undefined : Symbol('rim held');
       rimHeld = hold;

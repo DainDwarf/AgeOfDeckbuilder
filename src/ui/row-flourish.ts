@@ -3,13 +3,16 @@ import {
   bell,
   clampedShare,
   drawnTo,
+  easedInOut,
   easedOut,
   FLOURISH,
   type FlourishLine,
   GLINT_FILES,
-  type GlintAt,
   glintShare,
   glintTurn,
+  landedScale,
+  type ParticleAt,
+  type StampLanding,
   scatter,
 } from './flourish';
 import type { WholeFile } from './sheet';
@@ -29,8 +32,8 @@ export const ROW_GLINT_STARS: readonly string[] = Array.from(
   (_, at) => GLINT_FILES[Math.floor(at / 2) % GLINT_FILES.length].key,
 );
 
-/** How long the check mark takes to land, at the designed speed. */
-export const CHECK_MARK_LANDING = 220;
+/** How the check mark lands, and war's glyph with it. */
+export const CHECK_MARK_LANDING: StampLanding = { from: 2.4, length: 220 };
 
 /** How long the row takes to close to its name line, at the designed speed. */
 const CLOSING = 300;
@@ -58,11 +61,6 @@ export function flourishShare(elapsed: number): number {
   return clampedShare(elapsed / FLOURISH.length);
 }
 
-/** A share eased into and out of its span, held to between 0 and 1. */
-function easedInOut(share: number): number {
-  return 0.5 * (1 - Math.cos(Math.PI * clampedShare(share)));
-}
-
 /**
  * The two paths the line runs along a row that wide and tall, about its top left corner: from the
  * screen's edge along its top and along its foot, each turning down or up its far end to meet at the
@@ -82,7 +80,7 @@ export function rowPaths(width: number, height: number): readonly [Point[], Poin
  * The glints along a row's two paths at a share of its flourish, in `ROW_GLINT_STARS`' order: two by
  * two, one on each path, set evenly along them from the screen's edge, the farther along playing later.
  */
-export function rowGlintsAt(paths: readonly (readonly Point[])[], progress: number): GlintAt[] {
+export function rowGlintsAt(paths: readonly (readonly Point[])[], progress: number): ParticleAt[] {
   const pairs = ROW_GLINT_STARS.length / 2;
   return ROW_GLINT_STARS.map((_, at) => {
     const far = (Math.floor(at / 2) + 0.5) / pairs;
@@ -127,7 +125,7 @@ export function stampAt(
   const flash = bell(progress / 0.5, 0.3);
   const { ring } = sizes;
   return {
-    scale: 1 + 1.4 * (1 - easedOut((progress * FLOURISH.length) / CHECK_MARK_LANDING)),
+    scale: landedScale(progress * FLOURISH.length, CHECK_MARK_LANDING),
     ring: {
       radius: ring.from + (ring.to - ring.from) * easedOut(opening),
       width: ring.width,

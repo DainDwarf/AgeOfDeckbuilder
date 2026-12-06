@@ -5,6 +5,7 @@ import { CATALOGUE } from './content/catalogue';
 import { booted } from './failed-boot';
 import { agePaintingsOf, paintingToComeOf } from './ui/age-paintings';
 import { artSheet } from './ui/art-sheet';
+import { DUST_FILES } from './ui/built-flourish';
 import { CampaignScreen } from './ui/campaign-screen';
 import { CARDS_SHEET } from './ui/card-frames';
 import { CHROME_SHEET } from './ui/chrome-kit';
@@ -132,6 +133,7 @@ const WHOLES: readonly WholeFile[] = [
   paintingToComeOf(CATALOGUE),
   ...GLINT_FILES,
   FLARE_FILE,
+  ...DUST_FILES,
 ];
 
 // Before the game: a Text keeps the fallback's measures for a face loaded after it (docs/PHASER.md).

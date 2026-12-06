@@ -58,6 +58,10 @@ export type Look = {
   readonly logRingEdge: number;
   /** The light war declared stamps with: the ring, the flash, and the glyph on the map. */
   readonly warLight: number;
+  /** The light a building built is lit in, on its own shape and on what an improvement placed lies as. */
+  readonly builtLight: number;
+  /** The colour of the dust a building built throws out from its foot. */
+  readonly dust: number;
   readonly pin: number;
   /** The dark line on each side of a pinned medallion's edge. */
   readonly pinEdge: number;
@@ -297,6 +301,8 @@ export const LOOK: Look = {
   logRing: { player: 0xf0b94e, enemy: 0xe8564a, neutral: 0x5b93d6 },
   logRingEdge: 0.8,
   warLight: 0xe8564a,
+  builtLight: 0xf1ecdf,
+  dust: 0xd9cdb2,
   pin: 0xf2f6ff,
   pinEdge: 0x0d1014,
   thresholdInk: 0xf2f6ff,

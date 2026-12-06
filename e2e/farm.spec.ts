@@ -1,33 +1,22 @@
 import { expect, test } from '@playwright/test';
-import { CATALOGUE } from '../src/content/catalogue';
-import { gained } from '../src/rules/cards';
-import { cardOf } from '../src/rules/catalogue';
-import { refusalOf } from '../src/rules/chronicle';
-import { neighbours, type TileCoords, tileKey } from '../src/rules/map';
-import { type Chronicle, playable } from '../src/rules/state';
+import { tileKey } from '../src/rules/map';
 import { text } from '../src/ui/text';
 import {
-  admits,
+  admittedBeside,
   aimed,
   browse,
   campaignWith,
   chronicleOf,
-  claimedAt,
   click,
   dragOut,
-  firstSeed,
   idsOf,
   marksIn,
   openSaved,
   playedOn,
   playedOut,
-  playerCityTile,
   readings,
   rested,
-  settledOn,
   textOf,
-  unitEntered,
-  WORKER,
   watch,
 } from './chronicle-screen';
 
@@ -36,34 +25,11 @@ const FARM = 'farm';
 
 const CAMPAIGN = campaignWith([FARM]);
 
-/**
- * The first seed's turn 1 with the farm in hand, a copy added to the campaign's deck: a claim's
- * culture gained, a tile beside the city claimed, the farm's cost gained and a worker entered there,
- * the farm's aim admitting the tile.
- */
-function farmAdmitted(): { chronicle: Chronicle; tile: TileCoords; index: number } {
-  const { cost } = cardOf(CATALOGUE, FARM);
-  return firstSeed('opens turn 1 on a farm to build beside the city', (seed) => {
-    const opened = settledOn(seed, [], CAMPAIGN);
-    if (!idsOf(opened.hand).includes(FARM)) return undefined;
-    for (const tile of neighbours(playerCityTile(opened))) {
-      const claimed = claimedAt(opened, tile);
-      if (claimed === undefined) continue;
-      const paid = gained(claimed, cost).chronicle;
-      const chronicle = unitEntered(paid, { type: WORKER, faction: 'player', tile });
-      if (!playable(refusalOf(CATALOGUE, chronicle, FARM))) continue;
-      const index = idsOf(chronicle.hand).indexOf(FARM);
-      if (admits(chronicle, index, tile)) return { chronicle, tile, index };
-    }
-    return undefined;
-  });
-}
-
 test('the farm played at the tile inside the border its worker stands on builds a farm there, and is exhausted: the exhaust pile counts it and its browse shows it', async ({
   page,
 }) => {
   const problems = watch(page);
-  const { chronicle, tile, index } = farmAdmitted();
+  const { chronicle, tile, index } = admittedBeside(FARM, CAMPAIGN);
   const built = playedOn(chronicle, index, tile);
   const label = (cards: readonly unknown[]): string => String(cards.length);
 

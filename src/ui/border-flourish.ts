@@ -5,10 +5,10 @@ import {
   FLOURISH,
   type FlourishLine,
   GLINT_FILES,
-  type GlintAt,
   glintShare,
   glintTurn,
   lineReach,
+  type ParticleAt,
   scatter,
 } from './flourish';
 import { cornerOnLattice, latticeAt, TILE_WIDTH } from './marks';
@@ -79,7 +79,7 @@ export function flourishPaths(start: number): readonly [Point[], Point[]] {
  * evenly round the whole edge from that corner, each farther from the corner round the nearer way
  * playing later.
  */
-export function glintsAt(start: number, progress: number): GlintAt[] {
+export function glintsAt(start: number, progress: number): ParticleAt[] {
   const loop = [0, 1, 2, 3, 4, 5, 6].map((steps) => cornerFrom(start, steps));
   return GLINT_STARS.map((_, at) => {
     const share = (at + 0.5) / GLINT_STARS.length;

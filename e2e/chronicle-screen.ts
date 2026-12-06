@@ -78,7 +78,7 @@ import { RESOURCES, type Resource } from '../src/rules/resources';
 import { freshCampaign, readSave, type SaveRead, writeSave } from '../src/rules/save';
 import { addedToDrawPileTop, answerRefusal, offered, unitDamaged } from '../src/rules/schedule';
 import { charted, chartedAt, inSight } from '../src/rules/sight';
-import { type Aimed, followed, unchanged } from '../src/rules/stages';
+import { type Aimed, followed, unchanged, walked } from '../src/rules/stages';
 import {
   type CardId,
   type Chronicle,
@@ -593,12 +593,13 @@ export async function readNames(page: Page): Promise<void> {
       }));
     };
 
-    // A flourish is `flourishMark`'s in `src/ui/map-flourish.ts`, named for its tile: the tile lit,
-    // laid then added, the line, then the glints.
+    // A flourish is `borderFlourishMark`'s in `src/ui/map-flourish.ts`, named for its tile: the tile
+    // lit, laid then added, the line, then the glints.
     window.flourishesShown = () => {
       const flourishes = window.shownIn?.('flourishes') as Phaser.GameObjects.Layer[] | undefined;
       if (flourishes === undefined) throw new Error('the map is not on the chronicle screen');
-      return flourishes.map((flourish) => {
+      const bordered = flourishes.filter(({ name }) => name.startsWith('flourish-'));
+      return bordered.map((flourish) => {
         const [laid, added, , ...glints] = flourish.list as [
           Phaser.GameObjects.Polygon,
           Phaser.GameObjects.Polygon,
@@ -1686,6 +1687,11 @@ export function playersOf(chronicle: Chronicle): Unit[] {
 
 export function enemiesOf(chronicle: Chronicle): Unit[] {
   return chronicle.units.filter((unit) => unit.faction === 'enemy');
+}
+
+/** In the page: whether the chronicle screen has played out what it was handed, the hand live. */
+export function handLive(): boolean {
+  return window.game?.scene.getScene<ChronicleScene>('ui').playing === false;
 }
 
 /** Whether the end of turn is still playing out its stages. */
@@ -3322,6 +3328,75 @@ export function firstDealtAlone(event: string, campaign = freshCampaign(CATALOGU
   return firstSeed(`deals the ${event} alone first`, (seed) => dealtAloneOn(seed, event, campaign));
 }
 
+/** The event whose answer charts the tile it deals a feature onto, and that answer. */
+const HERD = 'herd';
+const FOLLOW = 'follow-it';
+
+/** The features follow-it deals, each onto the terrain it lies on. */
+const HERDS = ['deer', 'cattle'];
+
+/** Whether the map draws the tile on the chronicle: in sight, or charted in fog. */
+function drawnOn(chronicle: Chronicle, key: string): boolean {
+  return (
+    inSight(CATALOGUE, chronicle).has(key) ||
+    chronicle.snapshots.some((kept) => tileKey(kept) === key)
+  );
+}
+
+/**
+ * The chronicle with a feature placed on every tile the map draws that carries none and lies under
+ * one of `HERDS`, so follow-it deals onto a tile the map does not draw.
+ */
+function herdsDrawnPlaced(chronicle: Chronicle): Chronicle {
+  const lyingOn = new Map(
+    HERDS.map((feature) => [featureKind(CATALOGUE, feature).terrain, feature]),
+  );
+  let placing = unchanged(chronicle);
+  for (const { q, r, terrain, feature } of chronicle.tiles) {
+    const herd = lyingOn.get(terrain);
+    if (herd === undefined || feature !== undefined || !drawnOn(chronicle, tileKey({ q, r }))) {
+      continue;
+    }
+    placing = followed(placing, (left) => featurePlaced(CATALOGUE, left, { q, r }, herd));
+  }
+  return placing.chronicle;
+}
+
+/**
+ * The first seed, its turn 1 as `herdsDrawnPlaced` leaves it, whose first deal is the herd alone and
+ * whose follow-it charts a tile the map does not draw: the chronicle whose end of turn deals it, where
+ * follow-it stands in the deal, and the tile.
+ */
+export function herdDealt(): { before: Chronicle; at: number; tile: TileCoords } {
+  const turns = 20;
+  const complaint = `deals the herd alone as its first deal at one of ${turns} ended turns, its follow-it charting a tile the map does not draw`;
+  return firstSeed(complaint, (seed) => {
+    let before = herdsDrawnPlaced(settledOn(seed));
+    if (before.deals.length > 0) return undefined;
+    let dealt = before;
+    for (let turn = 0; turn < turns && dealt.deals.length === 0; turn++) {
+      if (dealt.ending !== undefined) return undefined;
+      before = dealt;
+      dealt = outcome(apply(CATALOGUE, dealt, { type: 'end-turn' }));
+    }
+    const [deal, ...behind] = dealt.deals;
+    if (deal?.of !== 'event' || deal.event !== HERD || behind.length > 0) return undefined;
+
+    const at = offered(CATALOGUE, dealt, deal).indexOf(FOLLOW);
+    const tile = chartedBy(dealt, at);
+    if (tile === undefined || drawnOn(dealt, tileKey(tile))) return undefined;
+    return { before, at, tile };
+  });
+}
+
+/** The tile the answer at that place in the deal standing on the chronicle charts, and nothing where it charts none. */
+export function chartedBy(dealt: Chronicle, at: number): TileCoords | undefined {
+  const [tile] = [...walked(apply(CATALOGUE, dealt, { type: 'take', at }))].flatMap((stage) =>
+    stage.name === 'charted' ? [stage.tile] : [],
+  );
+  return tile;
+}
+
 /**
  * Seed 1's turn 1 with one enemy of the camp's kind entered with the raider script beside the city,
  * its turns ended, standing on the turn whose end captures the city before the timeline's first deal.
@@ -4045,6 +4120,29 @@ export function paidOnDeer(
   return paidOnGround(card, (opened) => onDeer(opened, improvements), campaign);
 }
 
+/**
+ * The first seed's turn 1 from the campaign with the card in hand: a claim's culture gained, a tile
+ * beside the city claimed, the card's cost gained and a worker entered there, the card's aim
+ * admitting the tile.
+ */
+export function admittedBeside(card: CardId, campaign: Campaign): Paid {
+  const { cost } = cardOf(CATALOGUE, card);
+  return firstSeed(`opens turn 1 on ${card} to play beside the city`, (seed) => {
+    const opened = settledOn(seed, [], campaign);
+    if (!idsOf(opened.hand).includes(card)) return undefined;
+    for (const tile of neighbours(playerCityTile(opened))) {
+      const claimed = claimedAt(opened, tile);
+      if (claimed === undefined) continue;
+      const paid = gained(claimed, cost).chronicle;
+      const chronicle = unitEntered(paid, { type: WORKER, faction: 'player', tile });
+      if (!playable(refusalOf(CATALOGUE, chronicle, card))) continue;
+      const index = idsOf(chronicle.hand).indexOf(card);
+      if (admits(chronicle, index, tile)) return { chronicle, tile, index };
+    }
+    return undefined;
+  });
+}
+
 /** The card that builds the Fishery, and the building it builds. */
 export const FISHERY = 'fishery';
 
@@ -4739,7 +4837,7 @@ export type SelectionShown = {
  * in the attack's colour, each by tile key, in key order; and the infopanel's card, if up.
  */
 export async function selectionShown(page: Page): Promise<SelectionShown> {
-  // A claim's tile wears its rim only once its flourish has ended.
+  // A claim's tile wears its rim only once its flourish has ended; the wait sits out a build's too.
   await page.waitForFunction(noFlourish);
   const { rings, ...shown } = await page.evaluate(() => {
     const selected = window.named?.('selected')?.object;

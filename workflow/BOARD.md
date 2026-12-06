@@ -15,7 +15,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **A building built** — a building built where the map plays its tile's change is stamped onto its tile, and so is what an improvement placed lays on the ground, each under a flourish of dust thrown out from its foot and of its own shape lit, which nothing waits for; a building or an improvement the map comes to draw later, a city's own building, a feature placed and whatever leaves a tile play as before; `docs/CHRONICLE-SCREEN.md` and `docs/LOOK.md` say so, Kenney's four new files stand under `public/assets/` with their licence record, and a spec sees a building played through a worker stand larger than at rest with the hand dead, then at rest under its flourish with the hand live, and the flourish gone once its length has passed. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`. [board/a-building-built.md](board/a-building-built.md)
 - **The city settled** — a flourish as the player's city is settled, where it is drawn at once today.
 - **A unit killed** — a flourish as a unit is killed, past the shrink it leaves the map by today.
 - **The city grows** — a flourish on the player's city as it grows, where the badge's number is swapped at once today.

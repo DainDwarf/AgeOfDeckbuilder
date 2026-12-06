@@ -240,10 +240,10 @@ export function asPieces(
 }
 
 /**
- * The box a piece's paint fills about its container's own point, whatever the container stands in:
+ * The box an image's paint fills about its container's own point, whatever the container stands in:
  * by the pixels he painted and not by its file.
  */
-function pieceBox(image: Phaser.GameObjects.Image): Phaser.Geom.Rectangle {
+function paintBox(image: Phaser.GameObjects.Image): Phaser.Geom.Rectangle {
   const paint = paintIn(image.frame.name) ?? {
     x: 0,
     y: 0,
@@ -259,6 +259,30 @@ function pieceBox(image: Phaser.GameObjects.Image): Phaser.Geom.Rectangle {
 }
 
 /**
+ * Where on the map the point an image's place is read about stands: the place of the container it
+ * stands in, unscaled and unturned, or the map's own origin.
+ */
+export function placeReadAbout(image: Phaser.GameObjects.Image): { x: number; y: number } {
+  // Typed as always there, and null outside a container (`GameObject.js:120`).
+  const parent = image.parentContainer as Phaser.GameObjects.Container | null;
+  return parent === null ? { x: 0, y: 0 } : { x: parent.x, y: parent.y };
+}
+
+/** The box the paint of these images fills on the map, each read about `placeReadAbout`; nothing for none. */
+export function paintedBoxOf(
+  images: readonly Phaser.GameObjects.Image[],
+): Phaser.Geom.Rectangle | undefined {
+  if (images.length === 0) return undefined;
+  return images
+    .map((image) => {
+      const box = paintBox(image);
+      const about = placeReadAbout(image);
+      return box.setPosition(box.x + about.x, box.y + about.y);
+    })
+    .reduce((union, one) => Phaser.Geom.Rectangle.Union(union, one, union));
+}
+
+/**
  * A container read as a building off the map: its pieces in their arrangement, a village as the first
  * of his four, the patch among them, their paint centred on the container's own point; and the box
  * that paint fills about it.
@@ -271,7 +295,7 @@ export function asBuildingAlone(
   asPieces(on, paintings, paintings.patch, ([first]) => first, 'clear');
   const shown = (on.list as Phaser.GameObjects.Image[]).filter((image) => image.visible);
   const box = shown
-    .map(pieceBox)
+    .map(paintBox)
     .reduce((union, one) => Phaser.Geom.Rectangle.Union(union, one, union));
   const { centerX, centerY } = box;
   for (const image of shown) image.setPosition(image.x - centerX, image.y - centerY);

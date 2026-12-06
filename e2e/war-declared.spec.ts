@@ -20,6 +20,7 @@ import {
   FRAME,
   firstDealtAlone,
   framesUntil,
+  handLive,
   heldClock,
   kindEntered,
   neutralAge,
@@ -63,11 +64,6 @@ function bannerStanding(): boolean {
 /** In the page: whether the object of that name stands. */
 function namedStanding(name: string): boolean {
   return window.readName?.(name).standing === true;
-}
-
-/** In the page: whether the chronicle screen has played out what it was handed, the hand live. */
-function handLive(): boolean {
-  return window.game?.scene.getScene<ChronicleScene>('ui').playing === false;
 }
 
 /** In the page: whether the turn's banner stands, and whether the hand is dead under it. */

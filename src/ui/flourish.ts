@@ -48,6 +48,19 @@ export function easedOut(share: number): number {
   return 1 - (1 - clampedShare(share)) ** 2;
 }
 
+/** A share eased into and out of its span as `EASE` eases one, held to between 0 and 1. */
+export function easedInOut(share: number): number {
+  return 0.5 * (1 - Math.cos(Math.PI * clampedShare(share)));
+}
+
+/** How a stamp lands: how many times larger than it stands it starts, and how long it takes to land at the designed speed. */
+export type StampLanding = { readonly from: number; readonly length: number };
+
+/** How large what is stamped stands against its own size that long into its stamp at the designed speed. */
+export function landedScale(elapsed: number, { from, length }: StampLanding): number {
+  return 1 + (from - 1) * (1 - easedOut(elapsed / length));
+}
+
 /** A rise from nothing to 1 over the first `rise` of a span and an even fall to nothing after, nothing outside it. */
 export function bell(share: number, rise: number): number {
   if (share <= 0 || share >= 1) return 0;
@@ -94,8 +107,8 @@ export function scatter(n: number): number {
   return x - Math.floor(x);
 }
 
-/** A glint at a moment: where it stands about what it lights, how wide, how strong, and its turn. */
-export type GlintAt = {
+/** A glint or a puff at a moment: where it stands about what it plays on, how wide, how strong, and its turn. */
+export type ParticleAt = {
   readonly x: number;
   readonly y: number;
   readonly width: number;

@@ -120,7 +120,14 @@ Every pack in this folder is recorded here the moment it enters the repository, 
 
 ## Kenney's Particle Pack
 
-- **What:** three particle textures, white on nothing, in `kenney-particle-pack/`, Kenney's licence file beside them: `flare_01`, `star_01` and `star_06`.
+- **What:** four particle textures, white on nothing, in `kenney-particle-pack/`, Kenney's licence file beside them: `flare_01`, `star_01`, `star_06` and `smoke_05`.
 - **From:** Kenney Vleugels, <https://kenney.nl/assets/particle-pack>, Particle Pack 1.1, the transparent PNG files as released.
 - **Licence:** CC0 1.0, <http://creativecommons.org/publicdomain/zero/1.0/>, as the pack's `License.txt` has it: "Credit (Kenney or www.kenney.nl) would be nice but is not mandatory." No credit is required; the Credits window gives one.
+- **Credit:** Particles: Kenney, [kenney.nl](https://kenney.nl)
+
+## Kenney's Smoke Particles
+
+- **What:** three puffs of smoke, white on nothing, in `kenney-smoke-particles/`, Kenney's licence file beside them: `whitePuff00`, `whitePuff08` and `whitePuff17`.
+- **From:** Kenney Vleugels, <https://kenney.nl/assets/smoke-particles>, the page showing no version, the transparent PNG files of the white puff as released.
+- **Licence:** CC0 1.0, <http://creativecommons.org/publicdomain/zero/1.0/>, as the pack's `license.txt` has it: "Credit (Kenney or www.kenney.nl) would be nice but is not mandatory." No credit is required; the Credits window gives one.
 - **Credit:** Particles: Kenney, [kenney.nl](https://kenney.nl)
