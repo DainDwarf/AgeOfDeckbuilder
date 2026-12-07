@@ -415,13 +415,15 @@ function growColourOf(whose: CityFaction): number {
 
 /**
  * A growth flourish's marks made to stand round the badge of the city of `whose` on its tile, named
- * for it, in that city's colour, drawing nothing yet; and the way to draw them at a share of it.
+ * for it, in that city's colour, drawing nothing yet; and the way to draw them at a share of it, its
+ * number gone for good once `standing` answers the badge off its tile or reading another.
  */
 export function showGrowFlourish(
   mark: GrowFlourishMark,
   tile: TileCoords,
   whose: CityFaction,
   { box, number }: StandingBadge,
+  standing: () => StandingBadge | undefined,
 ): (progress: number) => void {
   const { layer, flare, ring, lit } = mark;
   const colour = growColourOf(whose);
@@ -442,9 +444,8 @@ export function showGrowFlourish(
       .setScale(swell)
       .setAlpha(light)
       .setVisible(light > 0);
-    // Another arrival or a population taken swaps the badge's number under a copy still lit, and
-    // city mode flies the badge off its tile.
-    reading &&= number.visible && number.text === read;
+    // An arrival, a population taken or city mode's flight moves the badge from under a copy still lit.
+    reading &&= standing()?.number.text === read;
     mark.number.setScale(swell).setVisible(reading && light > 0);
     drawStampLight(flare, ring, stamp, TILE_WIDTH, colour);
   };

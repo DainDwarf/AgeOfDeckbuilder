@@ -815,7 +815,7 @@ export function createMapMotion(
     playFlourish(
       spareGrowFlourishes,
       view.growFlourishMark,
-      (mark) => showGrowFlourish(mark, tile, whose, badge),
+      (mark) => showGrowFlourish(mark, tile, whose, badge, () => view.badgeStanding(whose)),
       0,
     );
     const building = view.buildingPaintingsOn(tile);

@@ -42,6 +42,7 @@ const ORDER = [
   'path',
   'log-rings',
   'units',
+  'grow-lights',
   'city-badges',
   'yield-patches',
   'yields',
