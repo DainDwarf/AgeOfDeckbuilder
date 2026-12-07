@@ -107,6 +107,7 @@ import {
 } from '../src/ui/animation-speed';
 import { type Bindings, DEFAULTS, STORED, serialiseControls, UPRIGHT } from '../src/ui/bindings';
 import type { Point } from '../src/ui/border-loops';
+import { PUFFS } from '../src/ui/built-flourish';
 import { CARD_WIDTH } from '../src/ui/card-frames';
 import { heightOf } from '../src/ui/card-shape';
 import { glyphFileOf, type PileKind } from '../src/ui/cast';
@@ -126,7 +127,7 @@ import { eventName } from '../src/ui/event-text';
 import { type Face, namedFace, terrainFace, terrainOnTile } from '../src/ui/face';
 import { type BarReading, css, drained, LOOK, multiplied } from '../src/ui/look';
 import { eventLore } from '../src/ui/lore';
-import { unitPaintingOf } from '../src/ui/marks';
+import { TILE_WIDTH, unitPaintingOf } from '../src/ui/marks';
 import type { NavbarScreen } from '../src/ui/navbar';
 import { refused, type Said } from '../src/ui/refusal-lines';
 import type { Name } from '../src/ui/run-label';
@@ -1563,6 +1564,25 @@ export async function heldClock(page: Page): Promise<void> {
   const now = await page.evaluate(() => Date.now());
   // Ahead of the time read: the clock runs on until the pause lands, and a pause behind it throws.
   await page.clock.pauseAt(now + 1000);
+}
+
+/**
+ * The card at that place in the hand dragged out and aimed on a page opened on the chronicle on the
+ * designed speed and its clock, the clock held, and the card played by a left click on the tile.
+ */
+export async function playedOnHeldClock(
+  page: Page,
+  { chronicle, index, tile }: { chronicle: Chronicle; index: number; tile: TileCoords },
+  campaign?: Campaign,
+): Promise<void> {
+  onDesignedSpeed(page);
+  await page.clock.install();
+  await openSaved(page, chronicle, campaign);
+  await dragOut(page, index);
+  await aimed(page);
+  const at = await tileOnScreen(page, tile);
+  await heldClock(page);
+  await page.mouse.click(at.x, at.y);
 }
 
 /** The page's clock moved on that long, a frame drawn at each step. */
@@ -4796,6 +4816,96 @@ export function flourishing(): boolean {
 /** In the page: whether the map shows no flourish. */
 export function noFlourish(): boolean {
   return (window.shownIn?.('flourishes') ?? []).length === 0;
+}
+
+/** Whether a flourish shows on the tile in that colour alone. */
+export function flourishOn(
+  flourishes: readonly FlourishShown[],
+  tile: TileCoords,
+  colour: number,
+): boolean {
+  return flourishes.some(
+    (shown) =>
+      shown.tile === tileKey(tile) && shown.colours.length === 1 && shown.colours[0] === colour,
+  );
+}
+
+/** The names the city's food bar, its culture bar and its badge stand under on its tile. */
+export function cityWearing(city: TileCoords): string[] {
+  const key = tileKey(city);
+  return [`city-bar-food-${key}`, `city-bar-culture-${key}`, `population-${key}`];
+}
+
+/** What a build on a tile is read by: the name its stamped mark stands under, the tile's key, and the dust's puffs. */
+export type BuildReading = {
+  readonly mark: string;
+  readonly key: string;
+  readonly puffs: readonly string[];
+};
+
+/**
+ * What the map shows of a build on a tile, in one question: its stamped mark's size, strength and
+ * frames, nothing where it is not shown; whether the hand is dead; the tile's middle; and its
+ * flourish, the places of the dust's puffs and the frames the light copies, nothing where none shows.
+ */
+export type BuildShown = {
+  readonly mark: { scale: number; alpha: number; frames: string[] } | undefined;
+  readonly dead: boolean;
+  readonly middle: Point;
+  readonly flourish: { dust: Point[]; light: string[] } | undefined;
+};
+
+/** In the page: what the map shows of the build `reading` names. */
+export function buildShown({ mark, key, puffs }: BuildReading): BuildShown {
+  type Shown = Phaser.GameObjects.Image | Phaser.GameObjects.Container;
+  const stamped = window.named?.(mark)?.object as Shown | undefined;
+  const framesOf = (object: Shown): string[] =>
+    object.type === 'Container'
+      ? ((object as Phaser.GameObjects.Container).list as Phaser.GameObjects.Image[])
+          .filter(({ visible }) => visible)
+          .map(({ frame }) => frame.name)
+      : [(object as Phaser.GameObjects.Image).frame.name];
+  const face = window.named?.(`tile-${key}`)?.object as Phaser.GameObjects.Image | undefined;
+  if (face === undefined) throw new Error(`the map draws no tile ${key}`);
+  const layer = (window.shownIn?.('flourishes') ?? []).find(
+    ({ name }) => name === `built-flourish-${key}`,
+  ) as Phaser.GameObjects.Layer | undefined;
+  const shown = (layer?.list ?? []).filter(
+    (child) => (child as Phaser.GameObjects.Image).visible,
+  ) as Phaser.GameObjects.Image[];
+  const dust = shown.filter(({ texture }) => puffs.includes(texture.key));
+  return {
+    mark:
+      stamped?.visible === true
+        ? { scale: stamped.scale, alpha: stamped.alpha, frames: framesOf(stamped) }
+        : undefined,
+    dead: window.game?.scene.getScene<ChronicleScene>('ui').playing === true,
+    middle: { x: face.x, y: face.y },
+    flourish:
+      layer === undefined
+        ? undefined
+        : {
+            dust: dust.map(({ x, y }) => ({ x, y })),
+            light: shown.filter((image) => !dust.includes(image)).map(({ frame }) => frame.name),
+          },
+  };
+}
+
+/** In the page: whether the build's mark stands, still coming out of see-through. */
+export function comingIn(reading: BuildReading): boolean {
+  const object = window.named?.(reading.mark)?.object as Phaser.GameObjects.Image | undefined;
+  return object?.visible === true && object.alpha < 1;
+}
+
+/** That the flourish of a build stands over its tile: every puff of its dust, and its light on the stamped mark's own shape. */
+export function flourishStanding(shown: BuildShown): void {
+  const { flourish, mark, middle } = shown;
+  expect(flourish?.dust).toHaveLength(PUFFS.length);
+  for (const puff of flourish?.dust ?? []) {
+    expect(Math.hypot(puff.x - middle.x, puff.y - middle.y)).toBeLessThan(TILE_WIDTH);
+  }
+  expect([...(flourish?.light ?? [])].sort()).toEqual([...(mark?.frames ?? [])].sort());
+  expect(flourish?.light.length).toBeGreaterThan(0);
 }
 
 /** A ring the map shows: the key of the tile its unit stands on, and the colour it is tinted. */

@@ -48,13 +48,18 @@ export type WornAsDrawn = { readonly tile: TileCoords; readonly inFog: boolean }
 /** Each faction's tiles as the map draws them wearing its border. */
 type Worn = Readonly<Record<Faction, readonly WornAsDrawn[]>>;
 
+/** A tile entering a border, and how long the border waits at the designed speed before it gives way. */
+export type Taking = { readonly tile: TileCoords; readonly delay: number };
+
 export type BorderView = {
   /**
    * Each faction's border around the tiles the map draws wearing it: each city's round the tiles it
    * holds, the enemies' round their camps; drawn again only where those changed, giving way from
    * the one last drawn where `taking` names a tile entering a border, and standing at once otherwise.
    */
-  paint(worn: Worn, taking?: TileCoords): void;
+  paint(worn: Worn, taking?: Taking): void;
+  /** The border standing whole on what it gives way to, where it does. */
+  whole(): void;
 };
 
 /** The tiles a unit's reach lights, its landings and its steps, and the tile it stands on. */
@@ -562,8 +567,8 @@ export function createBorder(
   };
 
   /** The border giving way from what it wore round a tile entering it to the drawing its canvas holds. */
-  const giveWay = (was: Drawing, drawing: Drawing, cut: Cut, taking: TileCoords): void => {
-    const box = givingWay.boxFor(taking);
+  const giveWay = (was: Drawing, drawing: Drawing, cut: Cut, { tile, delay }: Taking): void => {
+    const box = givingWay.boxFor(tile);
     givingWay.paint(was, drawing, box);
     givingWay.mixed(0);
     cutAround(cut, box).forEach((part, at) => {
@@ -582,6 +587,7 @@ export function createBorder(
       from: 0,
       to: 1,
       duration: PAINTING_CHANGE,
+      delay,
       ease: EASE,
       onUpdate: (counter) => {
         const share = counter.getValue() ?? 0;
@@ -615,6 +621,10 @@ export function createBorder(
       giving = undefined;
       if (was === undefined || taking === undefined) stand(drawing, cut);
       else giveWay(was, drawing, cut, taking);
+    },
+
+    whole(): void {
+      giving?.complete();
     },
   };
 }

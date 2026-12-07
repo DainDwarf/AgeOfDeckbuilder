@@ -63,6 +63,7 @@ import {
 } from '../rules/units';
 import { tileYield } from '../rules/yields';
 import type { Press } from './bindings';
+import type { Point } from './border-loops';
 import { AIM_BREATH, type Breath, breathe, SELECTION_BREATH } from './breath';
 import { builtFoot } from './built-flourish';
 import { stopMotion } from './card-motion';
@@ -71,6 +72,7 @@ import { between, CITY_PIECES, type CityPiece } from './city-mode-change';
 import { type Box, boxAcross, cutTexts, onResize, type Stratum, whileUp } from './design-space';
 import { glyphMark } from './glyphs';
 import { type HealthBar, healthBarOf } from './health-bar';
+import { boxRound } from './launch-layout';
 import { createLogRings, type Ringed } from './log-rings';
 import { LOOK } from './look';
 import {
@@ -79,6 +81,7 @@ import {
   createHexGrid,
   createReach,
   type Reach,
+  type Taking,
   type WornAsDrawn,
 } from './map-border';
 import { createMapCamera } from './map-camera';
@@ -499,6 +502,7 @@ type BuildPart = 'building' | 'lying' | 'ditch' | 'patch' | 'growing';
 function inBuild(kind: FaceMarkKind): { readonly part: BuildPart; readonly builds: boolean } {
   switch (kind) {
     case 'building':
+    case 'city-building':
       return { part: 'building', builds: true };
     case 'improvement':
       return { part: 'growing', builds: true };
@@ -510,7 +514,6 @@ function inBuild(kind: FaceMarkKind): { readonly part: BuildPart; readonly build
       return { part: 'patch', builds: false };
     case 'feature-lying':
     case 'feature':
-    case 'city-building':
     case 'site-pointer':
       return { part: 'growing', builds: false };
   }
@@ -754,6 +757,12 @@ export function createMapView(
    */
   let cityFlight: { readonly share: number; readonly to: Record<CityPiece, Box> } | undefined;
 
+  /**
+   * How far the player's city's badge and bars have scaled up from nothing, and the point they scale
+   * about; nothing while they stand whole.
+   */
+  let cityScale: { readonly share: number; readonly about: Point } | undefined;
+
   /** Where the player's city's badge and bars stood at home as the map last painted them. */
   const cityPiecesAt: Partial<Record<CityPiece, Box>> = {};
 
@@ -996,7 +1005,7 @@ export function createMapView(
 
   /**
    * The player's city's badge or bar, standing at home in that box, flown as far as it has flown off
-   * its tile, faded as far and gone once it has landed.
+   * its tile, faded as far and gone once it has landed, and scaled up as far as it has.
    */
   const flown = (
     piece: CityPiece,
@@ -1006,7 +1015,11 @@ export function createMapView(
     cityPiecesAt[piece] = home;
     const share = cityFlight?.share ?? 0;
     const to = cityFlight === undefined ? home : boxAcross(cityFlight.to[piece], map.at);
-    const at = between(home, to, share);
+    const flying = between(home, to, share);
+    const at =
+      cityScale === undefined
+        ? flying
+        : between({ ...cityScale.about, width: 0, height: 0 }, flying, cityScale.share);
     for (const object of objects) {
       object
         .setVisible(share < 1)
@@ -1014,6 +1027,30 @@ export function createMapView(
         .setScale(at.width / home.width, at.height / home.height)
         .setAlpha(1 - share);
     }
+  };
+
+  /** The player's city's badge and bars standing where they stood at home, flown and scaled up as far as they have. */
+  const placeCityPieces = (): void => {
+    const { player } = cityBadges;
+    const { population } = cityPiecesAt;
+    if (population !== undefined) flown('population', [player.pill, player.number], population);
+    for (const stock of CITY_BAR_STOCKS) {
+      const home = cityPiecesAt[stock];
+      if (home !== undefined) flown(stock, [cityBars[stock]], home);
+    }
+  };
+
+  /** The middle of the box the player's city's badge and bars fill together at home, and nothing where none stands. */
+  const cityPiecesMiddle = (): Point | undefined => {
+    const homes = CITY_PIECES.flatMap((piece) => cityPiecesAt[piece] ?? []);
+    if (homes.length === 0) return undefined;
+    const box = boxRound(
+      homes.flatMap(({ x, y, width, height }) => [
+        { x, y },
+        { x: x + width, y: y + height },
+      ]),
+    );
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   };
 
   /**
@@ -1800,25 +1837,32 @@ export function createMapView(
   whileUp(scene, scene.events, Phaser.Scenes.Events.UPDATE, followClaim);
 
   /**
-   * The tile the border the next render paints takes, giving way to it: asked by a stage the map
-   * answers nothing for, which the scene renders straight after.
+   * The tile the border the next paint of it takes, giving way to it: asked by a stage the map
+   * answers nothing for, which the scene renders straight after, or by a settle as it lands.
    */
-  let borderTaking: TileCoords | undefined;
+  let borderTaking: Taking | undefined;
 
   /**
-   * Every border on the chronicle the map stands on, darkened in fog: both cities' around each one's
-   * tiles as the map draws them, and the enemies' around every face it draws carrying the age's
-   * camp; painted again on every render.
+   * The chronicle a settle's border comes in on ahead of the change that holds the tile, which the
+   * border is painted from until the map stands on it; nothing while no settle's border comes in.
+   */
+  let borderAhead: Chronicle | undefined;
+
+  /**
+   * Every border on the chronicle the map stands on, or the one a settle's border comes in on,
+   * darkened in fog: both cities' around each one's tiles as the map draws them, and the enemies'
+   * around every face it draws carrying the age's camp; painted again on every render.
    */
   const paintBorder = (): void => {
-    const current = shown;
+    const current = borderAhead ?? shown;
     if (current === undefined) return;
+    const seen = borderAhead === undefined ? { drawn, live, charted } : drawing(borderAhead);
     const { building: camp } = ageOf(catalogue, current.age).camp;
     const worn: Record<Faction, WornAsDrawn[]> = { player: [], neutral: [], enemy: [] };
     for (const tile of current.tiles) {
-      const face = drawnOf(tile);
+      const face = faceIn(seen, tile);
       if (face === undefined) continue;
-      const inFog = !live.has(tileKey(tile));
+      const inFog = !seen.live.has(tileKey(tile));
       const holder = face.snapshot === undefined ? holderOf(current, tile) : face.snapshot.holder;
       if (holder !== undefined) worn[holder].push({ tile, inFog });
       if (face.tile.building === camp) worn.enemy.push({ tile, inFog });
@@ -1956,6 +2000,7 @@ export function createMapView(
   const render = (current: Chronicle): void => {
     motion.takeDown();
     shown = current;
+    if (current === borderAhead) borderAhead = undefined;
     ({ drawn, live, charted } = drawing(current));
     if (selection !== undefined) selection = selectionOn(selection.tile, selection.unit);
 
@@ -2070,7 +2115,8 @@ export function createMapView(
       paintedBoxOf(lying.flatMap(paintingsIn)),
     );
     const stamped = [...building, ...lying, ...ditch];
-    return { growing, built: { stamped, patch, lit: stamped.flatMap(paintingsIn), foot } };
+    const settles = coming.some(({ kind }) => kind === 'city-building');
+    return { growing, built: { stamped, patch, lit: stamped.flatMap(paintingsIn), foot, settles } };
   };
 
   /**
@@ -2158,7 +2204,24 @@ export function createMapView(
     paintHealthBar: paintBar,
     render,
     borderTakes: (tile) => {
-      borderTaking = tile;
+      borderTaking = { tile, delay: 0 };
+    },
+    borderComesIn: (tile, on, delay) => {
+      borderAhead = on;
+      borderTaking = { tile, delay };
+      paintBorder();
+    },
+    borderWhole: () => {
+      borderAhead = undefined;
+      border.whole();
+    },
+    cityScaled: (share) => {
+      if (share === undefined) cityScale = undefined;
+      else {
+        const about = cityScale?.about ?? cityPiecesMiddle();
+        cityScale = about === undefined ? undefined : { share, about };
+      }
+      placeCityPieces();
     },
     hold: frame.hold,
     riseMark: () => yieldRiseMark(scene, rises),
@@ -2355,13 +2418,7 @@ export function createMapView(
 
     flyCityPieces(share: number, to: Record<CityPiece, Box>): void {
       cityFlight = share > 0 ? { share, to } : undefined;
-      const { player } = cityBadges;
-      const { population } = cityPiecesAt;
-      if (population !== undefined) flown('population', [player.pill, player.number], population);
-      for (const stock of CITY_BAR_STOCKS) {
-        const home = cityPiecesAt[stock];
-        if (home !== undefined) flown(stock, [cityBars[stock]], home);
-      }
+      placeCityPieces();
     },
 
     aimClaim(aimed: ClaimShown | undefined): void {

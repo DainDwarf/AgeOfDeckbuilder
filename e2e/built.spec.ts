@@ -1,7 +1,6 @@
 import { expect, type JSHandle, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
-import type { Campaign } from '../src/rules/campaign';
 import { built } from '../src/rules/cards';
 import { ageOf } from '../src/rules/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
@@ -9,122 +8,33 @@ import { type TileCoords, tileAt, tileKey } from '../src/rules/map';
 import { buildingKind } from '../src/rules/map-kinds';
 import { chartedAt } from '../src/rules/sight';
 import { type Chronicle, cityOn } from '../src/rules/state';
-import type { Point } from '../src/ui/border-loops';
 import { BUILT_STAMP, PUFFS } from '../src/ui/built-flourish';
-import type { ChronicleScene } from '../src/ui/chronicle-scene';
 import { FLOURISH } from '../src/ui/flourish';
-import { TILE_WIDTH } from '../src/ui/marks';
 import {
   admittedBeside,
-  aimed,
+  type BuildReading,
+  buildShown,
   campaignWith,
   chartedBy,
   chronicleOf,
   clockAhead,
-  dragOut,
+  comingIn,
+  flourishStanding,
   framesUntil,
   handLive,
-  heldClock,
   herdDealt,
   onDesignedSpeed,
   openSaved,
   paidOnDeer,
   playedOn,
+  playedOnHeldClock,
   TRAPPING,
   take,
-  tileOnScreen,
   watch,
 } from './chronicle-screen';
 
 /** The card that builds the farm. */
 const FARM = 'farm';
-
-/** What a build on a tile is read by: the name its stamped mark stands under, the tile's key, and the dust's puffs. */
-type Reading = { readonly mark: string; readonly key: string; readonly puffs: readonly string[] };
-
-/**
- * What the map shows of a build on a tile, in one question: its stamped mark's size, strength and
- * frames, nothing where it is not shown; whether the hand is dead; the tile's middle; and its
- * flourish, the places of the dust's puffs and the frames the light copies, nothing where none shows.
- */
-type BuildShown = {
-  readonly mark: { scale: number; alpha: number; frames: string[] } | undefined;
-  readonly dead: boolean;
-  readonly middle: Point;
-  readonly flourish: { dust: Point[]; light: string[] } | undefined;
-};
-
-/** In the page: what the map shows of the build `reading` names. */
-function buildShown({ mark, key, puffs }: Reading): BuildShown {
-  type Shown = Phaser.GameObjects.Image | Phaser.GameObjects.Container;
-  const stamped = window.named?.(mark)?.object as Shown | undefined;
-  const framesOf = (object: Shown): string[] =>
-    object.type === 'Container'
-      ? ((object as Phaser.GameObjects.Container).list as Phaser.GameObjects.Image[])
-          .filter(({ visible }) => visible)
-          .map(({ frame }) => frame.name)
-      : [(object as Phaser.GameObjects.Image).frame.name];
-  const face = window.named?.(`tile-${key}`)?.object as Phaser.GameObjects.Image | undefined;
-  if (face === undefined) throw new Error(`the map draws no tile ${key}`);
-  const layer = (window.shownIn?.('flourishes') ?? []).find(
-    ({ name }) => name === `built-flourish-${key}`,
-  ) as Phaser.GameObjects.Layer | undefined;
-  const shown = (layer?.list ?? []).filter(
-    (child) => (child as Phaser.GameObjects.Image).visible,
-  ) as Phaser.GameObjects.Image[];
-  const dust = shown.filter(({ texture }) => puffs.includes(texture.key));
-  return {
-    mark:
-      stamped?.visible === true
-        ? { scale: stamped.scale, alpha: stamped.alpha, frames: framesOf(stamped) }
-        : undefined,
-    dead: window.game?.scene.getScene<ChronicleScene>('ui').playing === true,
-    middle: { x: face.x, y: face.y },
-    flourish:
-      layer === undefined
-        ? undefined
-        : {
-            dust: dust.map(({ x, y }) => ({ x, y })),
-            light: shown.filter((image) => !dust.includes(image)).map(({ frame }) => frame.name),
-          },
-  };
-}
-
-/** In the page: whether the build's mark stands, still coming out of see-through. */
-function comingIn(reading: Reading): boolean {
-  const object = window.named?.(reading.mark)?.object as Phaser.GameObjects.Image | undefined;
-  return object?.visible === true && object.alpha < 1;
-}
-
-/**
- * The card at that place in the hand dragged out and aimed on a page opened on the chronicle on the
- * designed speed and its clock, the clock held, and the card played by a left click on the tile.
- */
-async function playedOnHeldClock(
-  page: Page,
-  { chronicle, index, tile }: { chronicle: Chronicle; index: number; tile: TileCoords },
-  campaign: Campaign,
-): Promise<void> {
-  onDesignedSpeed(page);
-  await page.clock.install();
-  await openSaved(page, chronicle, campaign);
-  await dragOut(page, index);
-  await aimed(page);
-  const at = await tileOnScreen(page, tile);
-  await heldClock(page);
-  await page.mouse.click(at.x, at.y);
-}
-
-/** That the flourish of a build stands over its tile: every puff of its dust, and its light on the stamped mark's own shape. */
-function flourishStanding(shown: BuildShown): void {
-  const { flourish, mark, middle } = shown;
-  expect(flourish?.dust).toHaveLength(PUFFS.length);
-  for (const puff of flourish?.dust ?? []) {
-    expect(Math.hypot(puff.x - middle.x, puff.y - middle.y)).toBeLessThan(TILE_WIDTH);
-  }
-  expect([...(flourish?.light ?? [])].sort()).toEqual([...(mark?.frames ?? [])].sort());
-  expect(flourish?.light.length).toBeGreaterThan(0);
-}
 
 test('a building played through a worker lands larger than it stands with the hand dead, stands at rest once its stamp has passed with the hand live under its flourish, the dust over its tile and its own shape lit, and the flourish is gone once its length has passed', async ({
   page,
@@ -134,7 +44,7 @@ test('a building played through a worker lands larger than it stands with the ha
   const paid = admittedBeside(FARM, campaign);
   const played = playedOn(paid.chronicle, paid.index, paid.tile);
   const key = tileKey(paid.tile);
-  const reading: Reading = { mark: `building-pieces-${key}`, key, puffs: PUFFS };
+  const reading: BuildReading = { mark: `building-pieces-${key}`, key, puffs: PUFFS };
 
   await playedOnHeldClock(page, paid, campaign);
   await framesUntil(page, comingIn, 'the stamp', reading);
@@ -163,7 +73,7 @@ test('an improvement played through a worker shows what it lays on the ground la
   const paid = paidOnDeer(TRAPPING, [], campaign);
   const placed = playedOn(paid.chronicle, paid.index, paid.tile);
   const key = tileKey(paid.tile);
-  const reading: Reading = {
+  const reading: BuildReading = {
     mark: `improvement-painting-${TRAPPING}-alone-${key}`,
     key,
     puffs: PUFFS,

@@ -15,8 +15,8 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The city settled** — as the player settles, the city's own building is stamped onto its tile under a building built's flourish, the tile is lit as a tile entering a border is in the player's border's colour, the border fades in round it, the city's bars and badge grow in once the building has come, and the play-out holds for the whole flourish; a city the map comes to draw later comes as before; `docs/CHRONICLE-SCREEN.md` and `docs/LOOK.md` say so, and a spec sees the settle card played show the city's building larger than at rest with the hand dead, then at rest under both flourishes with the hand still dead, then the hand live with the flourishes gone and the border, the bars and the badge whole. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`. [board/the-city-settled.md](board/the-city-settled.md)
 - **A unit killed** — a flourish as a unit is killed, past the shrink it leaves the map by today.
+- **An attack** — a flourish on any attack as its blow lands, a slash across the unit attacked, whether or not it is killed.
 - **The city grows** — a flourish on the player's city as it grows, where the badge's number is swapped at once today.
 - **A capture** — a flourish as a site, a camp or a city is captured, one line for the three.
 - **The capstone's standing effect** — what a landed capstone does on every turn shown on the screen while it lasts, a standing reading and no motion: the rule it lays over the tiles, the cards it adds, the raid on its way.

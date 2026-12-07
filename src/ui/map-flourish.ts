@@ -50,7 +50,11 @@ export function borderFlourishMark(
   const glints = GLINT_STARS.map((star) =>
     scene.add.image(0, 0, star).setBlendMode(Phaser.BlendModes.ADD),
   );
-  const layer = scene.add.layer([...lit, line, ...glints]).setVisible(false);
+  // The depth alone keeps a tile's light over a build's flourish whose marks were made after it.
+  const layer = scene.add
+    .layer([...lit, line, ...glints])
+    .setVisible(false)
+    .setDepth(1);
   on.add(layer);
   return { layer, lit, line, canvas, glints };
 }

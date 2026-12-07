@@ -43,6 +43,7 @@ import {
   firstSeed,
   flourishesShown,
   flourishing,
+  flourishOn,
   framesUntil,
   freeFor,
   heldClock,
@@ -98,18 +99,6 @@ function cornerNearest(tile: TileCoords, at: Point): Corner {
   };
   return cornersOf(tile).reduce((nearest, corner) =>
     off(corner) < off(nearest) ? corner : nearest,
-  );
-}
-
-/** Whether a flourish shows on the tile in that colour alone. */
-function flourishOn(
-  flourishes: readonly FlourishShown[],
-  tile: TileCoords,
-  colour: number,
-): boolean {
-  return flourishes.some(
-    (shown) =>
-      shown.tile === tileKey(tile) && shown.colours.length === 1 && shown.colours[0] === colour,
   );
 }
 

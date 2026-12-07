@@ -190,7 +190,7 @@ export function runtimeErrors(stages: readonly Stage[]): RuntimeError[] {
   return stages.flatMap((stage) => among(stage, undefined));
 }
 
-/** Whether a stage settles its chronicle as it plays: a change, or a group holding nothing. */
+/** Whether the screen comes to stand on a stage's chronicle as it plays: a change, or a group holding nothing. */
 export function leaf(stage: Stage): boolean {
   switch (stage.kind) {
     case 'change':

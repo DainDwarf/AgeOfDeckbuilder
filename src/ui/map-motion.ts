@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { preparedAs } from '../rules/enemies';
-import { type TileCoords, tileKey } from '../rules/map';
+import { sameTile, type TileCoords, tileKey } from '../rules/map';
 import type { MapContent } from '../rules/map-kinds';
 import { type Change, type Group, type Stage, walked } from '../rules/stages';
-import { type Chronicle, cityRows, holderOf } from '../rules/state';
+import { type Chronicle, type CityFaction, cityRows, holderOf } from '../rules/state';
 import { pathTo, type Unit, unitAt, unitOf } from '../rules/units';
 import { flourishStart } from './border-flourish';
 import type { Point } from './border-loops';
@@ -20,6 +20,9 @@ import { FACTION_COLOURS, positionOf, unitBadgeOf, unitHealthBarOf } from './map
 import { fadeYieldRise, type Mark, showYieldRise, type YieldRiseMark } from './map-own-marks';
 import { PAINTING_CHANGE, strengthsOn, walkLength } from './map-walk';
 import { riseStrengthAt, YIELD_RISE, type YieldRise, yieldGapsIn, yieldRiseOf } from './yield-rise';
+
+/** How long a mark the map paints takes to scale up from nothing, at the designed speed. */
+const SCALE_UP = 250;
 
 /**
  * What a tile's change plays on the tile itself: the tile newly drawn, painted whole, or the move
@@ -45,13 +48,15 @@ export type Coming = { readonly growing: readonly Mark[]; readonly built: Built 
 
 /**
  * What a build brings: the marks stamped, the patch fading in under them, the paintings its flourish
- * lights, each at rest, and the foot its dust is thrown from.
+ * lights, each at rest, the foot its dust is thrown from, and whether it is the settle, a city's own
+ * building among what is stamped.
  */
 export type Built = {
   readonly stamped: readonly Mark[];
   readonly patch: readonly Mark[];
   readonly lit: readonly Phaser.GameObjects.Image[];
   readonly foot: Point;
+  readonly settles: boolean;
 };
 
 /**
@@ -83,6 +88,18 @@ type MapInMotion = {
   render(chronicle: Chronicle): void;
   /** The border the next render paints giving way as it takes this tile, where it changes. */
   borderTakes(tile: TileCoords): void;
+  /**
+   * The border painted now as it stands on `on`, giving way as it takes this tile from `delay` on at
+   * the designed speed, and painted from `on` until the map stands on it.
+   */
+  borderComesIn(tile: TileCoords, on: Chronicle, delay: number): void;
+  /** The border standing whole where it gives way, and painted from the chronicle the map stands on. */
+  borderWhole(): void;
+  /**
+   * The player's city's badge and bars scaled that share up from nothing, about the middle of the box
+   * they fill together as the scale-up starts; whole where nothing is handed.
+   */
+  cityScaled(share: number | undefined): void;
   hold(tiles: readonly TileCoords[]): Promise<void> | undefined;
   /** A rise's mark newly made, standing where the rises stand in the map's order. */
   riseMark(): YieldRiseMark;
@@ -96,6 +113,7 @@ type MapInMotion = {
 export type SightOn = (tile: TileCoords) => boolean;
 
 type Move = Extract<Change, { readonly name: 'move' }>;
+type Tiled = Change & { readonly tile: TileCoords };
 /** The stages the map plays. */
 export type MapMotion = {
   /** Nothing answered is the scene's word to render the stage itself. */
@@ -106,9 +124,12 @@ export type MapMotion = {
    * the chronicle the stage leaves.
    */
   sightOn(chronicle: Chronicle, standing?: Chronicle): SightOn;
-  /** What the map has in the air taken down: its settle paints nothing. */
+  /** What the map has in the air taken down: its touch-down paints nothing. */
   takeDown(): void;
-  /** Every yield rising over its tile, every flourish of a tile entering a border and of a building built taken off the map. */
+  /**
+   * Every yield rising over its tile, every flourish of a tile entering a border and of a building
+   * built taken off the map, and a settle's border and its city's badge and bars standing whole.
+   */
   takeDownRisesAndFlourishes(): void;
   /** The end of the flourish playing on a tile entering a border, and nothing where none plays. */
   borderFlourishEnding(tile: TileCoords): Promise<FlourishEnd> | undefined;
@@ -131,14 +152,14 @@ export function createMapMotion(
     return (tile) => live.has(tileKey(tile)) || watched.has(tileKey(tile));
   };
 
-  /** Takes the map for one stage's motion, and hands back the token that settles it. */
+  /** Takes the map for one stage's motion, and hands back the token its touch-down names. */
   const takeOff = (): symbol => {
     const token = Symbol('motion');
     flight = token;
     return token;
   };
 
-  const settle = (token: symbol, chronicle: Chronicle): void => {
+  const touchDown = (token: symbol, chronicle: Chronicle): void => {
     // A render while this was in the air took it down and painted the map it stands on.
     if (flight === token) view.render(chronicle);
   };
@@ -247,7 +268,7 @@ export function createMapMotion(
     );
     const taken = hit === undefined ? Promise.resolve() : bumped(hit, chronicle, token);
 
-    return Promise.all([lunge, taken]).then(() => settle(token, chronicle));
+    return Promise.all([lunge, taken]).then(() => touchDown(token, chronicle));
   };
 
   /**
@@ -286,7 +307,7 @@ export function createMapMotion(
         ease: EASE,
         interpolation: 'linear',
       }),
-    ).then(() => settle(token, stage.chronicle));
+    ).then(() => touchDown(token, stage.chronicle));
   };
 
   /** The group that holds each stage handed, where one does. */
@@ -330,9 +351,9 @@ export function createMapMotion(
     const token = takeOff();
     const entering = view.paintMarkers(chronicle, arrived).map((marker) => marker.setScale(0));
 
-    return ended(scene.tweens.add({ targets: entering, scale: 1, duration: 250, ease: EASE })).then(
-      () => settle(token, chronicle),
-    );
+    return ended(
+      scene.tweens.add({ targets: entering, scale: 1, duration: SCALE_UP, ease: EASE }),
+    ).then(() => touchDown(token, chronicle));
   };
 
   /**
@@ -359,7 +380,7 @@ export function createMapMotion(
     const hit = shownOn(coord);
     if (hit === undefined) return undefined;
     const token = takeOff();
-    return bump(hit, chronicle, 0).then(() => settle(token, chronicle));
+    return bump(hit, chronicle, 0).then(() => touchDown(token, chronicle));
   };
 
   /** The unit on a tile killed by no attacker: its marker shrinks off the map as one an attack killed does. */
@@ -367,7 +388,7 @@ export function createMapMotion(
     const marker = markerOn(coord);
     if (marker === undefined) return undefined;
     const token = takeOff();
-    return shrink(marker, 200).then(() => settle(token, chronicle));
+    return shrink(marker, 200).then(() => touchDown(token, chronicle));
   };
 
   /** The badge of the unit on a tile coming as it prepares, and going as what it prepared lands. */
@@ -379,18 +400,18 @@ export function createMapMotion(
       if (badged) return undefined;
       const token = takeOff();
       const [painted] = view.paintMarkers(chronicle, [standing]);
-      return fadeIn(unitBadgeOf(painted)).then(() => settle(token, chronicle));
+      return fadeIn(unitBadgeOf(painted)).then(() => touchDown(token, chronicle));
     }
     if (!badged) return undefined;
     const token = takeOff();
-    return fadeOut(unitBadgeOf(marker)).then(() => settle(token, chronicle));
+    return fadeOut(unitBadgeOf(marker)).then(() => touchDown(token, chronicle));
   };
 
   /** A mark painted where it stands on the face a change leaves, raised from nothing to its scale. */
   const scaleUp = (mark: Mark): Promise<void> => {
     const { scale } = mark;
     mark.setScale(0);
-    return ended(scene.tweens.add({ targets: mark, scale, duration: 250, ease: EASE }));
+    return ended(scene.tweens.add({ targets: mark, scale, duration: SCALE_UP, ease: EASE }));
   };
 
   /**
@@ -412,11 +433,12 @@ export function createMapMotion(
     ended(scene.tweens.add({ targets: worn, alpha: 0, duration: 250, ease: EASE }));
 
   /**
-   * What a build brings stamped onto its tile, the patch fading in under it, as its flourish starts
-   * from where it stands at rest.
+   * What a build brings stamped onto the tile of the change bringing it, the patch fading in under
+   * it, as its flourish starts from where it stands at rest, and the settle's with it where it is one.
    */
-  const stamp = (tile: TileCoords, built: Built, token: symbol): Promise<void> => {
-    builtFlourishOver(tile, built);
+  const stamp = (built: Built, token: symbol, by: Tiled): Promise<void> => {
+    builtFlourishOver(by.tile, built);
+    if (built.settles) settledOver(by);
     const { stamped, patch } = built;
     const rests = stamped.map(({ scale }) => scale);
     const drawAt = (elapsed: number): void => {
@@ -444,13 +466,12 @@ export function createMapMotion(
   /**
    * The motion between two faces of one tile. The painting crossfades from the start, with the beach
    * the new face wears; the marks gone shrink, then those staying slide to their slots on the new
-   * face, then those come scale up, what a build brings stamped where `stamping` asks.
+   * face, then those come scale up, what a build brings stamped by the change `stamping` names.
    */
   const between = async (
-    tile: TileCoords,
     change: Extract<FaceChange, { readonly kind: 'between' }>,
     token: symbol,
-    stamping: boolean,
+    stamping: Tiled | undefined,
   ): Promise<void> => {
     const crossing =
       change.crossfade === undefined ? Promise.resolve() : fadeIn(change.crossfade());
@@ -464,10 +485,10 @@ export function createMapMotion(
       );
     }
     if (flight === token) {
-      const { growing, built } = change.coming(stamping);
+      const { growing, built } = change.coming(stamping !== undefined);
       await Promise.all([
         ...growing.map(scaleUp),
-        built === undefined ? undefined : stamp(tile, built, token),
+        built === undefined || stamping === undefined ? undefined : stamp(built, token, stamping),
       ]);
     }
     await crossing;
@@ -475,16 +496,15 @@ export function createMapMotion(
 
   /** What a tile's change plays on the tile itself: a tile newly drawn fades in whole. */
   const faceChanged = (
-    tile: TileCoords,
     change: FaceChange,
     token: symbol,
-    stamping: boolean,
+    stamping: Tiled | undefined,
   ): Promise<void> => {
     switch (change.kind) {
       case 'drawn':
         return fadeIn(change.paint());
       case 'between':
-        return between(tile, change, token, stamping);
+        return between(change, token, stamping);
     }
   };
 
@@ -500,12 +520,12 @@ export function createMapMotion(
   /**
    * A change on a tile: what the map draws of it, beside it and at its corners, from the chronicle it
    * stands on to the change's, played after the pan that holds the tile; what a build brings stamped
-   * where `stamping` asks.
+   * where `stamping` names the change bringing it.
    */
   const tileChanged = (
     coord: TileCoords,
     chronicle: Chronicle,
-    stamping: boolean,
+    stamping: Tiled | undefined,
   ): Promise<void> | undefined => {
     const change = view.tileChange(chronicle, coord);
     if (change === undefined) return undefined;
@@ -513,9 +533,9 @@ export function createMapMotion(
     return heldThen([coord], chronicle, () => {
       const token = takeOff();
       return Promise.all([
-        face === undefined ? undefined : faceChanged(coord, face, token, stamping),
+        face === undefined ? undefined : faceChanged(face, token, stamping),
         beside === undefined ? undefined : swapped(beside),
-      ]).then(() => settle(token, chronicle));
+      ]).then(() => touchDown(token, chronicle));
     });
   };
 
@@ -553,15 +573,18 @@ export function createMapMotion(
   };
 
   /**
-   * A flourish drawn over its length, from `delay` on at the designed speed, waited on by nothing,
-   * and `end` told how it ended.
+   * A flourish drawn in its group over its length, from `delay` on at the designed speed, the group
+   * hidden until then, waited on by nothing, and `end` told how it ended.
    */
   const flourished = (
+    layer: Phaser.GameObjects.Layer,
     drawAt: (progress: number) => void,
     end: (how: FlourishEnd) => void,
     delay = 0,
   ): Phaser.Tweens.Tween => {
     drawAt(0);
+    // A border flourish's first frame draws its line's first point.
+    layer.setVisible(delay === 0);
     // Not `ended`: a waited tween is destroyed unannounced by jump to end, its marks left standing.
     return scene.tweens.addCounter({
       from: 0,
@@ -569,6 +592,7 @@ export function createMapMotion(
       duration: FLOURISH.length,
       delay,
       onUpdate: (counter) => {
+        layer.setVisible(true);
         drawAt(counter.getValue() ?? 0);
       },
       onComplete: () => end('ended'),
@@ -587,23 +611,37 @@ export function createMapMotion(
   const spareBorderFlourishes: BorderFlourishMark[] = [];
 
   /**
-   * The flourish of a tile entering a border, in a colour from the corner at `start`, waited on by
-   * nothing, its marks spare once it ends.
+   * The flourish of a tile entering the border of `whose`, in its colour, from the side of the tiles
+   * it held before, from `delay` on at the designed speed, waited on by nothing, its marks spare
+   * once it ends; and its end.
    */
-  const borderFlourishOver = (tile: TileCoords, colour: number, start: number): void => {
+  const enteringLit = (
+    tile: TileCoords,
+    whose: CityFaction,
+    heldBefore: readonly TileCoords[],
+    delay = 0,
+  ): Promise<FlourishEnd> => {
     const mark = spareBorderFlourishes.pop() ?? view.borderFlourishMark();
     const key = tileKey(tile);
+    const keys = new Set(heldBefore.map(tileKey));
+    const start = flourishStart(tile, (beside) => keys.has(tileKey(beside)));
     let done: (how: FlourishEnd) => void = () => {};
     const ending = new Promise<FlourishEnd>((resolve) => {
       done = resolve;
     });
-    const carrying = flourished(showBorderFlourish(mark, tile, colour, start), (how) => {
-      borderFlourishes.delete(key);
-      mark.layer.setVisible(false);
-      spareBorderFlourishes.push(mark);
-      done(how);
-    });
+    const carrying = flourished(
+      mark.layer,
+      showBorderFlourish(mark, tile, FACTION_COLOURS[whose], start),
+      (how) => {
+        borderFlourishes.delete(key);
+        mark.layer.setVisible(false);
+        spareBorderFlourishes.push(mark);
+        done(how);
+      },
+      delay,
+    );
     borderFlourishes.set(key, { carrying, ending });
+    return ending;
   };
 
   /** The motions carrying the flourishes of buildings built playing, and the marks of those ended. */
@@ -617,6 +655,7 @@ export function createMapMotion(
   const builtFlourishOver = (tile: TileCoords, { lit, foot }: Built): void => {
     const mark = spareBuiltFlourishes.pop() ?? view.builtFlourishMark();
     const carrying = flourished(
+      mark.layer,
       showBuiltFlourish(mark, tile, lit, foot),
       () => {
         builtFlourishes.delete(carrying);
@@ -663,17 +702,82 @@ export function createMapMotion(
    * gives way to it, the render the scene makes of the change, which waits on nothing, painting it,
    * and the tile's flourish plays in the border's colour from the side the border held.
    */
-  const taken = (stage: Change & { readonly tile: TileCoords }): undefined => {
+  const taken = (stage: Tiled): undefined => {
     const whose = holderOf(stage.chronicle, stage.tile);
     const held = whose === undefined ? [] : (cityRows(stage.before, whose)?.held ?? []);
     if (whose === undefined || held.length === 0 || !sightOn(stage.chronicle)(stage.tile)) {
       return undefined;
     }
     view.borderTakes(stage.tile);
-    const keys = new Set(held.map(tileKey));
-    const start = flourishStart(stage.tile, (tile) => keys.has(tileKey(tile)));
-    borderFlourishOver(stage.tile, FACTION_COLOURS[whose], start);
+    void enteringLit(stage.tile, whose, held);
     return undefined;
+  };
+
+  /** The settle playing, its tile and the end of its tile's flourish; nothing while none plays. */
+  let settling: { readonly tile: TileCoords; readonly ending: Promise<FlourishEnd> } | undefined;
+
+  /** The change after a stage in the group holding it, where it takes that stage's tile into a border. */
+  const heldAfter = (stage: Tiled): Tiled | undefined => {
+    // Found only because `settled` in src/rules/cards.ts raises the holding change straight after the build's.
+    const stages = heldBy.get(stage)?.stages ?? [];
+    const next = stages[stages.indexOf(stage) + 1];
+    return next?.kind === 'change' && next.name === 'held' && sameTile(next.tile, stage.tile)
+      ? next
+      : undefined;
+  };
+
+  /**
+   * The settle on the tile a change stamps, as what it builds lands: the tile lit as a tile entering
+   * the border is, and the border coming in round it as the change holding the tile next draws it;
+   * nothing more where no such change follows.
+   */
+  const settledOver = (stage: Tiled): void => {
+    const held = heldAfter(stage);
+    const whose = held === undefined ? undefined : holderOf(held.chronicle, stage.tile);
+    if (held === undefined || whose === undefined) return;
+    view.borderComesIn(stage.tile, held.chronicle, BUILT_FLOURISH_LATE);
+    const before = cityRows(stage.chronicle, whose)?.held ?? [];
+    const ending = enteringLit(stage.tile, whose, before, BUILT_FLOURISH_LATE);
+    const record = { tile: stage.tile, ending };
+    settling = record;
+    void ending.then(() => {
+      if (settling === record) settling = undefined;
+    });
+  };
+
+  /** The motion scaling the player's city's badge and bars up, while it plays. */
+  let cityScalingUp: Phaser.Tweens.Tween | undefined;
+
+  /** The player's city's badge and bars scaling up from nothing as a tile's marks do, waited on by nothing. */
+  const scaleUpCity = (): void => {
+    const whole = (): void => {
+      cityScalingUp = undefined;
+      view.cityScaled(undefined);
+    };
+    view.cityScaled(0);
+    cityScalingUp = scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: SCALE_UP,
+      ease: EASE,
+      onUpdate: (counter) => {
+        view.cityScaled(counter.getValue() ?? 0);
+      },
+      onComplete: whole,
+      onStop: whole,
+    });
+  };
+
+  /**
+   * The city standing on its tile where a settle plays there: the change drawn, the city's badge and
+   * bars scaling up, and the play-out held until the tile's flourish has ended; nothing elsewhere.
+   */
+  const settledHeld = (stage: Tiled): Promise<void> | undefined => {
+    const playing = settling;
+    if (playing === undefined || !sameTile(playing.tile, stage.tile)) return undefined;
+    view.render(stage.chronicle);
+    scaleUpCity();
+    return playing.ending.then(() => undefined);
   };
 
   const changed = (stage: Change, ahead: Stage | undefined): Promise<void> | undefined => {
@@ -692,20 +796,21 @@ export function createMapMotion(
       case 'killed':
         return staged([stage.tile], stage.chronicle, () => killedOn(stage.tile, stage.chronicle));
       case 'retiled':
-        return tileChanged(stage.tile, stage.chronicle, true);
+        return tileChanged(stage.tile, stage.chronicle, stage);
       case 'charted':
-        return tileChanged(stage.tile, stage.chronicle, false);
+        return tileChanged(stage.tile, stage.chronicle, undefined);
       case 'prepare':
         return staged([stage.tile], stage.chronicle, () => preparedOn(stage.tile, stage.chronicle));
       case 'stock':
         return stocked(stage);
       case 'held':
         return taken(stage);
+      case 'settled':
+        return settledHeld(stage);
       case 'refreshed':
       case 'action-spent':
       case 'wave-sent':
       case 'camp-joined':
-      case 'settled':
       case 'population':
       case 'assigned':
       case 'added':
@@ -769,7 +874,7 @@ export function createMapMotion(
       const ahead = handed;
       handed = stage;
       if (stage.kind === 'group') for (const held of stage.stages) heldBy.set(held, stage);
-      // Nothing is the scene's word to render a leaf, on a chronicle the group's settle drew past.
+      // Nothing is the scene's word to render a leaf, on a chronicle the group's touch-down drew past.
       if (covered.has(stage)) return Promise.resolve();
       switch (stage.kind) {
         case 'change':
@@ -789,6 +894,11 @@ export function createMapMotion(
     },
 
     takeDownRisesAndFlourishes(): void {
+      if (settling !== undefined) {
+        settling = undefined;
+        view.borderWhole();
+      }
+      cityScalingUp?.complete();
       for (const carrying of [...yieldsRising.values()]) carrying.stop();
       // Completed, not stopped: a stop is the screen being left, and the rim it holds never comes.
       for (const { carrying } of [...borderFlourishes.values()]) carrying.complete();

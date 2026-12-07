@@ -39,6 +39,7 @@ import {
   besideTiles,
   carriedBetween,
   chronicleOf,
+  cityWearing,
   claimMarked,
   click,
   consoleKey,
@@ -182,12 +183,6 @@ function darkIn(read: (name: string) => Reading, chronicle: Chronicle): string[]
     .filter((tile) => read(faceName(tile)).tint === LOOK.unassigned)
     .map(tileKey)
     .sort();
-}
-
-/** The names the city's food bar, its culture bar and its badge stand under on its tile. */
-function cityWearing(city: TileCoords): string[] {
-  const key = tileKey(city);
-  return [`city-bar-food-${key}`, `city-bar-culture-${key}`, `population-${key}`];
 }
 
 /**

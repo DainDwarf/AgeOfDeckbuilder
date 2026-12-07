@@ -473,8 +473,8 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
             await Promise.all(flourishes);
             if (this.sequence !== running) return false;
           }
-          const settles = leaf(stage);
-          if (settles) this.current = stage.chronicle;
+          const isLeaf = leaf(stage);
+          if (isLeaf) this.current = stage.chronicle;
           for (const starter of holding) {
             const flourish = starter.holds(stage);
             if (flourish !== undefined) flourishes.push(flourish);
@@ -483,17 +483,17 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
           // the screen stands on it here and holds the lunge. A change's renders first and holds
           // what follows it.
           const war = announcesWar(stage, pressed, announced);
-          if (war !== undefined && !settles) {
+          if (war !== undefined && !isLeaf) {
             this.current = war.chronicle;
             for (const part of parts) part.render(this.current);
             await war.gone;
             if (this.sequence !== running) return false;
           }
-          const motions: Promise<void>[] = war !== undefined && settles ? [war.gone] : [];
+          const motions: Promise<void>[] = war !== undefined && isLeaf ? [war.gone] : [];
           for (const part of parts) {
             const motion = part.play?.(stage);
             if (motion !== undefined) motions.push(motion);
-            else if (settles) part.render(this.current);
+            else if (isLeaf) part.render(this.current);
           }
           await Promise.all(motions);
         }
