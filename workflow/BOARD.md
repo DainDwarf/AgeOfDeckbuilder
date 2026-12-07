@@ -15,7 +15,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **A capture** — a flourish as a site, a camp or a city is captured, one line for the three.
+- **A capture** — a capture in sight is marked on its tile, whoever captures: as what is captured starts to leave, the capture's flag is stamped over the tile in the capturer's colour with a ring of light opening round it, a build's dust is thrown out from the foot of what is captured and glints rise off the tile; what is captured leaves as any building does today, the border that goes with it fading out as a border giving way does; the reward's window rises once the flourish has ended, and so does the ending where the player's city is captured, the flourish playing there on the city standing; a capture that opens nothing holds nothing; `docs/CHRONICLE-SCREEN.md` and `docs/LOOK.md` say so, and a spec sees a camp the player captures as the turn ends stand whole with no flourish, then smaller than it stands under the flag with no window, then gone with its border fading, the flag still standing and no window, then the reward's window standing and no flourish. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`. [board/a-capture.md](board/a-capture.md)
 - **The capstone's standing effect** — what a landed capstone does on every turn shown on the screen while it lasts, a standing reading and no motion: the rule it lays over the tiles, the cards it adds, the raid on its way.
 - **The capstone lands** — a flourish of its own as the capstone lands, where its window rises as any deal's today.
 - **Victory and defeat** — the ending rising differently for a victory and for a defeat, each judged against the other.
