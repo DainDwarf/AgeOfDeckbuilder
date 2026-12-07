@@ -49,6 +49,7 @@ const ORDER = [
   'assigned-marks',
   'thresholds',
   'rises',
+  'glyphs-to-units',
   'flourishes',
   'war-stamps',
   'infopanel',

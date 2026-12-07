@@ -19,10 +19,14 @@ import {
   dipAt,
   drainedAt,
   drainsFood,
+  glyphToUnitAt,
   SWELL_LENGTH,
   swellAt,
   takenFrom,
   takenHold,
+  UNIT_MADE,
+  type UnitMade,
+  unitMadeOf,
 } from './grow-flourish';
 import { EMPTIED_BAR, type HealthBar } from './health-bar';
 import { KILLED_FADE } from './killed-flourish';
@@ -41,13 +45,23 @@ import {
   showGrowFlourish,
   showKilledFlourish,
   showTakenFlourish,
+  showUnitMadeFlourish,
   type TakenFlourishMark,
+  type UnitMadeFlourishMark,
 } from './map-flourish';
-import { FACTION_COLOURS, positionOf, unitBadgeOf, unitHealthBarOf } from './map-marks';
 import {
-  fadeYieldRise,
+  FACTION_COLOURS,
+  positionOf,
+  unitBadgeOf,
+  unitHealthBarOf,
+  unitStandsAt,
+} from './map-marks';
+import {
+  fadeGlyphs,
+  type GlyphToUnitMark,
   type Mark,
   type Risen,
+  showGlyphToUnit,
   showPopulationLeaving,
   showYieldRise,
   type YieldRiseMark,
@@ -158,6 +172,10 @@ type MapInMotion = {
   hold(tiles: readonly TileCoords[]): Promise<void> | undefined;
   /** A rise's mark newly made, standing where the rises stand in the map's order. */
   riseMark(): YieldRiseMark;
+  /** A glyph to a unit's mark newly made, standing over the rises in the map's order. */
+  glyphToUnitMark(): GlyphToUnitMark;
+  /** A unit made's flourish's marks newly made, standing where the flourishes stand in the map's order. */
+  unitMadeFlourishMark(): UnitMadeFlourishMark;
   /** A population taken's flourish's marks newly made, standing where the flourishes stand in the map's order. */
   takenFlourishMark(): TakenFlourishMark;
   /** A population taken's red on a building newly made, standing under the city's bars and badge in the map's order. */
@@ -194,6 +212,16 @@ type BadgeMove = {
   readonly at: (elapsed: number) => number;
 };
 
+/**
+ * A unit made of a population whose dip is in the air: the change landing it, the dip's token, which
+ * its growth flies under, and the dip's end.
+ */
+type UnitComing = {
+  readonly entering: UnitMade['entering'];
+  readonly token: symbol;
+  readonly dip: Promise<void>;
+};
+
 /** Whether the map plays a stage on a tile: what it shows the player of that tile. */
 export type SightOn = (tile: TileCoords) => boolean;
 
@@ -212,9 +240,8 @@ export type MapMotion = {
   /** What the map has in the air taken down: its touch-down paints nothing. */
   takeDown(): void;
   /**
-   * Every yield rising over its tile, every flourish of a tile entering a border, of a building built,
-   * of a city growing, of a population taken, of a blow and of a unit killed taken off the map, every
-   * city's badge at rest, and a settle's border and its city's badge and bars standing whole.
+   * Every glyph rising over its tile or on its way to a unit and every flourish playing taken off the
+   * map, every city's badge at rest, and a settle's border and its city's badge and bars standing whole.
    */
   takeDownRisesAndFlourishes(): void;
   /** The end of the flourish playing on a tile entering a border, and nothing where none plays. */
@@ -231,6 +258,9 @@ export function createMapMotion(
 ): MapMotion {
   /** What the map has in the air; a render takes it down. */
   let flight: symbol | undefined;
+
+  /** The unit made of a population whose dip is in the air, its entering still to play; a render takes it down. */
+  let unitComing: UnitComing | undefined;
 
   const sightOn = (chronicle: Chronicle, standing?: Chronicle): SightOn => {
     const live = view.liveOn(standing);
@@ -452,17 +482,26 @@ export function createMapMotion(
     );
   };
 
-  /** The arrival: every unit the map was not already showing grows onto its tile. */
-  const arriving = (chronicle: Chronicle): Promise<void> | undefined => {
+  /**
+   * The arrival: every unit the map was not already showing grows onto its tile; where a unit made of
+   * a population is among them, under its dip's token, the glint playing over it as it grows, and
+   * the touch-down waiting for the dip too.
+   */
+  const arriving = (chronicle: Chronicle, made?: UnitComing): Promise<void> | undefined => {
     const arrived = arrivals(chronicle);
     if (arrived.length === 0) return undefined;
 
-    const token = takeOff();
+    const token = made?.token ?? takeOff();
     const entering = view.paintMarkers(chronicle, arrived).map((marker) => marker.setScale(0));
+    const madeOn = made?.entering.tile;
+    if (madeOn !== undefined && arrived.some((unit) => sameTile(unit.tile, madeOn))) {
+      unitMadeFlourishOver(madeOn);
+    }
 
-    return ended(
-      scene.tweens.add({ targets: entering, scale: 1, duration: SCALE_UP, ease: EASE }),
-    ).then(() => touchDown(token, chronicle));
+    return Promise.all([
+      ended(scene.tweens.add({ targets: entering, scale: 1, duration: SCALE_UP, ease: EASE })),
+      made?.dip,
+    ]).then(() => touchDown(token, chronicle));
   };
 
   /**
@@ -652,40 +691,84 @@ export function createMapMotion(
     });
   };
 
-  /** The marks of the yields rising, each with the motion carrying it, and the marks of rises ended. */
-  const yieldsRising = new Map<YieldRiseMark, Phaser.Tweens.Tween>();
+  /** The motions carrying the glyphs rising over their tiles and those on their way to units. */
+  const glyphsCarried = new Set<Phaser.Tweens.Tween>();
+  /** The marks of the rises ended, and of the glyphs to units ended. */
   const spare: YieldRiseMark[] = [];
+  const spareGlyphsToUnits: GlyphToUnitMark[] = [];
   const eased = Phaser.Tweens.Builders.GetEaseFunction(EASE) as (progress: number) => number;
 
   /**
-   * What `shown` stands on a rise's mark rising as a yield rises and fading, waited on by nothing, the
-   * mark spare once it ends.
+   * A glyph's mark taken from the spares handed, made where none is spare, drawn over that length at
+   * the designed speed by what `shown` hands back for each share of it, waited on by nothing, the mark
+   * spare once it ends.
    */
-  const rising = (shown: (mark: YieldRiseMark) => readonly Risen[]): void => {
-    const mark = spare.pop() ?? view.riseMark();
-    const risen = shown(mark);
-    const resting = risen.map(({ y }) => y);
+  const carried = <M extends { readonly layer: Phaser.GameObjects.Layer }>(
+    spares: M[],
+    made: () => M,
+    shown: (mark: M) => (progress: number) => void,
+    length: number,
+  ): void => {
+    const mark = spares.pop() ?? made();
+    const drawAt = shown(mark);
+    drawAt(0);
     const end = (): void => {
-      yieldsRising.delete(mark);
+      glyphsCarried.delete(carrying);
       mark.layer.setVisible(false);
-      spare.push(mark);
+      spares.push(mark);
     };
     const carrying = scene.tweens.addCounter({
       from: 0,
       to: 1,
-      duration: YIELD_RISE.length,
+      duration: length,
       onUpdate: (counter) => {
-        const progress = counter.getValue() ?? 0;
-        const lift = YIELD_RISE.lift * eased(progress);
-        risen.forEach((part, at) => {
-          part.setY(resting[at] - lift);
-        });
-        fadeYieldRise(mark, riseStrengthAt(progress));
+        drawAt(counter.getValue() ?? 0);
       },
       onComplete: end,
       onStop: end,
     });
-    yieldsRising.set(mark, carrying);
+    glyphsCarried.add(carrying);
+  };
+
+  /** What `shown` stands on a rise's mark rising as a yield rises and fading. */
+  const rising = (shown: (mark: YieldRiseMark) => readonly Risen[]): void => {
+    carried(
+      spare,
+      view.riseMark,
+      (mark) => {
+        const risen = shown(mark);
+        const resting = risen.map(({ y }) => y);
+        return (progress) => {
+          const lift = YIELD_RISE.lift * eased(progress);
+          risen.forEach((part, at) => {
+            part.setY(resting[at] - lift);
+          });
+          fadeGlyphs(mark, riseStrengthAt(progress));
+        };
+      },
+      YIELD_RISE.length,
+    );
+  };
+
+  /**
+   * Population's glyph leaving a badge standing as it stands on its tile for the middle of the unit
+   * entering on a tile, in a hop, and going into the unit as it lands.
+   */
+  const glyphToUnit = ({ box }: StandingBadge, tile: TileCoords): void => {
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const to = unitStandsAt(tile);
+    const length = UNIT_MADE.flight + UNIT_MADE.landing;
+    carried(
+      spareGlyphsToUnits,
+      view.glyphToUnitMark,
+      (mark) => {
+        const drawAt = showGlyphToUnit(mark, tile);
+        return (progress) => {
+          drawAt(glyphToUnitAt(progress * length, from, to));
+        };
+      },
+      length,
+    );
   };
 
   /** A glyph to each symbol rising over a tile as a yield rises. */
@@ -766,10 +849,7 @@ export function createMapMotion(
     return ending;
   };
 
-  /**
-   * The motions carrying the flourishes of buildings built, of cities growing, of populations taken,
-   * of blows and of units killed playing.
-   */
+  /** The motions carrying the flourishes playing, those of tiles entering a border left out. */
   const flourishesPlaying = new Set<Phaser.Tweens.Tween>();
 
   /**
@@ -798,10 +878,7 @@ export function createMapMotion(
     flourishesPlaying.add(carrying);
   };
 
-  /**
-   * The marks of the flourishes of buildings built, of cities growing, of populations taken, of blows
-   * and of units killed ended.
-   */
+  /** The marks of the flourishes ended, each kind apart, those of tiles entering a border left out. */
   const spareBuiltFlourishes: BuiltFlourishMark[] = [];
   const spareGrowFlourishes: GrowFlourishMark[] = [];
   const spareGrowLights: BuildingLitMark[] = [];
@@ -809,6 +886,7 @@ export function createMapMotion(
   const spareTakenReds: BuildingLitMark[] = [];
   const spareBlowFlourishes: BlowFlourishMark[] = [];
   const spareKilledFlourishes: KilledFlourishMark[] = [];
+  const spareUnitMadeFlourishes: UnitMadeFlourishMark[] = [];
 
   /** The flourish of a building built on a tile, starting as what was built lands. */
   const builtFlourishOver = (tile: TileCoords, { lit, foot }: Built): void => {
@@ -841,6 +919,17 @@ export function createMapMotion(
       view.killedFlourishMark,
       (mark) => showKilledFlourish(mark, tile),
       0,
+    );
+  };
+
+  /** The glint over a unit made of a population entering on a tile, starting at once. */
+  const unitMadeFlourishOver = (tile: TileCoords): void => {
+    playFlourish(
+      spareUnitMadeFlourishes,
+      view.unitMadeFlourishMark,
+      (mark) => showUnitMadeFlourish(mark, tile),
+      0,
+      UNIT_MADE.glint,
     );
   };
 
@@ -940,6 +1029,8 @@ export function createMapMotion(
    * and the play-out held as long as its move answers.
    */
   const populationMoved = (stage: Change): Promise<void> | undefined => {
+    const made = unitMadeOf(stage, heldBy.get(stage));
+    if (made !== undefined) return unitMadePlayed(stage, made);
     const move = badgeMoveOf(stage);
     if (move === undefined) return undefined;
     const { whose } = move;
@@ -951,6 +1042,36 @@ export function createMapMotion(
     move.flourish(whose, tile, badge);
     const holding = ended(scene.tweens.addCounter({ duration: move.hold }));
     return Promise.all([swelled(whose, token, move.at), holding]).then(() => undefined);
+  };
+
+  /**
+   * A population a unit is made of, where its city's badge stands: the frame brought to hold the
+   * unit's tile in sight, the badge dipping and the player's glyph leaving it for the unit's place;
+   * the entering that follows grows the unit under the dip's token.
+   */
+  const unitMadePlayed = (
+    stage: Change,
+    { whose, entering }: UnitMade,
+  ): Promise<void> | undefined => {
+    if (view.badgeStanding(whose) === undefined) return undefined;
+    const seen = sightOn(entering.chronicle)(entering.tile);
+    const dipped = (): Promise<void> => {
+      view.render(stage.chronicle);
+      const badge = view.badgeStanding(whose);
+      if (badge === undefined) return Promise.resolve();
+      const token = takeOff();
+      const dip = swelled(whose, token, dipAt);
+      if (!seen) return dip;
+      unitComing = { entering, token, dip };
+      switch (whose) {
+        case 'player':
+          glyphToUnit(badge, entering.tile);
+          return ended(scene.tweens.addCounter({ duration: UNIT_MADE.flight }));
+        case 'neutral':
+          return Promise.resolve();
+      }
+    };
+    return seen ? heldThen([entering.tile], stage.chronicle, dipped) : dipped();
   };
 
   /**
@@ -1094,12 +1215,16 @@ export function createMapMotion(
     switch (stage.name) {
       case 'move':
         return moved(stage, ahead);
-      case 'enter':
+      case 'enter': {
+        const made = unitComing?.entering === stage ? unitComing : undefined;
+        unitComing = undefined;
         return staged(
           arrivals(stage.chronicle).map((unit) => unit.tile),
           stage.chronicle,
-          () => arriving(stage.chronicle),
+          () => arriving(stage.chronicle, made),
+          made === undefined ? undefined : [made.entering.tile],
         );
+      }
       case 'damaged':
       case 'healed':
         return staged([stage.tile], stage.chronicle, () => bumpedOn(stage.tile, stage.chronicle));
@@ -1202,6 +1327,7 @@ export function createMapMotion(
 
     takeDown(): void {
       flight = undefined;
+      unitComing = undefined;
     },
 
     takeDownRisesAndFlourishes(): void {
@@ -1212,7 +1338,7 @@ export function createMapMotion(
       cityScalingUp?.complete();
       for (const whose of swelling) view.badgeSwelled(whose, undefined);
       swelling.clear();
-      for (const carrying of [...yieldsRising.values()]) carrying.stop();
+      for (const carrying of [...glyphsCarried]) carrying.stop();
       // Completed, not stopped: a stop is the screen being left, and the rim it holds never comes.
       for (const { carrying } of [...borderFlourishes.values()]) carrying.complete();
       for (const carrying of [...flourishesPlaying]) carrying.complete();

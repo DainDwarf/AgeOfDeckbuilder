@@ -15,7 +15,7 @@ import {
   plains,
 } from '../rules/fixtures';
 import { followed, type Group, grouped, type Stage, walked } from '../rules/stages';
-import type { Chronicle } from '../rules/state';
+import { type Chronicle, withCityRows } from '../rules/state';
 import { builtLightAt } from './built-flourish';
 import { FLOURISH } from './flourish';
 import {
@@ -27,12 +27,16 @@ import {
   drainedAt,
   drainsFood,
   GROW_SWELL,
+  glyphToUnitAt,
   growFlourishAt,
   SWELL_LENGTH,
   swellAt,
   takenFlourishAt,
   takenFrom,
   takenHold,
+  UNIT_MADE,
+  unitMadeGlintAt,
+  unitMadeOf,
 } from './grow-flourish';
 import { stampAt } from './row-flourish';
 import { MAP_STAMP } from './war-declared-shape';
@@ -48,6 +52,17 @@ function groupNamed(stages: readonly Stage[], name: Group['name']): Group {
 /** The stages ending the turn on the chronicle raises. */
 function endOfTurn(chronicle: Chronicle): readonly Stage[] {
   return apply(CATALOGUE, chronicle, { type: 'end-turn' });
+}
+
+/** The play of the worker card from a city of two, one of them idle. */
+function workerPlayed(): Group {
+  const recruiting = cityOf(['urban'], {
+    tiles: field(2),
+    hand: ['PH_Worker'],
+    population: 2,
+    resources: FOOD,
+  });
+  return groupNamed(apply(CATALOGUE, recruiting, aimedAtNothing(recruiting)), 'played');
 }
 
 test('as both cities grow at the end of turn, what the player’s growth spends drains the food bar, the neutral’s and the income’s stocks draining nothing, and each population arriving is an arrival in its own city', () => {
@@ -97,13 +112,7 @@ test('a population taken by an answer is taken from its city, an idle one or the
     { name: 'answer' },
     populationTaken(besideTheNeutral(), 'neutral'),
   ).stages;
-  const recruiting = cityOf(['urban'], {
-    tiles: field(2),
-    hand: ['PH_Worker'],
-    population: 2,
-    resources: FOOD,
-  });
-  const play = groupNamed(apply(CATALOGUE, recruiting, aimedAtNothing(recruiting)), 'played');
+  const play = workerPlayed();
   const from = (group: Group) => group.stages.map((stage) => takenFrom(stage, group));
 
   expect(from(fromIdle)).toEqual(['player']);
@@ -111,6 +120,81 @@ test('a population taken by an answer is taken from its city, an idle one or the
   expect(from(neutral)).toContain('neutral');
   expect(play.stages.map(({ name }) => name)).toContain('population');
   expect(from(play)).not.toContain('player');
+});
+
+test('the population a unit card turns into its unit makes that unit of the player’s city, the one the neutral’s city turns into its own makes it of the neutral’s, each with the unit’s entering, and a population taken any other way makes none', () => {
+  const play = workerPlayed();
+  const neutralRecruiting = withCityRows(besideTheNeutral(), 'neutral', {
+    population: 2,
+    resources: onlyStocks({ military: 2 }),
+  });
+  const phase = groupNamed(endOfTurn(neutralRecruiting), 'enemy-phase');
+  const [answered] = grouped(
+    { name: 'answer' },
+    populationTaken(cityOf(['urban'], { population: 2, resources: onlyStocks({}) }), 'player'),
+  ).stages;
+  const made = (group: Group) =>
+    group.stages.flatMap((stage) => {
+      const unit = unitMadeOf(stage, group);
+      return unit === undefined ? [] : [{ whose: unit.whose, entering: unit.entering.name }];
+    });
+  const enteringOf = (group: Group) =>
+    group.stages.flatMap((stage) => unitMadeOf(stage, group)?.entering ?? []);
+
+  expect(made(play)).toEqual([{ whose: 'player', entering: 'enter' }]);
+  expect(enteringOf(play)).toEqual(play.stages.filter(({ name }) => name === 'enter'));
+  expect(made(phase)).toEqual([{ whose: 'neutral', entering: 'enter' }]);
+  expect(made(answered)).toEqual([]);
+});
+
+test('population’s glyph hops from the badge to the unit’s place in 300 ms, eased, lifted off its line at its highest by 9 units or by 0.3 of the way where that is more, coming in from nothing and growing from 0.55 of a rise’s glyph to its size, then stays where it landed 160 ms more, fading to nothing and shrinking to half', () => {
+  const badge = { x: 10, y: 20 };
+  const near = { x: 10, y: 40 };
+  const far = { x: 110, y: 20 };
+  const at = (elapsed: number, to = near) => glyphToUnitAt(elapsed, badge, to);
+  const expectAt = (
+    read: ReturnType<typeof glyphToUnitAt>,
+    wanted: ReturnType<typeof glyphToUnitAt>,
+  ) => {
+    for (const key of ['x', 'y', 'size', 'strength'] as const) {
+      expect(read[key]).toBeCloseTo(wanted[key]);
+    }
+  };
+
+  expectAt(at(0), { ...badge, size: 0.55, strength: 0 });
+  expectAt(at(UNIT_MADE.flight / 2), { x: 10, y: 30 - 9, size: 1, strength: 1 });
+  expectAt(at(UNIT_MADE.flight / 2, far), { x: 60, y: 20 - 30, size: 1, strength: 1 });
+  expect(at(30, far).x - badge.x).toBeLessThan(((far.x - badge.x) * 30) / UNIT_MADE.flight);
+  expect(at(0.12 * UNIT_MADE.flight).strength).toBeCloseTo(1);
+  expect(at(0.06 * UNIT_MADE.flight).strength).toBeCloseTo(0.5);
+  expect(at(0.35 * UNIT_MADE.flight).size).toBeCloseTo(1);
+  expect(at(0.175 * UNIT_MADE.flight).size).toBeGreaterThan(0.55 + 0.45 / 2);
+  expectAt(at(UNIT_MADE.flight), { ...near, size: 1, strength: 1 });
+  expectAt(at(UNIT_MADE.flight + UNIT_MADE.landing / 2), { ...near, size: 0.75, strength: 0.5 });
+  expectAt(at(UNIT_MADE.flight + UNIT_MADE.landing), { ...near, size: 0.5, strength: 0 });
+});
+
+test('the glint over a unit made of a population flashes over its first 30 % and fades over the rest: a star opening from half a tile to 1.2 tiles wide and turning by 0.8 of a radian, over a flare 0.9 of a tile wide at its fullest, each as strong as the flash', () => {
+  const wide = 40;
+  const glint = (progress: number) => unitMadeGlintAt(progress, wide);
+
+  for (const progress of [0, 1]) {
+    expect(glint(progress).map(({ strength }) => strength)).toEqual([0, 0]);
+  }
+  const [flare, star] = glint(0.3);
+  expect(flare).toMatchObject({ x: 0, y: 0, turn: 0 });
+  expect(flare.width).toBeCloseTo(0.9 * wide);
+  expect(flare.strength).toBeCloseTo(0.5 * FLOURISH.strength);
+  expect(star).toMatchObject({ x: 0, y: 0 });
+  expect(star.width).toBeCloseTo(1.2 * wide);
+  expect(star.strength).toBeCloseTo(1.2 * FLOURISH.strength);
+  expect(star.turn).toBeCloseTo(0.24);
+  const [halfFlare, halfStar] = glint(0.15);
+  expect(halfFlare.width).toBeCloseTo(0.45 * wide);
+  expect(halfStar.width).toBeCloseTo(0.85 * wide);
+  expect(halfStar.strength).toBeCloseTo(0.6 * FLOURISH.strength);
+  expect(glint(0.65)[1].width).toBeCloseTo(0.85 * wide);
+  expect(UNIT_MADE.glint).toBeLessThan(FLOURISH.length);
 });
 
 test('a population taken followed anywhere after in its group by another taken from that city holds the play-out until that one starts, the last its dip’s length, one followed by one taken from the other city its dip’s length, and a city’s last the flourish’s length', () => {

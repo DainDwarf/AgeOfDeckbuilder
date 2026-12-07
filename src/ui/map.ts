@@ -103,6 +103,7 @@ import {
   type StandingBadge,
   takenFlourishMark,
   takenRedMark,
+  unitMadeFlourishMark,
 } from './map-flourish';
 import { createMapGrab } from './map-grab';
 import {
@@ -141,6 +142,7 @@ import {
   ditchesOf,
   featureMarksOn,
   givenPlate,
+  glyphToUnitMark,
   heldMark,
   improvementLyingOf,
   improvementMarksOn,
@@ -630,6 +632,7 @@ export function createMapView(
   const assignedLayer = group(strata.yields, 'assigned-marks');
   const thresholds = group(strata.yields, 'thresholds');
   const rises = group(strata.yields, 'rises');
+  const glyphsToUnits = group(strata.yields, 'glyphs-to-units');
   const flourishes = group(strata.yields, 'flourishes');
   /** How many border flourishes' marks the map has made, each line's canvas under a key of its own. */
   let borderFlourishesMade = 0;
@@ -2326,6 +2329,8 @@ export function createMapView(
     },
     hold: frame.hold,
     riseMark: () => yieldRiseMark(scene, rises),
+    glyphToUnitMark: () => glyphToUnitMark(scene, glyphsToUnits),
+    unitMadeFlourishMark: () => unitMadeFlourishMark(scene, flourishes),
     takenFlourishMark: () => takenFlourishMark(scene, flourishes),
     takenRedMark: () => takenRedMark(scene, growLights),
     borderFlourishMark: () =>

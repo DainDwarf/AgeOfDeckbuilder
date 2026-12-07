@@ -477,7 +477,7 @@ export function yieldRiseMark(scene: Phaser.Scene, on: Phaser.GameObjects.Layer)
 function riseOn(mark: YieldRiseMark, coord: TileCoords): void {
   mark.glyphs.hide();
   mark.sign.setVisible(false);
-  fadeYieldRise(mark, 1);
+  fadeGlyphs(mark, 1);
   mark.layer.setName(`rise-${tileKey(coord)}`).setVisible(true);
 }
 
@@ -524,8 +524,47 @@ export function showPopulationLeaving(
   return [sign.setPosition(x + laid.sign, y).setVisible(true), glyph];
 }
 
-/** A rise's glyphs drawn at that strength, each whole: no outline showing through its glyph. */
-export function fadeYieldRise({ layer }: YieldRiseMark, strength: number): void {
+/**
+ * Population's glyph on its way to a unit made of it: a group of its own, which its strength fades
+ * whole, and the glyph, in its colour over its outline at a rise's size.
+ */
+export type GlyphToUnitMark = {
+  readonly layer: Phaser.GameObjects.Layer;
+  readonly glyph: Phaser.GameObjects.Container;
+};
+
+/** A glyph to a unit's mark standing in the group handed, hidden, faded as the camera draws it. */
+export function glyphToUnitMark(
+  scene: Phaser.Scene,
+  on: Phaser.GameObjects.Layer,
+): GlyphToUnitMark {
+  const glyph = glyphOf(scene, 'population', YIELD_RISE.glyph);
+  const layer = scene.add.layer([glyph]).setVisible(false);
+  on.add(layer);
+  layer.enableFilters();
+  return { layer, glyph };
+}
+
+/**
+ * A glyph to a unit's mark made to stand on its way to the unit entering on a tile, named for that
+ * tile; and the way to draw it at a place, a size against a rise's glyph and a strength.
+ */
+export function showGlyphToUnit(
+  mark: GlyphToUnitMark,
+  coord: TileCoords,
+): (at: { x: number; y: number; size: number; strength: number }) => void {
+  mark.layer.setName(`glyph-to-unit-${tileKey(coord)}`).setVisible(true);
+  return ({ x, y, size, strength }) => {
+    mark.glyph.setPosition(x, y).setScale(size);
+    fadeGlyphs(mark, strength);
+  };
+}
+
+/** A mark's glyphs drawn at that strength, each whole: no outline showing through its glyph. */
+export function fadeGlyphs(
+  { layer }: { readonly layer: Phaser.GameObjects.Layer },
+  strength: number,
+): void {
   // A Layer's alpha fades each child apart (`LayerWebGLRenderer.js:96`); its filter camera's alpha
   // fades what it composites whole (`renderNodes/Camera.js:312`), at a pass of its own.
   layer.setFiltersForceComposite(strength < 1).filterCamera.setAlpha(strength);

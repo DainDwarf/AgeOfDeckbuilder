@@ -22,9 +22,9 @@ import {
 import type { Point } from './border-loops';
 import { builtLightAt, PUFFS, puffsAt } from './built-flourish';
 import { type Box, cutTexts } from './design-space';
-import { drawParticles, lineAt, litAt, paintLine } from './flourish';
+import { drawParticles, GLINT_FILES, lineAt, litAt, paintLine } from './flourish';
 import { glyphOf } from './glyphs';
-import { growFlourishAt, takenFlourishAt } from './grow-flourish';
+import { growFlourishAt, takenFlourishAt, unitMadeGlintAt } from './grow-flourish';
 import {
   type Bits,
   bitsAt,
@@ -41,7 +41,6 @@ import { badgeNumber, mapHexagon } from './map-own-marks';
 import { TILE_SIZE, TILE_WIDTH } from './marks';
 import { type Pool, poolOf } from './pool';
 import { FLARE_FILE } from './row-flourish';
-import type { WholeFile } from './sheet';
 import { drawStampedGlyph, drawStampLight } from './war-stamps';
 
 /** How many pixels of the line's canvas make a unit. */
@@ -148,6 +147,11 @@ type CopiesFill = { readonly colour: number; readonly added: boolean };
 /** The pale light a build's light lights copies of paintings in, added. */
 const BUILT_LIGHT: CopiesFill = { colour: LOOK.builtLight, added: true };
 
+/** A picture standing in the scene in the pale light of a building built, added. */
+function builtLit(scene: Phaser.Scene, key: string): Phaser.GameObjects.Image {
+  return scene.add.image(0, 0, key).setTint(LOOK.builtLight).setBlendMode(Phaser.BlendModes.ADD);
+}
+
 /** The copies of paintings a flourish lights, in the group handed, each filled whole as handed. */
 function copiesIn(
   scene: Phaser.Scene,
@@ -247,13 +251,14 @@ export function blowFlourishMark(
   on: Phaser.GameObjects.Layer,
 ): BlowFlourishMark {
   const bits = bitsOf(scene, BLOW_BITS);
-  const light = ({ key }: WholeFile): Phaser.GameObjects.Image =>
-    scene.add.image(0, 0, key).setTint(LOOK.builtLight).setBlendMode(Phaser.BlendModes.ADD);
   const slashed = (): Phaser.GameObjects.Image =>
-    light(BLOW_FILES.slash).setOrigin(SLASH_BOX.x, SLASH_BOX.y);
+    builtLit(scene, BLOW_FILES.slash.key).setOrigin(SLASH_BOX.x, SLASH_BOX.y);
   const slash = [slashed(), slashed()] as const;
-  const streak = [light(BLOW_FILES.streak), light(BLOW_FILES.streak)] as const;
-  const glint = light(BLOW_FILES.glint);
+  const streak = [
+    builtLit(scene, BLOW_FILES.streak.key),
+    builtLit(scene, BLOW_FILES.streak.key),
+  ] as const;
+  const glint = builtLit(scene, BLOW_FILES.glint.key);
   const layer = scene.add.layer([...bits, ...slash, ...streak, glint]).setVisible(false);
   on.add(layer);
   return { layer, bits, slash, streak, glint };
@@ -495,6 +500,44 @@ export function showGrowFlourish(
     const { swell, light, ...stamp } = growFlourishAt(progress);
     drawBadge(swell, light);
     drawStampLight(flare, ring, stamp, TILE_WIDTH, colour);
+  };
+}
+
+/**
+ * The glint over a unit made of a population, made once and played again: a group of its own, the
+ * flare and the star over it.
+ */
+export type UnitMadeFlourishMark = {
+  readonly layer: Phaser.GameObjects.Layer;
+  readonly flare: Phaser.GameObjects.Image;
+  readonly star: Phaser.GameObjects.Image;
+};
+
+/** A unit made's flourish's marks standing in the group handed, hidden, in a building built's light. */
+export function unitMadeFlourishMark(
+  scene: Phaser.Scene,
+  on: Phaser.GameObjects.Layer,
+): UnitMadeFlourishMark {
+  const flare = builtLit(scene, FLARE_FILE.key);
+  const star = builtLit(scene, GLINT_FILES[0].key);
+  const layer = scene.add.layer([flare, star]).setVisible(false);
+  on.add(layer);
+  return { layer, flare, star };
+}
+
+/**
+ * A unit made's flourish's marks made to stand on the unit entering on a tile, about its painting's
+ * middle, named for it, drawing nothing yet; and the way to draw them at a share of it.
+ */
+export function showUnitMadeFlourish(
+  mark: UnitMadeFlourishMark,
+  tile: TileCoords,
+): (progress: number) => void {
+  const { layer, flare, star } = mark;
+  const about = unitStandsAt(tile);
+  layer.setName(`unit-made-flourish-${tileKey(tile)}`).setVisible(true);
+  return (progress) => {
+    drawParticles([flare, star], about, unitMadeGlintAt(progress, TILE_WIDTH));
   };
 }
 
