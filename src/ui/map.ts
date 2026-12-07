@@ -101,6 +101,8 @@ import {
   growLightMark,
   killedFlourishMark,
   type StandingBadge,
+  takenFlourishMark,
+  takenRedMark,
 } from './map-flourish';
 import { createMapGrab } from './map-grab';
 import {
@@ -276,8 +278,8 @@ export type MapView = {
   sightOn(chronicle: Chronicle, standing?: Chronicle): SightOn;
   /**
    * Every yield rising over its tile, every flourish of a tile entering a border, of a building built,
-   * of a blow or of a unit killed and every stamp of war declared taken off the map; a render takes
-   * none down.
+   * of a city growing, of a population taken, of a blow or of a unit killed and every stamp of war
+   * declared taken off the map; a render takes none down.
    */
   takeDownRisesAndFlourishes(): void;
   /**
@@ -2324,6 +2326,8 @@ export function createMapView(
     },
     hold: frame.hold,
     riseMark: () => yieldRiseMark(scene, rises),
+    takenFlourishMark: () => takenFlourishMark(scene, flourishes),
+    takenRedMark: () => takenRedMark(scene, growLights),
     borderFlourishMark: () =>
       borderFlourishMark(scene, flourishes, `flourish-line-${borderFlourishesMade++}`),
     builtFlourishMark: () => builtFlourishMark(scene, flourishes),

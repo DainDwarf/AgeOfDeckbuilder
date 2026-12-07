@@ -18,8 +18,8 @@ import type { CityFaction, Cost } from '../rules/state';
 import type { Faction } from '../rules/units';
 import type { CastSymbol } from './cast';
 import type { CityBar, CityBarStock } from './city-bar';
-import { addText, type Box, corners, ownBoxOf, UI_FONT } from './design-space';
-import { asGlyph, glyphMark, glyphOf } from './glyphs';
+import { addText, type Box, corners, cutTexts, ownBoxOf, UI_FONT } from './design-space';
+import { asGlyph, glyphMark, glyphOf, outlinedAsGlyphs } from './glyphs';
 import { css, LOOK, type Tone } from './look';
 import {
   asDarkened,
@@ -34,6 +34,7 @@ import {
   type PlatedNumber,
   platedNumber,
   positionOf,
+  THRESHOLD_STYLE,
   type ThresholdBarSize,
   type TileDark,
   thresholdBarMarker,
@@ -103,8 +104,20 @@ const HELD_MARK_DISC = 14;
 const THRESHOLD_GLYPH = 8;
 const THRESHOLD_GAP = 3;
 
-/** On the plate of the yield an aimed card would give: the gap after its plus sign. */
-const PLUS_GAP = 2;
+/** The gap after a sign set before glyphs: an aimed card's plate's plus sign, a population taken's minus sign. */
+const SIGN_GAP = 2;
+
+/**
+ * A sign that wide and glyphs that wide after it, the gap between, centred together on the point they
+ * are laid about: how far off it the sign's middle and the glyphs' start stand, and the pair's width.
+ */
+function afterSign(
+  sign: number,
+  glyphs: number,
+): { readonly sign: number; readonly glyphs: number; readonly width: number } {
+  const width = sign + SIGN_GAP + glyphs;
+  return { sign: (sign - width) / 2, glyphs: sign + SIGN_GAP - width / 2, width };
+}
 
 /** A city's badge: how tall it is, the pad on each side of its number, and how the number reads. */
 const CITY_BADGE_HEIGHT = 14;
@@ -433,18 +446,39 @@ export function showTileYield(
   ];
 }
 
-/** A yield rising from a tile: a group of its own, which its strength fades whole, and its glyphs. */
+/**
+ * A yield rising from a tile: a group of its own, which its strength fades whole, its glyphs, and the
+ * minus sign a population taken leaves its glyph behind.
+ */
 export type YieldRiseMark = {
   readonly layer: Phaser.GameObjects.Layer;
   readonly glyphs: Pool<Phaser.GameObjects.Container>;
+  readonly sign: Phaser.GameObjects.Text;
 };
+
+/** What a rise lifts: its glyphs, and the sign where it shows one. */
+export type Risen = Phaser.GameObjects.Container | Phaser.GameObjects.Text;
 
 /** A rise's mark standing in the group handed, drawing nothing yet, faded as the camera draws it. */
 export function yieldRiseMark(scene: Phaser.Scene, on: Phaser.GameObjects.Layer): YieldRiseMark {
-  const layer = scene.add.layer();
+  const sign = outlinedAsGlyphs(
+    addText(scene, 0, 0, text('rise.population-taken'), {
+      ...THRESHOLD_STYLE,
+      color: css(LOOK.takenPastNothing),
+    }).setOrigin(0.5, 0.5),
+  ).setVisible(false);
+  const layer = scene.add.layer([sign]);
   on.add(layer);
   layer.enableFilters();
-  return { layer, glyphs: poolOf(layer, () => glyphMark(scene)) };
+  return { layer, glyphs: poolOf(layer, () => glyphMark(scene)), sign };
+}
+
+/** A rise's mark made to stand on a tile at its full strength, named for it, showing nothing yet. */
+function riseOn(mark: YieldRiseMark, coord: TileCoords): void {
+  mark.glyphs.hide();
+  mark.sign.setVisible(false);
+  fadeYieldRise(mark, 1);
+  mark.layer.setName(`rise-${tileKey(coord)}`).setVisible(true);
 }
 
 /**
@@ -457,10 +491,8 @@ export function showYieldRise(
   coord: TileCoords,
   symbols: readonly CastSymbol[],
 ): Phaser.GameObjects.Container[] {
-  const { layer, glyphs } = mark;
-  glyphs.hide();
-  fadeYieldRise(mark, 1);
-  layer.setName(`rise-${tileKey(coord)}`).setVisible(true);
+  const { glyphs } = mark;
+  riseOn(mark, coord);
   const { x, y } = positionOf(coord);
   const { places } = yieldGlyphsLaid(symbols.length, YIELD_RISE.glyph);
   return symbols.map((symbol, index) =>
@@ -469,6 +501,27 @@ export function showYieldRise(
       y + places[index].y,
     ),
   );
+}
+
+/**
+ * A rise's mark standing on a tile as population's glyph leaves it, named for it: the glyph in the red
+ * of a population taken over its outline, the minus sign before it, the pair centred on the tile's
+ * middle, the sign cut at that resolution; and the two, the sign first.
+ */
+export function showPopulationLeaving(
+  mark: YieldRiseMark,
+  coord: TileCoords,
+  resolution: number,
+): Risen[] {
+  const { glyphs, sign } = mark;
+  riseOn(mark, coord);
+  cutTexts([sign], resolution);
+  const laid = afterSign(ownBoxOf(sign).width, YIELD_RISE.glyph);
+  const { x, y } = positionOf(coord);
+  const glyph = asGlyph(glyphs.take(), 'population', YIELD_RISE.glyph, {
+    colour: LOOK.takenPastNothing,
+  }).setPosition(x + laid.glyphs + YIELD_RISE.glyph / 2, y);
+  return [sign.setPosition(x + laid.sign, y).setVisible(true), glyph];
 }
 
 /** A rise's glyphs drawn at that strength, each whole: no outline showing through its glyph. */
@@ -547,15 +600,14 @@ export function showGiven(
   const owed = RESOURCES.flatMap((resource) =>
     Array<Resource>(yields[resource] ?? 0).fill(resource),
   );
-  const plus = ownBoxOf(number).width;
-  const width = plus + PLUS_GAP + owed.length * THRESHOLD_GLYPH;
-  number.setX((plus - width) / 2);
+  const laid = afterSign(ownBoxOf(number).width, owed.length * THRESHOLD_GLYPH);
+  number.setX(laid.sign);
   glyphs.hide();
   owed.forEach((resource, at) => {
-    const left = plus + PLUS_GAP + at * THRESHOLD_GLYPH - width / 2;
+    const left = laid.glyphs + at * THRESHOLD_GLYPH;
     asGlyph(glyphs.take(), resource, THRESHOLD_GLYPH).setX(left + THRESHOLD_GLYPH / 2);
   });
-  drawPlate(plate, width);
+  drawPlate(plate, laid.width);
   const { x, y } = positionOf(coord);
   root
     .setPosition(x, y)

@@ -3,10 +3,13 @@ import { apply } from '../rules/chronicle';
 import { arrived, growthThreshold, populationTaken } from '../rules/city';
 import {
   aimedAt,
+  aimedAtNothing,
   besideTheNeutral,
   CATALOGUE,
   CITY,
   cityOf,
+  FOOD,
+  field,
   onlyStocks,
   opening,
   plains,
@@ -20,12 +23,16 @@ import {
   arrivalHold,
   arrivedIn,
   DRAIN,
+  dipAt,
   drainedAt,
   drainsFood,
   GROW_SWELL,
   growFlourishAt,
   SWELL_LENGTH,
   swellAt,
+  takenFlourishAt,
+  takenFrom,
+  takenHold,
 } from './grow-flourish';
 import { stampAt } from './row-flourish';
 import { MAP_STAMP } from './war-declared-shape';
@@ -81,6 +88,77 @@ test('an arrival followed straight after by another to the same city holds the p
   expect(ARRIVALS_APART).toBeGreaterThan(SWELL_LENGTH);
 });
 
+test('a population taken by an answer is taken from its city, an idle one or the last assigned unassigned first, from either city, and the one a unit card turns into its unit is taken from none', () => {
+  const idle = cityOf(['urban'], { population: 2, resources: onlyStocks({}) });
+  const nobodyIdle = cityOf(['urban', 'plain'], { resources: onlyStocks({}) });
+  const [fromIdle] = grouped({ name: 'answer' }, populationTaken(idle, 'player')).stages;
+  const [unassigned] = grouped({ name: 'answer' }, populationTaken(nobodyIdle, 'player')).stages;
+  const [neutral] = grouped(
+    { name: 'answer' },
+    populationTaken(besideTheNeutral(), 'neutral'),
+  ).stages;
+  const recruiting = cityOf(['urban'], {
+    tiles: field(2),
+    hand: ['PH_Worker'],
+    population: 2,
+    resources: FOOD,
+  });
+  const play = groupNamed(apply(CATALOGUE, recruiting, aimedAtNothing(recruiting)), 'played');
+  const from = (group: Group) => group.stages.map((stage) => takenFrom(stage, group));
+
+  expect(from(fromIdle)).toEqual(['player']);
+  expect(from(unassigned)).toEqual([undefined, 'player']);
+  expect(from(neutral)).toContain('neutral');
+  expect(play.stages.map(({ name }) => name)).toContain('population');
+  expect(from(play)).not.toContain('player');
+});
+
+test('a population taken followed anywhere after in its group by another taken from that city holds the play-out until that one starts, the last its dip’s length, one followed by one taken from the other city its dip’s length, and a city’s last the flourish’s length', () => {
+  const crowded = cityOf(['urban', 'plain', 'plain'], { resources: onlyStocks({}) });
+  const [ours] = grouped(
+    { name: 'answer' },
+    followed(populationTaken(crowded, 'player'), (left) => populationTaken(left, 'player')),
+  ).stages;
+  const beside = besideTheNeutral();
+  const peopled = followed(arrived(beside, 'player'), (left) => arrived(left, 'neutral')).chronicle;
+  const [both] = grouped(
+    { name: 'answer' },
+    followed(populationTaken(peopled, 'player'), (left) => populationTaken(left, 'neutral')),
+  ).stages;
+  const [last] = grouped(
+    { name: 'answer' },
+    populationTaken(cityOf(['urban'], { resources: onlyStocks({}) }), 'player'),
+  ).stages;
+  const [neutralLast] = grouped({ name: 'answer' }, populationTaken(beside, 'neutral')).stages;
+  const holds = (group: Group) =>
+    group.stages.flatMap((stage) => {
+      const whose = takenFrom(stage, group);
+      return whose === undefined ? [] : [takenHold(whose, stage, group)];
+    });
+
+  expect(ours.stages.map(({ name }) => name)).toEqual([
+    'assigned',
+    'population',
+    'assigned',
+    'population',
+  ]);
+  expect(holds(ours)).toEqual([ARRIVALS_APART, SWELL_LENGTH]);
+  expect(both.stages.map((stage) => takenFrom(stage, both)).filter(Boolean)).toEqual([
+    'player',
+    'neutral',
+  ]);
+  expect(holds(both)).toEqual([SWELL_LENGTH, SWELL_LENGTH]);
+  expect(last.stages.map(({ name }) => name)).toEqual(['assigned', 'population', 'ended']);
+  expect(holds(last)).toEqual([FLOURISH.length]);
+  expect(neutralLast.stages.map(({ name }) => name)).toEqual([
+    'assigned',
+    'population',
+    'retiled',
+    'neutral-fallen',
+  ]);
+  expect(holds(neutralLast)).toEqual([FLOURISH.length]);
+});
+
 test('a population taken is no arrival', () => {
   const city = cityOf(['urban', 'plain'], { resources: onlyStocks({}) });
   const taken = populationTaken(city, 'player').stages.at(-1);
@@ -112,6 +190,16 @@ test('the badge swells to twice its size by 130 ms, eased in and out, and is bac
   expect(swellAt(SWELL_LENGTH + 100)).toBe(1);
 });
 
+test('as a population is taken the badge dips to half its size by 130 ms, eased in and out, and is back at rest by 260 ms', () => {
+  expect(dipAt(0)).toBe(1);
+  expect(dipAt(GROW_SWELL.each / 2)).toBeCloseTo(0.75);
+  expect(dipAt(30)).toBeGreaterThan(1 - 30 / (2 * GROW_SWELL.each));
+  expect(dipAt(GROW_SWELL.each)).toBe(1 / GROW_SWELL.to);
+  expect(dipAt(195)).toBeCloseTo(dipAt(65));
+  expect(dipAt(SWELL_LENGTH)).toBe(1);
+  expect(dipAt(SWELL_LENGTH + 100)).toBe(1);
+});
+
 test('the food bar drains over 260 ms, eased in and out', () => {
   expect(drainedAt(0)).toBe(0);
   expect(drainedAt(26)).toBeLessThan(0.1);
@@ -127,5 +215,14 @@ test('the flourish lights the badge as a building built is lit and opens a ring 
     expect(at.ring).toEqual(ring);
     expect(at.flare).toEqual(flare);
     expect(at.swell).toBe(swellAt(progress * FLOURISH.length));
+  }
+});
+
+test('a population taken’s flourish turns the badge red as strong as a growth lights it, the red dipping with the badge', () => {
+  for (const progress of [0, 0.1, 0.18, 0.4, 0.75, 1]) {
+    expect(takenFlourishAt(progress)).toEqual({
+      dip: dipAt(progress * FLOURISH.length),
+      red: growFlourishAt(progress).light,
+    });
   }
 });

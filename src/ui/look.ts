@@ -224,7 +224,10 @@ export type Look = {
   /** The same two on a button's gold. */
   readonly gainOnGold: number;
   readonly lossOnGold: number;
-  /** The pill a stock ending the turn takes past nothing reads on, and the population it takes; and the ink on it. */
+  /**
+   * The pill a stock ending the turn takes past nothing reads on and the population it takes, the red
+   * a population taken turns its city's badge, its building and its leaving glyph; and the pill's ink.
+   */
   readonly takenPastNothing: number;
   readonly takenPastNothingInk: number;
   /** The strength an answer the player's city cannot pay for, or one refused, is darkened by, its panel, its words and its glyphs alike. */

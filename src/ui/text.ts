@@ -249,6 +249,7 @@ const TEXT = {
   'aim.unit': 'Play {card} at a unit',
   'aim.hand': 'Play {card} at a card of the hand',
   'aim.yield': '+',
+  'rise.population-taken': '−',
   'face.gives': '+',
   'face.takes': '−',
   'face.in-range': '{gives} on [terrain:{terrain}] in range',

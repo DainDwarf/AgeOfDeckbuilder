@@ -61,7 +61,7 @@ const HELD_MARK_DROP = 16;
  * A number on its plate: how the number reads, and the plate under it, how tall it is and its room
  * on each side of what stands on it.
  */
-const THRESHOLD_STYLE = {
+export const THRESHOLD_STYLE = {
   fontFamily: UI_FONT,
   fontSize: '12px',
   fontStyle: 'bold',

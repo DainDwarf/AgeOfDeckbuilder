@@ -24,7 +24,7 @@ import { builtLightAt, PUFFS, puffsAt } from './built-flourish';
 import { type Box, cutTexts } from './design-space';
 import { drawParticles, lineAt, litAt, paintLine } from './flourish';
 import { glyphOf } from './glyphs';
-import { growFlourishAt } from './grow-flourish';
+import { growFlourishAt, takenFlourishAt } from './grow-flourish';
 import {
   type Bits,
   bitsAt,
@@ -139,20 +139,27 @@ export function builtFlourishMark(
   const puffs = PUFFS.map((puff) => scene.add.image(0, 0, puff).setTint(LOOK.dust).setDepth(1));
   const layer = scene.add.layer(puffs).setVisible(false);
   on.add(layer);
-  return { layer, lights: builtLightsIn(scene, layer), puffs };
+  return { layer, lights: copiesIn(scene, layer, BUILT_LIGHT), puffs };
 }
 
-/** The copies of paintings a build's light lights, in the group handed: its pale light, added. */
-function builtLightsIn(
+/** How a flourish's copies of paintings are filled whole: in a colour, added as light or drawn over. */
+type CopiesFill = { readonly colour: number; readonly added: boolean };
+
+/** The pale light a build's light lights copies of paintings in, added. */
+const BUILT_LIGHT: CopiesFill = { colour: LOOK.builtLight, added: true };
+
+/** The copies of paintings a flourish lights, in the group handed, each filled whole as handed. */
+function copiesIn(
   scene: Phaser.Scene,
   layer: Phaser.GameObjects.Layer,
+  { colour, added }: CopiesFill,
 ): Pool<Phaser.GameObjects.Image> {
   return poolOf(layer, () =>
     scene.add
       .image(0, 0, '__DEFAULT')
-      .setTint(LOOK.builtLight)
+      .setTint(colour)
       .setTintMode(Phaser.TintModes.FILL)
-      .setBlendMode(Phaser.BlendModes.ADD),
+      .setBlendMode(added ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL),
   );
 }
 
@@ -347,30 +354,48 @@ export function showBuiltFlourish(
   };
 }
 
-/** The light a city growing lays on its building, made once and played again: a group of its own and the copies it lights. */
-export type GrowLightMark = {
+/**
+ * What a city's flourish lays on its building, made once and played again: a group of its own and
+ * the copies it lights, the light a city growing lays or the red of a population taken.
+ */
+export type BuildingLitMark = {
   readonly layer: Phaser.GameObjects.Layer;
   readonly lights: Pool<Phaser.GameObjects.Image>;
 };
 
-/** A growth's light's marks standing in the group handed, hidden. */
-export function growLightMark(scene: Phaser.Scene, on: Phaser.GameObjects.Layer): GrowLightMark {
+/** A building's flourish's marks standing in the group handed, hidden, its copies filled as handed. */
+function buildingLitMark(
+  scene: Phaser.Scene,
+  on: Phaser.GameObjects.Layer,
+  fill: CopiesFill,
+): BuildingLitMark {
   const layer = scene.add.layer().setVisible(false);
   on.add(layer);
-  return { layer, lights: builtLightsIn(scene, layer) };
+  return { layer, lights: copiesIn(scene, layer, fill) };
+}
+
+/** A growth's light's marks standing in the group handed, hidden. */
+export function growLightMark(scene: Phaser.Scene, on: Phaser.GameObjects.Layer): BuildingLitMark {
+  return buildingLitMark(scene, on, BUILT_LIGHT);
+}
+
+/** A population taken's red on its city's building standing in the group handed, hidden: drawn over, not added. */
+export function takenRedMark(scene: Phaser.Scene, on: Phaser.GameObjects.Layer): BuildingLitMark {
+  return buildingLitMark(scene, on, { colour: LOOK.takenPastNothing, added: false });
 }
 
 /**
- * A growth's light made to stand on a city's tile, named for it: a copy of each of its building's
- * paintings handed, at rest, drawing nothing yet; and the way to draw them at a share of the flourish.
+ * A building's flourish made to stand on a city's tile under that name: a copy of each of its
+ * building's paintings handed, at rest, drawing nothing yet; and the way to draw them at a share of
+ * the flourish.
  */
-export function showGrowLight(
-  mark: GrowLightMark,
-  tile: TileCoords,
+export function showBuildingLit(
+  mark: BuildingLitMark,
+  name: string,
   building: readonly Phaser.GameObjects.Image[],
 ): (progress: number) => void {
   const lighting = paintingsLit(mark.lights, building);
-  mark.layer.setName(`grow-light-${tileKey(tile)}`).setVisible(true);
+  mark.layer.setName(name).setVisible(true);
   return lighting;
 }
 
@@ -381,12 +406,10 @@ export type StandingBadge = { readonly box: Box; readonly number: Phaser.GameObj
  * The flourish of a city growing round its badge, made once and played again: a group of its own;
  * the flare, the ring over it, the badge's shape lit, and a copy of its number over all.
  */
-export type GrowFlourishMark = {
+export type GrowFlourishMark = BadgeLit & {
   readonly layer: Phaser.GameObjects.Layer;
   readonly flare: Phaser.GameObjects.Image;
   readonly ring: Phaser.GameObjects.Arc;
-  readonly lit: { readonly pill: Phaser.GameObjects.Graphics; width: number | undefined };
-  readonly number: Phaser.GameObjects.Text;
 };
 
 /** A growth flourish's marks standing in the group handed, hidden, its light added to what it passes over. */
@@ -413,6 +436,43 @@ function growColourOf(whose: CityFaction): number {
   }
 }
 
+/** A badge's own shape a flourish lights and a copy of its number over it, with the width the shape is drawn at. */
+type BadgeLit = {
+  readonly lit: { readonly pill: Phaser.GameObjects.Graphics; width: number | undefined };
+  readonly number: Phaser.GameObjects.Text;
+};
+
+/**
+ * A badge's shape lit in a colour and a copy of its number over it, made to stand on a badge as it
+ * stands on its tile, drawing nothing yet; and the way to draw them at a size and a strength, the
+ * number gone for good once `standing` answers the badge off its tile or reading another.
+ */
+function badgeLit(
+  { lit, number: copy }: BadgeLit,
+  { box, number }: StandingBadge,
+  colour: number,
+  standing: () => StandingBadge | undefined,
+): (scale: number, strength: number) => void {
+  copy.setPosition(box.x + box.width / 2, box.y + box.height / 2);
+  lit.pill.setPosition(copy.x, copy.y);
+  // Drawn again whatever its width: a mark played before may have drawn that width in another colour.
+  lit.width = undefined;
+  drawPill(lit, box.width, box.height, { colour, strength: 1 }, { ...BADGE_RIM, colour });
+  const read = number.text;
+  copy.setText(read).setColor(number.style.color);
+  cutTexts([copy], number.style.resolution);
+  let reading = true;
+  return (scale, strength) => {
+    lit.pill
+      .setScale(scale)
+      .setAlpha(strength)
+      .setVisible(strength > 0);
+    // An arrival, a population taken or city mode's flight moves the badge from under a copy still lit.
+    reading &&= standing()?.number.text === read;
+    copy.setScale(scale).setVisible(reading && strength > 0);
+  };
+}
+
 /**
  * A growth flourish's marks made to stand round the badge of the city of `whose` on its tile, named
  * for it, in that city's colour, drawing nothing yet; and the way to draw them at a share of it, its
@@ -422,31 +482,55 @@ export function showGrowFlourish(
   mark: GrowFlourishMark,
   tile: TileCoords,
   whose: CityFaction,
-  { box, number }: StandingBadge,
+  badge: StandingBadge,
   standing: () => StandingBadge | undefined,
 ): (progress: number) => void {
-  const { layer, flare, ring, lit } = mark;
+  const { layer, flare, ring } = mark;
   const colour = growColourOf(whose);
-  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  for (const part of [flare, ring, lit.pill, mark.number]) part.setPosition(middle.x, middle.y);
+  const drawBadge = badgeLit(mark, badge, colour, standing);
+  for (const part of [flare, ring]) part.setPosition(mark.number.x, mark.number.y);
   flare.setTint(colour);
-  // Drawn again whatever its width: a mark played before may have drawn that width in another colour.
-  lit.width = undefined;
-  drawPill(lit, box.width, box.height, { colour, strength: 1 }, { ...BADGE_RIM, colour });
-  const read = number.text;
-  mark.number.setText(read).setColor(number.style.color);
-  cutTexts([mark.number], number.style.resolution);
   layer.setName(`grow-flourish-${tileKey(tile)}`).setVisible(true);
-  let reading = true;
   return (progress) => {
     const { swell, light, ...stamp } = growFlourishAt(progress);
-    lit.pill
-      .setScale(swell)
-      .setAlpha(light)
-      .setVisible(light > 0);
-    // An arrival, a population taken or city mode's flight moves the badge from under a copy still lit.
-    reading &&= standing()?.number.text === read;
-    mark.number.setScale(swell).setVisible(reading && light > 0);
+    drawBadge(swell, light);
     drawStampLight(flare, ring, stamp, TILE_WIDTH, colour);
+  };
+}
+
+/**
+ * The flourish of a population taken on its city's badge, made once and played again: a group of
+ * its own, the badge's shape turned red, drawn over what it covers, and a copy of its number over it.
+ */
+export type TakenFlourishMark = BadgeLit & { readonly layer: Phaser.GameObjects.Layer };
+
+/** A population taken's flourish's marks standing in the group handed, hidden. */
+export function takenFlourishMark(
+  scene: Phaser.Scene,
+  on: Phaser.GameObjects.Layer,
+): TakenFlourishMark {
+  const pill = scene.add.graphics();
+  const number = badgeNumber(scene);
+  const layer = scene.add.layer([pill, number]).setVisible(false);
+  on.add(layer);
+  return { layer, lit: { pill, width: undefined }, number };
+}
+
+/**
+ * A population taken's flourish's marks made to stand on the badge of its city on its tile, named for
+ * it, drawing nothing yet; and the way to draw them at a share of it, its number gone for good once
+ * `standing` answers the badge off its tile or reading another.
+ */
+export function showTakenFlourish(
+  mark: TakenFlourishMark,
+  tile: TileCoords,
+  badge: StandingBadge,
+  standing: () => StandingBadge | undefined,
+): (progress: number) => void {
+  const drawBadge = badgeLit(mark, badge, LOOK.takenPastNothing, standing);
+  mark.layer.setName(`taken-flourish-${tileKey(tile)}`).setVisible(true);
+  return (progress) => {
+    const { dip, red } = takenFlourishAt(progress);
+    drawBadge(dip, red);
   };
 }

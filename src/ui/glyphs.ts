@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { type CastSymbol, glyphFileOf } from './cast';
 import { grownOf } from './fade';
-import { drained, LOOK, type Tone, untoned } from './look';
+import { css, drained, LOOK, type Tone, untoned } from './look';
 import { GLYPH_PIXELS, GLYPH_SHEET } from './marks';
 import { aroundPicture, paintMade, washed } from './sheet';
 
@@ -225,6 +225,12 @@ export function asGlyph(
       .setTint(tone(LOOK.glyphOutline));
   }
   return mark;
+}
+
+/** A text drawn over the dark outline a glyph wears, as wide round it. */
+export function outlinedAsGlyphs(label: Phaser.GameObjects.Text): Phaser.GameObjects.Text {
+  // A Text strokes before it fills (`Text.js:1443`, `:1477`): half its stroke shows round it.
+  return label.setStroke(css(LOOK.glyphOutline), 2 * OUTLINE);
 }
 
 /** A symbol's glyph `square` units a side, drawn as `asGlyph` draws one. */
