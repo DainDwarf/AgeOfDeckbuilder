@@ -36,6 +36,7 @@ import {
   damageOf,
   type Entering,
   entered,
+  fullHealth,
   type InfluenceCard,
   neutralOf,
   neutralScriptOf,
@@ -451,6 +452,21 @@ export type PointerShown = { tint: number | undefined; glyph: string; ink: numbe
  * a share of the bar's length, and the file of the glyph at its foot.
  */
 export type BarShown = { held: number; removed: number; glyph: string };
+
+/**
+ * The health bar a unit wears as the rules read it, with the attack of that damage read on it or
+ * none: the health it holds and the health the attack would remove, the smaller of the damage and
+ * the health held, as shares of its full health, and the skull at its foot where the attack would kill.
+ */
+export function barOf(unit: Unit, damage: number | undefined): Record<keyof BarShown, unknown> {
+  const full = fullHealth(CATALOGUE, unit.stats);
+  const { health } = unit.stats;
+  return {
+    held: expect.closeTo(health / full, 6),
+    removed: expect.closeTo(Math.min(damage ?? 0, health) / full, 6),
+    glyph: glyphFileOf(damage !== undefined && damage >= health ? 'killed' : 'health'),
+  };
+}
 
 /** A part of a bar: the share of the bar's length it covers, none while it is hidden, and its colour at its strength. */
 export type BarPartShown = { share: number; colour: number; strength: number };
@@ -1584,6 +1600,35 @@ export async function playedOnHeldClock(
   const at = await tileOnScreen(page, tile);
   await heldClock(page);
   await page.mouse.click(at.x, at.y);
+}
+
+/**
+ * The page opened on the chronicle on the designed speed and its clock, the attacker selected, the
+ * clock held, and the attack made by a left click on the tile it aims at.
+ */
+export async function attackedOnHeldClock(
+  page: Page,
+  chronicle: Chronicle,
+  attack: UnitCommand,
+  from: TileCoords,
+  campaign?: Campaign,
+): Promise<void> {
+  onDesignedSpeed(page);
+  await page.clock.install();
+  await openSaved(page, chronicle, campaign);
+  const attacker = await tileOnScreen(page, from);
+  await page.mouse.click(attacker.x, attacker.y);
+  await expect.poll(() => ringedTile(page)).toBe(tileKey(from));
+  await rested(page);
+  const target = await tileOnScreen(page, attack.tile);
+  await heldClock(page);
+  await page.mouse.click(target.x, target.y);
+}
+
+/** In the page: whether the unit on the tile of that key is bumped, larger than it stands. */
+export function bumping(key: string): boolean {
+  const marker = window.named?.(`unit-${key}`)?.object as Phaser.GameObjects.Container | undefined;
+  return marker?.visible === true && marker.scale > 1;
 }
 
 /** The page's clock moved on that long, a frame drawn at each step. */
@@ -3788,6 +3833,9 @@ export const WORKER = 'worker';
 
 /** The unit kind of the player's that fights. */
 export const WARRIOR = 'warrior';
+
+/** The unit kind that attacks over a range. */
+export const ARCHER = 'archer';
 
 /** The unit kind the first scout enters. */
 export const SCOUT = 'scout';

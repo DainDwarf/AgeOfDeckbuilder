@@ -1,16 +1,16 @@
 import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
-import { damageOf, fullHealth } from '../src/rules/catalogue';
+import { damageOf } from '../src/rules/catalogue';
 import { apply, broughtInRange, byHand, declaresWar, outcome } from '../src/rules/chronicle';
 import { MOVE_POINT, sameTile, type TileCoords, tileKey } from '../src/rules/map';
 import type { Chronicle } from '../src/rules/state';
 import { type Landing, pathTo, type Unit, unitAt } from '../src/rules/units';
-import { glyphFileOf } from '../src/ui/cast';
 import { darkeningOf, LOOK, multiplied } from '../src/ui/look';
 import {
   type AimDrawn,
   aimDrawn,
   type BarShown,
+  barOf,
   besideTiles,
   campKind,
   chronicleOf,
@@ -60,21 +60,6 @@ function warriorAStepFromAnEnemy(): {
     }
     return undefined;
   });
-}
-
-/**
- * The health bar a unit wears as the rules read it, with the attack of that damage read on it or
- * none: the health it holds and the health the attack would remove, the smaller of the damage and
- * the health held, as shares of its full health, and the skull at its foot where the attack would kill.
- */
-function barOf(unit: Unit, damage: number | undefined): Record<keyof BarShown, unknown> {
-  const full = fullHealth(CATALOGUE, unit.stats);
-  const { health } = unit.stats;
-  return {
-    held: expect.closeTo(health / full, 6),
-    removed: expect.closeTo(Math.min(damage ?? 0, health) / full, 6),
-    glyph: glyphFileOf(damage !== undefined && damage >= health ? 'killed' : 'health'),
-  };
 }
 
 /**

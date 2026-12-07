@@ -86,7 +86,12 @@ import {
 } from './map-border';
 import { createMapCamera } from './map-camera';
 import { selectionRims, unitRings } from './map-fade';
-import { borderFlourishMark, builtFlourishMark, killedFlourishMark } from './map-flourish';
+import {
+  blowFlourishMark,
+  borderFlourishMark,
+  builtFlourishMark,
+  killedFlourishMark,
+} from './map-flourish';
 import { createMapGrab } from './map-grab';
 import {
   asBuildingPatch,
@@ -261,8 +266,9 @@ export type MapView = {
    */
   sightOn(chronicle: Chronicle, standing?: Chronicle): SightOn;
   /**
-   * Every yield rising over its tile, every flourish of a tile entering a border, of a building built
-   * or of a unit killed and every stamp of war declared taken off the map; a render takes none down.
+   * Every yield rising over its tile, every flourish of a tile entering a border, of a building built,
+   * of a blow or of a unit killed and every stamp of war declared taken off the map; a render takes
+   * none down.
    */
   takeDownRisesAndFlourishes(): void;
   /**
@@ -2239,6 +2245,7 @@ export function createMapView(
     borderFlourishMark: () =>
       borderFlourishMark(scene, flourishes, `flourish-line-${borderFlourishesMade++}`),
     builtFlourishMark: () => builtFlourishMark(scene, flourishes),
+    blowFlourishMark: () => blowFlourishMark(scene, flourishes),
     killedFlourishMark: () => killedFlourishMark(scene, flourishes),
   });
 

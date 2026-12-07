@@ -14,6 +14,7 @@ import { capstoneText } from '../src/ui/event-text';
 import { capstoneLore } from '../src/ui/lore';
 import { text, victoryLine } from '../src/ui/text';
 import {
+  ARCHER,
   beforeTheLanding,
   chronicleOf,
   cleared,
@@ -49,7 +50,7 @@ const LEADER = 'leader';
 const SIEGE_RAIDER = 'siege-raider';
 
 /** The kinds its band draws from. */
-const BAND = [WARRIOR, 'archer'];
+const BAND = [WARRIOR, ARCHER];
 
 /**
  * The first tile beside `around`, `kept` aside, in sight, that a unit of the kind stands on ashore

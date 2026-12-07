@@ -5,6 +5,7 @@ import type { MapContent } from '../rules/map-kinds';
 import { type Change, type Group, type Stage, walked } from '../rules/stages';
 import { type Chronicle, type CityFaction, cityRows, holderOf } from '../rules/state';
 import { pathTo, type Unit, unitAt, unitOf } from '../rules/units';
+import { BLOW, type BlowMark, blowMarkOf } from './blow-flourish';
 import { flourishStart } from './border-flourish';
 import type { Point } from './border-loops';
 import { BUILT_FLOURISH_LATE, BUILT_STAMP, builtStampAt } from './built-flourish';
@@ -13,9 +14,11 @@ import { FLOURISH } from './flourish';
 import { EMPTIED_BAR, type HealthBar } from './health-bar';
 import { KILLED_FADE } from './killed-flourish';
 import {
+  type BlowFlourishMark,
   type BorderFlourishMark,
   type BuiltFlourishMark,
   type KilledFlourishMark,
+  showBlowFlourish,
   showBorderFlourish,
   showBuiltFlourish,
   showKilledFlourish,
@@ -118,6 +121,8 @@ type MapInMotion = {
   borderFlourishMark(): BorderFlourishMark;
   /** A built flourish's marks newly made, standing where the flourishes stand in the map's order. */
   builtFlourishMark(): BuiltFlourishMark;
+  /** A blow flourish's marks newly made, standing where the flourishes stand in the map's order. */
+  blowFlourishMark(): BlowFlourishMark;
   /** A killed flourish's marks newly made, standing where the flourishes stand in the map's order. */
   killedFlourishMark(): KilledFlourishMark;
 };
@@ -147,9 +152,9 @@ export type MapMotion = {
   /** What the map has in the air taken down: its touch-down paints nothing. */
   takeDown(): void;
   /**
-   * Every yield rising over its tile, every flourish of a tile entering a border, of a building built
-   * and of a unit killed taken off the map, and a settle's border and its city's badge and bars
-   * standing whole.
+   * Every yield rising over its tile, every flourish of a tile entering a border, of a building built,
+   * of a blow and of a unit killed taken off the map, and a settle's border and its city's badge and
+   * bars standing whole.
    */
   takeDownRisesAndFlourishes(): void;
   /** The end of the flourish playing on a tile entering a border, and nothing where none plays. */
@@ -201,9 +206,14 @@ export function createMapMotion(
 
   /**
    * A unit's marker bumped where it stands, as an attack's target is, its health bar taking what the
-   * chronicle leaves the unit as the bump starts.
+   * chronicle leaves the unit as the bump starts, and `landed` told then.
    */
-  const bump = (hit: MarkedUnit, chronicle: Chronicle, delay: number): Promise<void> => {
+  const bump = (
+    hit: MarkedUnit,
+    chronicle: Chronicle,
+    delay: number,
+    landed: () => void = () => {},
+  ): Promise<void> => {
     let taken = Promise.resolve();
     const bumping = ended(
       scene.tweens.add({
@@ -215,6 +225,7 @@ export function createMapMotion(
         yoyo: true,
         onStart: () => {
           taken = healthTaken(hit, chronicle);
+          landed();
         },
       }),
     );
@@ -259,29 +270,41 @@ export function createMapMotion(
     );
   };
 
-  /** What a target does: a bump where it was attacked, and a fade off the map if it was killed. */
-  const bumped = async (hit: MarkedUnit, chronicle: Chronicle, token: symbol): Promise<void> => {
-    await bump(hit, chronicle, 150);
+  /**
+   * What a target does: a bump where it was attacked as the blow lands, `landed` told then, and a fade
+   * off the map if it was killed.
+   */
+  const bumped = async (
+    hit: MarkedUnit,
+    chronicle: Chronicle,
+    token: symbol,
+    landed: () => void,
+  ): Promise<void> => {
+    await bump(hit, chronicle, 150, landed);
     if (unitOf(chronicle.units, hit.unit.id) !== undefined || flight !== token) return;
     await fadedOff(hit);
   };
 
-  /** One attack: the attacker lunges halfway at the tile it aimed at, and what stands there takes it. */
+  /**
+   * One attack: the attacker lunges halfway at the tile it aimed at, and what stands there takes it,
+   * marked by the blow of the attacker's range.
+   */
   const attack = (
     attacker: TileCoords,
     target: TileCoords,
     chronicle: Chronicle,
   ): Promise<void> | undefined => {
-    const lunging = markerOn(attacker);
+    const lunging = shownOn(attacker);
     if (lunging === undefined) return undefined;
     const hit = shownOn(target);
     const token = takeOff();
+    const blow = blowMarkOf(lunging.unit.stats.range);
 
     const from = positionOf(attacker);
     const to = positionOf(target);
     const lunge = ended(
       scene.tweens.add({
-        targets: lunging,
+        targets: lunging.marker,
         x: (from.x + to.x) / 2,
         y: (from.y + to.y) / 2,
         duration: 150,
@@ -289,7 +312,10 @@ export function createMapMotion(
         yoyo: true,
       }),
     );
-    const taken = hit === undefined ? Promise.resolve() : bumped(hit, chronicle, token);
+    const taken =
+      hit === undefined
+        ? Promise.resolve()
+        : bumped(hit, chronicle, token, () => blowFlourishOver(attacker, target, blow));
 
     return Promise.all([lunge, taken]).then(() => touchDown(token, chronicle));
   };
@@ -608,6 +634,7 @@ export function createMapMotion(
     drawAt: (progress: number) => void,
     end: (how: FlourishEnd) => void,
     delay = 0,
+    length: number = FLOURISH.length,
   ): Phaser.Tweens.Tween => {
     drawAt(0);
     // A border flourish's first frame draws its line's first point.
@@ -616,7 +643,7 @@ export function createMapMotion(
     return scene.tweens.addCounter({
       from: 0,
       to: 1,
-      duration: FLOURISH.length,
+      duration: length,
       delay,
       onUpdate: (counter) => {
         layer.setVisible(true);
@@ -671,18 +698,19 @@ export function createMapMotion(
     return ending;
   };
 
-  /** The motions carrying the flourishes of buildings built and of units killed playing. */
+  /** The motions carrying the flourishes of buildings built, of blows and of units killed playing. */
   const flourishesPlaying = new Set<Phaser.Tweens.Tween>();
 
   /**
    * A flourish drawn on marks taken from the spares handed, made where none is spare, from `delay` on
-   * at the designed speed, waited on by nothing, its marks spare once it ends.
+   * at the designed speed over its length, waited on by nothing, its marks spare once it ends.
    */
   const playFlourish = <M extends { readonly layer: Phaser.GameObjects.Layer }>(
     spares: M[],
     made: () => M,
     shown: (mark: M) => (progress: number) => void,
     delay: number,
+    length?: number,
   ): void => {
     const mark = spares.pop() ?? made();
     const carrying = flourished(
@@ -694,12 +722,14 @@ export function createMapMotion(
         spares.push(mark);
       },
       delay,
+      length,
     );
     flourishesPlaying.add(carrying);
   };
 
-  /** The marks of the flourishes of buildings built and of units killed ended. */
+  /** The marks of the flourishes of buildings built, of blows and of units killed ended. */
   const spareBuiltFlourishes: BuiltFlourishMark[] = [];
+  const spareBlowFlourishes: BlowFlourishMark[] = [];
   const spareKilledFlourishes: KilledFlourishMark[] = [];
 
   /** The flourish of a building built on a tile, starting as what was built lands. */
@@ -709,6 +739,20 @@ export function createMapMotion(
       view.builtFlourishMark,
       (mark) => showBuiltFlourish(mark, tile, lit, foot),
       BUILT_FLOURISH_LATE,
+    );
+  };
+
+  /**
+   * The flourish of a blow landing on the unit attacked on `target` from a unit on `from`, as that
+   * mark, starting at once and lasting as long as its bits.
+   */
+  const blowFlourishOver = (from: TileCoords, target: TileCoords, blow: BlowMark): void => {
+    playFlourish(
+      spareBlowFlourishes,
+      view.blowFlourishMark,
+      (mark) => showBlowFlourish(mark, from, target, blow),
+      0,
+      BLOW.bits,
     );
   };
 

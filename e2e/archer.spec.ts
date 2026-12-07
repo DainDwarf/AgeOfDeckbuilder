@@ -9,6 +9,7 @@ import type { Chronicle } from '../src/rules/state';
 import { type Unit, unitAt } from '../src/rules/units';
 import { LOOK } from '../src/ui/look';
 import {
+  ARCHER,
   campKind,
   chronicleOf,
   click,
@@ -27,9 +28,6 @@ import {
   unitEntered,
   watch,
 } from './chronicle-screen';
-
-/** The unit kind that attacks over a range. */
-const ARCHER = 'archer';
 
 /** The tile two steps off one, straight on through the tile beside it. */
 function beyond(from: TileCoords, beside: TileCoords): TileCoords {

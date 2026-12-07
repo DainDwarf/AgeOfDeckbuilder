@@ -1,7 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
-import type { Campaign } from '../src/rules/campaign';
 import { fullHealth, neutralOf } from '../src/rules/catalogue';
 import { apply, outcome, type UnitCommand } from '../src/rules/chronicle';
 import { warDeclared } from '../src/rules/city';
@@ -15,21 +14,17 @@ import { FLOURISH } from '../src/ui/flourish';
 import { KILLED_FADE } from '../src/ui/killed-flourish';
 import { CHECK_MARK_LANDING } from '../src/ui/row-flourish';
 import {
+  attackedOnHeldClock,
   type BarShown,
   besideTheNeutralCity,
+  bumping,
   chronicleOf,
   clockAhead,
   framesUntil,
   handLive,
-  heldClock,
   neutralAge,
   neutralCampaign,
   noFlourish,
-  onDesignedSpeed,
-  openSaved,
-  rested,
-  ringedTile,
-  tileOnScreen,
   unitEntered,
   WORKER,
   warriorBesideAHurtEnemy,
@@ -71,39 +66,10 @@ function killShown(key: string): KillShown {
   };
 }
 
-/** In the page: whether the unit on the tile of that key is bumped, larger than it stands. */
-function bumping(key: string): boolean {
-  const marker = window.named?.(`unit-${key}`)?.object as Phaser.GameObjects.Container | undefined;
-  return marker?.visible === true && marker.scale > 1;
-}
-
 /** In the page: whether the unit on the tile of that key is fading, neither whole nor gone. */
 function fading(key: string): boolean {
   const marker = window.named?.(`unit-${key}`)?.object as Phaser.GameObjects.Container | undefined;
   return marker?.visible === true && marker.alpha > 0 && marker.alpha < 1;
-}
-
-/**
- * The page opened on the chronicle on the designed speed and its clock, the attacker selected, the
- * clock held, and the attack made by a left click on the tile it aims at.
- */
-async function attackedOnHeldClock(
-  page: Page,
-  chronicle: Chronicle,
-  attack: UnitCommand,
-  from: TileCoords,
-  campaign?: Campaign,
-): Promise<void> {
-  onDesignedSpeed(page);
-  await page.clock.install();
-  await openSaved(page, chronicle, campaign);
-  const attacker = await tileOnScreen(page, from);
-  await page.mouse.click(attacker.x, attacker.y);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(from));
-  await rested(page);
-  const target = await tileOnScreen(page, attack.tile);
-  await heldClock(page);
-  await page.mouse.click(target.x, target.y);
 }
 
 /**
@@ -138,7 +104,7 @@ function neutralWorkerBeside(): {
   throw new Error('no worker of the neutral’s beside the warrior is killed at its full health');
 }
 
-test('an attack that kills shows the unit attacked whole with its bar empty and no flourish, then partly faded at its full size under the skull larger than at rest with the hand dead, then gone with the hand live under the flourish, its skull at rest, then no flourish', async ({
+test('an attack that kills shows the unit attacked whole with its bar empty and no skull, then partly faded at its full size under the skull larger than at rest with the hand dead, then gone with the hand live under the flourish, its skull at rest, then no flourish', async ({
   page,
 }) => {
   const problems = watch(page);

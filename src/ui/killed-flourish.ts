@@ -46,30 +46,43 @@ export const DIRT_FILES: readonly WholeFile[] = [
   { key: 'bits-dirt-03', file: 'kenney-particle-pack/dirt_03.png' },
 ];
 
-/** The dirt each of the bits is, in the order `bitsAt` answers them: the three in turn. */
-export const BITS: readonly string[] = Array.from(
-  { length: 9 },
-  (_, at) => DIRT_FILES[at % DIRT_FILES.length].key,
-);
+/**
+ * Bits thrown out: the dirt each is, the three in turn, and how far they are thrown and how wide they
+ * stand, in tile widths.
+ */
+export type Bits = {
+  readonly dirts: readonly string[];
+  readonly far: number;
+  readonly wide: number;
+};
+
+/** That many of Kenney's dirts, the three in turn. */
+export function dirtsInTurn(count: number): readonly string[] {
+  return Array.from({ length: count }, (_, at) => DIRT_FILES[at % DIRT_FILES.length].key);
+}
+
+/** A kill's bits. */
+export const KILLED_BITS: Bits = { dirts: dirtsInTurn(9), far: 0.36, wide: 0.34 };
 
 /**
- * The bits at a share of the flourish, in `BITS`' order, about the place they are thrown from on a
- * tile that wide: thrown out all round, lifted and falling back, shrinking as they thin. Each stands
+ * The bits at a share of their throw, in their dirts' order, about the place they are thrown from on
+ * a tile that wide: thrown out all round, lifted and falling back, shrinking as they thin. Each stands
  * at the strength two draws of Kenney's thin dirt at its own make together.
  */
-export function bitsAt(progress: number, width: number): ParticleAt[] {
+export function bitsAt(bits: Bits, progress: number, width: number): ParticleAt[] {
   const spread = easedOut(progress);
   const drawn = Math.min(1, 1.25 * FLOURISH.strength * bell(progress, 0.1));
-  return BITS.map((_, at) => {
-    const way = (2 * Math.PI * (at + 0.7 * scatter(at + 40))) / BITS.length;
-    const far = width * (0.1 + (0.36 + 0.2 * scatter(at + 17)) * spread);
+  const count = bits.dirts.length;
+  return bits.dirts.map((_, at) => {
+    const way = (2 * Math.PI * (at + 0.7 * scatter(at + 40))) / count;
+    const far = width * (0.1 + (bits.far + 0.2 * scatter(at + 17)) * spread);
     return {
       x: Math.cos(way) * far,
       y:
         Math.sin(way) * far * 0.7 -
         0.12 * width * Math.sin(Math.PI * progress) +
         0.16 * width * progress ** 2,
-      width: width * 0.34 * (0.7 + 0.6 * scatter(at + 3)) * (1 - 0.4 * progress),
+      width: width * bits.wide * (0.7 + 0.6 * scatter(at + 3)) * (1 - 0.4 * progress),
       strength: 1 - (1 - drawn) ** 2,
       turn: 6 * scatter(at + 8) + 2 * progress,
     };

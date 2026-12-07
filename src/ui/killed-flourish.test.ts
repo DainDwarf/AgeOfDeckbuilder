@@ -1,7 +1,14 @@
 import { expect, test } from 'vitest';
 import { DUST_FILES } from './built-flourish';
 import { FLOURISH } from './flourish';
-import { BITS, bitsAt, DIRT_FILES, killedSkullAt, SMOKE_PUFFS, smokeAt } from './killed-flourish';
+import {
+  bitsAt,
+  DIRT_FILES,
+  KILLED_BITS,
+  killedSkullAt,
+  SMOKE_PUFFS,
+  smokeAt,
+} from './killed-flourish';
 import { MAP_STAMP, warStampAt } from './war-declared-shape';
 
 const WIDTH = 40;
@@ -35,24 +42,26 @@ test('the smoke is seven puffs, a build’s dust’s four in turn, held within a
 });
 
 test('the bits are nine, Kenney’s three dirts in turn, thrown out all round past the smoke, lifted then fallen back below where they started, shrinking, whole 70 ms into the flourish and each at the strength two draws at a quarter over the flourish’s strength make, gone at its end', () => {
-  expect(BITS).toEqual([0, 1, 2, 0, 1, 2, 0, 1, 2].map((at) => DIRT_FILES[at].key));
+  expect(KILLED_BITS.dirts).toEqual([0, 1, 2, 0, 1, 2, 0, 1, 2].map((at) => DIRT_FILES[at].key));
 
-  const half = bitsAt(0.5, WIDTH);
+  const half = bitsAt(KILLED_BITS, 0.5, WIDTH);
   const across = half.map(({ x }) => x);
   expect(Math.min(...across)).toBeLessThan(-0.3 * WIDTH);
   expect(Math.max(...across)).toBeGreaterThan(0.3 * WIDTH);
 
   const meanDown = (progress: number): number =>
-    bitsAt(progress, WIDTH).reduce((sum, { y }) => sum + y, 0) / BITS.length;
+    bitsAt(KILLED_BITS, progress, WIDTH).reduce((sum, { y }) => sum + y, 0) /
+    KILLED_BITS.dirts.length;
   expect(meanDown(0.3)).toBeLessThan(meanDown(0));
   expect(meanDown(1)).toBeGreaterThan(meanDown(0));
 
-  const early = bitsAt(0.1, WIDTH);
-  bitsAt(0.9, WIDTH).forEach((bit, at) => {
+  const early = bitsAt(KILLED_BITS, 0.1, WIDTH);
+  bitsAt(KILLED_BITS, 0.9, WIDTH).forEach((bit, at) => {
     expect(bit.width).toBeLessThan(early[at].width);
   });
 
-  const strength = (ms: number): number => bitsAt(ms / FLOURISH.length, WIDTH)[0].strength;
+  const strength = (ms: number): number =>
+    bitsAt(KILLED_BITS, ms / FLOURISH.length, WIDTH)[0].strength;
   expect(strength(0.1 * FLOURISH.length)).toBe(1);
   const once = 1.25 * FLOURISH.strength * 0.5;
   expect(strength(0.55 * FLOURISH.length)).toBeCloseTo(1 - (1 - once) ** 2);

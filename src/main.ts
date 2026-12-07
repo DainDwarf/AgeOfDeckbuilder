@@ -5,6 +5,7 @@ import { CATALOGUE } from './content/catalogue';
 import { booted } from './failed-boot';
 import { agePaintingsOf, paintingToComeOf } from './ui/age-paintings';
 import { artSheet } from './ui/art-sheet';
+import { BLOW_FILES } from './ui/blow-flourish';
 import { DUST_FILES } from './ui/built-flourish';
 import { CampaignScreen } from './ui/campaign-screen';
 import { CARDS_SHEET } from './ui/card-frames';
@@ -136,6 +137,7 @@ const WHOLES: readonly WholeFile[] = [
   FLARE_FILE,
   ...DUST_FILES,
   ...DIRT_FILES,
+  ...Object.values(BLOW_FILES),
 ];
 
 // Before the game: a Text keeps the fallback's measures for a face loaded after it (docs/PHASER.md).
