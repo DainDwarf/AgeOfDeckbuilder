@@ -3,7 +3,6 @@ import { CATALOGUE } from '../src/content/catalogue';
 import { damageOf, fullHealth } from '../src/rules/catalogue';
 import { apply, broughtInRange, byHand, declaresWar, outcome } from '../src/rules/chronicle';
 import { MOVE_POINT, sameTile, type TileCoords, tileKey } from '../src/rules/map';
-import { unitDamaged } from '../src/rules/schedule';
 import type { Chronicle } from '../src/rules/state';
 import { type Landing, pathTo, type Unit, unitAt } from '../src/rules/units';
 import { glyphFileOf } from '../src/ui/cast';
@@ -17,7 +16,6 @@ import {
   chronicleOf,
   click,
   dragTiles,
-  enemyBesideCity,
   enemyEnteredOn,
   firstSeed,
   freeGround,
@@ -31,21 +29,10 @@ import {
   rested,
   ringedTile,
   unitMarksOn,
+  warriorBesideAHurtEnemy,
+  warriorBesideAnEnemy,
   watch,
 } from './chronicle-screen';
-
-/**
- * The first seed's turn 1 with a warrior of the player's entered on the city's tile and one enemy of
- * the camp's kind entered with the raider script on a tile beside it, and the two units.
- */
-function warriorBesideAnEnemy(): { chronicle: Chronicle; warrior: Unit; enemy: Unit } {
-  return firstSeed('stands an enemy beside its city', (seed) => {
-    const beset = enemyBesideCity(guardedOn(seed));
-    if (beset === undefined) return undefined;
-    const [warrior] = playersOf(beset.chronicle);
-    return { ...beset, warrior };
-  });
-}
 
 /**
  * As `warriorBesideAnEnemy`, the enemy two tiles from the city where a step brings it in the warrior's
@@ -252,18 +239,7 @@ test('a warrior beside an enemy its attack would kill reads on the enemy’s hea
   page,
 }) => {
   const problems = watch(page);
-  const beside = warriorBesideAnEnemy();
-  const { warrior, enemy } = beside;
-  const damage = damageOf(CATALOGUE, beside.chronicle.units, warrior);
-  if (enemy.stats.health <= damage)
-    throw new Error('the warrior kills the enemy at its full health');
-  const chronicle = unitDamaged(
-    beside.chronicle,
-    enemy.tile,
-    enemy.stats.health - damage,
-  ).chronicle;
-  const worn = unitAt(chronicle.units, enemy.tile);
-  if (worn === undefined) throw new Error(`no enemy stands on ${tileKey(enemy.tile)}`);
+  const { chronicle, warrior, enemy, damage } = warriorBesideAHurtEnemy();
   const [own, foe] = [warrior.tile, enemy.tile].map(tileKey);
 
   await openSaved(page, chronicle);
@@ -271,11 +247,11 @@ test('a warrior beside an enemy its attack would kill reads on the enemy’s hea
   await click(page, `tile-${own}`);
   await pointAt(page, enemy.tile);
   await expect.poll(() => attackRead(page)).toEqual([own, foe]);
-  readsTheAttack(await aimDrawn(page), own, foe, barOf(worn, damage));
+  readsTheAttack(await aimDrawn(page), own, foe, barOf(enemy, damage));
 
   await pointAt(page, warrior.tile);
   await expect.poll(() => attackRead(page)).toBeUndefined();
-  expect((await unitMarksOn(page, [enemy.tile]))[0]?.bar).toEqual(barOf(worn, undefined));
+  expect((await unitMarksOn(page, [enemy.tile]))[0]?.bar).toEqual(barOf(enemy, undefined));
 
   expect(problems).toEqual([]);
 });

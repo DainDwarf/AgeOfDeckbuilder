@@ -13,7 +13,7 @@ export type MapStrata = {
   /**
    * The yield glyphs on their patches, over them the marks of the assigned tiles and the empty ones,
    * over those the culture threshold and what an aimed card would give, then the yields rising and
-   * the flourishes of the tiles entering a border.
+   * the flourishes.
    */
   readonly yields: Stratum;
   readonly infopanel: Stratum;

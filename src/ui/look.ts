@@ -60,7 +60,7 @@ export type Look = {
   readonly warLight: number;
   /** The light a building built is lit in, on its own shape and on what an improvement placed lies as. */
   readonly builtLight: number;
-  /** The colour of the dust a building built throws out from its foot. */
+  /** The colour of the dust a building built throws out from its foot, and of the smoke rising where a unit was killed. */
   readonly dust: number;
   readonly pin: number;
   /** The dark line on each side of a pinned medallion's edge. */
@@ -83,7 +83,10 @@ export type Look = {
   /** The health a unit holds on its health bar, and the rest of the bar, the health it lost. */
   readonly health: number;
   readonly healthLost: number;
-  /** The heart at a health bar's foot, and the skull an attack that would kill sets in its place. */
+  /**
+   * The heart at a health bar's foot, its red the bits thrown out where a unit was killed take, and
+   * the skull an attack that would kill sets in its place.
+   */
   readonly heart: number;
   readonly skull: number;
   /** The dark outline every glyph is drawn over. */

@@ -35,6 +35,11 @@ export const ROW_GLINT_STARS: readonly string[] = Array.from(
 /** How the check mark lands, and war's glyph with it. */
 export const CHECK_MARK_LANDING: StampLanding = { from: 2.4, length: 220 };
 
+/** How large what lands as the check mark does stands against its own size at a share of the flourish. */
+export function checkMarkScale(progress: number): number {
+  return landedScale(progress * FLOURISH.length, CHECK_MARK_LANDING);
+}
+
 /** How long the row takes to close to its name line, at the designed speed. */
 const CLOSING = 300;
 
@@ -109,15 +114,14 @@ export type StampSizes = {
 export const CHECK_MARK_STAMP: StampSizes = { ring: { from: 5, to: 29, width: 1.8 }, flare: 46 };
 
 /**
- * A stamp of those sizes at a share of the flourish, as the check mark is stamped: how large what is
- * stamped stands against its own size; the ring of light opening round it, its radius, width and
- * strength; and the flare under it, its width and strength.
+ * A stamp of those sizes at a share of the flourish, as the check mark is stamped: the ring of light
+ * opening round what is stamped, its radius, width and strength; and the flare under it, its width
+ * and strength.
  */
 export function stampAt(
   progress: number,
   sizes: StampSizes,
 ): {
-  readonly scale: number;
   readonly ring: { readonly radius: number; readonly width: number; readonly strength: number };
   readonly flare: { readonly width: number; readonly strength: number };
 } {
@@ -125,7 +129,6 @@ export function stampAt(
   const flash = bell(progress / 0.5, 0.3);
   const { ring } = sizes;
   return {
-    scale: landedScale(progress * FLOURISH.length, CHECK_MARK_LANDING),
     ring: {
       radius: ring.from + (ring.to - ring.from) * easedOut(opening),
       width: ring.width,

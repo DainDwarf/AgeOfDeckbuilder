@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { FLOURISH } from './flourish';
 import {
   CHECK_MARK_STAMP,
+  checkMarkScale,
   ROW_AT_REST,
   ROW_GLINT_STARS,
   rowChangeAt,
@@ -59,10 +60,10 @@ test('the check mark lands from 2.4 times its size to its size over the first 22
   const at = (ms: number): number => ms / FLOURISH.length;
   const stamped = (progress: number): ReturnType<typeof stampAt> =>
     stampAt(progress, CHECK_MARK_STAMP);
-  expect(stamped(0).scale).toBeCloseTo(2.4);
-  expect(stamped(at(110)).scale).toBeLessThan(1.4 * 0.5 + 1);
-  expect(stamped(at(220)).scale).toBe(1);
-  expect(stamped(1).scale).toBe(1);
+  expect(checkMarkScale(0)).toBeCloseTo(2.4);
+  expect(checkMarkScale(at(110))).toBeLessThan(1.4 * 0.5 + 1);
+  expect(checkMarkScale(at(220))).toBe(1);
+  expect(checkMarkScale(1)).toBe(1);
 
   expect(stamped(0.35).ring.radius).toBeGreaterThan(stamped(0.1).ring.radius);
   expect(stamped(0.35).ring.strength).toBeLessThan(stamped(0.1).ring.strength);

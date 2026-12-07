@@ -10,11 +10,15 @@ import type { Point } from './border-loops';
 import { BUILT_FLOURISH_LATE, BUILT_STAMP, builtStampAt } from './built-flourish';
 import { EASE, ended } from './card-motion';
 import { FLOURISH } from './flourish';
+import { EMPTIED_BAR, type HealthBar } from './health-bar';
+import { KILLED_FADE } from './killed-flourish';
 import {
   type BorderFlourishMark,
   type BuiltFlourishMark,
+  type KilledFlourishMark,
   showBorderFlourish,
   showBuiltFlourish,
+  showKilledFlourish,
 } from './map-flourish';
 import { FACTION_COLOURS, positionOf, unitBadgeOf, unitHealthBarOf } from './map-marks';
 import { fadeYieldRise, type Mark, showYieldRise, type YieldRiseMark } from './map-own-marks';
@@ -85,6 +89,13 @@ type MapInMotion = {
   paintMarkers(chronicle: Chronicle, units: readonly Unit[]): Phaser.GameObjects.Container[];
   /** The health bar of a marker painted as the map draws this unit's on this chronicle, the rest of the marker left as it stands. */
   paintHealthBar(marker: Phaser.GameObjects.Container, chronicle: Chronicle, unit: Unit): void;
+  /** The health bar of a marker painted as this one handed, darkened as the map draws this unit on this chronicle. */
+  paintHealthBarAs(
+    marker: Phaser.GameObjects.Container,
+    chronicle: Chronicle,
+    unit: Unit,
+    bar: HealthBar,
+  ): void;
   render(chronicle: Chronicle): void;
   /** The border the next render paints giving way as it takes this tile, where it changes. */
   borderTakes(tile: TileCoords): void;
@@ -107,6 +118,15 @@ type MapInMotion = {
   borderFlourishMark(): BorderFlourishMark;
   /** A built flourish's marks newly made, standing where the flourishes stand in the map's order. */
   builtFlourishMark(): BuiltFlourishMark;
+  /** A killed flourish's marks newly made, standing where the flourishes stand in the map's order. */
+  killedFlourishMark(): KilledFlourishMark;
+};
+
+/** A unit the map shows on a tile, with its marker and the chronicle the map stands on. */
+type MarkedUnit = {
+  readonly unit: Unit;
+  readonly marker: Phaser.GameObjects.Container;
+  readonly on: Chronicle;
 };
 
 /** Whether the map plays a stage on a tile: what it shows the player of that tile. */
@@ -127,8 +147,9 @@ export type MapMotion = {
   /** What the map has in the air taken down: its touch-down paints nothing. */
   takeDown(): void;
   /**
-   * Every yield rising over its tile, every flourish of a tile entering a border and of a building
-   * built taken off the map, and a settle's border and its city's badge and bars standing whole.
+   * Every yield rising over its tile, every flourish of a tile entering a border, of a building built
+   * and of a unit killed taken off the map, and a settle's border and its city's badge and bars
+   * standing whole.
    */
   takeDownRisesAndFlourishes(): void;
   /** The end of the flourish playing on a tile entering a border, and nothing where none plays. */
@@ -164,15 +185,13 @@ export function createMapMotion(
     if (flight === token) view.render(chronicle);
   };
 
-  /** The unit the map shows on a tile, by its number, with its marker; nothing where it shows none. */
-  const shownOn = (
-    coord: TileCoords,
-  ): { readonly unit: number; readonly marker: Phaser.GameObjects.Container } | undefined => {
-    const shown = view.shown();
-    const standing = shown === undefined ? undefined : unitAt(shown.units, coord);
-    const marker = standing === undefined ? undefined : view.markerOf(standing.id);
-    return standing !== undefined && marker?.visible === true
-      ? { unit: standing.id, marker }
+  /** The unit the map shows on a tile, with its marker; nothing where it shows none. */
+  const shownOn = (coord: TileCoords): MarkedUnit | undefined => {
+    const on = view.shown();
+    const unit = on === undefined ? undefined : unitAt(on.units, coord);
+    const marker = unit === undefined ? undefined : view.markerOf(unit.id);
+    return on !== undefined && unit !== undefined && marker?.visible === true
+      ? { unit, marker, on }
       : undefined;
   };
 
@@ -184,22 +203,18 @@ export function createMapMotion(
    * A unit's marker bumped where it stands, as an attack's target is, its health bar taking what the
    * chronicle leaves the unit as the bump starts.
    */
-  const bump = (
-    { unit, marker }: { readonly unit: number; readonly marker: Phaser.GameObjects.Container },
-    chronicle: Chronicle,
-    delay: number,
-  ): Promise<void> => {
+  const bump = (hit: MarkedUnit, chronicle: Chronicle, delay: number): Promise<void> => {
     let taken = Promise.resolve();
     const bumping = ended(
       scene.tweens.add({
-        targets: marker,
+        targets: hit.marker,
         scale: 1.35,
         delay,
         duration: 90,
         ease: EASE,
         yoyo: true,
         onStart: () => {
-          taken = healthTaken(marker, unit, chronicle);
+          taken = healthTaken(hit, chronicle);
         },
       }),
     );
@@ -207,23 +222,27 @@ export function createMapMotion(
   };
 
   /**
-   * The health bar of a marker taking the health a chronicle leaves its unit: its fill at once, the
-   * bar fading in as a badge does where it was not worn and out where the unit is healed to full; a
-   * unit killed keeps the bar it wore, to shrink with.
+   * The health bar of a unit's marker taking the health a chronicle leaves the unit: its fill at
+   * once, the bar fading in as a badge does where it was not worn and out where the unit is healed to
+   * full; a unit killed wearing it empty at once.
    */
-  const healthTaken = (
-    marker: Phaser.GameObjects.Container,
-    unit: number,
-    chronicle: Chronicle,
-  ): Promise<void> => {
-    const standing = unitOf(chronicle.units, unit);
-    if (standing === undefined) return Promise.resolve();
-    const bar = unitHealthBarOf(marker);
+  const healthTaken = (hit: MarkedUnit, chronicle: Chronicle): Promise<void> => {
+    const standing = unitOf(chronicle.units, hit.unit.id);
+    if (standing === undefined) {
+      barEmptied(hit);
+      return Promise.resolve();
+    }
+    const bar = unitHealthBarOf(hit.marker);
     const worn = bar.visible;
-    view.paintHealthBar(marker, chronicle, standing);
+    view.paintHealthBar(hit.marker, chronicle, standing);
     if (!worn && bar.visible) return fadeIn([bar]);
     if (worn && !bar.visible) return fadeOut([bar.setVisible(true)]);
     return Promise.resolve();
+  };
+
+  /** A unit killed wearing its health bar emptied at once. */
+  const barEmptied = ({ unit, marker, on }: MarkedUnit): void => {
+    view.paintHealthBarAs(marker, on, unit, EMPTIED_BAR);
   };
 
   /** Whatever the map drew shrinking to nothing where it stands. */
@@ -232,15 +251,19 @@ export function createMapMotion(
     duration: number,
   ): Promise<void> => ended(scene.tweens.add({ targets: target, scale: 0, duration, ease: EASE }));
 
-  /** What a target does: a bump where it was attacked, and a shrink off the map if it was killed. */
-  const bumped = async (
-    hit: { readonly unit: number; readonly marker: Phaser.GameObjects.Container },
-    chronicle: Chronicle,
-    token: symbol,
-  ): Promise<void> => {
+  /** A unit killed fading off the map where it stands, at its size, as its flourish starts where it stood. */
+  const fadedOff = ({ unit, marker }: MarkedUnit): Promise<void> => {
+    killedFlourishOver(unit.tile);
+    return ended(
+      scene.tweens.add({ targets: marker, alpha: 0, duration: KILLED_FADE, ease: EASE }),
+    );
+  };
+
+  /** What a target does: a bump where it was attacked, and a fade off the map if it was killed. */
+  const bumped = async (hit: MarkedUnit, chronicle: Chronicle, token: symbol): Promise<void> => {
     await bump(hit, chronicle, 150);
-    if (unitOf(chronicle.units, hit.unit) !== undefined || flight !== token) return;
-    await shrink(hit.marker, 200);
+    if (unitOf(chronicle.units, hit.unit.id) !== undefined || flight !== token) return;
+    await fadedOff(hit);
   };
 
   /** One attack: the attacker lunges halfway at the tile it aimed at, and what stands there takes it. */
@@ -383,12 +406,16 @@ export function createMapMotion(
     return bump(hit, chronicle, 0).then(() => touchDown(token, chronicle));
   };
 
-  /** The unit on a tile killed by no attacker: its marker shrinks off the map as one an attack killed does. */
+  /**
+   * The unit on a tile killed by no attacker: its health bar emptied as it fades off the map as one
+   * an attack killed does.
+   */
   const killedOn = (coord: TileCoords, chronicle: Chronicle): Promise<void> | undefined => {
-    const marker = markerOn(coord);
-    if (marker === undefined) return undefined;
+    const hit = shownOn(coord);
+    if (hit === undefined) return undefined;
     const token = takeOff();
-    return shrink(marker, 200).then(() => touchDown(token, chronicle));
+    barEmptied(hit);
+    return fadedOff(hit).then(() => touchDown(token, chronicle));
   };
 
   /** The badge of the unit on a tile coming as it prepares, and going as what it prepared lands. */
@@ -644,27 +671,55 @@ export function createMapMotion(
     return ending;
   };
 
-  /** The motions carrying the flourishes of buildings built playing, and the marks of those ended. */
-  const builtFlourishes = new Set<Phaser.Tweens.Tween>();
-  const spareBuiltFlourishes: BuiltFlourishMark[] = [];
+  /** The motions carrying the flourishes of buildings built and of units killed playing. */
+  const flourishesPlaying = new Set<Phaser.Tweens.Tween>();
 
   /**
-   * The flourish of a building built on a tile, starting as what was built lands, waited on by
-   * nothing, its marks spare once it ends.
+   * A flourish drawn on marks taken from the spares handed, made where none is spare, from `delay` on
+   * at the designed speed, waited on by nothing, its marks spare once it ends.
    */
-  const builtFlourishOver = (tile: TileCoords, { lit, foot }: Built): void => {
-    const mark = spareBuiltFlourishes.pop() ?? view.builtFlourishMark();
+  const playFlourish = <M extends { readonly layer: Phaser.GameObjects.Layer }>(
+    spares: M[],
+    made: () => M,
+    shown: (mark: M) => (progress: number) => void,
+    delay: number,
+  ): void => {
+    const mark = spares.pop() ?? made();
     const carrying = flourished(
       mark.layer,
-      showBuiltFlourish(mark, tile, lit, foot),
+      shown(mark),
       () => {
-        builtFlourishes.delete(carrying);
+        flourishesPlaying.delete(carrying);
         mark.layer.setVisible(false);
-        spareBuiltFlourishes.push(mark);
+        spares.push(mark);
       },
+      delay,
+    );
+    flourishesPlaying.add(carrying);
+  };
+
+  /** The marks of the flourishes of buildings built and of units killed ended. */
+  const spareBuiltFlourishes: BuiltFlourishMark[] = [];
+  const spareKilledFlourishes: KilledFlourishMark[] = [];
+
+  /** The flourish of a building built on a tile, starting as what was built lands. */
+  const builtFlourishOver = (tile: TileCoords, { lit, foot }: Built): void => {
+    playFlourish(
+      spareBuiltFlourishes,
+      view.builtFlourishMark,
+      (mark) => showBuiltFlourish(mark, tile, lit, foot),
       BUILT_FLOURISH_LATE,
     );
-    builtFlourishes.add(carrying);
+  };
+
+  /** The flourish of a unit killed on a tile, where it stood, starting at once. */
+  const killedFlourishOver = (tile: TileCoords): void => {
+    playFlourish(
+      spareKilledFlourishes,
+      view.killedFlourishMark,
+      (mark) => showKilledFlourish(mark, tile),
+      0,
+    );
   };
 
   /** The stages of the incomes handed that hold a gap after them. */
@@ -902,7 +957,7 @@ export function createMapMotion(
       for (const carrying of [...yieldsRising.values()]) carrying.stop();
       // Completed, not stopped: a stop is the screen being left, and the rim it holds never comes.
       for (const { carrying } of [...borderFlourishes.values()]) carrying.complete();
-      for (const carrying of [...builtFlourishes]) carrying.complete();
+      for (const carrying of [...flourishesPlaying]) carrying.complete();
     },
 
     borderFlourishEnding(tile: TileCoords): Promise<FlourishEnd> | undefined {

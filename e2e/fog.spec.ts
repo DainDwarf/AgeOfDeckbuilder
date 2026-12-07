@@ -477,12 +477,12 @@ test('an attack that kills the unit whose sight alone held its tiles plays befor
 
   await openSaved(page, stood);
 
-  // A slow runner draws the shrink in a frame or two: the catch holds the map's tweens the frame it
-  // sees the scout's mark shrinking.
+  // A slow runner draws the fade in a frame or two: the catch holds the map's tweens the frame it
+  // sees the scout's mark fading.
   const caught = page.waitForFunction(
     (names) => {
       const marker = window.named?.(names.mark)?.object as Phaser.GameObjects.Container | undefined;
-      if (marker === undefined || marker.scale <= 0 || marker.scale >= 1) return undefined;
+      if (marker === undefined || marker.alpha <= 0 || marker.alpha >= 1) return undefined;
       window.game?.scene.getScene('map').tweens.pauseAll();
       const shown = window.named?.(names.face)?.object as Phaser.GameObjects.Image | undefined;
       return { fogged: shown?.tint === names.fog };

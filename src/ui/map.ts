@@ -86,7 +86,7 @@ import {
 } from './map-border';
 import { createMapCamera } from './map-camera';
 import { selectionRims, unitRings } from './map-fade';
-import { borderFlourishMark, builtFlourishMark } from './map-flourish';
+import { borderFlourishMark, builtFlourishMark, killedFlourishMark } from './map-flourish';
 import { createMapGrab } from './map-grab';
 import {
   asBuildingPatch,
@@ -261,8 +261,8 @@ export type MapView = {
    */
   sightOn(chronicle: Chronicle, standing?: Chronicle): SightOn;
   /**
-   * Every yield rising over its tile, every flourish of a tile entering a border or of a building
-   * built and every stamp of war declared taken off the map; a render takes none down.
+   * Every yield rising over its tile, every flourish of a tile entering a border, of a building built
+   * or of a unit killed and every stamp of war declared taken off the map; a render takes none down.
    */
   takeDownRisesAndFlourishes(): void;
   /**
@@ -1648,7 +1648,17 @@ export function createMapView(
     chronicle: Chronicle,
     unit: Unit,
   ): void => {
-    asUnitHealthBar(marker, barOf(unit, damageReadOn(unit)), shadeOf(chronicle, unit));
+    paintBarAs(marker, chronicle, unit, barOf(unit, damageReadOn(unit)));
+  };
+
+  /** The health bar of a unit's marker painted as the bar handed, darkened as the unit is on a chronicle. */
+  const paintBarAs = (
+    marker: Phaser.GameObjects.Container,
+    chronicle: Chronicle,
+    unit: Unit,
+    bar: HealthBar | undefined,
+  ): void => {
+    asUnitHealthBar(marker, bar, shadeOf(chronicle, unit));
   };
 
   /**
@@ -2202,6 +2212,7 @@ export function createMapView(
       return units.map((unit) => paintUnit(chronicle, seen, unit));
     },
     paintHealthBar: paintBar,
+    paintHealthBarAs: paintBarAs,
     render,
     borderTakes: (tile) => {
       borderTaking = { tile, delay: 0 };
@@ -2228,6 +2239,7 @@ export function createMapView(
     borderFlourishMark: () =>
       borderFlourishMark(scene, flourishes, `flourish-line-${borderFlourishesMade++}`),
     builtFlourishMark: () => builtFlourishMark(scene, flourishes),
+    killedFlourishMark: () => killedFlourishMark(scene, flourishes),
   });
 
   const grab = createMapGrab(scene, map, frame, {

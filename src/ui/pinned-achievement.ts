@@ -36,14 +36,7 @@ import {
   TEXT_LINE,
   TEXT_STYLE,
 } from './plate';
-import {
-  CHECK_MARK_STAMP,
-  flourishShare,
-  OUT_STAY,
-  ROW_AT_REST,
-  rowChangeAt,
-  stampAt,
-} from './row-flourish';
+import { checkMarkScale, flourishShare, OUT_STAY, ROW_AT_REST, rowChangeAt } from './row-flourish';
 import { type Name, namedAt, spotOn } from './run-label';
 import type { SmallCards } from './small-card';
 import { achievementGoal, technologyName, text } from './text';
@@ -667,7 +660,7 @@ function createRow(
     check
       .setVisible(change.came > 0)
       .setAlpha(change.came)
-      .setScale(stampAt(change.progress, CHECK_MARK_STAMP).scale);
+      .setScale(checkMarkScale(change.progress));
     count
       .setText(text('achievement.count', { count: need, need }))
       .setVisible(need > 1 && change.faded < 1)

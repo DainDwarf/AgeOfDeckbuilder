@@ -16,6 +16,7 @@ import { DebugConsole } from './ui/debug-console';
 import { backingSize, followPixelRatio, followWindow, UI_FAMILY } from './ui/design-space';
 import { GLINT_FILES } from './ui/flourish';
 import { readMouseKeys } from './ui/keys';
+import { DIRT_FILES } from './ui/killed-flourish';
 import { LaunchScreen } from './ui/launch-screen';
 import { css, LOOK } from './ui/look';
 import { MainMenu } from './ui/main-menu';
@@ -134,6 +135,7 @@ const WHOLES: readonly WholeFile[] = [
   ...GLINT_FILES,
   FLARE_FILE,
   ...DUST_FILES,
+  ...DIRT_FILES,
 ];
 
 // Before the game: a Text keeps the fallback's measures for a face loaded after it (docs/PHASER.md).

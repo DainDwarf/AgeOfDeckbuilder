@@ -116,6 +116,22 @@ export type ParticleAt = {
   readonly turn: number;
 };
 
+/** Images drawn as the particles at the same places among them stand about a point. */
+export function drawParticles(
+  images: readonly Phaser.GameObjects.Image[],
+  about: Point,
+  particles: readonly ParticleAt[],
+): void {
+  particles.forEach((particle, at) => {
+    images[at]
+      .setPosition(about.x + particle.x, about.y + particle.y)
+      .setDisplaySize(particle.width, particle.width)
+      .setRotation(particle.turn)
+      .setAlpha(particle.strength)
+      .setVisible(particle.strength > 0);
+  });
+}
+
 /**
  * The glint standing `far` along its way, between 0 at its start and 1 at its end, at a share of the
  * flourish: how far into its play, between nothing and its full size and strength. It plays over half

@@ -1,16 +1,15 @@
 import { clampedShare, FLOURISH } from './flourish';
-import { type StampSizes, stampAt } from './row-flourish';
+import { checkMarkScale, type StampSizes, stampAt } from './row-flourish';
 
 /**
- * How the Hostile glyph is stamped where war declared stamps it: the stamp's sizes, in the units of
- * what it is stamped on; how long the glyph takes to come from see-through, at the designed speed;
- * and whether it fades as its stamp ends, where the check mark stays.
+ * How a glyph is stamped as war declared stamps the Hostile glyph: how long it takes to come from
+ * see-through, at the designed speed, and whether it fades as its stamp ends, where the check mark
+ * stays.
  */
-export type WarStamp = {
-  readonly sizes: StampSizes;
-  readonly comingIn: number;
-  readonly fades: boolean;
-};
+export type GlyphStamp = { readonly comingIn: number; readonly fades: boolean };
+
+/** How the Hostile glyph is stamped where war declared stamps it, with its stamp's sizes, in the units of what it is stamped on. */
+export type WarStamp = GlyphStamp & { readonly sizes: StampSizes };
 
 /** The glyph stamped over the banner, in the UI's units. */
 export const BANNER_STAMP: WarStamp = {
@@ -47,31 +46,38 @@ export function mapStampLate(distance: number): number {
 }
 
 /**
- * A stamp at a moment: whether anything of it stands, how large its glyph stands against its own size
- * and how strong, and its ring and its flare as `stampAt` answers them.
+ * A glyph stamped, at a moment: whether it stands, how large it stands against its own size, and how
+ * strong.
  */
-export type WarStampAt = {
+export type StampedGlyphAt = {
   readonly shown: boolean;
   readonly scale: number;
   readonly glyph: number;
+};
+
+/** A glyph stamped `late` after its stamp's start, that long after it at the designed speed. */
+export function stampedGlyphAt(
+  elapsed: number,
+  late: number,
+  { comingIn, fades }: GlyphStamp,
+): StampedGlyphAt {
+  const since = elapsed - late;
+  const faded = fades ? clampedShare((since - (FLOURISH.length - GLYPH_FADE)) / GLYPH_FADE) : 0;
+  return {
+    shown: since >= 0 && !(fades && since >= FLOURISH.length),
+    scale: checkMarkScale(clampedShare(since / FLOURISH.length)),
+    glyph: clampedShare(since / comingIn) * (1 - faded),
+  };
+}
+
+/** A stamp at a moment: its glyph as `stampedGlyphAt` answers it, and its ring and its flare as `stampAt` does. */
+export type WarStampAt = StampedGlyphAt & {
   readonly ring: { readonly radius: number; readonly width: number; readonly strength: number };
   readonly flare: { readonly width: number; readonly strength: number };
 };
 
 /** A stamp starting `late` after the declaration, that long after it at the designed speed. */
-export function warStampAt(
-  elapsed: number,
-  late: number,
-  { sizes, comingIn, fades }: WarStamp,
-): WarStampAt {
-  const since = elapsed - late;
-  const { scale, ring, flare } = stampAt(clampedShare(since / FLOURISH.length), sizes);
-  const faded = fades ? clampedShare((since - (FLOURISH.length - GLYPH_FADE)) / GLYPH_FADE) : 0;
-  return {
-    shown: since >= 0 && !(fades && since >= FLOURISH.length),
-    scale,
-    glyph: clampedShare(since / comingIn) * (1 - faded),
-    ring,
-    flare,
-  };
+export function warStampAt(elapsed: number, late: number, stamp: WarStamp): WarStampAt {
+  const { ring, flare } = stampAt(clampedShare((elapsed - late) / FLOURISH.length), stamp.sizes);
+  return { ...stampedGlyphAt(elapsed, late, stamp), ring, flare };
 }

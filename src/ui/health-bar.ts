@@ -9,6 +9,9 @@ export type HealthBar = {
   readonly kills: boolean;
 };
 
+/** The health bar a unit killed wears from the blow until it has gone, whatever attack is read on it. */
+export const EMPTIED_BAR: HealthBar = { held: 0, removed: 0, kills: false };
+
 /**
  * The health bar of a unit holding `health` of its `full`, with the damage of the attack read on it
  * where one is: none at its full health or above while none is read, a unit above it read as one at it.

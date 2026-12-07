@@ -15,7 +15,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **A unit killed** — a unit killed in sight wears its health bar empty from the blow that kills it, a unit at full health coming to wear one, then fades where it stands where it shrinks today, and as it fades a flourish plays where it stood, a skull stamped as war's glyph is stamped on a unit, smoke rising and bits thrown out in the heart's red, whoever is killed and whoever killed it, the play-out waiting for the fade alone; `docs/CHRONICLE-SCREEN.md` and `docs/LOOK.md` say so, and a spec sees an attack that kills show the unit attacked whole with its bar empty and no flourish, then partly faded at its full size under the skull larger than at rest, then gone with the play-out ended and the flourish still standing, then no flourish, and a unit killed at full health wear an empty bar at the blow. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`. [board/a-unit-killed.md](board/a-unit-killed.md)
 - **An attack** — a flourish on any attack as its blow lands, a slash across the unit attacked, whether or not it is killed.
 - **The city grows** — a flourish on the player's city as it grows, where the badge's number is swapped at once today.
 - **A capture** — a flourish as a site, a camp or a city is captured, one line for the three.

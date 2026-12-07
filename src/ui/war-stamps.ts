@@ -10,6 +10,7 @@ import {
   MAP_GLYPH,
   MAP_STAMP,
   mapStampLate,
+  type StampedGlyphAt,
   type WarStampAt,
   warStampAt,
 } from './war-declared-shape';
@@ -41,6 +42,11 @@ export function warStampMark(
   return { root, flare, ring, glyph };
 }
 
+/** A glyph drawn as `stampedGlyphAt` reads it. */
+export function drawStampedGlyph(glyph: Phaser.GameObjects.Container, at: StampedGlyphAt): void {
+  glyph.setScale(at.scale).setAlpha(at.glyph).setVisible(at.shown);
+}
+
 /** A stamp drawn as `warStampAt` reads it, its sizes so many of the units it stands in. */
 export function drawWarStamp(
   { root, flare, ring, glyph }: WarStampMark,
@@ -48,7 +54,7 @@ export function drawWarStamp(
   unit: number,
 ): void {
   root.setVisible(at.shown);
-  glyph.setScale(at.scale).setAlpha(at.glyph);
+  drawStampedGlyph(glyph, at);
   ring
     .setRadius(at.ring.radius * unit)
     .setStrokeStyle(at.ring.width * unit, LOOK.warLight, at.ring.strength)

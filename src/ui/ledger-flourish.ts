@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { Point } from './border-loops';
-import { lineAt, lineReach, paintLine } from './flourish';
+import { drawParticles, lineAt, lineReach, paintLine } from './flourish';
 import { LOOK } from './look';
 import { sceneCanvas } from './map-fade';
 import {
@@ -98,14 +98,7 @@ export function showRowFlourish(
       paintLine(canvas, lining, ROW_LINE, paths, drawn, LOOK.influence);
     }
     line.setPosition(x - REACH, y - REACH).setAlpha(strength);
-    rowGlintsAt(paths, progress).forEach((glint, at) => {
-      glints[at]
-        .setPosition(x + glint.x, y + glint.y)
-        .setDisplaySize(glint.width, glint.width)
-        .setRotation(glint.turn)
-        .setAlpha(glint.strength)
-        .setVisible(glint.strength > 0);
-    });
+    drawParticles(glints, { x, y }, rowGlintsAt(paths, progress));
     const stamped = stampAt(progress, CHECK_MARK_STAMP);
     ring
       .setPosition(x + stamp.x, y + stamp.y)

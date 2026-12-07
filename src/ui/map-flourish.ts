@@ -10,13 +10,16 @@ import {
 } from './border-flourish';
 import type { Point } from './border-loops';
 import { builtLightAt, PUFFS, puffsAt } from './built-flourish';
-import { lineAt, litAt, paintLine } from './flourish';
+import { drawParticles, lineAt, litAt, paintLine } from './flourish';
+import { glyphOf } from './glyphs';
+import { BITS, bitsAt, KILLED_SKULL, killedSkullAt, SMOKE_PUFFS, smokeAt } from './killed-flourish';
 import { LOOK } from './look';
 import { sceneCanvas } from './map-fade';
-import { placeReadAbout, positionOf } from './map-marks';
+import { placeReadAbout, positionOf, unitStandsAt } from './map-marks';
 import { mapHexagon } from './map-own-marks';
 import { TILE_SIZE, TILE_WIDTH } from './marks';
 import { type Pool, poolOf } from './pool';
+import { drawStampedGlyph } from './war-stamps';
 
 /** How many pixels of the line's canvas make a unit. */
 const LINE_PIXELS = 4;
@@ -90,14 +93,7 @@ export function showBorderFlourish(
       paintLine(canvas, lining, FLOURISH_LINE, paths, drawn, colour);
     }
     line.setAlpha(strength);
-    glintsAt(start, progress).forEach((glint, at) => {
-      glints[at]
-        .setPosition(x + glint.x, y + glint.y)
-        .setDisplaySize(glint.width, glint.width)
-        .setRotation(glint.turn)
-        .setAlpha(glint.strength)
-        .setVisible(glint.strength > 0);
-    });
+    drawParticles(glints, { x, y }, glintsAt(start, progress));
   };
 }
 
@@ -128,6 +124,54 @@ export function builtFlourishMark(
   );
   on.add(layer);
   return { layer, lights, puffs };
+}
+
+/**
+ * The flourish of a unit killed, made once and played again: a group of its own, standing in the
+ * group it was made in; the smoke's puffs, the bits over them, and the skull over both.
+ */
+export type KilledFlourishMark = {
+  readonly layer: Phaser.GameObjects.Layer;
+  readonly smoke: readonly Phaser.GameObjects.Image[];
+  readonly bits: readonly Phaser.GameObjects.Image[];
+  readonly skull: Phaser.GameObjects.Container;
+};
+
+/** A killed flourish's marks standing in the group handed, hidden: the smoke in the dust's colour, the bits in the heart's. */
+export function killedFlourishMark(
+  scene: Phaser.Scene,
+  on: Phaser.GameObjects.Layer,
+): KilledFlourishMark {
+  const smoke = SMOKE_PUFFS.map((puff) => scene.add.image(0, 0, puff).setTint(LOOK.dust));
+  const bits = BITS.map((dirt) => scene.add.image(0, 0, dirt).setTint(LOOK.heart));
+  const skull = glyphOf(scene, 'killed', KILLED_SKULL * TILE_WIDTH);
+  const layer = scene.add.layer([...smoke, ...bits, skull]).setVisible(false);
+  on.add(layer);
+  return { layer, smoke, bits, skull };
+}
+
+/**
+ * A killed flourish's marks made to stand where a unit killed on a tile stood, about its painting's
+ * middle, named for it and over every killed flourish playing, drawing nothing yet; and the way to
+ * draw them at a share of it.
+ */
+export function showKilledFlourish(
+  mark: KilledFlourishMark,
+  tile: TileCoords,
+): (progress: number) => void {
+  const { layer, smoke, bits, skull } = mark;
+  const about = unitStandsAt(tile);
+  skull.setPosition(about.x, about.y);
+  // A Layer sorts by depth only when a sort is queued (`src/gameobjects/layer/Layer.js:296-304`),
+  // and a border flourish's depth stands it over this one.
+  layer.displayList.bringToTop(layer);
+  layer.displayList.queueDepthSort();
+  layer.setName(`killed-flourish-${tileKey(tile)}`).setVisible(true);
+  return (progress) => {
+    drawParticles(smoke, about, smokeAt(progress, TILE_WIDTH));
+    drawParticles(bits, about, bitsAt(progress, TILE_WIDTH));
+    drawStampedGlyph(skull, killedSkullAt(progress));
+  };
 }
 
 /** An image made a copy of a painting's own shape where it stands on the map, read about `placeReadAbout`. */
@@ -162,13 +206,6 @@ export function showBuiltFlourish(
   return (progress) => {
     const light = builtLightAt(progress);
     for (const copy of copies) copy.setAlpha(light).setVisible(light > 0);
-    puffsAt(progress, TILE_WIDTH).forEach((puff, at) => {
-      puffs[at]
-        .setPosition(foot.x + puff.x, foot.y + puff.y)
-        .setDisplaySize(puff.width, puff.width)
-        .setRotation(puff.turn)
-        .setAlpha(puff.strength)
-        .setVisible(puff.strength > 0);
-    });
+    drawParticles(puffs, foot, puffsAt(progress, TILE_WIDTH));
   };
 }

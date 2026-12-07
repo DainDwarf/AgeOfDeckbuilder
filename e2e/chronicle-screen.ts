@@ -33,6 +33,7 @@ import {
   type Civilization,
   cardOf,
   costOf,
+  damageOf,
   type Entering,
   entered,
   type InfluenceCard,
@@ -3742,6 +3743,44 @@ export function enemyEnteredOn(
   const beset = unitEntered(chronicle, enemyEntering(campKind(chronicle), raider, tile));
   const enemy = unitAt(beset.units, tile);
   return enemy === undefined ? undefined : { chronicle: beset, enemy };
+}
+
+/**
+ * The first seed's turn 1 with a warrior of the player's entered on the city's tile and one enemy of
+ * the camp's kind entered with the raider script on a tile beside it, and the two units.
+ */
+export function warriorBesideAnEnemy(): { chronicle: Chronicle; warrior: Unit; enemy: Unit } {
+  return firstSeed('stands an enemy beside its city', (seed) => {
+    const beset = enemyBesideCity(guardedOn(seed));
+    if (beset === undefined) return undefined;
+    const [warrior] = playersOf(beset.chronicle);
+    return { ...beset, warrior };
+  });
+}
+
+/**
+ * `warriorBesideAnEnemy`'s turn with the enemy hurt down to the damage the warrior's attack does, so
+ * the attack kills it: the chronicle, the warrior, the enemy as hurt, and that damage.
+ */
+export function warriorBesideAHurtEnemy(): {
+  chronicle: Chronicle;
+  warrior: Unit;
+  enemy: Unit;
+  damage: number;
+} {
+  const beside = warriorBesideAnEnemy();
+  const { warrior, enemy } = beside;
+  const damage = damageOf(CATALOGUE, beside.chronicle.units, warrior);
+  if (enemy.stats.health <= damage)
+    throw new Error('the warrior kills the enemy at its full health');
+  const chronicle = unitDamaged(
+    beside.chronicle,
+    enemy.tile,
+    enemy.stats.health - damage,
+  ).chronicle;
+  const hurt = unitAt(chronicle.units, enemy.tile);
+  if (hurt === undefined) throw new Error(`no enemy stands on ${tileKey(enemy.tile)}`);
+  return { chronicle, warrior, enemy: hurt, damage };
 }
 
 /** The unit kind cards are played through. */
