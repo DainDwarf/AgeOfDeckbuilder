@@ -314,9 +314,9 @@ for (const speed of [ANIMATION_SPEEDS[0], ANIMATION_SPEEDS[ANIMATION_SPEEDS.leng
     if (speed === ANIMATION_SPEEDS[0]) onDesignedSpeed(page);
 
     await claimedFolded(page, paid, rightmost(reaching));
-    const within = (took: number, span: number): void => {
+    const within = (took: number, span: number, late = 2 * FRAME): void => {
       expect(took).toBeGreaterThanOrEqual(span - 2 * FRAME);
-      expect(took).toBeLessThanOrEqual(span + 2 * FRAME);
+      expect(took).toBeLessThanOrEqual(span + late);
     };
 
     within(await framesUntil(page, outWhole, 'the row out whole'), OUT_OF_NOTHING);
@@ -324,7 +324,10 @@ for (const speed of [ANIMATION_SPEEDS[0], ANIMATION_SPEEDS[ANIMATION_SPEEDS.leng
     const flourished = await framesUntil(page, noRowFlourish, 'the flourish ending');
     within(flourished, FLOURISH.length / speed);
     const stayed = flourished + (await framesUntil(page, outGoing, 'the row going back'));
-    within(stayed, ROW_AT_REST / speed + OUT_STAY);
+    // The stay is 50 of the held clock's frames exactly, and Phaser sums a tween's frames in floats
+    // (`time - this.time * 1000`, TweenManager.js:662) that fall short of it on about one start in
+    // fifty, the stay then ending a frame later.
+    within(stayed, ROW_AT_REST / speed + OUT_STAY, 3 * FRAME);
     within(await framesUntil(page, outGone, 'the row gone back'), INTO_NOTHING);
 
     expect(problems).toEqual([]);
