@@ -89,6 +89,8 @@ type Part = {
    * for it. A part plays a group or the stages it holds, never both.
    */
   play?(stage: Stage): Promise<void> | undefined;
+  /** What the play-out waits for before the stage plays at all, and nothing where it waits for nothing. */
+  holdsAhead?(stage: Stage): Promise<void> | undefined;
   /** Whether this part raises a window on the stage, which waits for every flourish holding the play-out. */
   raisesWindow?(stage: Stage): boolean;
 };
@@ -469,6 +471,11 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
 
         for (const stage of walked(stages)) {
           if (this.sequence !== running) return false;
+          const ahead = parts.flatMap((part) => part.holdsAhead?.(stage) ?? []);
+          if (ahead.length > 0) {
+            await Promise.all(ahead);
+            if (this.sequence !== running) return false;
+          }
           if (parts.some((part) => part.raisesWindow?.(stage) === true)) {
             await Promise.all(flourishes);
             if (this.sequence !== running) return false;

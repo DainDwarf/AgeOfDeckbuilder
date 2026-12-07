@@ -87,8 +87,8 @@ import {
   createClaimMarks,
   createHexGrid,
   createReach,
+  type GivingWay,
   type Reach,
-  type Taking,
   type WornAsDrawn,
 } from './map-border';
 import { createMapCamera } from './map-camera';
@@ -97,6 +97,7 @@ import {
   blowFlourishMark,
   borderFlourishMark,
   builtFlourishMark,
+  captureFlourishMark,
   growFlourishMark,
   growLightMark,
   killedFlourishMark,
@@ -273,6 +274,8 @@ type ClaimAsked = { readonly cost: Cost; readonly unaffordable: boolean };
 export type MapView = {
   render(chronicle: Chronicle): void;
   play(stage: Stage): Promise<void> | undefined;
+  /** What the play-out waits for ahead of the stage, and nothing where it waits for nothing. */
+  holdsAhead(stage: Stage): Promise<void> | undefined;
   /**
    * Which tiles a stage leaving this chronicle plays on, asked as the stage plays, or with the
    * chronicle the map would stand on for a stage that never played.
@@ -280,8 +283,8 @@ export type MapView = {
   sightOn(chronicle: Chronicle, standing?: Chronicle): SightOn;
   /**
    * Every yield rising over its tile, every flourish of a tile entering a border, of a building built,
-   * of a city growing, of a population taken, of a blow or of a unit killed and every stamp of war
-   * declared taken off the map; a render takes none down.
+   * of a city growing, of a population taken, of a blow, of a unit killed or of a capture and every
+   * stamp of war declared taken off the map; a render takes none down.
    */
   takeDownRisesAndFlourishes(): void;
   /**
@@ -1928,10 +1931,10 @@ export function createMapView(
   whileUp(scene, scene.events, Phaser.Scenes.Events.UPDATE, followClaim);
 
   /**
-   * The tile the border the next paint of it takes, giving way to it: asked by a stage the map
-   * answers nothing for, which the scene renders straight after, or by a settle as it lands.
+   * The tiles the border the next paint of it gives way round: asked by a stage the map answers
+   * nothing for, which the scene renders straight after, by a settle as it lands, or by a capture.
    */
-  let borderTaking: Taking | undefined;
+  let borderGivingWay: GivingWay | undefined;
 
   /**
    * The chronicle a settle's border comes in on ahead of the change that holds the tile, which the
@@ -1940,14 +1943,23 @@ export function createMapView(
   let borderAhead: Chronicle | undefined;
 
   /**
-   * Every border on the chronicle the map stands on, or the one a settle's border comes in on,
-   * darkened in fog: both cities' around each one's tiles as the map draws them, and the enemies'
-   * around every face it draws carrying the age's camp; painted again on every render.
+   * The keys of each faction's tiles a capture's border has gone from ahead of the map drawing them
+   * on none, which the border is painted without until a paint finds none of them; nothing meanwhile.
    */
-  const paintBorder = (): void => {
-    const current = borderAhead ?? shown;
-    if (current === undefined) return;
-    const seen = borderAhead === undefined ? { drawn, live, charted } : drawing(borderAhead);
+  let borderGoing: Readonly<Record<Faction, ReadonlySet<string>>> | undefined;
+
+  /** One thing for each faction. */
+  const byFaction = <T>(of: (whose: Faction) => T): Record<Faction, T> => ({
+    player: of('player'),
+    neutral: of('neutral'),
+    enemy: of('enemy'),
+  });
+
+  /**
+   * Each faction's tiles wearing its border on a chronicle as these faces draw it, darkened in fog:
+   * both cities' around each one's tiles, and the enemies' around every face carrying the age's camp.
+   */
+  const wornOn = (current: Chronicle, seen: Drawing): Record<Faction, WornAsDrawn[]> => {
     const { building: camp } = ageOf(catalogue, current.age).camp;
     const worn: Record<Faction, WornAsDrawn[]> = { player: [], neutral: [], enemy: [] };
     for (const tile of current.tiles) {
@@ -1958,8 +1970,47 @@ export function createMapView(
       if (holder !== undefined) worn[holder].push({ tile, inFog });
       if (face.tile.building === camp) worn.enemy.push({ tile, inFog });
     }
-    border.paint(worn, borderTaking);
-    borderTaking = undefined;
+    return worn;
+  };
+
+  /**
+   * Every border on the chronicle the map stands on, or the one a settle's border comes in on, as
+   * `wornOn` reads it, less the tiles a capture's border has gone from; painted again on every render.
+   */
+  const paintBorder = (): void => {
+    const current = borderAhead ?? shown;
+    if (current === undefined) return;
+    const seen = borderAhead === undefined ? { drawn, live, charted } : drawing(borderAhead);
+    const worn = wornOn(current, seen);
+    const gone = borderGoing;
+    const left =
+      gone === undefined
+        ? worn
+        : byFaction((whose) => worn[whose].filter(({ tile }) => !gone[whose].has(tileKey(tile))));
+    if (Object.values(left).flat().length === Object.values(worn).flat().length) {
+      borderGoing = undefined;
+    }
+    border.paint(left, borderGivingWay);
+    borderGivingWay = undefined;
+  };
+
+  /**
+   * The border painted now without the tiles it wears on the chronicle the map stands on and on none
+   * of `on`, giving way round them, until a paint finds none of them.
+   */
+  const borderGoes = (on: Chronicle): void => {
+    if (shown === undefined) return;
+    const now = wornOn(shown, { drawn, live, charted });
+    const then = wornOn(on, drawing(on));
+    const gone = byFaction((whose) => {
+      const stays = new Set(then[whose].map(({ tile }) => tileKey(tile)));
+      return now[whose].map(({ tile }) => tile).filter((tile) => !stays.has(tileKey(tile)));
+    });
+    const tiles = Object.values(gone).flat();
+    if (tiles.length === 0) return;
+    borderGoing = byFaction((whose) => new Set(gone[whose].map(tileKey)));
+    borderGivingWay = { tiles, delay: 0 };
+    paintBorder();
   };
 
   /** The marker of the unit of that number, and nothing where the map keeps none. */
@@ -2291,15 +2342,17 @@ export function createMapView(
     paintHealthBarAs: paintBarAs,
     render,
     borderTakes: (tile) => {
-      borderTaking = { tile, delay: 0 };
+      borderGivingWay = { tiles: [tile], delay: 0 };
     },
     borderComesIn: (tile, on, delay) => {
       borderAhead = on;
-      borderTaking = { tile, delay };
+      borderGivingWay = { tiles: [tile], delay };
       paintBorder();
     },
+    borderGoes,
     borderWhole: () => {
       borderAhead = undefined;
+      borderGoing = undefined;
       border.whole();
     },
     cityScaled: (share) => {
@@ -2311,6 +2364,10 @@ export function createMapView(
       placeCityPieces();
     },
     badgeStanding,
+    badgeMarks: (whose) => {
+      const { pill, number } = cityBadges[whose];
+      return badgeStanding(whose) === undefined ? [] : [pill, number];
+    },
     badgeSwelled: (whose, scale) => {
       swells[whose] = scale;
       const standing = badgeStanding(whose);
@@ -2338,6 +2395,7 @@ export function createMapView(
     builtFlourishMark: () => builtFlourishMark(scene, flourishes),
     blowFlourishMark: () => blowFlourishMark(scene, flourishes),
     killedFlourishMark: () => killedFlourishMark(scene, flourishes),
+    captureFlourishMark: () => captureFlourishMark(scene, flourishes),
     growFlourishMark: () => growFlourishMark(scene, flourishes),
     growLightMark: () => growLightMark(scene, growLights),
   });
@@ -2387,6 +2445,8 @@ export function createMapView(
       grab.homeAtOnce();
       return motion.play(stage);
     },
+
+    holdsAhead: motion.holdsAhead,
 
     sightOn: motion.sightOn,
 

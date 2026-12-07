@@ -6,12 +6,12 @@ import {
   BANNER_STAMP,
   MAP_STAMP,
   mapStampLate,
-  warStampAt,
+  ringedStampAt,
 } from './war-declared-shape';
 
 test('the glyph over the banner is stamped 120 ms after the banner: nothing of it before, landing from 2.4 times its size over 220 ms as it comes from see-through over 60 ms, its ring opening from 32 to 90 and gone 490 ms in, its flare 205 across at its fullest, and the glyph whole for the rest of the banner', () => {
-  const stamp = (ms: number): ReturnType<typeof warStampAt> =>
-    warStampAt(ms, BANNER_GLYPH.late, BANNER_STAMP);
+  const stamp = (ms: number): ReturnType<typeof ringedStampAt> =>
+    ringedStampAt(ms, BANNER_GLYPH.late, BANNER_STAMP);
 
   expect(stamp(119).shown).toBe(false);
   const landing = stamp(120);
@@ -36,7 +36,8 @@ test('a stamp on the map starts 35 ms later for each tile’s width from the pre
   expect(mapStampLate(12)).toBe(245);
 
   const late = mapStampLate(2);
-  const stamp = (ms: number): ReturnType<typeof warStampAt> => warStampAt(ms, late, MAP_STAMP);
+  const stamp = (ms: number): ReturnType<typeof ringedStampAt> =>
+    ringedStampAt(ms, late, MAP_STAMP);
   expect(stamp(late - 1).shown).toBe(false);
   const landing = stamp(late);
   expect(landing).toMatchObject({ shown: true, glyph: 0 });

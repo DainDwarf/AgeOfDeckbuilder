@@ -1,3 +1,4 @@
+import type { CastSymbol } from './cast';
 import { clampedShare, FLOURISH } from './flourish';
 import { checkMarkScale, type StampSizes, stampAt } from './row-flourish';
 
@@ -8,11 +9,14 @@ import { checkMarkScale, type StampSizes, stampAt } from './row-flourish';
  */
 export type GlyphStamp = { readonly comingIn: number; readonly fades: boolean };
 
-/** How the Hostile glyph is stamped where war declared stamps it, with its stamp's sizes, in the units of what it is stamped on. */
-export type WarStamp = GlyphStamp & { readonly sizes: StampSizes };
+/**
+ * How a glyph is stamped with a ring of light opening round it over its flare, with the stamp's
+ * sizes, in the units of what it is stamped on.
+ */
+export type RingedStamp = GlyphStamp & { readonly sizes: StampSizes };
 
 /** The glyph stamped over the banner, in the UI's units. */
-export const BANNER_STAMP: WarStamp = {
+export const BANNER_STAMP: RingedStamp = {
   sizes: { ring: { from: 32, to: 90, width: 3 }, flare: 205 },
   comingIn: 60,
   fades: false,
@@ -25,14 +29,25 @@ export const BANNER_STAMP: WarStamp = {
 export const BANNER_GLYPH = { width: 64, over: 30, late: 120 } as const;
 
 /** A stamp on the map, in tile widths. */
-export const MAP_STAMP: WarStamp = {
+export const MAP_STAMP: RingedStamp = {
   sizes: { ring: { from: 0.14, to: 0.8, width: 0.034 }, flare: 1.5 },
   comingIn: 56,
   fades: true,
 };
 
-/** How wide the glyph of a stamp on the map stands once landed, and how far over its tile's middle, in tile widths. */
-export const MAP_GLYPH = { width: 0.6, raised: 0.04 } as const;
+/**
+ * A glyph a stamp on the map stamps: its symbol, how wide it stands once landed and how far over its
+ * tile's middle, in tile widths, and whether it is light added to what it passes over.
+ */
+export type MapGlyph = {
+  readonly symbol: CastSymbol;
+  readonly width: number;
+  readonly raised: number;
+  readonly added: boolean;
+};
+
+/** The Hostile glyph war declared stamps on the map. */
+export const MAP_GLYPH: MapGlyph = { symbol: 'hostile', width: 0.6, raised: 0.04, added: true };
 
 /** How long a glyph that fades takes to, at its stamp's end, at the designed speed. */
 const GLYPH_FADE = 210;
@@ -70,14 +85,14 @@ export function stampedGlyphAt(
   };
 }
 
-/** A stamp at a moment: its glyph as `stampedGlyphAt` answers it, and its ring and its flare as `stampAt` does. */
-export type WarStampAt = StampedGlyphAt & {
+/** A ringed stamp at a moment: its glyph as `stampedGlyphAt` answers it, and its ring and its flare as `stampAt` does. */
+export type RingedStampAt = StampedGlyphAt & {
   readonly ring: { readonly radius: number; readonly width: number; readonly strength: number };
   readonly flare: { readonly width: number; readonly strength: number };
 };
 
-/** A stamp starting `late` after the declaration, that long after it at the designed speed. */
-export function warStampAt(elapsed: number, late: number, stamp: WarStamp): WarStampAt {
+/** A ringed stamp starting `late` after what stamps it, that long after it at the designed speed. */
+export function ringedStampAt(elapsed: number, late: number, stamp: RingedStamp): RingedStampAt {
   const { ring, flare } = stampAt(clampedShare((elapsed - late) / FLOURISH.length), stamp.sizes);
   return { ...stampedGlyphAt(elapsed, late, stamp), ring, flare };
 }

@@ -9,13 +9,13 @@ import {
   SMOKE_PUFFS,
   smokeAt,
 } from './killed-flourish';
-import { MAP_STAMP, warStampAt } from './war-declared-shape';
+import { MAP_STAMP, ringedStampAt } from './war-declared-shape';
 
 const WIDTH = 40;
 
 test('the skull lands, comes in and fades over the flourish as war’s glyph does in a stamp on the map', () => {
   for (const ms of [0, 28, 110, 220, 400, 595, 699]) {
-    const { shown, scale, glyph } = warStampAt(ms, 0, MAP_STAMP);
+    const { shown, scale, glyph } = ringedStampAt(ms, 0, MAP_STAMP);
     expect(killedSkullAt(ms / FLOURISH.length)).toEqual({ shown, scale, glyph });
   }
 });

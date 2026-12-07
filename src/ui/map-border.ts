@@ -17,7 +17,7 @@ import { fadedReach, paintFaded, sceneCanvas, tracedPolygon } from './map-fade';
 import { cornerAt, darkened, FACTION_COLOURS, fogDark, hexagonOn, positionOf } from './map-marks';
 import { PAINTING_CHANGE } from './map-walk';
 import { TILE_SIZE } from './marks';
-import { blankCanvas } from './sheet';
+import { blankCanvas, mipmappedSide } from './sheet';
 
 /** How wide a border's line is, and how deep its band fades inside it. */
 const LINE = 1.5;
@@ -48,16 +48,19 @@ export type WornAsDrawn = { readonly tile: TileCoords; readonly inFog: boolean }
 /** Each faction's tiles as the map draws them wearing its border. */
 type Worn = Readonly<Record<Faction, readonly WornAsDrawn[]>>;
 
-/** A tile entering a border, and how long the border waits at the designed speed before it gives way. */
-export type Taking = { readonly tile: TileCoords; readonly delay: number };
+/**
+ * The tiles a border gives way round, entering it or leaving it, and how long it waits at the
+ * designed speed before it gives way.
+ */
+export type GivingWay = { readonly tiles: readonly TileCoords[]; readonly delay: number };
 
 export type BorderView = {
   /**
    * Each faction's border around the tiles the map draws wearing it: each city's round the tiles it
    * holds, the enemies' round their camps; drawn again only where those changed, giving way from
-   * the one last drawn where `taking` names a tile entering a border, and standing at once otherwise.
+   * the one last drawn round the tiles `givingWay` names, and standing at once without it.
    */
-  paint(worn: Worn, taking?: Taking): void;
+  paint(worn: Worn, givingWay?: GivingWay): void;
   /** The border standing whole on what it gives way to, where it does. */
   whole(): void;
 };
@@ -425,12 +428,14 @@ function cutAround(whole: Cut, hole: Cut): Cut[] {
 const GIVING_WAY_BEYOND = TEXEL;
 
 /**
- * The corners of the box on the map's own surface that a tile entering a border may change the band
- * in: round it and the tiles beside it, out to the band's reach past them. A held tile gives sight to
- * itself alone (`src/rules/sight.ts`), so the claim changes the fog on no tile beyond it.
+ * The corners of the box on the map's own surface that tiles entering or leaving a border may change
+ * the band in: round them and the tiles beside them, out to the band's reach. A held tile gives sight
+ * to itself alone (`src/rules/sight.ts`), so the claim changes the fog on no tile beyond them.
  */
-function changedRound(tile: TileCoords): [Point, Point] {
-  const points = [tile, ...neighbours(tile)].flatMap((one) => hexagonOn(one, TILE_SIZE + SEAM));
+function changedRound(tiles: readonly TileCoords[]): [Point, Point] {
+  const points = tiles
+    .flatMap((tile) => [tile, ...neighbours(tile)])
+    .flatMap((one) => hexagonOn(one, TILE_SIZE + SEAM));
   const xs = points.map(({ x }) => x);
   const ys = points.map(({ y }) => y);
   const reach = fadedReach(BAND_DEPTH);
@@ -440,37 +445,68 @@ function changedRound(tile: TileCoords): [Point, Point] {
   ];
 }
 
+/** The side of the canvas a band giving way inside a box that wide and tall is painted on. */
+function givingWaySide(width: number, height: number): number {
+  return mipmappedSide(Math.max(width, height) + 2 * (TEXEL + GIVING_WAY_BEYOND));
+}
+
+/** A canvas a band giving way is mixed on, and the two it mixes, all that side. */
+type GivingWayCanvas = {
+  readonly key: string;
+  readonly side: number;
+  readonly texture: Phaser.Textures.CanvasTexture;
+  readonly wore: CanvasRenderingContext2D;
+  readonly takes: CanvasRenderingContext2D;
+};
+
 /**
  * The band giving way inside a box of its canvas, on a canvas of its own at a pixel to the unit: the
  * band it wore and the one it takes each painted once, and the two mixed at each step of the change.
+ * The canvas holds a tile's change; a box past it is painted on a larger one, made at its first.
  */
 function bandGivingWay(
   scene: Phaser.Scene,
   band: DiscCanvas,
 ): {
   readonly image: Phaser.GameObjects.Image;
-  /** The box of the band's canvas giving way as the tile enters a border. */
-  boxFor(tile: TileCoords): Cut;
+  /** The box of the band's canvas giving way as these tiles enter or leave a border. */
+  boxFor(tiles: readonly TileCoords[]): Cut;
   /** The band each drawing paints, over that box and past it, its image standing over the box. */
   paint(was: Drawing, is: Drawing, box: Cut): void;
   /** The two mixed, the one it takes making up that share of it. */
   mixed(share: number): void;
 } {
-  const [low, high] = changedRound(CENTRE);
-  const span = Math.max(high.x - low.x, high.y - low.y) + 2 * (TEXEL + GIVING_WAY_BEYOND);
-  const texture = sceneCanvas(scene, GIVING_WAY_KEY, span);
-  const side = texture.width;
-  const context = texture.getContext();
-  const [wore, takes] = [blankCanvas(side, side), blankCanvas(side, side)];
-  const image = scene.add.image(0, 0, GIVING_WAY_KEY).setVisible(false);
+  const canvases = new Map<number, GivingWayCanvas>();
+  const canvasOf = (side: number): GivingWayCanvas => {
+    const made = canvases.get(side);
+    if (made !== undefined) return made;
+    const key = `${GIVING_WAY_KEY}-${side}`;
+    const texture = sceneCanvas(scene, key, side);
+    const [wore, takes] = [blankCanvas(side, side), blankCanvas(side, side)];
+    const canvas = { key, side, texture, wore, takes };
+    canvases.set(side, canvas);
+    return canvas;
+  };
+  const [low, high] = changedRound([CENTRE]);
+  const least = givingWaySide(high.x - low.x, high.y - low.y);
+  let mixing = canvasOf(least);
+  const image = scene.add.image(0, 0, mixing.key).setVisible(false);
   const { origin } = band;
   return {
     image,
-    boxFor(tile) {
-      const corners = changedRound(tile).map(({ x, y }) => ({ x: x - origin.x, y: y - origin.y }));
+    boxFor(tiles) {
+      const corners = changedRound(tiles).map(({ x, y }) => ({ x: x - origin.x, y: y - origin.y }));
       return snappedCut(corners, band.side, 0);
     },
     paint(was, is, box) {
+      const fits = canvasOf(
+        Math.max(least, givingWaySide(box.right - box.left, box.bottom - box.top)),
+      );
+      if (fits !== mixing) {
+        mixing = fits;
+        image.setTexture(mixing.key);
+      }
+      const { side, wore, takes } = mixing;
       const at = {
         x: origin.x + box.left - GIVING_WAY_BEYOND,
         y: origin.y + box.top - GIVING_WAY_BEYOND,
@@ -494,6 +530,8 @@ function bandGivingWay(
       image.setVisible(shown);
     },
     mixed(share) {
+      const { side, texture, wore, takes } = mixing;
+      const context = texture.getContext();
       context.save();
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, side, side);
@@ -567,8 +605,8 @@ export function createBorder(
   };
 
   /** The border giving way from what it wore round a tile entering it to the drawing its canvas holds. */
-  const giveWay = (was: Drawing, drawing: Drawing, cut: Cut, { tile, delay }: Taking): void => {
-    const box = givingWay.boxFor(tile);
+  const giveWay = (was: Drawing, drawing: Drawing, cut: Cut, { tiles, delay }: GivingWay): void => {
+    const box = givingWay.boxFor(tiles);
     givingWay.paint(was, drawing, box);
     givingWay.mixed(0);
     cutAround(cut, box).forEach((part, at) => {
@@ -605,7 +643,7 @@ export function createBorder(
   };
 
   return {
-    paint(worn, taking): void {
+    paint(worn, givingWay): void {
       const from = drawnFrom(worn);
       if (from === drawn?.drawing.from) return;
       const was = drawn?.drawing;
@@ -619,8 +657,8 @@ export function createBorder(
       drawn = { drawing, cut };
       giving?.stop();
       giving = undefined;
-      if (was === undefined || taking === undefined) stand(drawing, cut);
-      else giveWay(was, drawing, cut, taking);
+      if (was === undefined || givingWay === undefined) stand(drawing, cut);
+      else giveWay(was, drawing, cut, givingWay);
     },
 
     whole(): void {

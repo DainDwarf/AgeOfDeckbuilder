@@ -28,6 +28,7 @@ import {
   drainsFood,
   GROW_SWELL,
   glyphToUnitAt,
+  growColourOf,
   growFlourishAt,
   SWELL_LENGTH,
   swellAt,
@@ -38,6 +39,7 @@ import {
   unitMadeGlintAt,
   unitMadeOf,
 } from './grow-flourish';
+import { LOOK } from './look';
 import { stampAt } from './row-flourish';
 import { MAP_STAMP } from './war-declared-shape';
 
@@ -300,6 +302,12 @@ test('the flourish lights the badge as a building built is lit and opens a ring 
     expect(at.flare).toEqual(flare);
     expect(at.swell).toBe(swellAt(progress * FLOURISH.length));
   }
+});
+
+test('a city growing is lit in the civilization’s colour for the player and in the light tone of the neutral’s for the neutral, and a capture by the enemies in the light war declared stamps with', () => {
+  expect(growColourOf('player')).toBe(LOOK.civilization);
+  expect(growColourOf('neutral')).toBe(LOOK.logRing.neutral);
+  expect(growColourOf('enemy')).toBe(LOOK.warLight);
 });
 
 test('a population taken’s flourish turns the badge red as strong as a growth lights it, the red dipping with the badge', () => {

@@ -1,11 +1,29 @@
 import type { TileCoords } from '../rules/map';
 import type { Change, Group, Stage } from '../rules/stages';
 import { CITY_FACTIONS, type CityFaction, cityRows, cityTileOf } from '../rules/state';
+import type { Faction } from '../rules/units';
 import type { Point } from './border-loops';
 import { builtLightAt } from './built-flourish';
 import { bell, clampedShare, easedInOut, easedOut, FLOURISH, type ParticleAt } from './flourish';
+import { LOOK } from './look';
 import { stampAt } from './row-flourish';
 import { MAP_STAMP } from './war-declared-shape';
+
+/**
+ * The colour a city growing is lit in, and a capture by that faction: the civilization's for the
+ * player, the light tone of the neutral's a log line's ring wears, its border's own being too dark
+ * to light anything, and the light war declared stamps with for the enemies.
+ */
+export function growColourOf(whose: Faction): number {
+  switch (whose) {
+    case 'player':
+      return LOOK.civilization;
+    case 'neutral':
+      return LOOK.logRing.neutral;
+    case 'enemy':
+      return LOOK.warLight;
+  }
+}
 
 /**
  * How a city's badge swells as a population arrives: how many times its size it stands at its

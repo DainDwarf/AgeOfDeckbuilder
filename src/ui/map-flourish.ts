@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { type TileCoords, tileKey } from '../rules/map';
 import type { CityFaction } from '../rules/state';
+import type { Faction } from '../rules/units';
 import {
   BLOW,
   BLOW_BITS,
@@ -21,10 +22,16 @@ import {
 } from './border-flourish';
 import type { Point } from './border-loops';
 import { builtLightAt, PUFFS, puffsAt } from './built-flourish';
+import {
+  CAPTURE_FLAG,
+  CAPTURE_GLINT_STARS,
+  captureGlintsAt,
+  captureStampAt,
+} from './capture-flourish';
 import { type Box, cutTexts } from './design-space';
 import { drawParticles, GLINT_FILES, lineAt, litAt, paintLine } from './flourish';
 import { glyphOf } from './glyphs';
-import { growFlourishAt, takenFlourishAt, unitMadeGlintAt } from './grow-flourish';
+import { growColourOf, growFlourishAt, takenFlourishAt, unitMadeGlintAt } from './grow-flourish';
 import {
   type Bits,
   bitsAt,
@@ -41,7 +48,14 @@ import { badgeNumber, mapHexagon } from './map-own-marks';
 import { TILE_SIZE, TILE_WIDTH } from './marks';
 import { type Pool, poolOf } from './pool';
 import { FLARE_FILE } from './row-flourish';
-import { drawStampedGlyph, drawStampLight } from './war-stamps';
+import {
+  drawRingedStamp,
+  drawStampedGlyph,
+  drawStampLight,
+  type RingedStampMark,
+  ringedStampMark,
+  ringedStampOn,
+} from './war-stamps';
 
 /** How many pixels of the line's canvas make a unit. */
 const LINE_PIXELS = 4;
@@ -209,6 +223,15 @@ export function killedFlourishMark(
   return { layer, smoke, bits, skull };
 }
 
+/** A flourish's group shown under that name, over every flourish playing beside it. */
+function shownOnTop(layer: Phaser.GameObjects.Layer, name: string): void {
+  // A Layer sorts by depth only when a sort is queued (`src/gameobjects/layer/Layer.js:296-304`),
+  // and a border flourish's depth stands it over this one.
+  layer.displayList.bringToTop(layer);
+  layer.displayList.queueDepthSort();
+  layer.setName(name).setVisible(true);
+}
+
 /**
  * A killed flourish's marks made to stand where a unit killed on a tile stood, about its painting's
  * middle, named for it and over every killed flourish playing, drawing nothing yet; and the way to
@@ -221,15 +244,64 @@ export function showKilledFlourish(
   const { layer, smoke, bits, skull } = mark;
   const about = unitStandsAt(tile);
   skull.setPosition(about.x, about.y);
-  // A Layer sorts by depth only when a sort is queued (`src/gameobjects/layer/Layer.js:296-304`),
-  // and a border flourish's depth stands it over this one.
-  layer.displayList.bringToTop(layer);
-  layer.displayList.queueDepthSort();
-  layer.setName(`killed-flourish-${tileKey(tile)}`).setVisible(true);
+  shownOnTop(layer, `killed-flourish-${tileKey(tile)}`);
   return (progress) => {
     drawParticles(smoke, about, smokeAt(progress, TILE_WIDTH));
     drawParticles(bits, about, bitsAt(KILLED_BITS, progress, TILE_WIDTH));
     drawStampedGlyph(skull, killedSkullAt(progress));
+  };
+}
+
+/**
+ * The flourish of a capture, made once and played again: a group of its own, standing in the group
+ * it was made in; the dust's puffs, and over them the flag's stamp, the glints standing in it between
+ * its ring and the flag.
+ */
+export type CaptureFlourishMark = {
+  readonly layer: Phaser.GameObjects.Layer;
+  readonly puffs: readonly Phaser.GameObjects.Image[];
+  readonly glints: readonly Phaser.GameObjects.Image[];
+  readonly stamp: RingedStampMark;
+};
+
+/** A capture flourish's marks standing in the group handed, hidden: the dust in its colour, the glints added. */
+export function captureFlourishMark(
+  scene: Phaser.Scene,
+  on: Phaser.GameObjects.Layer,
+): CaptureFlourishMark {
+  const puffs = PUFFS.map((puff) => scene.add.image(0, 0, puff).setTint(LOOK.dust));
+  const glints = CAPTURE_GLINT_STARS.map((star) =>
+    scene.add.image(0, 0, star).setBlendMode(Phaser.BlendModes.ADD),
+  );
+  const stamp = ringedStampMark(scene, glints);
+  const layer = scene.add.layer([...puffs, stamp.root]).setVisible(false);
+  on.add(layer);
+  return { layer, puffs, glints, stamp };
+}
+
+/**
+ * A capture flourish's marks made to stand on a tile captured, named for it and over every flourish
+ * playing, in the colour of the faction capturing it, the dust about `foot`, drawing nothing yet;
+ * and the way to draw them at a share of it.
+ */
+export function showCaptureFlourish(
+  mark: CaptureFlourishMark,
+  tile: TileCoords,
+  by: Faction,
+  foot: Point,
+): (progress: number) => void {
+  const { layer, puffs, glints, stamp } = mark;
+  const key = tileKey(tile);
+  const colour = growColourOf(by);
+  ringedStampOn(stamp, `capture-flag-${key}`, tile, CAPTURE_FLAG, colour);
+  for (const glint of glints) glint.setTint(colour);
+  // The glints stand in the flag's stamp, which is raised over the tile's middle they rise off.
+  const middle = { x: 0, y: CAPTURE_FLAG.raised * TILE_WIDTH };
+  shownOnTop(layer, `capture-flourish-${key}`);
+  return (progress) => {
+    drawParticles(puffs, foot, puffsAt(progress, TILE_WIDTH));
+    drawParticles(glints, middle, captureGlintsAt(progress, TILE_WIDTH));
+    drawRingedStamp(stamp, captureStampAt(progress), TILE_WIDTH, colour);
   };
 }
 
@@ -431,16 +503,6 @@ export function growFlourishMark(
   return { layer, flare, ring, lit: { pill, width: undefined }, number };
 }
 
-/** The colour a city growing is lit in: the civilization's, and the light tone of the neutral's a log line's ring wears. */
-function growColourOf(whose: CityFaction): number {
-  switch (whose) {
-    case 'player':
-      return LOOK.civilization;
-    case 'neutral':
-      return LOOK.logRing.neutral;
-  }
-}
-
 /** A badge's own shape a flourish lights and a copy of its number over it, with the width the shape is drawn at. */
 type BadgeLit = {
   readonly lit: { readonly pill: Phaser.GameObjects.Graphics; width: number | undefined };
@@ -494,7 +556,6 @@ export function showGrowFlourish(
   const colour = growColourOf(whose);
   const drawBadge = badgeLit(mark, badge, colour, standing);
   for (const part of [flare, ring]) part.setPosition(mark.number.x, mark.number.y);
-  flare.setTint(colour);
   layer.setName(`grow-flourish-${tileKey(tile)}`).setVisible(true);
   return (progress) => {
     const { swell, light, ...stamp } = growFlourishAt(progress);

@@ -2,11 +2,12 @@ import type Phaser from 'phaser';
 import type { Stage } from '../rules/stages';
 import { createLargeRibbon, LARGE_RIBBON_HEIGHT } from './chrome';
 import { onResize, type Stratum, screenSize } from './design-space';
+import { asGlyph } from './glyphs';
 import { LOOK } from './look';
 import { text } from './text';
 import { TURN_BANNER_LENGTH, turnBannerAt } from './turn-banner-shape';
-import { BANNER_GLYPH, BANNER_STAMP, warStampAt } from './war-declared-shape';
-import { drawWarStamp, warStampMark } from './war-stamps';
+import { BANNER_GLYPH, BANNER_STAMP, ringedStampAt } from './war-declared-shape';
+import { drawRingedStamp, ringedStampMark } from './war-stamps';
 
 export type TurnBanner = {
   /**
@@ -34,7 +35,8 @@ export function createTurnBanner(scene: Phaser.Scene, on: Stratum): TurnBanner {
     .container(0, 0, [words.ribbon, words.title])
     .setName('turn-banner')
     .setVisible(false);
-  const stamp = warStampMark(scene, BANNER_GLYPH.width, { colour: LOOK.charcoalInk });
+  const stamp = ringedStampMark(scene);
+  asGlyph(stamp.glyph, 'hostile', BANNER_GLYPH.width, { colour: LOOK.charcoalInk, outlined: true });
   stamp.root.setName('turn-banner-stamp');
   on.layer.add([banner, stamp.root]);
   onResize(scene, () => {
@@ -57,7 +59,12 @@ export function createTurnBanner(scene: Phaser.Scene, on: Stratum): TurnBanner {
     const { scale, alpha, unfaded } = turnBannerAt(elapsed);
     banner.setScale(scale).setAlpha(alpha);
     if (!stamped) return;
-    drawWarStamp(stamp, warStampAt(elapsed, BANNER_GLYPH.late, BANNER_STAMP), 1);
+    drawRingedStamp(
+      stamp,
+      ringedStampAt(elapsed, BANNER_GLYPH.late, BANNER_STAMP),
+      1,
+      LOOK.warLight,
+    );
     stamp.root.setAlpha(unfaded);
   };
 

@@ -3,12 +3,20 @@ import { preparedAs } from '../rules/enemies';
 import { sameTile, type TileCoords, tileKey } from '../rules/map';
 import type { MapContent } from '../rules/map-kinds';
 import { type Change, type Group, type Stage, walked } from '../rules/stages';
-import { type Chronicle, type CityFaction, cityRows, cityTileOf, holderOf } from '../rules/state';
+import {
+  type Chronicle,
+  type CityFaction,
+  cityOn,
+  cityRows,
+  cityTileOf,
+  holderOf,
+} from '../rules/state';
 import { pathTo, type Unit, unitAt, unitOf } from '../rules/units';
 import { BLOW, type BlowMark, blowMarkOf } from './blow-flourish';
 import { flourishStart } from './border-flourish';
 import type { Point } from './border-loops';
-import { BUILT_FLOURISH_LATE, BUILT_STAMP, builtStampAt } from './built-flourish';
+import { BUILT_FLOURISH_LATE, BUILT_STAMP, builtFoot, builtStampAt } from './built-flourish';
+import { type Capture, captureLeaving, cityCaptured, opensCapture } from './capture-flourish';
 import { EASE, ended } from './card-motion';
 import type { CastSymbol } from './cast';
 import { FLOURISH } from './flourish';
@@ -35,6 +43,7 @@ import {
   type BorderFlourishMark,
   type BuildingLitMark,
   type BuiltFlourishMark,
+  type CaptureFlourishMark,
   type GrowFlourishMark,
   type KilledFlourishMark,
   type StandingBadge,
@@ -42,6 +51,7 @@ import {
   showBorderFlourish,
   showBuildingLit,
   showBuiltFlourish,
+  showCaptureFlourish,
   showGrowFlourish,
   showKilledFlourish,
   showTakenFlourish,
@@ -51,6 +61,7 @@ import {
 } from './map-flourish';
 import {
   FACTION_COLOURS,
+  paintedBoxOf,
   positionOf,
   unitBadgeOf,
   unitHealthBarOf,
@@ -67,10 +78,12 @@ import {
   type YieldRiseMark,
 } from './map-own-marks';
 import { PAINTING_CHANGE, strengthsOn, walkLength } from './map-walk';
+import { TILE_WIDTH } from './marks';
 import { riseStrengthAt, YIELD_RISE, yieldGapsIn, yieldRiseOf } from './yield-rise';
 
-/** How long a mark the map paints takes to scale up from nothing, at the designed speed. */
+/** How long a mark the map paints takes to scale up from nothing, and to shrink to it, at the designed speed. */
 const SCALE_UP = 250;
+const SHRINK = 250;
 
 /**
  * What a tile's change plays on the tile itself: the tile newly drawn, painted whole, or the move
@@ -148,6 +161,11 @@ type MapInMotion = {
    * the designed speed, and painted from `on` until the map stands on it.
    */
   borderComesIn(tile: TileCoords, on: Chronicle, delay: number): void;
+  /**
+   * The border painted now without the tiles it wears on the chronicle the map stands on and on none
+   * of `on`, giving way round them, until the map draws them on none.
+   */
+  borderGoes(on: Chronicle): void;
   /** The border standing whole where it gives way, and painted from the chronicle the map stands on. */
   borderWhole(): void;
   /**
@@ -160,6 +178,8 @@ type MapInMotion = {
    * or flies it off the tile.
    */
   badgeStanding(whose: CityFaction): StandingBadge | undefined;
+  /** The marks of the city's badge where `badgeStanding` answers it, and none elsewhere. */
+  badgeMarks(whose: CityFaction): readonly Phaser.GameObjects.GameObject[];
   /** The city's badge drawn that many times its size about its own middle; at rest where nothing is handed. */
   badgeSwelled(whose: CityFaction, scale: number | undefined): void;
   /**
@@ -188,6 +208,8 @@ type MapInMotion = {
   blowFlourishMark(): BlowFlourishMark;
   /** A killed flourish's marks newly made, standing where the flourishes stand in the map's order. */
   killedFlourishMark(): KilledFlourishMark;
+  /** A capture flourish's marks newly made, standing where the flourishes stand in the map's order. */
+  captureFlourishMark(): CaptureFlourishMark;
   /** A growth flourish's marks newly made, standing where the flourishes stand in the map's order. */
   growFlourishMark(): GrowFlourishMark;
   /** A growth's light newly made, standing under the city's bars and badge in the map's order. */
@@ -231,6 +253,11 @@ type Tiled = Change & { readonly tile: TileCoords };
 export type MapMotion = {
   /** Nothing answered is the scene's word to render the stage itself. */
   play(stage: Stage): Promise<void> | undefined;
+  /**
+   * The end of the capture's flourish ahead of what a capture opens, the player's city captured
+   * playing its own there, and nothing ahead of any other stage or where none plays.
+   */
+  holdsAhead(stage: Stage): Promise<void> | undefined;
   /**
    * Which tiles a stage leaving this chronicle plays on: the tiles drawn live on the map as it stands,
    * asked as the stage plays, or as it would stand on `standing` for a stage that never played, or on
@@ -628,7 +655,7 @@ export function createMapMotion(
     const crossing =
       change.crossfade === undefined ? Promise.resolve() : fadeIn(change.crossfade());
     const { going, sliding } = change.standing();
-    await Promise.all(going.map((mark) => shrink(mark, 250)));
+    await Promise.all(going.map((mark) => shrink(mark, SHRINK)));
     if (flight === token) {
       await Promise.all(
         sliding.map(({ mark, x }) =>
@@ -671,20 +698,23 @@ export function createMapMotion(
 
   /**
    * A change on a tile: what the map draws of it, beside it and at its corners, from the chronicle it
-   * stands on to the change's, played after the pan that holds the tile; what a build brings stamped
-   * where `stamping` names the change bringing it.
+   * stands on to the change's, played after the pan that holds the tile, `starting` played with it;
+   * what a build brings stamped where `stamping` names the change bringing it.
    */
   const tileChanged = (
     coord: TileCoords,
     chronicle: Chronicle,
     stamping: Tiled | undefined,
+    starting?: () => Promise<void> | undefined,
   ): Promise<void> | undefined => {
     const change = view.tileChange(chronicle, coord);
     if (change === undefined) return undefined;
     const { face, beside } = change;
     return heldThen([coord], chronicle, () => {
+      const started = starting?.();
       const token = takeOff();
       return Promise.all([
+        started,
         face === undefined ? undefined : faceChanged(face, token, stamping),
         beside === undefined ? undefined : swapped(beside),
       ]).then(() => touchDown(token, chronicle));
@@ -854,7 +884,8 @@ export function createMapMotion(
 
   /**
    * A flourish drawn on marks taken from the spares handed, made where none is spare, from `delay` on
-   * at the designed speed over its length, waited on by nothing, its marks spare once it ends.
+   * at the designed speed over its length, waited on by nothing, its marks spare once it ends; and its
+   * end.
    */
   const playFlourish = <M extends { readonly layer: Phaser.GameObjects.Layer }>(
     spares: M[],
@@ -862,20 +893,23 @@ export function createMapMotion(
     shown: (mark: M) => (progress: number) => void,
     delay: number,
     length?: number,
-  ): void => {
+  ): Promise<FlourishEnd> => {
     const mark = spares.pop() ?? made();
-    const carrying = flourished(
-      mark.layer,
-      shown(mark),
-      () => {
-        flourishesPlaying.delete(carrying);
-        mark.layer.setVisible(false);
-        spares.push(mark);
-      },
-      delay,
-      length,
-    );
-    flourishesPlaying.add(carrying);
+    return new Promise((done) => {
+      const carrying = flourished(
+        mark.layer,
+        shown(mark),
+        (how) => {
+          flourishesPlaying.delete(carrying);
+          mark.layer.setVisible(false);
+          spares.push(mark);
+          done(how);
+        },
+        delay,
+        length,
+      );
+      flourishesPlaying.add(carrying);
+    });
   };
 
   /** The marks of the flourishes ended, each kind apart, those of tiles entering a border left out. */
@@ -886,6 +920,7 @@ export function createMapMotion(
   const spareTakenReds: BuildingLitMark[] = [];
   const spareBlowFlourishes: BlowFlourishMark[] = [];
   const spareKilledFlourishes: KilledFlourishMark[] = [];
+  const spareCaptureFlourishes: CaptureFlourishMark[] = [];
   const spareUnitMadeFlourishes: UnitMadeFlourishMark[] = [];
 
   /** The flourish of a building built on a tile, starting as what was built lands. */
@@ -918,6 +953,21 @@ export function createMapMotion(
       spareKilledFlourishes,
       view.killedFlourishMark,
       (mark) => showKilledFlourish(mark, tile),
+      0,
+    );
+  };
+
+  /**
+   * The flourish of a capture on its tile, starting at once, its dust thrown from the foot of the
+   * building the map draws standing there; and its end.
+   */
+  const captureFlourishOver = ({ tile, by }: Capture): Promise<FlourishEnd> => {
+    const building = paintedBoxOf(view.buildingPaintingsOn(tile));
+    const foot = builtFoot(positionOf(tile), TILE_WIDTH, building, undefined);
+    return playFlourish(
+      spareCaptureFlourishes,
+      view.captureFlourishMark,
+      (mark) => showCaptureFlourish(mark, tile, by, foot),
       0,
     );
   };
@@ -1211,6 +1261,43 @@ export function createMapMotion(
     return playing.ending.then(() => undefined);
   };
 
+  /** The end of each capture's flourish, by the capture it plays for. */
+  const captureEndings = new WeakMap<Group, Promise<FlourishEnd>>();
+
+  /**
+   * What a capture plays as what it captures starts to leave its tile, where the stage takes it off:
+   * its flourish, the border going with it fading out, and a city's badge shrinking with its
+   * building; nothing for any other stage.
+   */
+  const captureStarting = (stage: Tiled): (() => Promise<void> | undefined) | undefined => {
+    const holder = heldBy.get(stage);
+    const capture = captureLeaving(stage, holder);
+    if (holder === undefined || capture === undefined) return undefined;
+    return () => {
+      const city = cityOn(stage.before, capture.tile);
+      const badge = city === undefined ? [] : view.badgeMarks(city);
+      captureEndings.set(holder, captureFlourishOver(capture));
+      view.borderGoes(holder.chronicle);
+      return badge.length === 0 ? undefined : shrink([...badge], SHRINK);
+    };
+  };
+
+  /**
+   * The end of the capture's flourish ahead of what the capture opens, and the player's city captured
+   * playing its own on the city standing, after the pan that holds its tile.
+   */
+  const captureHeld = (stage: Stage): Promise<void> | undefined => {
+    const holder = heldBy.get(stage);
+    if (holder !== undefined && opensCapture(stage, holder)) {
+      return captureEndings.get(holder)?.then(() => undefined);
+    }
+    const captured = cityCaptured(stage);
+    if (captured === undefined || !sightOn(stage.before)(captured.tile)) return undefined;
+    return heldThen([captured.tile], stage.before, () =>
+      captureFlourishOver(captured).then(() => undefined),
+    );
+  };
+
   const changed = (stage: Change, ahead: Stage | undefined): Promise<void> | undefined => {
     switch (stage.name) {
       case 'move':
@@ -1231,7 +1318,7 @@ export function createMapMotion(
       case 'killed':
         return staged([stage.tile], stage.chronicle, () => killedOn(stage.tile, stage.chronicle));
       case 'retiled':
-        return tileChanged(stage.tile, stage.chronicle, stage);
+        return tileChanged(stage.tile, stage.chronicle, stage, captureStarting(stage));
       case 'charted':
         return tileChanged(stage.tile, stage.chronicle, undefined);
       case 'prepare':
@@ -1322,6 +1409,8 @@ export function createMapMotion(
         }
       }
     },
+
+    holdsAhead: captureHeld,
 
     sightOn,
 
