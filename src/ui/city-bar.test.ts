@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { barShares, turnsLeft } from './city-bar';
+import { barBetween, barShares, turnsLeft } from './city-bar';
 
 test('a stock below its threshold fills its bar by the share of the threshold it holds, and paler past it what ending the turn would add', () => {
   expect(barShares(1, 10, 3)).toEqual({ held: 1 / 10, added: 3 / 10 });
@@ -18,6 +18,17 @@ test('a turn that would take from the stock, or add nothing, or none read, leave
   expect(barShares(3, 4, -2)).toEqual({ held: 3 / 4, added: 0 });
   expect(barShares(3, 4, 0)).toEqual({ held: 3 / 4, added: 0 });
   expect(barShares(3, 4, undefined)).toEqual({ held: 3 / 4, added: 0 });
+});
+
+test('a bar drawn part of the way to another moves each of its parts that share of the way, whole at either end', () => {
+  const full = barShares(9, 8, undefined);
+  const spent = barShares(1, 8, 2);
+  expect(barBetween(full, spent, 0)).toEqual(full);
+  expect(barBetween(full, spent, 1)).toEqual(spent);
+  expect(barBetween(full, spent, 0.25)).toEqual({
+    held: 1 - 0.25 * (7 / 8),
+    added: 0.25 * (2 / 8),
+  });
 });
 
 test('the turns left count the ends of turn until the stock covers its threshold, the last one partial', () => {

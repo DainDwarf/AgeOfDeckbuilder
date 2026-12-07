@@ -16,6 +16,7 @@ import type { MapContent } from '../rules/map-kinds';
 import { RESOURCES, type Resource, type Resources } from '../rules/resources';
 import type { CityFaction, Cost } from '../rules/state';
 import type { Faction } from '../rules/units';
+import type { CastSymbol } from './cast';
 import type { CityBar, CityBarStock } from './city-bar';
 import { addText, type Box, corners, ownBoxOf, UI_FONT } from './design-space';
 import { asGlyph, glyphMark, glyphOf } from './glyphs';
@@ -81,9 +82,6 @@ const CITY_COLOURS: Record<CityFaction, number> = {
   player: LOOK.civilization,
   neutral: LOOK.neutral,
 };
-
-/** Every city faction, read off the table every one of them must hold a colour in. */
-export const CITY_FACTIONS = Object.keys(CITY_COLOURS) as CityFaction[];
 
 const CITY_BADGE_INKS: Record<CityFaction, number> = {
   player: LOOK.civilizationCityBadgeInk,
@@ -450,23 +448,23 @@ export function yieldRiseMark(scene: Phaser.Scene, on: Phaser.GameObjects.Layer)
 }
 
 /**
- * A rise's mark standing on a tile, named for it: one glyph to each point in the order handed, in
+ * A rise's mark standing on a tile, named for it: one glyph to each symbol in the order handed, in
  * their colours over their outline, laid on the tile's middle as its yield glyphs are, at their full
  * strength; and those glyphs, in that order.
  */
 export function showYieldRise(
   mark: YieldRiseMark,
   coord: TileCoords,
-  owed: readonly Resource[],
+  symbols: readonly CastSymbol[],
 ): Phaser.GameObjects.Container[] {
   const { layer, glyphs } = mark;
   glyphs.hide();
   fadeYieldRise(mark, 1);
   layer.setName(`rise-${tileKey(coord)}`).setVisible(true);
   const { x, y } = positionOf(coord);
-  const { places } = yieldGlyphsLaid(owed.length, YIELD_RISE.glyph);
-  return owed.map((resource, index) =>
-    asGlyph(glyphs.take(), resource, YIELD_RISE.glyph).setPosition(
+  const { places } = yieldGlyphsLaid(symbols.length, YIELD_RISE.glyph);
+  return symbols.map((symbol, index) =>
+    asGlyph(glyphs.take(), symbol, YIELD_RISE.glyph).setPosition(
       x + places[index].x,
       y + places[index].y,
     ),
@@ -573,14 +571,14 @@ export type PopulationBadge = {
 };
 
 export function populationBadge(scene: Phaser.Scene, whose: CityFaction): PopulationBadge {
-  const number = addText(scene, 0, 0, '', {
-    ...CITY_BADGE_STYLE,
-    color: css(CITY_BADGE_INKS[whose]),
-  })
-    .setOrigin(0.5, 0.5)
-    .setVisible(false);
+  const number = badgeNumber(scene).setColor(css(CITY_BADGE_INKS[whose])).setVisible(false);
   const pill = scene.add.graphics().setData('fill', CITY_COLOURS[whose]).setVisible(false);
   return { pill, number, width: undefined };
+}
+
+/** A city's badge's number reading nothing yet, in the badge's style, about its middle. */
+export function badgeNumber(scene: Phaser.Scene): Phaser.GameObjects.Text {
+  return addText(scene, 0, 0, '', CITY_BADGE_STYLE).setOrigin(0.5, 0.5);
 }
 
 /**

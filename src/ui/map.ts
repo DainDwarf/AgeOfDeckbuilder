@@ -42,6 +42,7 @@ import type { Stage } from '../rules/stages';
 import {
   assignedTo,
   type Chronicle,
+  CITY_FACTIONS,
   type CityFaction,
   type Cost,
   cityOn,
@@ -67,7 +68,13 @@ import type { Point } from './border-loops';
 import { AIM_BREATH, type Breath, breathe, SELECTION_BREATH } from './breath';
 import { builtFoot } from './built-flourish';
 import { stopMotion } from './card-motion';
-import { CITY_BAR_STOCKS, type CityBarStock, cityBarOf } from './city-bar';
+import {
+  barBetween,
+  CITY_BAR_STOCKS,
+  type CityBar,
+  type CityBarStock,
+  cityBarOf,
+} from './city-bar';
 import { between, CITY_PIECES, type CityPiece } from './city-mode-change';
 import { type Box, boxAcross, cutTexts, onResize, type Stratum, whileUp } from './design-space';
 import { glyphMark } from './glyphs';
@@ -90,7 +97,10 @@ import {
   blowFlourishMark,
   borderFlourishMark,
   builtFlourishMark,
+  growFlourishMark,
+  growLightMark,
   killedFlourishMark,
+  type StandingBadge,
 } from './map-flourish';
 import { createMapGrab } from './map-grab';
 import {
@@ -124,7 +134,6 @@ import {
   asTerrain,
   asVoid,
   buildingStandsAs,
-  CITY_FACTIONS,
   cityBarMarker,
   darkenSitePointer,
   ditchesOf,
@@ -525,6 +534,13 @@ function inBuild(kind: FaceMarkKind): { readonly part: BuildPart; readonly build
   }
 }
 
+/** The object of that name the group shows, nothing where it shows none: a pool keeps a name on what it hid. */
+function shownNamed(on: Phaser.GameObjects.Layer, name: string): Mark | undefined {
+  return on.list.find((object) => object.name === name && (object as Mark).visible) as
+    | Mark
+    | undefined;
+}
+
 /** The paintings a stamped mark shows: an image alone, or every image its container shows. */
 function paintingsIn(mark: Mark): Phaser.GameObjects.Image[] {
   if (!(mark instanceof Phaser.GameObjects.Container)) return [mark as Phaser.GameObjects.Image];
@@ -605,6 +621,7 @@ export function createMapView(
   // A Layer's alpha fades each child apart (`LayerWebGLRenderer.js:96`), one part showing through
   // another; its filter camera's alpha fades what it composites whole (`renderNodes/Camera.js:312`).
   marks.enableFilters().filterCamera.setAlpha(LOOK.unitsInCityMode);
+  const growLights = group(strata.units, 'grow-lights');
   const cityBadgeLayer = group(strata.units, 'city-badges');
   const yieldPatches = group(strata.yields, 'yield-patches');
   const glyphs = group(strata.yields, 'yields');
@@ -771,6 +788,12 @@ export function createMapView(
 
   /** Where the player's city's badge and bars stood at home as the map last painted them. */
   const cityPiecesAt: Partial<Record<CityPiece, Box>> = {};
+
+  /** Where the neutral's city's badge stood as the map last painted it, nothing where it painted none. */
+  let neutralBadgeAt: Box | undefined;
+
+  /** How many times its size each city's badge swells to about its own middle, nothing while at rest. */
+  const swells: Partial<Record<CityFaction, number>> = {};
 
   /** The way to darken each tile the player's city holds that the map draws live, by its key. */
   const heldDarkens = new Map<string, (dark: TileDark) => void>();
@@ -1011,7 +1034,8 @@ export function createMapView(
 
   /**
    * The player's city's badge or bar, standing at home in that box, flown as far as it has flown off
-   * its tile, faded as far and gone once it has landed, and scaled up as far as it has.
+   * its tile, faded as far and gone once it has landed, scaled up as far as it has, and the badge
+   * swelled as far as it has.
    */
   const flown = (
     piece: CityPiece,
@@ -1026,13 +1050,29 @@ export function createMapView(
       cityScale === undefined
         ? flying
         : between({ ...cityScale.about, width: 0, height: 0 }, flying, cityScale.share);
+    const swell = piece === 'population' ? (swells.player ?? 1) : 1;
     for (const object of objects) {
       object
         .setVisible(share < 1)
         .setPosition(at.x + at.width / 2, at.y + at.height / 2)
-        .setScale(at.width / home.width, at.height / home.height)
+        .setScale((swell * at.width) / home.width, (swell * at.height) / home.height)
         .setAlpha(1 - share);
     }
+  };
+
+  /** A city's badge standing at home in that box, the player's flown as far as it has, swelled as far as it has. */
+  const placeBadge = (whose: CityFaction, home: Box): void => {
+    const { pill, number } = cityBadges[whose];
+    switch (whose) {
+      case 'player':
+        flown('population', [pill, number], home);
+        return;
+      case 'neutral':
+        for (const object of [pill, number]) object.setScale(swells.neutral ?? 1);
+        return;
+    }
+    const unlisted: never = whose;
+    throw new Error(`no city badge is placed for ${JSON.stringify(unlisted)}`);
   };
 
   /** The player's city's badge and bars standing where they stood at home, flown and scaled up as far as they have. */
@@ -1068,6 +1108,7 @@ export function createMapView(
     const current = shown;
     if (current === undefined) return;
     delete cityPiecesAt.population;
+    neutralBadgeAt = undefined;
     for (const whose of CITY_FACTIONS) {
       const badge = cityBadges[whose];
       badge.pill.setVisible(false);
@@ -1076,7 +1117,24 @@ export function createMapView(
       const rows = cityRows(current, whose);
       if (tile === undefined || rows === undefined || !live.has(tileKey(tile))) continue;
       const home = showCityBadge(badge, tile, whose, rows.population);
-      if (whose === 'player') flown('population', [badge.pill, badge.number], home);
+      if (whose === 'neutral') neutralBadgeAt = home;
+      placeBadge(whose, home);
+    }
+  };
+
+  /**
+   * The city's badge standing on its tile as the map last painted it there, and nothing where it
+   * painted none or flies the player's off its tile.
+   */
+  const badgeStanding = (whose: CityFaction): StandingBadge | undefined => {
+    const { number } = cityBadges[whose];
+    switch (whose) {
+      case 'player': {
+        const box = cityPiecesAt.population;
+        return box === undefined || cityFlight !== undefined ? undefined : { box, number };
+      }
+      case 'neutral':
+        return neutralBadgeAt === undefined ? undefined : { box: neutralBadgeAt, number };
     }
   };
 
@@ -1133,11 +1191,23 @@ export function createMapView(
     const current = shown;
     const tile = current === undefined ? undefined : cityTileOf(current, 'player');
     if (current === undefined || tile === undefined || !live.has(tileKey(tile))) return;
-    const turn = reckoning ? reckoned(catalogue, current)?.stocks : undefined;
-    for (const stock of CITY_BAR_STOCKS) {
-      const bar = cityBars[stock];
-      flown(stock, [bar], showCityBar(bar, tile, stock, cityBarOf(current, stock, turn?.[stock])));
-    }
+    const shares = cityBarsOn(current);
+    for (const stock of CITY_BAR_STOCKS) placeCityBar(stock, tile, shares[stock]);
+  };
+
+  /** What each of the player's city's bars shows on a chronicle, what ending the turn would add while the map reckons it. */
+  const cityBarsOn = (on: Chronicle): Record<CityBarStock, CityBar> => {
+    const turn = reckoning ? reckoned(catalogue, on)?.stocks : undefined;
+    return {
+      food: cityBarOf(on, 'food', turn?.food),
+      culture: cityBarOf(on, 'culture', turn?.culture),
+    };
+  };
+
+  /** The player's city's bar of a stock showing that, on its city's tile, flown as far as it has. */
+  const placeCityBar = (stock: CityBarStock, tile: TileCoords, shows: CityBar): void => {
+    const bar = cityBars[stock];
+    flown(stock, [bar], showCityBar(bar, tile, stock, shows));
   };
 
   /** Every text the map raises at its own zoom, raised again. */
@@ -1949,7 +2019,7 @@ export function createMapView(
     while (ringLayers.length <= ring) {
       const layer = scene.add.layer();
       strata.units.layer.add(layer);
-      strata.units.layer.moveBelow(layer, cityBadgeLayer);
+      strata.units.layer.moveBelow(layer, growLights);
       layer.enableFilters();
       ringLayers.push(layer);
     }
@@ -2076,12 +2146,7 @@ export function createMapView(
     const { x, y } = positionOf(coord);
     /** The objects the map shows a mark as, found by its names. */
     const shownAs = (mark: FaceMark): Mark[] =>
-      mark.names.flatMap(
-        (name) =>
-          (mark.on.list.find((object) => object.name === name && (object as Mark).visible) as
-            | Mark
-            | undefined) ?? [],
-      );
+      mark.names.flatMap((name) => shownNamed(mark.on, name) ?? []);
     return {
       kind: 'between',
       crossfade: crossfades
@@ -2240,6 +2305,23 @@ export function createMapView(
       }
       placeCityPieces();
     },
+    badgeStanding,
+    badgeSwelled: (whose, scale) => {
+      swells[whose] = scale;
+      const standing = badgeStanding(whose);
+      if (standing !== undefined) placeBadge(whose, standing.box);
+    },
+    foodBarBetween: (from, to) => {
+      const tile = cityTileOf(to, 'player');
+      const [was, is] = [cityBarsOn(from).food, cityBarsOn(to).food];
+      return (share) => {
+        if (tile !== undefined) placeCityBar('food', tile, barBetween(was, is, share));
+      };
+    },
+    buildingPaintingsOn: (tile) => {
+      const pieces = shownNamed(built, buildingStandsAs(tileKey(tile)));
+      return pieces === undefined ? [] : paintingsIn(pieces);
+    },
     hold: frame.hold,
     riseMark: () => yieldRiseMark(scene, rises),
     borderFlourishMark: () =>
@@ -2247,6 +2329,8 @@ export function createMapView(
     builtFlourishMark: () => builtFlourishMark(scene, flourishes),
     blowFlourishMark: () => blowFlourishMark(scene, flourishes),
     killedFlourishMark: () => killedFlourishMark(scene, flourishes),
+    growFlourishMark: () => growFlourishMark(scene, flourishes),
+    growLightMark: () => growLightMark(scene, growLights),
   });
 
   const grab = createMapGrab(scene, map, frame, {

@@ -3,30 +3,45 @@ import { preparedAs } from '../rules/enemies';
 import { sameTile, type TileCoords, tileKey } from '../rules/map';
 import type { MapContent } from '../rules/map-kinds';
 import { type Change, type Group, type Stage, walked } from '../rules/stages';
-import { type Chronicle, type CityFaction, cityRows, holderOf } from '../rules/state';
+import { type Chronicle, type CityFaction, cityRows, cityTileOf, holderOf } from '../rules/state';
 import { pathTo, type Unit, unitAt, unitOf } from '../rules/units';
 import { BLOW, type BlowMark, blowMarkOf } from './blow-flourish';
 import { flourishStart } from './border-flourish';
 import type { Point } from './border-loops';
 import { BUILT_FLOURISH_LATE, BUILT_STAMP, builtStampAt } from './built-flourish';
 import { EASE, ended } from './card-motion';
+import type { CastSymbol } from './cast';
 import { FLOURISH } from './flourish';
+import {
+  arrivalHold,
+  arrivedIn,
+  DRAIN,
+  drainedAt,
+  drainsFood,
+  SWELL_LENGTH,
+  swellAt,
+} from './grow-flourish';
 import { EMPTIED_BAR, type HealthBar } from './health-bar';
 import { KILLED_FADE } from './killed-flourish';
 import {
   type BlowFlourishMark,
   type BorderFlourishMark,
   type BuiltFlourishMark,
+  type GrowFlourishMark,
+  type GrowLightMark,
   type KilledFlourishMark,
+  type StandingBadge,
   showBlowFlourish,
   showBorderFlourish,
   showBuiltFlourish,
+  showGrowFlourish,
+  showGrowLight,
   showKilledFlourish,
 } from './map-flourish';
 import { FACTION_COLOURS, positionOf, unitBadgeOf, unitHealthBarOf } from './map-marks';
 import { fadeYieldRise, type Mark, showYieldRise, type YieldRiseMark } from './map-own-marks';
 import { PAINTING_CHANGE, strengthsOn, walkLength } from './map-walk';
-import { riseStrengthAt, YIELD_RISE, type YieldRise, yieldGapsIn, yieldRiseOf } from './yield-rise';
+import { riseStrengthAt, YIELD_RISE, yieldGapsIn, yieldRiseOf } from './yield-rise';
 
 /** How long a mark the map paints takes to scale up from nothing, at the designed speed. */
 const SCALE_UP = 250;
@@ -114,6 +129,20 @@ type MapInMotion = {
    * they fill together as the scale-up starts; whole where nothing is handed.
    */
   cityScaled(share: number | undefined): void;
+  /**
+   * The city's badge standing on its tile as the map draws it there, and nothing where it draws none
+   * or flies it off the tile.
+   */
+  badgeStanding(whose: CityFaction): StandingBadge | undefined;
+  /** The city's badge drawn that many times its size about its own middle; at rest where nothing is handed. */
+  badgeSwelled(whose: CityFaction, scale: number | undefined): void;
+  /**
+   * The way to draw the player's city's food bar a share of the way from what the map draws it as on
+   * one chronicle to what it draws it as on another.
+   */
+  foodBarBetween(from: Chronicle, to: Chronicle): (share: number) => void;
+  /** The paintings of the building the map draws standing on a tile, none where it draws none. */
+  buildingPaintingsOn(tile: TileCoords): readonly Phaser.GameObjects.Image[];
   hold(tiles: readonly TileCoords[]): Promise<void> | undefined;
   /** A rise's mark newly made, standing where the rises stand in the map's order. */
   riseMark(): YieldRiseMark;
@@ -125,6 +154,10 @@ type MapInMotion = {
   blowFlourishMark(): BlowFlourishMark;
   /** A killed flourish's marks newly made, standing where the flourishes stand in the map's order. */
   killedFlourishMark(): KilledFlourishMark;
+  /** A growth flourish's marks newly made, standing where the flourishes stand in the map's order. */
+  growFlourishMark(): GrowFlourishMark;
+  /** A growth's light newly made, standing under the city's bars and badge in the map's order. */
+  growLightMark(): GrowLightMark;
 };
 
 /** A unit the map shows on a tile, with its marker and the chronicle the map stands on. */
@@ -153,8 +186,8 @@ export type MapMotion = {
   takeDown(): void;
   /**
    * Every yield rising over its tile, every flourish of a tile entering a border, of a building built,
-   * of a blow and of a unit killed taken off the map, and a settle's border and its city's badge and
-   * bars standing whole.
+   * of a city growing, of a blow and of a unit killed taken off the map, every city's badge at rest,
+   * and a settle's border and its city's badge and bars standing whole.
    */
   takeDownRisesAndFlourishes(): void;
   /** The end of the flourish playing on a tile entering a border, and nothing where none plays. */
@@ -597,10 +630,13 @@ export function createMapMotion(
   const spare: YieldRiseMark[] = [];
   const eased = Phaser.Tweens.Builders.GetEaseFunction(EASE) as (progress: number) => number;
 
-  /** A yield rising over its tile and fading, waited on by nothing, its mark spare once it ends. */
-  const riseOver = ({ tile, owed }: YieldRise): void => {
+  /**
+   * A glyph to each symbol rising over a tile as a yield rises and fading, waited on by nothing, its
+   * mark spare once it ends.
+   */
+  const riseOver = (tile: TileCoords, symbols: readonly CastSymbol[]): void => {
     const mark = spare.pop() ?? view.riseMark();
-    const glyphs = showYieldRise(mark, tile, owed);
+    const glyphs = showYieldRise(mark, tile, symbols);
     const resting = glyphs.map(({ y }) => y);
     const end = (): void => {
       yieldsRising.delete(mark);
@@ -698,7 +734,10 @@ export function createMapMotion(
     return ending;
   };
 
-  /** The motions carrying the flourishes of buildings built, of blows and of units killed playing. */
+  /**
+   * The motions carrying the flourishes of buildings built, of cities growing, of blows and of units
+   * killed playing.
+   */
   const flourishesPlaying = new Set<Phaser.Tweens.Tween>();
 
   /**
@@ -727,8 +766,10 @@ export function createMapMotion(
     flourishesPlaying.add(carrying);
   };
 
-  /** The marks of the flourishes of buildings built, of blows and of units killed ended. */
+  /** The marks of the flourishes of buildings built, of cities growing, of blows and of units killed ended. */
   const spareBuiltFlourishes: BuiltFlourishMark[] = [];
+  const spareGrowFlourishes: GrowFlourishMark[] = [];
+  const spareGrowLights: GrowLightMark[] = [];
   const spareBlowFlourishes: BlowFlourishMark[] = [];
   const spareKilledFlourishes: KilledFlourishMark[] = [];
 
@@ -766,16 +807,106 @@ export function createMapMotion(
     );
   };
 
+  /**
+   * The flourish of a city growing, starting at once: round the badge standing on its tile, on the
+   * city's building, and population's glyph rising over the player's.
+   */
+  const grownFlourishOver = (whose: CityFaction, tile: TileCoords, badge: StandingBadge): void => {
+    playFlourish(
+      spareGrowFlourishes,
+      view.growFlourishMark,
+      (mark) => showGrowFlourish(mark, tile, whose, badge),
+      0,
+    );
+    const building = view.buildingPaintingsOn(tile);
+    playFlourish(
+      spareGrowLights,
+      view.growLightMark,
+      (mark) => showGrowLight(mark, tile, building),
+      0,
+    );
+    if (whose === 'player') riseOver(tile, ['population']);
+  };
+
+  /** The cities whose badges are swelling. */
+  const swelling = new Set<CityFaction>();
+
+  /** A city's badge swelling and settling, back at rest as it ends or the map is drawn again meanwhile. */
+  const swelled = (whose: CityFaction, token: symbol): Promise<void> => {
+    const rest = (): void => {
+      swelling.delete(whose);
+      view.badgeSwelled(whose, undefined);
+    };
+    swelling.add(whose);
+    return ended(
+      scene.tweens.addCounter({
+        from: 0,
+        to: SWELL_LENGTH,
+        duration: SWELL_LENGTH,
+        onUpdate: (counter) => {
+          if (flight === token) view.badgeSwelled(whose, swellAt(counter.getValue() ?? 0));
+          else counter.stop();
+        },
+        onComplete: rest,
+        onStop: rest,
+      }),
+    );
+  };
+
+  /**
+   * A population arriving in a city: the map drawn on the chronicle it leaves, and where the badge
+   * stands on the city's tile there, the badge swelling under its flourish and the play-out held until
+   * the next arrival to that city starts or else the swell ends.
+   */
+  const cityGrown = (stage: Change): Promise<void> | undefined => {
+    const whose = arrivedIn(stage);
+    if (whose === undefined) return undefined;
+    view.render(stage.chronicle);
+    const tile = cityTileOf(stage.chronicle, whose);
+    const badge = view.badgeStanding(whose);
+    if (tile === undefined || badge === undefined) return Promise.resolve();
+    const token = takeOff();
+    grownFlourishOver(whose, tile, badge);
+    const holding = ended(
+      scene.tweens.addCounter({ duration: arrivalHold(stage, heldBy.get(stage)) }),
+    );
+    return Promise.all([swelled(whose, token), holding]).then(() => undefined);
+  };
+
+  /**
+   * What a growth spends of the player's food drained off its bar where the map draws the bar, the map
+   * drawn on what the spending leaves once it has; nothing elsewhere.
+   */
+  const foodDrained = (stage: Change): Promise<void> | undefined => {
+    if (view.badgeStanding('player') === undefined) return undefined;
+    const token = takeOff();
+    const drawAt = view.foodBarBetween(stage.before, stage.chronicle);
+    return ended(
+      scene.tweens.addCounter({
+        from: 0,
+        to: DRAIN,
+        duration: DRAIN,
+        onUpdate: (counter) => {
+          // A render meanwhile painted the bar on the chronicle it stands on.
+          if (flight === token) drawAt(drainedAt(counter.getValue() ?? 0));
+          else counter.stop();
+        },
+      }),
+    ).then(() => touchDown(token, stage.chronicle));
+  };
+
   /** The stages of the incomes handed that hold a gap after them. */
   const gapped = new WeakSet<Stage>();
 
   /**
-   * A stock changed: its yield rising over its tile where it raises one, and the gap after it where
-   * its income holds one, the map drawn on what it leaves before the gap.
+   * A stock changed: its yield rising over its tile where it raises one, the food a growth spends
+   * drained, and the gap after it where its income holds one, the map drawn on what it leaves before
+   * the gap.
    */
   const stocked = (stage: Change): Promise<void> | undefined => {
     const raised = yieldRiseOf(stage);
-    if (raised !== undefined) riseOver(raised);
+    if (raised !== undefined) riseOver(raised.tile, raised.owed);
+    if (drainsFood(stage, heldBy.get(stage))) return foodDrained(stage);
     if (!gapped.has(stage)) return undefined;
     view.render(stage.chronicle);
     return ended(scene.tweens.addCounter({ duration: YIELD_RISE.gap }));
@@ -906,11 +1037,12 @@ export function createMapMotion(
         return taken(stage);
       case 'settled':
         return settledHeld(stage);
+      case 'population':
+        return cityGrown(stage);
       case 'refreshed':
       case 'action-spent':
       case 'wave-sent':
       case 'camp-joined':
-      case 'population':
       case 'assigned':
       case 'added':
       case 'drawn':
@@ -998,6 +1130,8 @@ export function createMapMotion(
         view.borderWhole();
       }
       cityScalingUp?.complete();
+      for (const whose of swelling) view.badgeSwelled(whose, undefined);
+      swelling.clear();
       for (const carrying of [...yieldsRising.values()]) carrying.stop();
       // Completed, not stopped: a stop is the screen being left, and the rim it holds never comes.
       for (const { carrying } of [...borderFlourishes.values()]) carrying.complete();

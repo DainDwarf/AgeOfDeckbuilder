@@ -55,9 +55,23 @@ export function drawWarStamp(
 ): void {
   root.setVisible(at.shown);
   drawStampedGlyph(glyph, at);
+  drawStampLight(flare, ring, at, unit, LOOK.warLight);
+}
+
+/**
+ * A stamp's flare and its ring drawn as `stampAt` reads them, the ring in that colour, their sizes so
+ * many of the units they stand in.
+ */
+export function drawStampLight(
+  flare: Phaser.GameObjects.Image,
+  ring: Phaser.GameObjects.Arc,
+  at: Pick<WarStampAt, 'ring' | 'flare'>,
+  unit: number,
+  colour: number,
+): void {
   ring
     .setRadius(at.ring.radius * unit)
-    .setStrokeStyle(at.ring.width * unit, LOOK.warLight, at.ring.strength)
+    .setStrokeStyle(at.ring.width * unit, colour, at.ring.strength)
     .setVisible(at.ring.strength > 0);
   const wide = at.flare.width * unit;
   flare

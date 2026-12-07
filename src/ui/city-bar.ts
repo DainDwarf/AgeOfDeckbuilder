@@ -63,6 +63,14 @@ function fewestTurns(stock: CityBarStock): number {
   }
 }
 
+/** A bar a share of the way from one to another, each of its parts. */
+export function barBetween(from: CityBar, to: CityBar, share: number): CityBar {
+  return {
+    held: from.held + (to.held - from.held) * share,
+    added: from.added + (to.added - from.added) * share,
+  };
+}
+
 /** The bar of the player's city's stock on the chronicle, moved by what ending the turn would, where it is read. */
 export function cityBarOf(
   chronicle: Chronicle,
