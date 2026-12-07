@@ -15,7 +15,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **An attack** — a flourish on any attack as its blow lands, a slash across the unit attacked, whether or not it is killed.
+- **An attack** — every attack whose target the map shows marks its blow on the unit attacked as the blow lands, kill or not: from a unit whose range is one, Kenney's slash across the unit, square to the blow, whole at once, growing a little and fading in the build's pale light; from a unit of a longer range, his streak flying in along the blow in its place; with either a glint where the blow lands and a few bits thrown out in the heart's red, the kill's bits under one rule with numbers of their own; nothing waits for it, and a blow that kills plays it under the kill's flourish; `docs/CHRONICLE-SCREEN.md` and `docs/LOOK.md` say so, and a spec sees an attack that leaves its target standing show no flourish before the blow, then the slash, the glint and the bits on the unit attacked and no streak, then the bits alone, then no flourish with the unit standing at the health the rules leave it, and an attack from a unit of a longer range show the streak and no slash. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`. [board/an-attack.md](board/an-attack.md)
 - **The city grows** — a flourish on the player's city as it grows, where the badge's number is swapped at once today.
 - **A capture** — a flourish as a site, a camp or a city is captured, one line for the three.
 - **The capstone's standing effect** — what a landed capstone does on every turn shown on the screen while it lasts, a standing reading and no motion: the rule it lays over the tiles, the cards it adds, the raid on its way.
@@ -23,3 +23,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 - **Victory and defeat** — the ending rising differently for a victory and for a defeat, each judged against the other.
 - **A technology learned** — a flourish on the campaign screen as a technology is learned.
 - **A card bought** — a flourish on the collection screen as a card is bought.
+- **One effect, one look** — the flourishes' effects checked for differences nobody meant, the attack's glint beside a claimed tile's first among them: the same effect used everywhere it makes sense, an artist's file favoured over a shape drawn by code.
