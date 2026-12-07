@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { built, featurePlaced, improvementPlaced, made, slotFree } from '../src/rules/cards';
 import { ageOf, fullHealth, unitKind } from '../src/rules/catalogue';
@@ -28,16 +27,20 @@ import { text } from '../src/ui/text';
 import {
   campKind,
   chronicleOf,
+  click,
   consoleKey,
   counted,
   dragUnit,
   drawnFaces,
   enter,
   faceCounts,
+  fading,
   firstSeed,
+  framesUntil,
   freeFor,
   glyphs,
   glyphsOf,
+  heldClock,
   nearestUncharted,
   neutralInFog,
   onDeer,
@@ -56,9 +59,9 @@ import {
   settledOn,
   shownCard,
   standing,
-  stoppedTurn,
   TRAPPING,
   tileOnScreen,
+  turnStopped,
   unitEntered,
   watch,
 } from './chronicle-screen';
@@ -475,27 +478,16 @@ test('an attack that kills the unit whose sight alone held its tiles plays befor
   expect(playersOf(outcome(apply(CATALOGUE, stood, { type: 'end-turn' })))).toEqual([]);
   onDesignedSpeed(page);
 
+  await page.clock.install();
   await openSaved(page, stood);
+  await heldClock(page);
+  await click(page, 'end-turn');
 
-  // A slow runner draws the fade in a frame or two: the catch holds the map's tweens the frame it
-  // sees the scout's mark fading.
-  const caught = page.waitForFunction(
-    (names) => {
-      const marker = window.named?.(names.mark)?.object as Phaser.GameObjects.Container | undefined;
-      if (marker === undefined || marker.alpha <= 0 || marker.alpha >= 1) return undefined;
-      window.game?.scene.getScene('map').tweens.pauseAll();
-      const shown = window.named?.(names.face)?.object as Phaser.GameObjects.Image | undefined;
-      return { fogged: shown?.tint === names.fog };
-    },
-    { mark, face, fog: LOOK.fog },
-  );
-  const ended = stoppedTurn(page);
-  expect(await (await caught).jsonValue()).toEqual({ fogged: false });
+  await framesUntil(page, fading, 'the fade', tileKey(alone));
+  expect((await readings(page, [face]))(face).tint).not.toBe(LOOK.fog);
 
-  await page.evaluate(() => {
-    window.game?.scene.getScene('map').tweens.resumeAll();
-  });
-  await ended;
+  await page.clock.resume();
+  await turnStopped(page, stood.turn);
   const after = await readings(page, [mark, face]);
   expect(after(face).tint).toBe(LOOK.fog);
   expect(after(mark).standing).toBe(false);

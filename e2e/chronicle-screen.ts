@@ -1631,6 +1631,12 @@ export function bumping(key: string): boolean {
   return marker?.visible === true && marker.scale > 1;
 }
 
+/** In the page: whether the unit on the tile of that key is fading, neither whole nor gone. */
+export function fading(key: string): boolean {
+  const marker = window.named?.(`unit-${key}`)?.object as Phaser.GameObjects.Container | undefined;
+  return marker?.visible === true && marker.alpha > 0 && marker.alpha < 1;
+}
+
 /** The page's clock moved on that long, a frame drawn at each step. */
 export async function clockAhead(page: Page, span: number): Promise<void> {
   for (let left = span; left > 0; left -= CLOCK_STEP) {
@@ -5598,6 +5604,11 @@ export async function dragUnit(page: Page, from: TileCoords, to: TileCoords): Pr
 export async function stoppedTurn(page: Page): Promise<void> {
   const { turn } = await chronicleOf(page);
   await click(page, 'end-turn');
+  await turnStopped(page, turn);
+}
+
+/** Waits for the end of the turn `turn` to finish playing out, or to stop, as `stoppedTurn` reads it. */
+export async function turnStopped(page: Page, turn: number): Promise<void> {
   await page.waitForFunction((next) => {
     const scene = window.game?.scene.getScene<ChronicleScene>('ui');
     if (scene === null || scene === undefined) return false;

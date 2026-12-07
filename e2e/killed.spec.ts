@@ -20,6 +20,7 @@ import {
   bumping,
   chronicleOf,
   clockAhead,
+  fading,
   framesUntil,
   handLive,
   neutralAge,
@@ -64,12 +65,6 @@ function killShown(key: string): KillShown {
     dead: window.game?.scene.getScene<ChronicleScene>('ui').playing === true,
     skull: skull?.scale,
   };
-}
-
-/** In the page: whether the unit on the tile of that key is fading, neither whole nor gone. */
-function fading(key: string): boolean {
-  const marker = window.named?.(`unit-${key}`)?.object as Phaser.GameObjects.Container | undefined;
-  return marker?.visible === true && marker.alpha > 0 && marker.alpha < 1;
 }
 
 /**
