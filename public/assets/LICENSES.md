@@ -120,7 +120,7 @@ Every pack in this folder is recorded here the moment it enters the repository, 
 
 ## Kenney's Particle Pack
 
-- **What:** ten particle textures, white on nothing, in `kenney-particle-pack/`, Kenney's licence file beside them: `flare_01`, `star_01`, `star_06`, `star_08`, `smoke_05`, `dirt_01`, `dirt_02`, `dirt_03`, `slash_03` and `trace_01`.
+- **What:** eleven particle textures, white on nothing, in `kenney-particle-pack/`, Kenney's licence file beside them: `flare_01`, `star_01`, `star_06`, `star_08`, `star_09`, `smoke_05`, `dirt_01`, `dirt_02`, `dirt_03`, `slash_03` and `trace_01`.
 - **From:** Kenney Vleugels, <https://kenney.nl/assets/particle-pack>, Particle Pack 1.1, the transparent PNG files as released.
 - **Licence:** CC0 1.0, <http://creativecommons.org/publicdomain/zero/1.0/>, as the pack's `License.txt` has it: "Credit (Kenney or www.kenney.nl) would be nice but is not mandatory." No credit is required; the Credits window gives one.
 - **Credit:** Particles: Kenney, [kenney.nl](https://kenney.nl)

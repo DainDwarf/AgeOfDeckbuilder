@@ -2279,20 +2279,24 @@ export function besideTheDeal(page: Page): Promise<{ x: number; y: number }> {
   });
 }
 
-/** Whether the victory screen has risen over the chronicle screen: the rise ends at full alpha. */
-export function victoryShown(page: Page): Promise<boolean> {
-  return page.evaluate(() => {
-    const screen = window.named?.('victory')?.object as Phaser.GameObjects.Container | undefined;
-    return screen?.visible === true && screen.alpha === 1;
-  });
+/**
+ * In the page: whether the ending screen of that outcome stands whole over the chronicle screen, risen
+ * to full alpha and its payout whole, which End chronicle reacting says.
+ */
+function endingWhole(outcome: string): boolean {
+  const screen = window.named?.(outcome)?.object as Phaser.GameObjects.Container | undefined;
+  const button = window.named?.('end-chronicle')?.object;
+  return screen?.visible === true && screen.alpha === 1 && button?.input?.enabled === true;
 }
 
-/** Whether the defeat screen has risen over the chronicle screen: the rise ends at full alpha. */
+/** Whether the victory screen stands whole over the chronicle screen, its payout whole. */
+export function victoryShown(page: Page): Promise<boolean> {
+  return page.evaluate(endingWhole, 'victory');
+}
+
+/** Whether the defeat screen stands whole over the chronicle screen, its payout whole. */
 export function defeatShown(page: Page): Promise<boolean> {
-  return page.evaluate(() => {
-    const screen = window.named?.('defeat')?.object as Phaser.GameObjects.Container | undefined;
-    return screen?.visible === true && screen.alpha === 1;
-  });
+  return page.evaluate(endingWhole, 'defeat');
 }
 
 /** What the named text reads, and nothing where none of that name stands. */

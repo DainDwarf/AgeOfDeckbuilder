@@ -657,6 +657,15 @@ export function technologyName(technology: string): string {
   return named('technology', technology, 'the technology');
 }
 
+/** An achievement of that name reached as its row reads it, and the check mark the row reads before the name. */
+export function achievementReached(achievement: string): {
+  readonly line: string;
+  readonly check: string;
+} {
+  const line = text('achievement.reached', { achievement });
+  return { line, check: line.slice(0, line.indexOf(achievement)).trimEnd() };
+}
+
 /** An achievement's condition in words, with the need it counts toward; an achievement no entry names is refused. */
 export function achievementGoal(achievement: string, need: number): string {
   return named('goal', achievement, 'the achievement', { need });

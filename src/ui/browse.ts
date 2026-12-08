@@ -5,7 +5,8 @@ import type { Refusal } from '../rules/state';
 import { type Bind, boundTo } from './bindings';
 import { createFootBubble } from './card-face';
 import { ended, stopMotion } from './card-motion';
-import { createRibbon, WINDOW_TITLE } from './chrome';
+import { createGlow, createRibbon, type GlowShown, WINDOW_TITLE } from './chrome';
+import { CAPSTONE_GLOWS } from './chrome-kit';
 import { browseOf } from './collection-layout';
 import {
   type Cell,
@@ -20,6 +21,7 @@ import {
   BAR_HEIGHT,
   type Box,
   DESIGN_WIDTH,
+  heldByCamera,
   MARGIN,
   offMiddle,
   onResize,
@@ -206,6 +208,12 @@ export type Browser = Surface & {
     standAt(middle: number): { readonly foot: number; readonly ribbon: () => Box };
   };
   /**
+   * The screen's edges glowing in the capstone's red raised on the scrim, its slices named `name`,
+   * which goes with what stands: laid on the whole screen as it is shaped, shown at no strength until
+   * it is given one.
+   */
+  raiseEdges(name: string): GlowShown;
+  /**
    * The panel laid on the scrim from `top` to the screen's foot, which goes with what stands: what it
    * holds is laid about the middle of 1280 units, the wheel and the two pan keys scroll it, a card
    * rising large holds it still, and a press beside what it holds steps back.
@@ -361,6 +369,14 @@ export function standBrowser(
           };
         },
       };
+    },
+    raiseEdges(name) {
+      const edges = createGlow(overlay, CAPSTONE_GLOWS.edges, name);
+      for (const slice of edges.slices) browser.carries(slice);
+      placedWhileUp(edges.slices[0], () => {
+        edges.stand(heldByCamera(overlay.game).shown);
+      });
+      return edges;
     },
     lay({ top, ...of }) {
       panelTop = top;

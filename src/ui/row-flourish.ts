@@ -82,23 +82,33 @@ export function rowPaths(width: number, height: number): readonly [Point[], Poin
 }
 
 /**
- * The glints along a row's two paths at a share of its flourish, in `ROW_GLINT_STARS`' order: two by
- * two, one on each path, set evenly along them from the screen's edge, the farther along playing later.
+ * The glints along two edges at a share of a row's flourish, `size` times as wide as a row's, in
+ * `ROW_GLINT_STARS`' order: two by two, one on each edge, set evenly along them, the farther along
+ * playing later; `placeOf` places a glint that far along the first edge, 0, or the second, 1.
  */
-export function rowGlintsAt(paths: readonly (readonly Point[])[], progress: number): ParticleAt[] {
+export function glintsAlong(
+  placeOf: (far: number, edge: number) => Point,
+  progress: number,
+  size = 1,
+): ParticleAt[] {
   const pairs = ROW_GLINT_STARS.length / 2;
   return ROW_GLINT_STARS.map((_, at) => {
     const far = (Math.floor(at / 2) + 0.5) / pairs;
     const own = glintShare(progress, far);
-    const { x, y } = drawnTo(paths[at % 2], far).at(-1) as Point;
+    const { x, y } = placeOf(far, at % 2);
     return {
       x,
       y,
-      width: (31 + 15 * scatter(at)) * own,
+      width: size * (31 + 15 * scatter(at)) * own,
       strength: FLOURISH.strength * own,
       turn: glintTurn(at),
     };
   });
+}
+
+/** The glints along a row's two paths at a share of its flourish, from the screen's edge. */
+export function rowGlintsAt(paths: readonly (readonly Point[])[], progress: number): ParticleAt[] {
+  return glintsAlong((far, edge) => drawnTo(paths[edge], far).at(-1) as Point, progress);
 }
 
 /**

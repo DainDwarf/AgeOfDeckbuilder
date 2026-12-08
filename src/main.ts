@@ -15,6 +15,7 @@ import { CollectionScreen } from './ui/collection-screen';
 import { fetchCursors } from './ui/cursor';
 import { DebugConsole } from './ui/debug-console';
 import { backingSize, followPixelRatio, followWindow, UI_FAMILY } from './ui/design-space';
+import { VICTORY_GLOW_FILE } from './ui/ending-shape';
 import { GLINT_FILES } from './ui/flourish';
 import { readMouseKeys } from './ui/keys';
 import { DIRT_FILES } from './ui/killed-flourish';
@@ -135,6 +136,7 @@ const WHOLES: readonly WholeFile[] = [
   paintingToComeOf(CATALOGUE),
   ...GLINT_FILES,
   FLARE_FILE,
+  VICTORY_GLOW_FILE,
   ...DUST_FILES,
   ...DIRT_FILES,
   ...Object.values(BLOW_FILES),

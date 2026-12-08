@@ -14,6 +14,50 @@ export type Breath = {
 };
 
 /**
+ * Cycles that long played one after another at the wall clock's pace, for ever: `moved` is handed how
+ * many have passed, from 0 as they begin and at every step.
+ */
+export function cycle(
+  scene: Phaser.Scene,
+  length: number,
+  moved: (cycles: number) => void,
+): Breath {
+  let passed = 0;
+  let at = 0;
+  let tween: Phaser.Tweens.Tween;
+  // A repeat hands its update the end it wrapped from, a whole cycle on (`TweenData.js:326-359`).
+  const next = (): void => {
+    tween = atWallClock(
+      scene,
+      scene.tweens.addCounter({
+        from: 0,
+        to: 1,
+        duration: length,
+        onUpdate: (counter) => {
+          at = counter.getValue() ?? 0;
+          moved(passed + at);
+        },
+        onComplete: () => {
+          passed += 1;
+          at = 0;
+          next();
+        },
+      }),
+    );
+  };
+  moved(0);
+  next();
+  return {
+    again(): void {
+      moved(passed + at);
+    },
+    stop(): void {
+      tween.stop();
+    },
+  };
+}
+
+/**
  * A breath begun at rest and played at the wall clock's pace, out to its deepest and back, easing in
  * and out at both ends, for ever: `moved` is handed how deep it stands, from 0 at rest to 1 at its
  * deepest, as it begins and at every step.

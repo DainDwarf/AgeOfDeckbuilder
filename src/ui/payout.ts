@@ -7,7 +7,7 @@ import { addText, DESIGN_WIDTH, type SizedStyle } from './design-space';
 import { crossingLine, faintRule } from './drawn-lines';
 import { css, LOOK } from './look';
 import { chipAt } from './resource-bar';
-import { cardName, technologyName, text } from './text';
+import { achievementReached, cardName, technologyName, text } from './text';
 
 /** A line read, and the copies of a card it names, read after it where they are several. */
 export type CountedLine = { readonly reads: string; readonly copies?: number };
@@ -47,10 +47,14 @@ export function laidLine(
 }
 
 /**
- * One row of a payout: what it reads, the influence it reads, and whether it was kept to an ending
- * that did not pay it.
+ * One row of a payout: what it reads, the influence it reads, whether it was kept to an ending that
+ * did not pay it, and for an achievement reached the name it reads after its check mark.
  */
-export type PayoutRow = CountedLine & { readonly influence: number; readonly unpaid: boolean };
+export type PayoutRow = CountedLine & {
+  readonly influence: number;
+  readonly unpaid: boolean;
+  readonly achievement?: string;
+};
 
 /** The payout of a payment: its rows, and the influence paid in all. */
 export type Payout = { readonly rows: readonly PayoutRow[]; readonly influence: number };
@@ -63,7 +67,7 @@ export function payoutOf(catalogue: Catalogue, age: string, payment: Payment): P
   const reached = payment.achievements.map((id): PayoutRow => {
     const { technology, influence } = achievementOf(catalogue, age, id);
     const achievement = technologyName(technology);
-    return { reads: text('achievement.reached', { achievement }), influence, unpaid: false };
+    return { reads: achievementReached(achievement).line, achievement, influence, unpaid: false };
   });
   const carrying = payment.cards.filter(({ influence }) => influence > 0);
   const kept = inCollectionOrder(catalogue, carrying, cardName).map(
@@ -95,6 +99,30 @@ export type PayoutLook = { readonly style: SizedStyle; readonly pitch: number };
 /** A game object that stands at a place of its own. */
 export type Positioned = Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform;
 
+/** A game object that stands at a place of its own, shown or hidden, as strong as it is set. */
+export type Shown = Positioned &
+  Phaser.GameObjects.Components.AlphaSingle &
+  Phaser.GameObjects.Components.Visible;
+
+/** A row of a payout drawn: the row, everything it draws, and the words it reads first. */
+export type DrawnPayoutRow = {
+  readonly row: PayoutRow;
+  readonly parts: readonly Shown[];
+  readonly words: Phaser.GameObjects.Text;
+};
+
+/**
+ * A payout drawn: everything it draws, its rows, the number of the influence paid in all, and how far
+ * down the total's middle and its foot stand.
+ */
+export type DrawnPayout = {
+  readonly parts: readonly Positioned[];
+  readonly rows: readonly DrawnPayoutRow[];
+  readonly total: Phaser.GameObjects.Text;
+  readonly totalMiddle: number;
+  readonly totalBottom: number;
+};
+
 /**
  * The payout centred across the design space from `top` down, its objects named after `name`: its
  * rows, each with its influence at its end where it reads any, a row kept unpaid greyed and crossed
@@ -106,7 +134,7 @@ export function drawPayout(
   { style, pitch }: PayoutLook,
   name: string,
   top: number,
-): { parts: Positioned[]; totalMiddle: number; totalBottom: number } {
+): DrawnPayout {
   const width = 340;
   const left = (DESIGN_WIDTH - width) / 2;
   const right = left + width;
@@ -114,13 +142,12 @@ export function drawPayout(
   const bold = { ...style, fontStyle: 'bold' };
   const glyph = (x: number, y: number): Phaser.GameObjects.Container =>
     chipAt(scene, { x, y }, 'influence');
-  const parts: Positioned[] = [];
   let y = top + pitch / 2;
-  rows.forEach((row, at) => {
+  const drawnRows = rows.map((row, at): DrawnPayoutRow => {
     const ink = row.unpaid ? unpaid : style;
     const line = laidLine(scene, row, ink, `${name}-row-${at}`);
     line.place(left, y - line.height / 2);
-    parts.push(...line.parts);
+    const parts: Shown[] = [...line.parts];
     if (row.influence > 0) {
       const number = addText(scene, right, y, String(row.influence), ink)
         .setOrigin(1, 0.5)
@@ -131,18 +158,25 @@ export function drawPayout(
       parts.push(crossingLine(scene, left, y, width).setName(`${name}-row-${at}-crossed`));
     }
     y += pitch;
+    return { row, parts, words: line.parts[0] };
   });
+  const parts: Positioned[] = drawnRows.flatMap((drawn) => drawn.parts);
   if (rows.length > 0) {
     parts.push(faintRule(scene, left, y - pitch / 2 + 4, width));
     y += 0.4 * pitch;
   }
-  const total = addText(scene, left + 22, y, text('label.influence'), bold)
+  const label = addText(scene, left + 22, y, text('label.influence'), bold)
     .setOrigin(0, 0.5)
     .setName(`${name}-total-label`);
-  parts.push(
-    glyph(left + 7, y),
+  const total = addText(scene, right, y, String(influence), bold)
+    .setOrigin(1, 0.5)
+    .setName(`${name}-total`);
+  parts.push(glyph(left + 7, y), label, total);
+  return {
+    parts,
+    rows: drawnRows,
     total,
-    addText(scene, right, y, String(influence), bold).setOrigin(1, 0.5).setName(`${name}-total`),
-  );
-  return { parts, totalMiddle: y, totalBottom: y + total.height / 2 };
+    totalMiddle: y,
+    totalBottom: y + label.height / 2,
+  };
 }

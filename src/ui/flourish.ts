@@ -27,7 +27,7 @@ const LINE_DRAWN = 0.6;
 const LIT_RISE = 0.2;
 
 /** How far into its own play a glint stands at its full size and strength, as a share of it. */
-const GLINT_RISE = 0.4;
+export const GLINT_RISE = 0.4;
 
 /** How long a glint plays, as a share of the flourish. */
 const GLINT_LENGTH = 0.5;

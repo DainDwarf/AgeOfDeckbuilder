@@ -18,8 +18,9 @@ import {
   type ModeFrame,
   PANEL,
   type Piece,
-  RIBBON,
+  RIBBONS,
   RIM,
+  type RibbonPiece,
   SHADOW_MARGIN,
   STEEL,
   WINDOW_BAND,
@@ -227,8 +228,8 @@ export type Ribbon = {
 };
 
 /**
- * The words in that style on the kit's ribbon that tall, as long as the words ask, the words named
- * `<name>-title` and the ribbon `<name>-ribbon`; drawn nowhere until `place` lays them.
+ * The words in that style on a ribbon of the piece that tall, as long as the words ask, the words
+ * named `<name>-title` and the ribbon `<name>-ribbon`; drawn nowhere until `place` lays them.
  */
 export function createRibbon(
   scene: Phaser.Scene,
@@ -236,9 +237,11 @@ export function createRibbon(
   style: SizedStyle,
   height: number,
   name: string,
+  piece: RibbonPiece = 'gold',
 ): Ribbon {
+  const drawn = RIBBONS[piece];
   const title = addText(scene, 0, 0, reads, style).setOrigin(0.5).setName(`${name}-title`);
-  const ribbon = sliceOf(scene, RIBBON).setName(`${name}-ribbon`);
+  const ribbon = sliceOf(scene, drawn).setName(`${name}-ribbon`);
   const boxAt = (x: number, y: number): Box => {
     const width = ownBoxOf(title).width + 2 * RIBBON_PAST * height;
     return { x: x - width / 2, y: y - height / 2, width, height };
@@ -248,7 +251,7 @@ export function createRibbon(
     title,
     boxAt,
     place(x, y) {
-      fit(ribbon, RIBBON, boxAt(x, y));
+      fit(ribbon, drawn, boxAt(x, y));
       title.setPosition(x, y - RIBBON_LIFT * height);
     },
   };
@@ -258,16 +261,22 @@ export function createRibbon(
 export const LARGE_RIBBON_HEIGHT = 76;
 
 /**
- * The words on the larger ribbon the ending screen's outcome and the main menu's name stand on, in
- * a larger type than a window's title, named as `createRibbon` names them.
+ * The words on the larger ribbon of the piece the ending screen's outcome and the main menu's name
+ * stand on, in a larger type than a window's title, named as `createRibbon` names them.
  */
-export function createLargeRibbon(scene: Phaser.Scene, reads: string, name: string): Ribbon {
+export function createLargeRibbon(
+  scene: Phaser.Scene,
+  reads: string,
+  name: string,
+  piece: RibbonPiece = 'gold',
+): Ribbon {
   return createRibbon(
     scene,
     reads,
     { ...WINDOW_TITLE, fontSize: '44px' },
     LARGE_RIBBON_HEIGHT,
     name,
+    piece,
   );
 }
 

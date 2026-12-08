@@ -141,7 +141,7 @@ export const COUNTER: Fitted = {
 export const KIT_BADGE = { frame: `${KIT}/badge_normal.png`, width: 88 - 2 * SHADOW_MARGIN };
 
 /** The kit's ribbon, a notched tail inside each of its side cuts. */
-export const RIBBON: Fitted = {
+const RIBBON: Fitted = {
   frame: `${KIT}/ribbon_normal.png`,
   cuts: { left: 56, top: 46, right: 56, bottom: 54 },
   height: 104,
@@ -347,25 +347,67 @@ export const CAPSTONE_GLOWS: Readonly<Record<'edges' | 'row' | 'tab', GlowPiece>
 /** The kit's banner, its gold rim a frame's in city mode. */
 const BANNER = `${KIT}/banner_normal.png`;
 
-/** The kit's panel's file, as large as it is painted. */
-const PANEL_FILE = { width: 760, height: 520 };
+/**
+ * A frame of that name made off a copy of a file of the kit painted that large, its pixels changed in
+ * place by `change`.
+ */
+function madeOff(
+  frame: string,
+  file: string,
+  size: { readonly width: number; readonly height: number },
+  change: (pixels: ImageData) => void,
+): Made {
+  return {
+    frame,
+    ...size,
+    paint: (context, paintingIn) => {
+      const { canvas, x, y, width, height } = paintingIn(CHROME_SHEET_KEY, file);
+      if (width !== size.width || height !== size.height) {
+        throw new Error(`the kit's ${file} is painted ${width} by ${height}`);
+      }
+      const on = blankCanvas(width, height);
+      on.drawImage(canvas, x, y, width, height, 0, 0, width, height);
+      const pixels = on.getImageData(0, 0, width, height);
+      change(pixels);
+      on.putImageData(pixels, 0, 0);
+      context.drawImage(on.canvas, 0, 0);
+    },
+  };
+}
 
 /** The kit's panel's silver rim, the settle phase's frame, made off a copy of the panel. */
-const PANEL_FRAME: Made = {
-  frame: 'panel-rim',
-  ...PANEL_FILE,
-  paint: (context, paintingIn) => {
-    const { canvas, x, y, width, height } = paintingIn(CHROME_SHEET_KEY, PANEL.frame);
-    if (width !== PANEL_FILE.width || height !== PANEL_FILE.height) {
-      throw new Error(`the kit's panel is painted ${width} by ${height}`);
-    }
-    const on = blankCanvas(width, height);
-    on.drawImage(canvas, x, y, width, height, 0, 0, width, height);
-    const pixels = on.getImageData(0, 0, width, height);
-    framed(LOOK.settlePhase)(pixels);
-    on.putImageData(pixels, 0, 0);
-    context.drawImage(on.canvas, 0, 0);
-  },
+const PANEL_FRAME = madeOff(
+  'panel-rim',
+  PANEL.frame,
+  { width: 760, height: 520 },
+  framed(LOOK.settlePhase),
+);
+
+/** A file of the kit drained of its colour to a steel and darkened, in place. */
+function drainedToSteel({ data }: ImageData): void {
+  for (let at = 0; at < data.length; at += 4) {
+    const luma = 0.299 * data[at] + 0.587 * data[at + 1] + 0.114 * data[at + 2];
+    data[at] = luma * 0.97 * 0.85;
+    data[at + 1] = luma * 0.85;
+    data[at + 2] = luma * 1.06 * 0.85;
+  }
+}
+
+/** The kit's gold ribbon drained to the steel a defeat's outcome stands on. */
+const STEEL_RIBBON = madeOff(
+  'ribbon-steel',
+  RIBBON.frame,
+  { width: 420, height: 124 },
+  drainedToSteel,
+);
+
+/** What a ribbon is drawn as: the kit's gold, or the steel it is drained to. */
+export type RibbonPiece = 'gold' | 'steel';
+
+/** Each ribbon, the steel cut as the gold. */
+export const RIBBONS: Readonly<Record<RibbonPiece, Fitted>> = {
+  gold: RIBBON,
+  steel: { ...RIBBON, frame: STEEL_RIBBON.frame },
 };
 
 /** The frame round the screen each standing is drawn as. */
@@ -434,6 +476,7 @@ export const CHROME_SHEET: Sheet = {
   ],
   made: [
     PANEL_FRAME,
+    STEEL_RIBBON,
     EDGES_GLOW.made,
     ROW_GLOW.made,
     TAB_GLOW.made,

@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type { Catalogue } from '../rules/catalogue';
 import { answerCost, answerOf, answerRefusal, offered } from '../rules/schedule';
 import type { Group, Stage } from '../rules/stages';
@@ -40,7 +40,6 @@ import {
   type Box,
   boxAcross,
   DESIGN_WIDTH,
-  heldByCamera,
   MARGIN,
   ownBoxOf,
   placedWhileUp,
@@ -51,7 +50,6 @@ import {
 import { type EndingOf, standEnding } from './ending-screen';
 import { type AnswerShown, answerShown, capstoneShown, eventName } from './event-text';
 import { cardFace, cardFaceAtStart, type Face, namedFace, type SignsRead } from './face';
-import { FLOURISH } from './flourish';
 import { css, LOOK } from './look';
 import { capstoneLore, captureLore, eventLore } from './lore';
 import { raiseMenu } from './menu';
@@ -62,14 +60,12 @@ import { nameOver, pileOf } from './piles';
 import type { CapstoneLanding } from './pinned-achievement';
 import { refused, type Said } from './refusal-lines';
 import { createRefusalNote } from './refusal-note';
-import { stampAt } from './row-flourish';
 import type { Name } from './run-label';
 import { type Reactions, reactionsOf, reactionsOfNames } from './stack';
 import { buildingName, cardName, text } from './text';
 import { namedOnce, type Reference } from './text-run';
 import type { Tooltip } from './tooltip';
-import { BANNER_STAMP } from './war-declared-shape';
-import { drawStampLight, type RingedStampMark, ringedStampMark } from './war-stamps';
+import { playRingedLight, type RingedStampMark, ringedStampMark } from './war-stamps';
 
 const GRID_GAP = 26;
 
@@ -823,41 +819,13 @@ export function createOverlay({
    * ribbon's middle, drawing nothing until it plays.
    */
   const landingLight = (): { readonly flash: RingedStampMark } => {
-    const edges = createGlow(scene, CAPSTONE_GLOWS.edges, 'capstone-edges-glow');
-    for (const slice of edges.slices) carries(slice);
-    placedWhileUp(edges.slices[0], () => {
-      edges.stand(heldByCamera(scene.game).shown);
-    });
-    edges.strength(1);
+    browser.raiseEdges('capstone-edges-glow').strength(1);
     const flash = ringedStampMark(scene);
     carries(flash.root.setName('capstone-flash'));
     placedWhileUp(flash.root, () => {
       flash.root.setPosition(screenSize().width / 2, DEAL_RIBBON_MIDDLE);
     });
     return { flash };
-  };
-
-  /** The ring of light and its flare playing once, as war's banner's do, in the capstone's red. */
-  const playFlash = ({ root, flare, ring }: RingedStampMark): void => {
-    const drawAt = (progress: number): void => {
-      drawStampLight(flare, ring, stampAt(progress, BANNER_STAMP.sizes), 1, LOOK.capstone);
-    };
-    const flashing = scene.tweens.addCounter({
-      from: 0,
-      to: 1,
-      duration: FLOURISH.length,
-      onUpdate: (counter) => {
-        drawAt(counter.getValue() ?? 0);
-      },
-      onComplete: () => {
-        root.setVisible(false);
-      },
-    });
-    root.once(Phaser.GameObjects.Events.DESTROY, () => {
-      flashing.stop();
-    });
-    root.setVisible(true);
-    drawAt(0);
   };
 
   /**
@@ -884,7 +852,7 @@ export function createOverlay({
         return;
       }
       landing.phase = 'whole';
-      playFlash(flash);
+      playRingedLight(scene, flash, LOOK.capstone);
     });
   };
 

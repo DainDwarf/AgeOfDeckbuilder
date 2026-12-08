@@ -3,6 +3,9 @@
 /** How far apart two readings in a row stand. */
 export const BETWEEN = 16;
 
+/** How long a reading takes to tick to its new number, at the designed speed, eased as `EASE` eases. */
+export const READING_TICK = 400;
+
 /** How far a zone reaches past the row's first reading and its last. */
 export const WELL_MARGIN = 10;
 

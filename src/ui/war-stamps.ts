@@ -5,8 +5,9 @@ import { asGlyph, glyphMark } from './glyphs';
 import { LOOK } from './look';
 import { positionOf } from './map-marks';
 import { TILE_WIDTH } from './marks';
-import { FLARE_FILE } from './row-flourish';
+import { FLARE_FILE, stampAt } from './row-flourish';
 import {
+  BANNER_STAMP,
   MAP_GLYPH,
   MAP_STAMP,
   type MapGlyph,
@@ -100,6 +101,44 @@ export function drawStampLight(
     .setDisplaySize(wide, wide)
     .setAlpha(at.flare.strength)
     .setVisible(at.flare.strength > 0);
+}
+
+/**
+ * A ringed stamp's ring of light and its flare playing once as war's banner's do, in that colour,
+ * `delay` after now, both at the scene's speed: shown from its start, hidden once it has played or is
+ * stopped.
+ */
+export function playRingedLight(
+  scene: Phaser.Scene,
+  { root, flare, ring }: RingedStampMark,
+  colour: number,
+  delay = 0,
+): Phaser.Tweens.Tween {
+  const drawAt = (progress: number): void => {
+    drawStampLight(flare, ring, stampAt(progress, BANNER_STAMP.sizes), 1, colour);
+  };
+  const hide = (): void => {
+    root.setVisible(false);
+  };
+  const playing = scene.tweens.addCounter({
+    from: 0,
+    to: 1,
+    duration: FLOURISH.length,
+    delay,
+    onStart: () => {
+      root.setVisible(true);
+      drawAt(0);
+    },
+    onUpdate: (counter) => {
+      drawAt(counter.getValue() ?? 0);
+    },
+    onComplete: hide,
+    onStop: hide,
+  });
+  root.once(Phaser.GameObjects.Events.DESTROY, () => {
+    playing.stop();
+  });
+  return playing;
 }
 
 /** The stamps war declared plays on the map. */

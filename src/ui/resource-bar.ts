@@ -5,7 +5,7 @@ import { assignWaiting, claimWaiting } from '../rules/city';
 import { RESOURCES, type Resource } from '../rules/resources';
 import { type Group, type Stage, walked } from '../rules/stages';
 import { type Chronicle, idle } from '../rules/state';
-import { layOutReadings, type Placed } from './bar-layout';
+import { layOutReadings, type Placed, READING_TICK } from './bar-layout';
 import { EASE, ended, stopMotion } from './card-motion';
 import type { CastSymbol } from './cast';
 import {
@@ -295,7 +295,7 @@ export function createResourceBar(
           scene.tweens.add({
             targets: entry.ticking,
             count: readingOf(chronicle, entry.key),
-            duration: 400,
+            duration: READING_TICK,
             ease: EASE,
             onUpdate: () =>
               entry.value.setText(readsAs(chronicle, entry.key, Math.round(entry.ticking.count))),

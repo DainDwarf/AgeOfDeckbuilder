@@ -1,10 +1,13 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import type { Payment } from '../rules/campaign';
 import type { Catalogue } from '../rules/catalogue';
 import { type Chronicle, type DefeatCause, type Ending, onSettlePhase } from '../rules/state';
+import type { Point } from './border-loops';
+import { type Breath, cycle } from './breath';
 import type { Browser } from './browse';
-import { EASE, ended, stopMotion } from './card-motion';
-import { createLargeRibbon } from './chrome';
+import { EASE, ended } from './card-motion';
+import { createLargeRibbon, type GlowShown } from './chrome';
+import type { RibbonPiece } from './chrome-kit';
 import {
   addText,
   DESIGN_HEIGHT,
@@ -14,10 +17,34 @@ import {
   type SizedStyle,
   UI_FONT,
 } from './design-space';
+import {
+  ENDING_RISE,
+  type PayoutRowAt,
+  payoutRowAt,
+  payoutRowStart,
+  payoutTotalAt,
+  payoutWholeAfter,
+  type RibbonSize,
+  ribbonGlintsAt,
+  STANDING_GLINT,
+  standingGlintsAt,
+  VICTORY_GLOW,
+  VICTORY_GLOW_FILE,
+  VICTORY_LIGHT_FROM,
+} from './ending-shape';
+import { drawParticles, FLOURISH } from './flourish';
 import { css, LOOK } from './look';
 import { BUTTON_HEIGHT, createButton } from './menu';
-import { drawPayout, type Positioned, payoutOf } from './payout';
-import { defeatLine, text, victoryLine } from './text';
+import {
+  type DrawnPayout,
+  type DrawnPayoutRow,
+  drawPayout,
+  type Positioned,
+  payoutOf,
+} from './payout';
+import { ROW_GLINT_STARS } from './row-flourish';
+import { achievementReached, defeatLine, text, victoryLine } from './text';
+import { playRingedLight, type RingedStampMark, ringedStampMark } from './war-stamps';
 
 /** What the ending screen is handed: what the chronicle paid once it has ended, and the way out. */
 export type EndingOf = {
@@ -31,10 +58,14 @@ export type EndingScreen = {
   readonly raised: boolean;
   /**
    * The screen raised over the chronicle that has ended, rising with the scrim out of nothing and a
-   * little low; settles once it has risen, however the rise ended.
+   * little low, in its outcome's dress; settles once it has risen, however the rise ended, its payout
+   * coming from there.
    */
   raise(chronicle: Chronicle, ending: Ending): Promise<void>;
-  /** The rise cut short and stood up where it was going. */
+  /**
+   * The rise cut short and the screen stood at its end, its payout whole and its button reacting; a
+   * screen that has risen is left as it stands.
+   */
   stand(): void;
 };
 
@@ -47,13 +78,44 @@ type Ended = Pick<Chronicle, 'timeline' | 'age'> & {
   readonly payment: Payment;
 };
 
-/** The ending screen drawn, and its button. */
+/**
+ * What a victory's screen wears in its block: the glints along its ribbon, the ring of light behind
+ * it, the ribbon's size, and its middle in the block.
+ */
+type VictoryDress = {
+  readonly glints: readonly Phaser.GameObjects.Image[];
+  readonly flash: RingedStampMark;
+  readonly ribbon: RibbonSize;
+  readonly middle: Point;
+};
+
+/** The ending screen drawn: its block, its button, its payout coming, and a victory's dress. */
 type Drawn = {
   readonly screen: Phaser.GameObjects.Container;
   readonly button: Phaser.GameObjects.NineSlice;
+  readonly payout: PayoutComing;
+  readonly victory: VictoryDress | undefined;
 };
 
-/** The ending screen on the browser: its button dead until it has risen. */
+/** A victory's dress playing: its light and its first glints, then the glints that stay. */
+type VictoryPlaying = {
+  /** The light and the first glints taken down unplayed, the glints that stay sparking from here. */
+  stand(): void;
+  stop(): void;
+};
+
+/**
+ * The screen still rising: what it rises by, the edges' glow a defeat rises under, and a victory's
+ * dress.
+ */
+type Rising = {
+  readonly drawn: Drawn;
+  readonly motions: readonly Phaser.Tweens.Tween[];
+  readonly edges: GlowShown | undefined;
+  readonly victory: VictoryPlaying | undefined;
+};
+
+/** The ending screen on the browser: its button dead until its payout stands whole. */
 export function standEnding(
   browser: Browser,
   catalogue: Catalogue,
@@ -61,15 +123,29 @@ export function standEnding(
 ): EndingScreen {
   const { scene } = browser;
   let raisedYet = false;
-  /** The screen still coming up, its button dead until `risen`. */
-  let rising: Drawn | undefined;
+  let rising: Rising | undefined;
 
-  /** The rise over, however it ended: the button reacts from here. */
-  const risen = (): void => {
-    const drawn = rising;
-    if (drawn === undefined) return;
-    rising = undefined;
-    drawn.button.setInteractive();
+  /** The payout coming from the screen standing whole, End chronicle reacting once it stands whole. */
+  const payOut = ({ screen, button, payout }: Drawn): void => {
+    const whole = payoutWholeAfter(payout.count);
+    if (whole === 0) {
+      button.setInteractive();
+      return;
+    }
+    const coming = scene.tweens.addCounter({
+      from: 0,
+      to: whole,
+      duration: whole,
+      onUpdate: (counter) => {
+        payout.at(counter.getValue() ?? 0);
+      },
+      onComplete: () => {
+        button.setInteractive();
+      },
+    });
+    screen.once(Phaser.GameObjects.Events.DESTROY, () => {
+      coming.stop();
+    });
   };
 
   const endedOf = (chronicle: Chronicle, ending: Ending): Ended => {
@@ -84,36 +160,98 @@ export function standEnding(
     },
     raise(chronicle, ending) {
       const on = endedOf(chronicle, ending);
-      const climb = { duration: 1200, ease: EASE };
+      const climb = { duration: ENDING_RISE.length, ease: EASE };
       const scrimRisen = browser.raise(climb);
       raisedYet = true;
+      const edges =
+        ending.outcome === 'defeat' ? browser.raiseEdges('ending-edges-glow') : undefined;
       const drawn = drawEnding(scene, catalogue, on, leave);
-      const centred = scene.add.container(0, 0, [drawn.screen.setAlpha(0).setY(12)]);
+      drawn.payout.at(Number.NEGATIVE_INFINITY);
+      const centred = scene.add.container(0, 0, [drawn.screen.setAlpha(0).setY(ENDING_RISE.under)]);
       browser.carries(
         placedWhileUp(centred, () => {
           const { x, y } = offMiddle();
           centred.setPosition(x, y);
         }),
       );
-      rising = drawn;
+      const rise = scene.tweens.add({ targets: drawn.screen, alpha: 1, y: 0, ...climb });
+      const motions = [rise];
+      if (edges !== undefined) {
+        edges.strength(0);
+        motions.push(
+          scene.tweens.addCounter({
+            from: 0,
+            to: 1,
+            ...climb,
+            onUpdate: (counter) => {
+              edges.strength(counter.getValue() ?? 0);
+            },
+          }),
+        );
+      }
+      const victory = drawn.victory === undefined ? undefined : playVictory(scene, drawn.victory);
+      const state: Rising = { drawn, motions, edges, victory };
+      rising = state;
       // A wipe destroys the screen mid-rise, and a destroyed button throws at `setInteractive`.
-      drawn.screen.once('destroy', () => {
-        if (rising === drawn) rising = undefined;
+      drawn.screen.once(Phaser.GameObjects.Events.DESTROY, () => {
+        if (rising === state) rising = undefined;
+        victory?.stop();
       });
-      return Promise.all([
-        scrimRisen,
-        ended(scene.tweens.add({ targets: drawn.screen, alpha: 1, y: 0, ...climb })),
-      ]).then(() => {
-        if (rising === drawn) risen();
+      return Promise.all([scrimRisen, ended(rise)]).then(() => {
+        if (rising !== state) return;
+        rising = undefined;
+        payOut(drawn);
       });
     },
     stand() {
-      const drawn = rising;
-      if (drawn === undefined) return;
+      const state = rising;
+      if (state === undefined) return;
+      rising = undefined;
+      const { drawn, motions, edges, victory } = state;
       browser.standWhole();
-      stopMotion(scene, drawn.screen);
+      for (const motion of motions) motion.stop();
       drawn.screen.setAlpha(1).setY(0);
-      risen();
+      edges?.strength(1);
+      victory?.stand();
+      drawn.payout.at(Number.POSITIVE_INFINITY);
+      drawn.button.setInteractive();
+    },
+  };
+}
+
+/**
+ * A victory's dress playing from the rise: its light and its first glints from a while into it, at
+ * the speed set, then the glints that stay, at the wall clock's pace.
+ */
+function playVictory(scene: Phaser.Scene, dress: VictoryDress): VictoryPlaying {
+  const { glints, middle, ribbon } = dress;
+  let staying: Breath | undefined;
+  const stay = (): void => {
+    staying ??= cycle(scene, STANDING_GLINT.cycle, (cycles) => {
+      drawParticles(glints, middle, standingGlintsAt(ribbon, cycles));
+    });
+  };
+  const light = playRingedLight(scene, dress.flash, LOOK.influence, VICTORY_LIGHT_FROM);
+  const sparking = scene.tweens.addCounter({
+    from: 0,
+    to: 1,
+    duration: FLOURISH.length,
+    delay: VICTORY_LIGHT_FROM,
+    onUpdate: (counter) => {
+      drawParticles(glints, middle, ribbonGlintsAt(ribbon, counter.getValue() ?? 0));
+    },
+    onComplete: stay,
+  });
+  return {
+    stand() {
+      light.stop();
+      sparking.stop();
+      stay();
+    },
+    stop() {
+      light.stop();
+      sparking.stop();
+      staying?.stop();
     },
   };
 }
@@ -130,7 +268,8 @@ const OUTCOME_ROOM = 82;
 
 /**
  * The chronicle ended, on the screen that says so: the outcome on its ribbon, under it its payout and
- * under that its button, one block centred on the screen. The button is drawn dead.
+ * under that its button, one block centred on the screen, in the outcome's dress. The button is drawn
+ * dead.
  */
 function drawEnding(
   scene: Phaser.Scene,
@@ -140,8 +279,9 @@ function drawEnding(
 ): Drawn {
   const said = says(on);
   const gap = 44;
-  const outcome = createLargeRibbon(scene, said.title, 'ending');
-  outcome.place(DESIGN_WIDTH / 2, OUTCOME_ROOM / 2);
+  const outcome = createLargeRibbon(scene, said.title, 'ending', ribbonOf(on.ending));
+  const middle = { x: DESIGN_WIDTH / 2, y: OUTCOME_ROOM / 2 };
+  outcome.place(middle.x, middle.y);
   const line = addText(scene, DESIGN_WIDTH / 2, OUTCOME_ROOM + 24, said.line, STYLE);
   line.setOrigin(0.5, 0).setName('ending-line');
   const payout = drawPayout(
@@ -163,19 +303,162 @@ function drawEnding(
     leave,
   );
   button.face.disableInteractive();
+  const victory = on.ending.outcome === 'victory' ? victoryParts(scene, middle) : undefined;
   const parts: Positioned[] = [
+    ...(victory?.under ?? []),
     outcome.ribbon,
     outcome.title,
     line,
     ...payout.parts,
     button.face,
     button.label,
+    ...(victory?.glints ?? []),
   ];
 
   const lowered = (DESIGN_HEIGHT - (buttonY + BUTTON_HEIGHT / 2)) / 2;
   for (const part of parts) part.y += lowered;
   const screen = scene.add.container(0, 0, parts).setName(on.ending.outcome);
-  return { screen, button: button.face };
+  const coming = payoutComing(scene, payout);
+  screen.add([...coming.checks]);
+  const { width, height } = outcome.boxAt(middle.x, middle.y);
+  return {
+    screen,
+    button: button.face,
+    payout: coming,
+    victory:
+      victory === undefined
+        ? undefined
+        : {
+            glints: victory.glints,
+            flash: victory.flash,
+            ribbon: { width, height },
+            middle: { x: middle.x, y: middle.y + lowered },
+          },
+  };
+}
+
+/** The ribbon an outcome stands on: a victory's gold, a defeat's steel. */
+function ribbonOf(ending: Ending): RibbonPiece {
+  switch (ending.outcome) {
+    case 'victory':
+      return 'gold';
+    case 'defeat':
+      return 'steel';
+  }
+}
+
+/**
+ * A victory's dress about its ribbon's middle: under the ribbon its glow, still, and the ring of
+ * light over its flare, drawing nothing until it plays; over the block its glints, hidden.
+ */
+function victoryParts(
+  scene: Phaser.Scene,
+  { x, y }: Point,
+): {
+  readonly under: readonly Positioned[];
+  readonly flash: RingedStampMark;
+  readonly glints: readonly Phaser.GameObjects.Image[];
+} {
+  const glow = scene.add
+    .image(x, y, VICTORY_GLOW_FILE.key)
+    .setDisplaySize(VICTORY_GLOW.width, VICTORY_GLOW.width)
+    .setTint(LOOK.influence)
+    .setAlpha(VICTORY_GLOW.strength)
+    .setBlendMode(Phaser.BlendModes.ADD)
+    .setName('ending-glow');
+  const flash = ringedStampMark(scene);
+  flash.root.setPosition(x, y).setName('ending-flash');
+  const glints = ROW_GLINT_STARS.map((star) =>
+    scene.add
+      .image(0, 0, star)
+      .setTint(LOOK.influence)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setVisible(false)
+      .setName('ending-glint'),
+  );
+  return { under: [glow, flash.root], flash, glints };
+}
+
+/**
+ * The payout's rows coming one after another, a check mark landing on an achievement's, and the
+ * influence paid in all counting up with them: how many rows it holds, and its check marks.
+ */
+type PayoutComing = {
+  readonly count: number;
+  readonly checks: readonly Phaser.GameObjects.Text[];
+  /**
+   * Everything of it as it stands that long after the screen stands whole, at the designed speed:
+   * every row's place empty before it, everything standing after its end.
+   */
+  at(elapsed: number): void;
+};
+
+/** A payout drawn, its rows and its total driven as they come. */
+function payoutComing(scene: Phaser.Scene, { rows, total }: DrawnPayout): PayoutComing {
+  const coming = rows.map((row) => rowComing(scene, row));
+  const added = rows.map(({ row }) => (row.unpaid ? 0 : row.influence));
+  return {
+    count: rows.length,
+    checks: coming.flatMap(({ check }) => (check === undefined ? [] : [check])),
+    at(elapsed) {
+      for (const [at, row] of coming.entries()) row.at(elapsed - payoutRowStart(at, rows.length));
+      total.setText(String(payoutTotalAt(elapsed, added)));
+    },
+  };
+}
+
+/** A row of the payout drawn as it comes, `since` its start, and an achievement's check mark. */
+function rowComing(
+  scene: Phaser.Scene,
+  { row, parts, words }: DrawnPayoutRow,
+): { readonly check?: Phaser.GameObjects.Text; at(since: number): void } {
+  const places = parts.map(({ y }) => y);
+  const landing =
+    row.achievement === undefined ? undefined : checkMarkLanding(scene, words, row.achievement);
+  return {
+    check: landing?.check,
+    at(since) {
+      const now = payoutRowAt(since);
+      for (const [at, part] of parts.entries()) {
+        part
+          .setY(places[at] + now.under)
+          .setAlpha(now.strength)
+          .setVisible(now.shown);
+      }
+      landing?.at(now);
+    },
+  };
+}
+
+/**
+ * An achievement's check mark landing before its name on the row's words, which read the name alone
+ * where it will stand while the mark lands, and the whole line once it has.
+ */
+function checkMarkLanding(
+  scene: Phaser.Scene,
+  words: Phaser.GameObjects.Text,
+  achievement: string,
+): { readonly check: Phaser.GameObjects.Text; at(now: PayoutRowAt): void } {
+  const { line, check: mark } = achievementReached(achievement);
+  const left = words.x;
+  const step = words.width - words.setText(achievement).width;
+  words.setText(line);
+  const check = addText(scene, 0, words.y + words.height / 2, mark, STYLE)
+    .setOrigin(0.5)
+    .setVisible(false)
+    .setName(`${words.name}-check`);
+  check.setX(left + check.width / 2);
+  return {
+    check,
+    at({ shown, rested, check: landed }) {
+      const apart = shown && !rested;
+      words.setText(apart ? achievement : line).setX(apart ? left + step : left);
+      check
+        .setVisible(apart && landed.shown)
+        .setAlpha(landed.glyph)
+        .setScale(landed.scale);
+    },
+  };
 }
 
 /** What the ending screen reads: its outcome, and the one line under it. */

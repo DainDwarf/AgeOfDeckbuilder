@@ -42,7 +42,14 @@ import {
 import { type Name, namedAt, spotOn } from './run-label';
 import type { SmallCards } from './small-card';
 import type { Point } from './stack';
-import { achievementGoal, capstoneLays, capstonePasses, technologyName, text } from './text';
+import {
+  achievementGoal,
+  achievementReached,
+  capstoneLays,
+  capstonePasses,
+  technologyName,
+  text,
+} from './text';
 import type { Tooltip } from './tooltip';
 
 /** An achievement the ledger reads, and the technology it earns. */
@@ -856,7 +863,7 @@ function createRow(
 ): AchievementRow {
   const plate = `pinned-achievement-${technology}`;
   const name = technologyName(technology);
-  const reachedName = text('achievement.reached', { achievement: name });
+  const { line: reachedName, check: checkMark } = achievementReached(name);
   const { root, face, rule, named, endOf, box, standAt } = rowFormOf(scene, held, {
     plate,
     name,
@@ -875,13 +882,10 @@ function createRow(
   // Measured off the entry itself, or the name jumps as the row comes to rest reading it.
   const wide = named.setText(reachedName).width;
   const step = wide - named.setText(name).width;
-  const check = addText(
-    scene,
-    0,
-    named.y,
-    reachedName.slice(0, reachedName.indexOf(name)).trimEnd(),
-    { ...NAME_STYLE, color: css(LOOK.charcoalInk) },
-  )
+  const check = addText(scene, 0, named.y, checkMark, {
+    ...NAME_STYLE,
+    color: css(LOOK.charcoalInk),
+  })
     .setOrigin(0.5)
     .setName(`${plate}-check`)
     .setVisible(false);
