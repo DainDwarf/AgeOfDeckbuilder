@@ -15,7 +15,8 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **Victory and defeat** — the ending rising differently for a victory and for a defeat, each judged against the other.
+- **Victory and defeat** — the ending screen rises as it does today in one of two dresses: a victory's under war's ring of light opening behind its ribbon in influence's gold, glints sparking along the ribbon, a glow and glints staying for as long as it stands; a defeat's, an abandoned chronicle's among them, on a steel ribbon with the screen's edges glowing in the capstone's red; the payout's rows come one by one once the screen stands whole, an achievement's check mark landing, the influence paid in all counting up with them, and End chronicle takes no press until the payout stands whole; `e2e/ending.spec.ts` proves the order on a real victory and a real defeat. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`. [board/victory-and-defeat.md](board/victory-and-defeat.md)
 - **A technology learned** — a flourish on the campaign screen as a technology is learned.
 - **A card bought** — a flourish on the collection screen as a card is bought.
 - **One effect, one look** — the flourishes' effects checked for differences nobody meant, the attack's glint beside a claimed tile's first among them: the same effect used everywhere it makes sense, an artist's file favoured over a shape drawn by code.
+- **Change the path display when out of range**
