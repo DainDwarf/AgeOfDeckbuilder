@@ -15,7 +15,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The capstone's standing effect** — from its landing on, the capstone's row of the ledger reads as an achievement's row does, its count over its need, what passes it and what it lays on every turn, and a red glow stands inside its edges, still; with the ledger folded a wider red glow stands round the tab instead, breathing; before the landing the row and the tab stand as today; `docs/CHRONICLE-SCREEN.md` and `docs/LOOK.md` say so, and a spec sees a chronicle whose capstone has not landed stand the row on its one line with the word and no glow, open or folded, then one whose capstone has landed stand the row reading its count, what passes it and what it lays on every turn with its glow standing and none round the tab, a name in the row showing its small card on the rest and a left click on the row raising the capstone's window, then, the ledger folded, the glow standing round the tab. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`. [board/the-capstones-standing-effect.md](board/the-capstones-standing-effect.md)
 - **The capstone lands** — a flourish of its own as the capstone lands, where its window rises as any deal's today.
 - **Victory and defeat** — the ending rising differently for a victory and for a defeat, each judged against the other.
 - **A technology learned** — a flourish on the campaign screen as a technology is learned.

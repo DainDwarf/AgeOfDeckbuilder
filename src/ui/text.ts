@@ -1,9 +1,9 @@
 import { type Chronicle, type MadeCard, onSettlePhase } from '../rules/state';
 import type { Reference } from './text-run';
 
-// A `rules.`, `face.` or `goal.` entry, `medallion.cards` and `medallion.building`, and an answer's or a
-// capstone's text (`event-text.ts`) may mark a glyph `[<CastSymbol>]` and a name `[<kind>:<id>]`, a
-// kind `REFERENCE_KINDS` lists, which only a run (`text-run.ts`) draws: elsewhere it shows.
+// A `rules.`, `face.`, `goal.` or `capstone-` entry, `medallion.cards`, `medallion.building`, and an
+// answer's or a capstone's text (`event-text.ts`) may mark a glyph `[<CastSymbol>]` and a name
+// `[<kind>:<id>]` of a kind `REFERENCE_KINDS` lists, which only a run (`text-run.ts`) draws: elsewhere it shows.
 /**
  * Every player-facing sentence but the lore (`lore.ts`) and the events' (`event-text.ts`), one entry
  * each. English is the only language.
@@ -416,6 +416,11 @@ const TEXT = {
   'goal.bartering': 'Have {need}[money]',
   'goal.fishing': 'Gain {need}[food] from [terrain:coast]',
   'goal.metalworking': 'Pass the capstone',
+  'capstone-passes.long-winter': 'Pay every [card:cold-night]',
+  'capstone-passes.monument': 'Build the [building:monument]',
+  'capstone-passes.siege': 'Kill the [enemy:leader]',
+  'capstone-lays.long-winter': 'Terrain and features give no food',
+  'capstone-lays.monument': 'Each turn, add a hazard to the discard pile',
   'achievement.reached': '✓ {achievement}',
   'achievement.count': '{count}/{need}',
   'achievement.tally': '{reached}/{pinned}',
@@ -655,6 +660,41 @@ export function technologyName(technology: string): string {
 /** An achievement's condition in words, with the need it counts toward; an achievement no entry names is refused. */
 export function achievementGoal(achievement: string, need: number): string {
   return named('goal', achievement, 'the achievement', { need });
+}
+
+/**
+ * The entry reading what passes each capstone, and the one reading what it lays on every turn from its
+ * landing on, where it lays something.
+ */
+const CAPSTONE_READS: Readonly<
+  Record<string, { readonly passes: TextKey; readonly lays?: TextKey }>
+> = {
+  'first-shelter': { passes: 'goal.first-shelter' },
+  'long-winter': { passes: 'capstone-passes.long-winter', lays: 'capstone-lays.long-winter' },
+  monument: { passes: 'capstone-passes.monument', lays: 'capstone-lays.monument' },
+  siege: { passes: 'capstone-passes.siege' },
+};
+
+/** The entries reading a capstone; a capstone none reads is refused. */
+function capstoneReads(capstone: string): { readonly passes: TextKey; readonly lays?: TextKey } {
+  if (!Object.hasOwn(CAPSTONE_READS, capstone)) {
+    throw new Error(`no entry reads what passes the capstone ${capstone}`);
+  }
+  return CAPSTONE_READS[capstone];
+}
+
+/** What passes a capstone in words, with the need it counts toward; a capstone no entry reads is refused. */
+export function capstonePasses(capstone: string, need: number): string {
+  return text(capstoneReads(capstone).passes, { need });
+}
+
+/**
+ * What a capstone lays on every turn from its landing on in words, and nothing for one that lays
+ * nothing; a capstone no entry reads is refused.
+ */
+export function capstoneLays(capstone: string): string | undefined {
+  const { lays } = capstoneReads(capstone);
+  return lays === undefined ? undefined : text(lays);
 }
 
 /** The entry a content id names under its prefix; an id no entry names is refused. */

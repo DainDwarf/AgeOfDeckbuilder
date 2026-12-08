@@ -1,9 +1,10 @@
 import type Phaser from 'phaser';
 import { atWallClock } from './animation-speed';
 
-/** How long one breath of the selection's marks takes, and one of an aim's. */
+/** How long one breath of the selection's marks takes, one of an aim's, and one of a landed capstone's glow. */
 export const SELECTION_BREATH = 2000;
 export const AIM_BREATH = 1000;
+export const CAPSTONE_BREATH = 3200;
 
 /** A breath under way, moving its marks until it is stopped. */
 export type Breath = {

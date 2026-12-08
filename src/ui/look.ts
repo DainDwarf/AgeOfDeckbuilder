@@ -212,6 +212,8 @@ export type Look = {
   readonly unaffordable: number;
   /** The tint the disc of a card nothing plays is multiplied by. */
   readonly playedByNothingDisc: number;
+  /** The red a landed capstone glows in, in its row of the ledger and round the folded tab. */
+  readonly capstone: number;
   /** How much larger than its own size a card lifted out of the hand's lane is drawn. */
   readonly liftedCard: number;
   /** The shadow under a card lifted out of the hand's lane, its numbers in units of the card at its own size. */
@@ -396,6 +398,7 @@ export const LOOK: Look = {
   cardArtGround: 0x666666,
   unaffordable: 0xff6b66,
   playedByNothingDisc: 0xff6b66,
+  capstone: 0xff6b66,
   liftedCard: 1.1,
   liftedShadow: { colour: 0x000000, strength: 0.5, blur: 9, fall: 5 },
   aimSlab: 0x232833,

@@ -370,12 +370,12 @@ function conditionsRead(
   stages: readonly Stage[],
 ): Stage[] {
   if (started.ending !== undefined) return raisedOn(started, stages);
-  const { count, need, fails } = capstoneOf(catalogue, started.timeline.capstone.id);
+  const { need, fails } = capstoneOf(catalogue, started.timeline.capstone.id);
   // The events phase lands the capstone in the command whose tick reaches its turn, so a command
   // started on that turn or after starts past the landing.
   let landed = capstoneLanded(started);
   const passesNow = (chronicle: Chronicle): boolean =>
-    landed && chronicle.ending === undefined && count(catalogue, chronicle) >= need;
+    landed && chronicle.ending === undefined && capstoneCountOn(catalogue, chronicle) >= need;
   const failsNow = (before: Chronicle, after: Chronicle): boolean =>
     landed && after.ending === undefined && fails?.(catalogue, before, after) === true;
 
@@ -489,6 +489,11 @@ function conditionsRead(
   }
   const keepsTally = ({ tallies }: Achievement): boolean => tallies !== undefined;
   return [...read, ...tallied, ...reachedOn(catalogue, standing, keepsTally)];
+}
+
+/** The count of the chronicle's capstone, read on the chronicle toward the need that passes it. */
+export function capstoneCountOn(catalogue: Catalogue, chronicle: Chronicle): number {
+  return capstoneOf(catalogue, chronicle.timeline.capstone.id).count(catalogue, chronicle);
 }
 
 /** The count of an achievement of the chronicle's row, read on the chronicle beside its tally. */

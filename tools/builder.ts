@@ -1,7 +1,6 @@
 import { aimOf } from '../src/rules/cards';
 import {
   type Catalogue,
-  capstoneOf,
   cardOf,
   costOf,
   earningOf,
@@ -16,6 +15,7 @@ import {
   apply,
   byHand,
   type Command,
+  capstoneCountOn,
   countOn,
   declaresWar,
   incomeOf,
@@ -480,8 +480,7 @@ function goalCount(
   chronicle: Chronicle,
   goal: string | undefined,
 ): GoalCount {
-  const capstone = capstoneOf(catalogue, chronicle.timeline.capstone.id);
-  const capstoneCount: GoalCount = (read) => capstone.count(catalogue, read);
+  const capstoneCount: GoalCount = (read) => capstoneCountOn(catalogue, read);
   if (goal === undefined || goal === victoryTechnologyOf(catalogue, chronicle.age)) {
     return capstoneCount;
   }

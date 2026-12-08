@@ -11,6 +11,8 @@ import {
   type Fitted,
   FRAME_MARGIN,
   FRAME_SCALE,
+  GLOW_PIXELS,
+  type GlowPiece,
   INACTIVE_TAB,
   MODE_FRAMES,
   type ModeFrame,
@@ -160,6 +162,23 @@ export function standChromeFrame(
 ): void {
   lay(frame, MODE_FRAMES[stood], { x: 0, y: 0, ...screen }, FRAME_SCALE, FRAME_MARGIN);
 }
+
+/** A glow made by code, named `name`, drawn nowhere until `standGlow` lays it. */
+export function createGlow(
+  scene: Phaser.Scene,
+  glow: GlowPiece,
+  name: string,
+): Phaser.GameObjects.NineSlice {
+  return sliceOf(scene, glow).setName(name);
+}
+
+/** The glow laid against the edges of the box, falling inward from them or outward as it was made. */
+export function standGlow(slice: Phaser.GameObjects.NineSlice, glow: GlowPiece, box: Box): void {
+  lay(slice, glow, box, 1 / GLOW_PIXELS, glow.margin);
+}
+
+/** How far inside the edge of a panel standing as a strip its rim reaches. */
+export const STRIP_INSET = RIM.breadth * PANEL_RIMS.strip;
 
 /** How far inside a window's edge its rim reaches. */
 export const WINDOW_INSET = RIM.breadth * WINDOW_RIM;

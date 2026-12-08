@@ -1,17 +1,21 @@
 import Phaser from 'phaser';
-import { achievementOf, type Catalogue } from '../rules/catalogue';
-import { countOn } from '../rules/chronicle';
+import { achievementOf, type Catalogue, capstoneOf } from '../rules/catalogue';
+import { capstoneCountOn, countOn } from '../rules/chronicle';
 import type { Stage } from '../rules/stages';
-import type { Chronicle, ChronicleAchievement } from '../rules/state';
+import { type Chronicle, type ChronicleAchievement, capstoneLanded } from '../rules/state';
 import { atWallClock, INTO_NOTHING, OUT_OF_NOTHING } from './animation-speed';
 import {
   createChromePanel,
+  createGlow,
   createVeil,
   PANEL_RIMS,
   PAST_THE_EDGE,
+  STRIP_INSET,
   standChromePanel,
+  standGlow,
   veilOverStripRow,
 } from './chrome';
+import { CAPSTONE_GLOWS } from './chrome-kit';
 import { addText, type Box, inked, type Stratum } from './design-space';
 import { faintRule } from './drawn-lines';
 import { capstoneName } from './event-text';
@@ -26,20 +30,12 @@ import {
 import { colourOver, css, LOOK } from './look';
 import { createPanel, cutToStencil, type Held, type Panel } from './panel';
 import { LEDGER, LOG } from './pinned-layout';
-import {
-  drawRun,
-  linesOf,
-  NAME_LINE,
-  NAME_STYLE,
-  PAD_X,
-  PAD_Y,
-  TEXT_LINE,
-  TEXT_STYLE,
-} from './plate';
+import { drawRun, NAME_LINE, NAME_STYLE, PAD_X, PAD_Y, TEXT_LINE, TEXT_STYLE } from './plate';
 import { checkMarkScale, flourishShare, OUT_STAY, ROW_AT_REST, rowChangeAt } from './row-flourish';
 import { type Name, namedAt, spotOn } from './run-label';
 import type { SmallCards } from './small-card';
-import { achievementGoal, technologyName, text } from './text';
+import type { Point } from './stack';
+import { achievementGoal, capstoneLays, capstonePasses, technologyName, text } from './text';
 import type { Tooltip } from './tooltip';
 
 /** An achievement the ledger reads, and the technology it earns. */
@@ -160,7 +156,12 @@ export function createPinnedAchievements(
     createRow(scene, held, catalogue, each, { small, inspect, on }),
   );
   const rows: Row[] = [
-    createCapstoneRow(scene, held, chronicle.timeline.capstone.id, { unaim, capstone }),
+    createCapstoneRow(scene, held, catalogue, chronicle.timeline.capstone.id, {
+      unaim,
+      capstone,
+      small,
+      inspect,
+    }),
     ...achievementRows,
   ];
   const panel = createPanel(
@@ -254,6 +255,7 @@ export function createPinnedAchievements(
         rowIn(standing, row.id).reached &&
         (out === undefined || out.phase === 'going' || !out.rows.includes(row)),
     ).length;
+    tab.glows(capstoneLanded(standing));
     tab.lay(
       LEDGER.top,
       read.length > 0
@@ -453,14 +455,15 @@ export function createPinnedAchievements(
 
 /**
  * A row's form, named `plate`: the rule along its top where `ruled`, and its face holding its name at
- * the left end of its name line and `end` at the right end, `<plate>-<end>`.
+ * the left end of its name line.
  */
 type RowForm = {
   readonly root: Phaser.GameObjects.Container;
   readonly face: Phaser.GameObjects.Container;
   readonly rule: Phaser.GameObjects.Rectangle;
   readonly named: Phaser.GameObjects.Text;
-  readonly end: Phaser.GameObjects.Text;
+  /** A text the face holds at the right end of the name line, `<plate>-<end>`, reading nothing. */
+  endOf(end: string): Phaser.GameObjects.Text;
   /** The box the row covers, as last laid. */
   box(): Box;
   /** The row laid at `top`, this tall. */
@@ -470,7 +473,7 @@ type RowForm = {
 function rowFormOf(
   scene: Phaser.Scene,
   held: Phaser.GameObjects.Container,
-  { plate, name, end, ruled }: { plate: string; name: string; end: string; ruled: boolean },
+  { plate, name, ruled }: { plate: string; name: string; ruled: boolean },
 ): RowForm {
   const root = scene.add.container(0, 0).setName(plate);
   const rule = faintRule(scene, 0, 0, ROW_WIDTH).setVisible(ruled).setName(`${plate}-rule`);
@@ -484,16 +487,22 @@ function rowFormOf(
   const named = addText(scene, PAD_X, nameLine, name, { ...NAME_STYLE, color: ink })
     .setOrigin(0, 0.5)
     .setName(`${plate}-name`);
-  const ended = addText(scene, LEDGER.width - PAD_X, nameLine, '', { ...TEXT_STYLE, color: ink })
-    .setOrigin(1, 0.5)
-    .setName(`${plate}-${end}`);
-  face.add([named, ended]);
+  face.add(named);
   return {
     root,
     face,
     rule,
     named,
-    end: ended,
+    endOf(end) {
+      const ended = addText(scene, LEDGER.width - PAD_X, nameLine, '', {
+        ...TEXT_STYLE,
+        color: ink,
+      })
+        .setOrigin(1, 0.5)
+        .setName(`${plate}-${end}`);
+      face.add(ended);
+      return ended;
+    },
     box: () => ({ x: 0, y: root.y, width: LEDGER.width, height: tall }),
     standAt(top, height) {
       root.setY(top);
@@ -503,26 +512,99 @@ function rowFormOf(
 }
 
 /**
- * The capstone's row: its name, and the word naming it the capstone at its line's right end; lighter
- * under the pointer, and either click on it raises the capstone's window, a left click letting go of
- * whatever is being aimed first.
+ * What a row reads under its name line: entries drawn one under the other as the goal is, in one
+ * container, `<plate>-goal-run`, each label named as handed; the names in them react to the pointer
+ * while the row reads them.
+ */
+type GoalRead = {
+  readonly run: Phaser.GameObjects.Container;
+  /** How tall the row stands reading it. */
+  readonly height: number;
+  /** The names read, reacting, or none. */
+  read(on: boolean): void;
+  /** The name read under a point of the design space, and nothing where none is. */
+  nameAt(at: Point): Name | undefined;
+  /** The small card of the name read under the pointer raised, or none. */
+  point(at: Point | undefined): void;
+};
+
+function goalReadOf(
+  scene: Phaser.Scene,
+  { face, plate }: { face: Phaser.GameObjects.Container; plate: string },
+  entries: readonly { readonly entry: string; readonly label: string }[],
+  small: SmallCards,
+): GoalRead {
+  const run = scene.add.container(0, 0).setName(`${plate}-goal-run`);
+  face.add(run);
+  const drawn: Name[] = [];
+  let lines = 0;
+  for (const { entry, label } of entries) {
+    const at = { x: PAD_X, y: PAD_Y + NAME_LINE + TEXT_LINE * lines + TEXT_LINE / 2 };
+    const one = drawRun(scene, run, entry, at, LEDGER.width - 2 * PAD_X, LOOK.charcoalInk);
+    one.label.setName(label);
+    drawn.push(...one.names);
+    lines += one.lines;
+  }
+  let names: readonly Name[] = drawn;
+  const nameAt = ({ x, y }: Point): Name | undefined => namedAt(run, names, x, y);
+  return {
+    run,
+    height: NAME_ROW + TEXT_LINE * lines,
+    read(on) {
+      names = on ? drawn : [];
+      face.setData('names', names);
+    },
+    nameAt,
+    point(at) {
+      const under = at === undefined ? undefined : nameAt(at);
+      small.over(
+        under === undefined ? undefined : { name: under, where: () => spotOn(run, under) },
+      );
+    },
+  };
+}
+
+/**
+ * The capstone's row: its name and the word naming it the capstone until it lands, its count, what
+ * passes it and what it lays on every turn after, glowing; under the pointer lighter, a left click and
+ * a right click off a name raising the capstone's window, the left letting go of what is aimed first.
  */
 function createCapstoneRow(
   scene: Phaser.Scene,
   held: Phaser.GameObjects.Container,
+  catalogue: Catalogue,
   id: string,
-  presses: { readonly unaim: () => void; readonly capstone: () => void },
+  presses: {
+    readonly unaim: () => void;
+    readonly capstone: () => void;
+    readonly small: SmallCards;
+    readonly inspect: (name: Name) => void;
+  },
 ): Row {
   const plate = 'pinned-capstone';
-  const { root, face, end, box, standAt } = rowFormOf(scene, held, {
+  const { need } = capstoneOf(catalogue, id);
+  const { root, face, endOf, box, standAt } = rowFormOf(scene, held, {
     plate,
     name: capstoneName(id),
-    end: 'word',
     ruled: false,
   });
-  end.setText(text('capstone.word'));
-  const veil = veilOverStripRow(createVeil(scene, `${plate}-veil`), LEDGER.width, NAME_ROW);
-  root.addAt(veil, root.list.indexOf(face));
+  const word = endOf('word').setText(text('capstone.word'));
+  const count = endOf('count');
+  const lays = capstoneLays(id);
+  const goal = goalReadOf(
+    scene,
+    { face, plate },
+    [
+      { entry: capstonePasses(id, need), label: `${plate}-goal` },
+      ...(lays === undefined ? [] : [{ entry: lays, label: `${plate}-lays` }]),
+    ],
+    presses.small,
+  );
+  const veil = createVeil(scene, `${plate}-veil`);
+  const glow = createGlow(scene, CAPSTONE_GLOWS.row, `${plate}-glow`);
+  root.addAt([glow, veil], root.list.indexOf(face));
+  /** How tall the row was last laid. */
+  let laid = 0;
 
   return {
     held: {
@@ -532,18 +614,43 @@ function createCapstoneRow(
       reactions: {
         point(at) {
           veil.setVisible(at !== undefined);
+          goal.point(at);
         },
-        rests: () => false,
-        inspect: presses.capstone,
+        rests: (at) => goal.nameAt(at) !== undefined,
+        inspect(at) {
+          const under = goal.nameAt(at);
+          if (under === undefined) presses.capstone();
+          else presses.inspect(under);
+        },
       },
       press: () => {
         presses.unaim();
         presses.capstone();
       },
     },
-    lay(_standing, top) {
-      standAt(top, NAME_ROW);
-      return NAME_ROW;
+    lay(standing, top) {
+      const landed = capstoneLanded(standing);
+      const height = landed ? goal.height : NAME_ROW;
+      standAt(top, height);
+      word.setVisible(!landed);
+      count
+        .setText(text('achievement.count', { count: capstoneCountOn(catalogue, standing), need }))
+        .setVisible(landed && need > 1);
+      goal.run.setVisible(landed);
+      goal.read(landed);
+      glow.setVisible(landed);
+      if (laid !== height) {
+        laid = height;
+        veilOverStripRow(veil, LEDGER.width, height);
+        standGlow(glow, CAPSTONE_GLOWS.row, {
+          x: 0,
+          // The row stands against the ledger's top: its glow starts under the panel's rim.
+          y: STRIP_INSET,
+          width: LEDGER.width - STRIP_INSET,
+          height: height - STRIP_INSET,
+        });
+      }
+      return height;
     },
   };
 }
@@ -563,21 +670,12 @@ function createRow(
   const plate = `pinned-achievement-${technology}`;
   const name = technologyName(technology);
   const reachedName = text('achievement.reached', { achievement: name });
-  const goal = achievementGoal(id, need);
-  const {
-    root,
-    face,
-    rule,
-    named,
-    end: count,
-    box,
-    standAt,
-  } = rowFormOf(scene, held, {
+  const { root, face, rule, named, endOf, box, standAt } = rowFormOf(scene, held, {
     plate,
     name,
-    end: 'count',
     ruled: true,
   });
+  const count = endOf('count');
 
   const lit = [
     scene.add.rectangle(0, 0, ROW_WIDTH, NAME_ROW, LOOK.influence),
@@ -603,25 +701,17 @@ function createRow(
   check.setX(PAD_X + check.width / 2);
   face.add(check);
 
-  const inner = LEDGER.width - 2 * PAD_X;
-  const fullHeight = NAME_ROW + TEXT_LINE * linesOf(scene, goal, inner);
-  const goalRun = scene.add.container(0, 0).setName(`${plate}-goal-run`);
-  face.add(goalRun);
-  const run = drawRun(
+  const goal = goalReadOf(
     scene,
-    goalRun,
-    goal,
-    { x: PAD_X, y: PAD_Y + NAME_LINE + TEXT_LINE / 2 },
-    inner,
-    LOOK.charcoalInk,
+    { face, plate },
+    [{ entry: achievementGoal(id, need), label: `${plate}-goal` }],
+    small,
   );
-  run.label.setName(`${plate}-goal`);
+  const fullHeight = goal.height;
+  const goalRun = goal.run;
   const { stencil, mask: goalCut } = cutToStencil(scene, goalRun, on.camera);
   goalCut?.setActive(false);
 
-  /** The names the goal reads as the row stands: none once the achievement is reached. */
-  let names: readonly Name[] = run.names;
-  const nameAt = (x: number, y: number): Name | undefined => namedAt(goalRun, names, x, y);
   /** How long after its reach the row stands at the designed speed, and nothing at rest. */
   let elapsed: number | undefined;
 
@@ -632,8 +722,7 @@ function createRow(
     const height = reached ? NAME_ROW : fullHeight;
     standAt(top, height);
     goalRun.setVisible(!reached).setAlpha(1);
-    names = reached ? [] : run.names;
-    face.setData('names', names);
+    goal.read(!reached);
     inked(named, reached ? LOOK.reachedAchievementInk : LOOK.charcoalInk);
     named.setText(reached ? reachedName : name).setX(PAD_X);
     inked(check, LOOK.charcoalInk);
@@ -651,8 +740,7 @@ function createRow(
     const change = rowChangeAt(since, { open: fullHeight, reached: NAME_ROW });
     standAt(top, change.height);
     goalRun.setVisible(change.faded < 1).setAlpha(1 - change.faded);
-    names = [];
-    face.setData('names', names);
+    goal.read(false);
     const ink = colourOver(LOOK.reachedAchievementInk, LOOK.charcoalInk, change.inked);
     inked(named, ink);
     named.setText(name).setX(PAD_X + step * change.came);
@@ -686,15 +774,10 @@ function createRow(
         return box();
       },
       reactions: {
-        point(at) {
-          const under = at === undefined ? undefined : nameAt(at.x, at.y);
-          small.over(
-            under === undefined ? undefined : { name: under, where: () => spotOn(goalRun, under) },
-          );
-        },
-        rests: (at) => nameAt(at.x, at.y) !== undefined,
+        point: goal.point,
+        rests: (at) => goal.nameAt(at) !== undefined,
         inspect(at) {
-          const under = nameAt(at.x, at.y);
+          const under = goal.nameAt(at);
           if (under !== undefined) inspect(under);
         },
       },

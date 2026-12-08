@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import type { Point } from './border-loops';
-import { createChromeButton, createDrawnButton } from './chrome';
+import { type Breath, breathe, CAPSTONE_BREATH } from './breath';
+import { createChromeButton, createDrawnButton, createGlow, standGlow } from './chrome';
+import { CAPSTONE_GLOWS } from './chrome-kit';
 import { addText, type Box, ownBoxOf, type Stratum, UI_FONT } from './design-space';
 import { glyphOf } from './glyphs';
 import { css, LOOK } from './look';
@@ -19,8 +21,12 @@ const TAB = {
   sign: 30,
   toward: 1,
   shows: { width: 24, height: 48 },
+  // The folded height sets the corner `TAB_GLOW` is baked round, in `chrome-kit.ts`.
   folded: { height: 54, past: 12, least: 34, apart: 9.5 },
 };
+
+/** How much of its strength the glow round a folded tab gives up at the deepest of its breath. */
+const GLOW_EBB = 0.4;
 
 /** How tall a panel a tab stands on stands at the least: the tab, and its drop over and under it. */
 export const TAB_ROOM = TAB.drop + TAB.shows.height + TAB.drop;
@@ -69,12 +75,14 @@ export type FoldTab = {
    * and taking the pointer again where none is handed.
    */
   giveWay(share: number | undefined): void;
+  /** The tab glowing round it, breathing, while it stands folded, or glowing nowhere. */
+  glows(on: boolean): void;
 };
 
 /**
  * The tab, `<name>-tab`, of a panel as wide as the ledger against the screen's left edge: a left click
  * lets go of what is being aimed and folds the panel or brings it back, telling `fold`. Made before the
- * panel, which is drawn over its inner end.
+ * panel, which is drawn over its inner end; its glow, `<name>-tab-glow`, under it.
  */
 export function createFoldTab(
   scene: Phaser.Scene,
@@ -101,11 +109,39 @@ export function createFoldTab(
   );
   const sign = glyphOf(scene, 'fold-tab', TAB.sign).setName(`${name}-tab-sign`);
   const tally = addText(scene, 0, 0, '', TALLY_STYLE).setOrigin(0.5).setName(`${name}-tally`);
-  on.layer.add([tab.face, sign, tally]);
+  const glow = createGlow(scene, CAPSTONE_GLOWS.tab, `${name}-tab-glow`).setVisible(false);
+  on.layer.add([glow, tab.face, sign, tally]);
 
   let folded = false;
   /** What shows of the tab as it is laid now. */
   let showing: Box = { x: 0, y: 0, width: 0, height: 0 };
+  let shown = true;
+  /** How far the tab has given way. */
+  let given = 0;
+  /** Whether it is told to glow, how deep its glow's breath stands, and the breath while it glows. */
+  let glowing = false;
+  let deep = 0;
+  let breath: Breath | undefined;
+
+  /** The glow as strong as its breath and the tab's giving way leave it. */
+  const strengthen = (): void => {
+    glow.setAlpha((1 - given) * (1 - GLOW_EBB * deep));
+  };
+  /** The glow standing, breathing from rest as it comes to stand, while the tab is told to glow and stands folded. */
+  const dressGlow = (): void => {
+    const stands = glowing && folded && shown;
+    glow.setVisible(stands);
+    if (stands && breath === undefined) {
+      breath = breathe(scene, CAPSTONE_BREATH, (at) => {
+        deep = at;
+        strengthen();
+      });
+    } else if (!stands && breath !== undefined) {
+      breath.stop();
+      breath = undefined;
+    }
+    strengthen();
+  };
 
   onHover(
     tab.face,
@@ -134,6 +170,7 @@ export function createFoldTab(
         showing = unfolded.showing;
         tab.place(faceOver(showing));
         sign.setPosition(unfolded.sign.x, unfolded.sign.y).setAngle(0);
+        dressGlow();
         return;
       }
       showing = {
@@ -146,24 +183,34 @@ export function createFoldTab(
         height: closed.height,
       };
       tab.place(faceOver(showing));
+      standGlow(glow, CAPSTONE_GLOWS.tab, faceOver(showing));
       const across = showing.x + showing.width / 2;
       const middle = showing.y + showing.height / 2;
       tally.setPosition(across, middle - closed.apart);
       sign
         .setPosition(across, tallied === undefined ? middle : middle + closed.apart)
         .setAngle(180);
+      dressGlow();
     },
-    show(shown) {
-      tab.face.setVisible(shown);
-      sign.setVisible(shown);
-      tally.setVisible(shown && folded && tally.text !== '');
+    show(on) {
+      shown = on;
+      tab.face.setVisible(on);
+      sign.setVisible(on);
+      tally.setVisible(on && folded && tally.text !== '');
+      dressGlow();
     },
     giveWay(share) {
-      for (const part of [tab.face, sign, tally]) part.setAlpha(1 - (share ?? 0));
+      given = share ?? 0;
+      for (const part of [tab.face, sign, tally]) part.setAlpha(1 - given);
+      strengthen();
       const live = share === undefined;
       if (tab.face.input?.enabled === live) return;
       if (live) tab.face.setInteractive();
       else tab.face.disableInteractive();
+    },
+    glows(on) {
+      glowing = on;
+      dressGlow();
     },
   };
 }

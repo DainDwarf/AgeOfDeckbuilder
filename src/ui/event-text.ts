@@ -2,7 +2,7 @@ import { ageOf, type Catalogue } from '../rules/catalogue';
 import { answerCase, answerOf, capstoneReading } from '../rules/schedule';
 import type { Chronicle } from '../rules/state';
 import type { AnswerReading } from './face';
-import { withValues } from './text';
+import { text, withValues } from './text';
 
 /** One line of a text: its sentence, and the number of the text's reading it hangs on, where it hangs on one. */
 type Line = string | { readonly line: string; readonly while: string };
@@ -119,7 +119,7 @@ const EVENT_TEXT: Readonly<Record<string, Entry>> = {
   'capstone.long-winter': 'The long winter',
   'capstone-text.long-winter': [
     'Add {count} [card:cold-night] to the discard pile',
-    'Terrain and features give no food',
+    text('capstone-lays.long-winter'),
   ],
   'capstone.monument': 'The monument',
   'capstone-text.monument': [

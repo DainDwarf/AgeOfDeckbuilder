@@ -16,13 +16,6 @@ export const PAD_Y = 8;
 export const NAME_LINE = 22;
 export const TEXT_LINE = 18;
 
-/** How many lines an entry takes drawn as a run wrapped at that width. */
-export function linesOf(scene: Phaser.Scene, entry: string, width: number): number {
-  const { label, run } = addRun(scene, entry, TEXT_STYLE, width);
-  label.destroy();
-  return run.widths.length;
-}
-
 /**
  * An entry drawn on the face as a run wrapped at that width in that ink, from the middle of its first
  * line at that point down, its glyphs where the run stands them; the names it answers are the caller's

@@ -76,6 +76,8 @@ import {
   achievementGoal,
   ageName,
   buildingName,
+  capstoneLays,
+  capstonePasses,
   cardName,
   civilizationName,
   defeatLine,
@@ -333,7 +335,7 @@ function answerEntries(chronicle: Chronicle, event: string, answer: string): str
   );
 }
 
-test('every rules entry, every line of every answer’s and every capstone’s text and every goal of the catalogue lays out, and every name on it resolves in the catalogue’s table of its kind', () => {
+test('every rules entry, every line of every answer’s and every capstone’s text, what passes every capstone and what it lays on every turn, and every goal of the catalogue lays out, and every name on it resolves in the catalogue’s table of its kind', () => {
   const entries = Object.keys(CATALOGUE.cards).flatMap(rulesAsDrawn);
   for (const age of AGES) {
     entries.push(
@@ -354,6 +356,10 @@ test('every rules entry, every line of every answer’s and every capstone’s t
         ...capstoneLines(id, capstoneReading(CATALOGUE, chronicle, id)).map(({ line }) => line),
       );
     }
+  }
+  for (const [id, { need }] of Object.entries(CATALOGUE.capstones)) {
+    const lays = capstoneLays(id);
+    entries.push(capstonePasses(id, need), ...(lays === undefined ? [] : [lays]));
   }
   for (const entry of entries) {
     for (const { kind, id } of namedIn(entry)) expect(tableOf(kind)).toContain(id);
@@ -494,10 +500,12 @@ test('every reward of every age’s camp, site and neutral’s city has a name, 
   }
 });
 
-test('every capstone of the catalogue has a name, a text read on the numbers it reads of a chronicle launched and settled in each age, a lore at each raising of its window, a victory line and, naming what fails it, a defeat line on the screen', () => {
+test('every capstone of the catalogue has a name, what passes it and what it lays on every turn where it lays something, a text read on the numbers it reads of a chronicle launched and settled in each age, a lore at each raising of its window, a victory line and, naming what fails it, a defeat line on the screen', () => {
   const chronicles = AGES.map(settledIn);
-  for (const [id, { fails }] of Object.entries(CATALOGUE.capstones)) {
+  for (const [id, { fails, need }] of Object.entries(CATALOGUE.capstones)) {
     expect(() => capstoneName(id)).not.toThrow();
+    expect(() => capstonePasses(id, need)).not.toThrow();
+    expect(() => capstoneLays(id)).not.toThrow();
     for (const chronicle of chronicles) {
       expect(() => capstoneLines(id, capstoneReading(CATALOGUE, chronicle, id))).not.toThrow();
     }

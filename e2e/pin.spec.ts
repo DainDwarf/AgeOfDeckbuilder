@@ -1,18 +1,27 @@
 import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { openingChoices, pinned, unpinned } from '../src/rules/campaign';
-import { achievementOf, firstAge } from '../src/rules/catalogue';
-import { countOn } from '../src/rules/chronicle';
+import { achievementOf, capstoneOf, firstAge } from '../src/rules/catalogue';
+import { capstoneCountOn, countOn } from '../src/rules/chronicle';
 import { tileKey } from '../src/rules/map';
-import type { Chronicle } from '../src/rules/state';
+import { type Chronicle, capstoneLanded } from '../src/rules/state';
 import { withAge } from '../src/ui/launch-layout';
 import { css, LOOK } from '../src/ui/look';
 import { LEDGER } from '../src/ui/pinned-layout';
-import { achievementGoal, technologyName, text } from '../src/ui/text';
+import {
+  achievementGoal,
+  capstoneLays,
+  capstonePasses,
+  technologyName,
+  text,
+} from '../src/ui/text';
 import {
   aimed,
+  beforeTheLanding,
   capstoneClosed,
+  cardOnFace,
   chronicleOf,
+  cleared,
   click,
   DESIGN_WINDOW,
   dragOut,
@@ -22,6 +31,8 @@ import {
   mainMenuThenContinue,
   mapFrame,
   medallion,
+  namedIn,
+  nameOnScreen,
   onScreen,
   openSaved,
   paidOnDeer,
@@ -38,6 +49,7 @@ import {
   rowOf,
   settledOn,
   standing,
+  standsFor,
   textOf,
   tooltipLines,
   tooltipUp,
@@ -54,14 +66,20 @@ const PANEL = 'pinned-achievements';
 const TAB = 'pinned-achievements-tab';
 const SIGN = 'pinned-achievements-tab-sign';
 const TALLY = 'pinned-achievements-tally';
+const TAB_GLOW = 'pinned-achievements-tab-glow';
 
 /**
- * The frame the ledger's rows stand in, which stops a press over the map; the capstone's row and its
- * name, at the ledger's top.
+ * The frame the ledger's rows stand in, which stops a press over the map; the capstone's row at the
+ * ledger's top, its name, its word, its count, what passes it, what it lays on every turn and its glow.
  */
 const ROWS_FRAME = 'pinned-achievements-rows-frame';
 const CAPSTONE = 'pinned-capstone';
 const CAPSTONE_NAME = `${CAPSTONE}-name`;
+const CAPSTONE_WORD = `${CAPSTONE}-word`;
+const CAPSTONE_COUNT = `${CAPSTONE}-count`;
+const CAPSTONE_GOAL = `${CAPSTONE}-goal`;
+const CAPSTONE_LAYS = `${CAPSTONE}-lays`;
+const CAPSTONE_GLOW = `${CAPSTONE}-glow`;
 
 /** What the technology's pinned achievement draws, read in one question. */
 function partsOf(technology: string): string[] {
@@ -382,6 +400,89 @@ test('a left click on the tab folds the ledger into the screen’s edge and lets
   await expect.poll(() => standing(page, 'capstone')).toBe(true);
   await capstoneClosed(page);
   expect(await laidOut()).toMatchObject(unfolded);
+
+  expect(problems).toEqual([]);
+});
+
+test('a chronicle whose capstone has not landed stands the capstone’s row on its one line reading the word, with no glow open or folded; one whose capstone has landed stands the row reading its count, what passes it and what it lays on every turn, its glow standing and none round the tab, a name in the row showing its small card on the rest and a left click on the row raising the capstone’s window; folded, the glow stands round the tab', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = wonCampaign();
+  const { before, landed } = beforeTheLanding(
+    'lands a capstone laying something on every turn, dealing nothing',
+    (before, landed) =>
+      landed.deals.length === 0 && capstoneLays(landed.timeline.capstone.id) !== undefined
+        ? { before, landed }
+        : undefined,
+    { campaign, readied: cleared },
+  );
+  const { id } = landed.timeline.capstone;
+  const { need } = capstoneOf(CATALOGUE, id);
+  const passes = capstonePasses(id, need);
+  const [named] = namedIn(passes);
+  const first = `${pinnedAchievement(stackedIn(landed, campaign.pins)[0])}-rule`;
+  const parts = [
+    CAPSTONE_NAME,
+    CAPSTONE_WORD,
+    CAPSTONE_COUNT,
+    CAPSTONE_GOAL,
+    CAPSTONE_LAYS,
+    CAPSTONE_GLOW,
+    TAB_GLOW,
+    PANEL,
+    first,
+  ];
+  expect([capstoneLanded(before), capstoneLanded(landed)]).toEqual([false, true]);
+  expect(named).toBeDefined();
+
+  await openSaved(page, before, campaign);
+  const open = await readings(page, parts);
+  expect(
+    [CAPSTONE_WORD, CAPSTONE_COUNT, CAPSTONE_GOAL, CAPSTONE_LAYS, CAPSTONE_GLOW, TAB_GLOW].map(
+      (part) => open(part).standing,
+    ),
+  ).toEqual([true, false, false, false, false, false]);
+  expect(open(CAPSTONE_WORD).text).toBe(text('capstone.word'));
+  await click(page, TAB);
+  await expect.poll(() => standing(page, PANEL)).toBe(false);
+  await rested(page);
+  expect(await standing(page, TAB_GLOW)).toBe(false);
+
+  await openSaved(page, landed, campaign);
+  const seen = await readings(page, parts);
+  expect(
+    [CAPSTONE_WORD, CAPSTONE_COUNT, CAPSTONE_GOAL, CAPSTONE_LAYS, CAPSTONE_GLOW, TAB_GLOW].map(
+      (part) => seen(part).standing,
+    ),
+  ).toEqual([false, need > 1, true, true, true, false]);
+  expect([seen(CAPSTONE_COUNT).text, seen(CAPSTONE_GOAL).text, seen(CAPSTONE_LAYS).text]).toEqual([
+    text('achievement.count', { count: capstoneCountOn(CATALOGUE, landed), need }),
+    passes,
+    capstoneLays(id),
+  ]);
+  const name = seen(CAPSTONE_NAME).boundsOnScreen;
+  const goal = seen(CAPSTONE_GOAL).boundsOnScreen;
+  const lays = seen(CAPSTONE_LAYS).boundsOnScreen;
+  const foot = seen(first).boundsOnScreen.y;
+  expect(open(first).boundsOnScreen.y).toBeLessThan(goal.y + goal.height);
+  expect(goal.y).toBeGreaterThan(name.y + name.height / 2);
+  expect(lays.y).toBeGreaterThan(goal.y + goal.height / 2);
+  expect(foot).toBeGreaterThan(lays.y + lays.height / 2);
+
+  const at = await nameOnScreen(page, `${CAPSTONE}-face`);
+  await page.mouse.move(at.x, at.y);
+  await expect.poll(() => cardOnFace(page, 'small-card-0')).toBe(standsFor(named));
+  await click(page, CAPSTONE_NAME);
+  await expect.poll(() => standing(page, 'capstone')).toBe(true);
+  await capstoneClosed(page);
+  expect(await chronicleOf(page)).toEqual(landed);
+
+  await click(page, TAB);
+  await expect.poll(() => standing(page, PANEL)).toBe(false);
+  await rested(page);
+  const folded = await readings(page, [CAPSTONE_GLOW, TAB_GLOW]);
+  expect([folded(CAPSTONE_GLOW).standing, folded(TAB_GLOW).standing]).toEqual([false, true]);
 
   expect(problems).toEqual([]);
 });

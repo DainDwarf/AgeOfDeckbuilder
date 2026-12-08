@@ -193,23 +193,40 @@ export const FRAME_MARGIN = 8.5;
 /** How many units a pixel of a frame's file is drawn across: its rim 12 units wide. */
 export const FRAME_SCALE = 12 / RIM.breadth;
 
-/** The glow inside a frame: its strength against the rim, how many units in it is gone, and the power its fall is raised to. */
-const GLOW = { strength: 0.8, reach: 64, fall: 2.4 };
+/**
+ * A glow: its colour, its strength against the edge it falls from, how many pixels of its file from
+ * that edge it is gone, and whether it falls into the box the edge rounds or out of it.
+ */
+type Glow = {
+  readonly colour: number;
+  readonly strength: number;
+  readonly reach: number;
+  readonly falls: 'inward' | 'outward';
+};
+
+/** The power every glow's fall is raised to: most of it close to its edge. */
+const GLOW_FALL = 2.4;
+
+/** The glow inside a frame: its strength against the rim, and how many units in it is gone. */
+const FRAME_GLOW = { strength: 0.8, reach: 64 };
 
 /** How far in from each edge of a frame's file its corners are cut, in its pixels: past the glow's reach. */
-const FRAME_CUT = Math.ceil(FRAME_MARGIN + RIM.breadth + GLOW.reach / FRAME_SCALE) + 1;
+const FRAME_CUT = Math.ceil(FRAME_MARGIN + RIM.breadth + FRAME_GLOW.reach / FRAME_SCALE) + 1;
 const FRAME_CUTS: Cuts = { left: FRAME_CUT, top: FRAME_CUT, right: FRAME_CUT, bottom: FRAME_CUT };
 
 /**
- * A file of the kit made a frame of that colour, in place: everything inside the rim's inner edge
- * taken out, and from that edge a glow of the colour falling inward, round the rim's inner corners as
- * along its sides, the pixels across the edge shared between the two.
+ * A file painted in place with a glow falling from the edge of a box `inset` pixels in, its corners
+ * rounded `corner`: on the glow's side what the file held gives way to the glow, the pixels across the
+ * edge shared between the two.
  */
-function framed(colour: number): (pixels: ImageData) => void {
+function glowing(
+  { inset, corner }: { readonly inset: number; readonly corner: number },
+  { colour, strength, reach, falls }: Glow,
+): (pixels: ImageData) => void {
   const channels = [(colour >> 16) & 0xff, (colour >> 8) & 0xff, colour & 0xff];
+  const way = falls === 'inward' ? -1 : 1;
   return ({ data, width, height }) => {
-    const inset = FRAME_MARGIN + RIM.breadth;
-    const straight = { x: width / 2 - inset - RIM.corner, y: height / 2 - inset - RIM.corner };
+    const straight = { x: width / 2 - inset - corner, y: height / 2 - inset - corner };
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const across = Math.abs(x + 0.5 - width / 2) - straight.x;
@@ -217,22 +234,101 @@ function framed(colour: number): (pixels: ImageData) => void {
         const outside =
           Math.hypot(Math.max(across, 0), Math.max(down, 0)) +
           Math.min(Math.max(across, down), 0) -
-          RIM.corner;
-        const inside = Math.min(1, Math.max(0, 0.5 - outside));
-        if (inside === 0) continue;
-        const depth = (Math.max(0, -outside) * FRAME_SCALE) / GLOW.reach;
-        const glow = depth >= 1 ? 0 : inside * GLOW.strength * (1 - depth) ** GLOW.fall;
+          corner;
+        const past = way * outside;
+        const lit = Math.min(1, Math.max(0, 0.5 + past));
+        if (lit === 0) continue;
+        const depth = Math.max(0, past) / reach;
+        const glow = depth >= 1 ? 0 : lit * strength * (1 - depth) ** GLOW_FALL;
         const at = 4 * (y * width + x);
-        const rim = (1 - inside) * (data[at + 3] / 0xff);
-        const alpha = rim + glow;
+        const kept = (1 - lit) * (data[at + 3] / 0xff);
+        const alpha = kept + glow;
         for (const [channel, value] of channels.entries()) {
-          data[at + channel] = alpha === 0 ? 0 : (data[at + channel] * rim + value * glow) / alpha;
+          data[at + channel] = alpha === 0 ? 0 : (data[at + channel] * kept + value * glow) / alpha;
         }
         data[at + 3] = 0xff * alpha;
       }
     }
   };
 }
+
+/** A file of the kit made a frame of that colour, in place: its rim kept, and the frame's glow inside it. */
+function framed(colour: number): (pixels: ImageData) => void {
+  return glowing(
+    { inset: FRAME_MARGIN + RIM.breadth, corner: RIM.corner },
+    {
+      colour,
+      strength: FRAME_GLOW.strength,
+      reach: FRAME_GLOW.reach / FRAME_SCALE,
+      falls: 'inward',
+    },
+  );
+}
+
+/** How many pixels of a glow made by code stand across a unit. */
+export const GLOW_PIXELS = 2;
+
+/** A glow made by code: its frame and cuts, and how many pixels of its file reach past the box it is laid on. */
+export type GlowPiece = Piece & { readonly margin: number };
+
+/**
+ * A glow of a landed capstone's red made by code under that frame, against the edge of a box whose
+ * corners are rounded `corner` units: at that strength against the edge, gone `reach` units from it,
+ * falling into the box or out of it.
+ */
+function capstoneGlow(
+  frame: string,
+  {
+    strength,
+    reach,
+    corner,
+    falls,
+  }: Pick<Glow, 'strength' | 'reach' | 'falls'> & { readonly corner: number },
+): { readonly piece: GlowPiece; readonly made: Made } {
+  const glow = { colour: LOOK.capstone, strength, reach: reach * GLOW_PIXELS, falls };
+  const rounded = corner * GLOW_PIXELS;
+  const margin = falls === 'inward' ? 0 : glow.reach;
+  const cut = margin + Math.max(rounded, falls === 'inward' ? glow.reach : 0);
+  const side = 2 * cut + 2;
+  return {
+    piece: { frame, cuts: { left: cut, top: cut, right: cut, bottom: cut }, margin },
+    made: {
+      frame,
+      width: side,
+      height: side,
+      paint: (context) => {
+        const on = blankCanvas(side, side);
+        const pixels = on.createImageData(side, side);
+        glowing({ inset: margin, corner: rounded }, glow)(pixels);
+        on.putImageData(pixels, 0, 0);
+        context.drawImage(on.canvas, 0, 0);
+      },
+    },
+  };
+}
+
+/** The glow a landed capstone stands in its row of the ledger, inside the row's edges. */
+const ROW_GLOW = capstoneGlow('capstone-row-glow', {
+  strength: 0.8,
+  reach: 16,
+  corner: 0,
+  falls: 'inward',
+});
+
+/** The glow a landed capstone stands round the folded ledger's tab, outside its edge. */
+const TAB_GLOW = capstoneGlow('capstone-tab-glow', {
+  strength: 0.8,
+  reach: 64,
+  // The kit's silver button's corner at the folded tab's height.
+  corner: 5,
+  falls: 'outward',
+});
+
+/** The glows a landed capstone stands: in its row of the ledger, and round the folded tab. */
+export const CAPSTONE_GLOWS: Readonly<Record<'row' | 'tab', GlowPiece>> = {
+  row: ROW_GLOW.piece,
+  tab: TAB_GLOW.piece,
+};
 
 /** The kit's banner, its gold rim a frame's in city mode. */
 const BANNER = `${KIT}/banner_normal.png`;
@@ -324,6 +420,8 @@ export const CHROME_SHEET: Sheet = {
   ],
   made: [
     PANEL_FRAME,
+    ROW_GLOW.made,
+    TAB_GLOW.made,
     {
       frame: WINDOW_BAND.frame,
       width: WINDOW_BAND.width,
