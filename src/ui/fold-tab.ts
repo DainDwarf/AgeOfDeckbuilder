@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import type { Point } from './border-loops';
 import { type Breath, breathe, CAPSTONE_BREATH } from './breath';
-import { createChromeButton, createDrawnButton, createGlow, standGlow } from './chrome';
+import type { GlowComingIn } from './capstone-landing-shape';
+import { createChromeButton, createDrawnButton, createGlow } from './chrome';
 import { CAPSTONE_GLOWS } from './chrome-kit';
 import { addText, type Box, ownBoxOf, type Stratum, UI_FONT } from './design-space';
 import { glyphOf } from './glyphs';
@@ -75,8 +76,13 @@ export type FoldTab = {
    * and taking the pointer again where none is handed.
    */
   giveWay(share: number | undefined): void;
-  /** The tab glowing round it, breathing, while it stands folded, or glowing nowhere. */
-  glows(on: boolean): void;
+  /**
+   * The tab glowing round it while it stands folded, or glowing nowhere: coming in where `coming` says
+   * how many times its own strength and reach it stands at, breathing from rest once it stands at its own.
+   */
+  glows(on: boolean, coming?: GlowComingIn): void;
+  /** The box its face is laid on, as it is laid now. */
+  face(): Box;
 };
 
 /**
@@ -109,8 +115,8 @@ export function createFoldTab(
   );
   const sign = glyphOf(scene, 'fold-tab', TAB.sign).setName(`${name}-tab-sign`);
   const tally = addText(scene, 0, 0, '', TALLY_STYLE).setOrigin(0.5).setName(`${name}-tally`);
-  const glow = createGlow(scene, CAPSTONE_GLOWS.tab, `${name}-tab-glow`).setVisible(false);
-  on.layer.add([glow, tab.face, sign, tally]);
+  const glow = createGlow(scene, CAPSTONE_GLOWS.tab, `${name}-tab-glow`);
+  on.layer.add([...glow.slices, tab.face, sign, tally]);
 
   let folded = false;
   /** What shows of the tab as it is laid now. */
@@ -118,27 +124,34 @@ export function createFoldTab(
   let shown = true;
   /** How far the tab has given way. */
   let given = 0;
-  /** Whether it is told to glow, how deep its glow's breath stands, and the breath while it glows. */
+  /**
+   * Whether it is told to glow, how far its glow has come in, how deep its glow's breath stands, and
+   * the breath while it glows at its own.
+   */
   let glowing = false;
+  let coming: GlowComingIn | undefined;
   let deep = 0;
   let breath: Breath | undefined;
 
-  /** The glow as strong as its breath and the tab's giving way leave it. */
+  const stands = (): boolean => glowing && folded && shown;
+  /** The glow as far as it has come in, as strong as its breath and the tab's giving way leave it. */
   const strengthen = (): void => {
-    glow.setAlpha((1 - given) * (1 - GLOW_EBB * deep));
+    const { strength, reach } = coming ?? { strength: 1, reach: 1 };
+    glow.stand(faceOver(showing), reach);
+    glow.strength(stands() ? strength * (1 - given) * (1 - GLOW_EBB * deep) : 0);
   };
-  /** The glow standing, breathing from rest as it comes to stand, while the tab is told to glow and stands folded. */
+  /** The glow standing, breathing from rest once it has come in, while the tab is told to glow and stands folded. */
   const dressGlow = (): void => {
-    const stands = glowing && folded && shown;
-    glow.setVisible(stands);
-    if (stands && breath === undefined) {
+    const breathes = stands() && coming === undefined;
+    if (breathes && breath === undefined) {
       breath = breathe(scene, CAPSTONE_BREATH, (at) => {
         deep = at;
         strengthen();
       });
-    } else if (!stands && breath !== undefined) {
+    } else if (!breathes && breath !== undefined) {
       breath.stop();
       breath = undefined;
+      deep = 0;
     }
     strengthen();
   };
@@ -183,7 +196,6 @@ export function createFoldTab(
         height: closed.height,
       };
       tab.place(faceOver(showing));
-      standGlow(glow, CAPSTONE_GLOWS.tab, faceOver(showing));
       const across = showing.x + showing.width / 2;
       const middle = showing.y + showing.height / 2;
       tally.setPosition(across, middle - closed.apart);
@@ -208,9 +220,13 @@ export function createFoldTab(
       if (live) tab.face.setInteractive();
       else tab.face.disableInteractive();
     },
-    glows(on) {
+    glows(on, comingIn) {
       glowing = on;
+      coming = comingIn;
       dressGlow();
+    },
+    face() {
+      return faceOver(showing);
     },
   };
 }

@@ -23,6 +23,7 @@ import {
   handLive,
   heldClock,
   kindEntered,
+  namedStanding,
   neutralAge,
   neutralCampaign,
   offeredOn,
@@ -55,16 +56,6 @@ const GRIEVANCE = 'grievance';
 const ESCALATE = 'escalate';
 
 const CAMPAIGN = neutralCampaign();
-
-/** In the page: whether the turn's banner stands. */
-function bannerStanding(): boolean {
-  return window.readName?.('turn-banner').standing === true;
-}
-
-/** In the page: whether the object of that name stands. */
-function namedStanding(name: string): boolean {
-  return window.readName?.(name).standing === true;
-}
 
 /** In the page: whether the turn's banner stands, and whether the hand is dead under it. */
 function bannerAndHand(): { banner: boolean; dead: boolean } {
@@ -230,7 +221,7 @@ test('an attack on a unit of the neutral’s beside the warrior gone through at 
   await heldClock(page);
   await click(page, `${ATTACK_WARNING}-through`);
 
-  let stood = await framesUntil(page, bannerStanding, 'the banner');
+  let stood = await framesUntil(page, namedStanding, 'the banner', BANNER);
   expect(await chronicleOf(page)).toEqual(declared);
   for (;;) {
     const { read, unitMarkOn } = await readingsAndUnitMarks(page, [BANNER], [theirs]);
@@ -265,7 +256,7 @@ test('the grievance’s answer that declares war lands the banner reading War de
   await heldClock(page);
   await click(page, `deal-card-${at}`);
 
-  await framesUntil(page, bannerStanding, 'the banner');
+  await framesUntil(page, namedStanding, 'the banner', BANNER);
   const read = await readings(page, [WORDS]);
   expect(read(WORDS).text).toBe(text('chronicle.war-declared'));
 

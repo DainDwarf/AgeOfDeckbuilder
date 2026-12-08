@@ -14,6 +14,7 @@ import {
   admits,
   aimed,
   beforeTheLanding,
+  capstoneClosed,
   chronicleOf,
   claimedAt,
   cleared,
@@ -160,8 +161,7 @@ test('the monument’s landing raises its window and puts Foundations on top of 
     capstoneText(MONUMENT, capstoneReading(CATALOGUE, landed, MONUMENT)),
   );
 
-  await click(page, 'capstone-card-0');
-  await playedOut(page);
+  await capstoneClosed(page);
   expect(await chronicleOf(page)).toEqual(landed);
 
   await endTurn(page);

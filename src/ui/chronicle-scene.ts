@@ -515,6 +515,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     const takeDownFlourishes = (): void => {
       view.takeDownRisesAndFlourishes();
       ledger.takeDown();
+      overlay.takeDown();
       turnBanner.takeDown();
     };
 
@@ -774,6 +775,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
         this.leave('campaign');
       },
       minimizing: { on: ui.minimized, tooltip: tooltip.ui, switched: liven },
+      capstoneLanding: () => ledger.landing,
     });
 
     const endTurn = createEndTurnButton(this, ui.endTurn, tooltip.ui, {

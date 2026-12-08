@@ -2,33 +2,43 @@ import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import type { Campaign } from '../src/rules/campaign';
 import { capstoneReading } from '../src/rules/schedule';
-import { type Chronicle, cardsInPiles } from '../src/rules/state';
+import { type Chronicle, capstoneLanded, cardsInPiles } from '../src/rules/state';
+import { PANEL_FLIGHT } from '../src/ui/capstone-landing-shape';
 import { capstoneName, capstoneText } from '../src/ui/event-text';
 import { capstoneLore } from '../src/ui/lore';
+import { ROW_TURN } from '../src/ui/row-flourish';
 import { text } from '../src/ui/text';
 import type { Reference } from '../src/ui/text-run';
 import {
   beforeTheLanding,
+  begun,
   capstoneClosed,
   cardOnFace,
   chronicleOf,
   cleared,
   click,
+  FRAME,
+  framesUntil,
+  handLive,
+  heldClock,
   idsOf,
   loreOf,
   namedIn,
   namedOnceIn,
+  namedStanding,
   nameOnScreen,
+  onDesignedSpeed,
   onScreen,
   openSaved,
   pieceOnScreenOf,
-  playedOut,
+  playing,
   readings,
   rested,
   standing,
   stoppedTurn,
   titleOf,
   watch,
+  windowWhole,
   wonCampaign,
 } from './chronicle-screen';
 
@@ -83,15 +93,120 @@ test('the capstone’s landing holds the end of turn on its window over the hand
   expect(await standing(page, 'capstone')).toBe(true);
   expect(await standing(page, `hand-${landed.hand.length - 1}`)).toBe(true);
 
-  await click(page, 'capstone-card-0');
-  await playedOut(page);
-  expect(await standing(page, 'capstone')).toBe(false);
+  await capstoneClosed(page);
   await expect.poll(() => chronicleOf(page)).toEqual(landed);
   expect(await standing(page, `hand-${landed.hand.length - 1}`)).toBe(true);
   expect(await standing(page, `hand-${landed.hand.length}`)).toBe(false);
 
   await rested(page);
   expect(await standing(page, 'capstone')).toBe(false);
+  expect(problems).toEqual([]);
+});
+
+/** What of the capstone's row says whether it has landed: its word, its glow, and what passes it. */
+const ROW_READS = [`${ROW}-word`, `${ROW}-glow`, `${ROW}-goal-run`];
+
+/** The capstone's row as it reads before the landing, and as it reads landed. */
+const FIRST_READING = [true, false, false];
+const LANDED_READING = [false, true, true];
+
+/** Which of what says whether the capstone's row has landed stand. */
+async function rowReads(page: Page): Promise<boolean[]> {
+  const read = await readings(page, ROW_READS);
+  return ROW_READS.map((name) => read(name).standing);
+}
+
+/** In the page: whether the object of that name stands no more. */
+function goneFrom(name: string): boolean {
+  return window.readName?.(name).standing !== true;
+}
+
+/** The ledger's panel, its tab, and the glow round the tab folded. */
+const LEDGER = 'pinned-achievements';
+const TAB = `${LEDGER}-tab`;
+const TAB_GLOW = `${TAB}-glow`;
+
+/**
+ * The chronicle opened on the designed speed and on the page's clock, the ledger folded where
+ * `folded`, the clock held, and the turn that lands the capstone ended by a press on End turn.
+ */
+async function endedOnHeldClock(page: Page, before: Chronicle, folded: boolean): Promise<void> {
+  onDesignedSpeed(page);
+  await page.clock.install();
+  await openSaved(page, before);
+  if (folded) {
+    await click(page, TAB);
+    await expect.poll(() => standing(page, LEDGER)).toBe(false);
+  }
+  await heldClock(page);
+  await click(page, 'end-turn');
+}
+
+/**
+ * The window the capstone's landing raises risen whole on the held clock, over the chronicle it has
+ * landed on, a left click on the capstone as it rises closing nothing.
+ */
+async function landingWhole(page: Page): Promise<void> {
+  await framesUntil(page, namedStanding, 'the capstone’s window', 'capstone');
+  expect(capstoneLanded(await chronicleOf(page))).toBe(true);
+  await click(page, 'capstone-card-0');
+  await begun(page);
+  expect(await page.evaluate(windowWhole, 'capstone')).toBe(false);
+  await framesUntil(page, windowWhole, 'the capstone’s window whole', 'capstone');
+}
+
+test('a capstone landing on an End turn press keeps its row on its first reading under the turn’s banner and under the window the landing raises, which takes no press until it stands whole; closed, the window goes and the row reads its landing under its glow only once the panel has flown to it, and the hand takes a press once the row stands open', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { before, landed } = beforeTheLanding(
+    'stands on an open turn the turn before the capstone lands',
+    (before, landed) => ({ before, landed }),
+  );
+
+  await endedOnHeldClock(page, before, false);
+  await framesUntil(page, namedStanding, 'the turn’s banner', 'turn-banner');
+  expect(await rowReads(page)).toEqual(FIRST_READING);
+
+  await landingWhole(page);
+  expect(await rowReads(page)).toEqual(FIRST_READING);
+
+  await click(page, 'capstone-card-0');
+  const down = await framesUntil(page, goneFrom, 'the capstone’s window gone', 'capstone');
+  expect(await rowReads(page)).toEqual(FIRST_READING);
+  const flown = down + (await framesUntil(page, namedStanding, 'the row’s glow', `${ROW}-glow`));
+  expect(flown).toBeGreaterThanOrEqual(PANEL_FLIGHT);
+  expect(flown).toBeLessThanOrEqual(PANEL_FLIGHT + 4 * FRAME);
+  expect(await playing(page)).toBe(true);
+  expect(await chronicleOf(page)).not.toEqual(landed);
+
+  const opened = await framesUntil(page, handLive, 'the hand live');
+  expect(opened).toBeGreaterThanOrEqual(ROW_TURN - 3 * FRAME);
+  expect(await rowReads(page)).toEqual(LANDED_READING);
+  expect(await chronicleOf(page)).toEqual(landed);
+  expect(problems).toEqual([]);
+});
+
+test('with the ledger folded, the glow round its tab comes in only as the panel of the window the capstone’s landing raises lands on it, and the landing plays out from there', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { before, landed } = beforeTheLanding(
+    'stands on an open turn the turn before the capstone lands',
+    (before, landed) => ({ before, landed }),
+  );
+
+  await endedOnHeldClock(page, before, true);
+  await landingWhole(page);
+  expect(await standing(page, TAB_GLOW)).toBe(false);
+  await click(page, 'capstone-card-0');
+  const flown = await framesUntil(page, namedStanding, 'the tab’s glow', TAB_GLOW);
+  expect(flown).toBeGreaterThanOrEqual(PANEL_FLIGHT);
+  expect(flown).toBeLessThanOrEqual(PANEL_FLIGHT + 4 * FRAME);
+  expect(await standing(page, LEDGER)).toBe(false);
+
+  await framesUntil(page, handLive, 'the hand live');
+  expect(await chronicleOf(page)).toEqual(landed);
   expect(problems).toEqual([]);
 });
 

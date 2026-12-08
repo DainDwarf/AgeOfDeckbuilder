@@ -4,6 +4,7 @@ import { capstoneCountOn, countOn } from '../rules/chronicle';
 import type { Stage } from '../rules/stages';
 import { type Chronicle, type ChronicleAchievement, capstoneLanded } from '../rules/state';
 import { atWallClock, INTO_NOTHING, OUT_OF_NOTHING } from './animation-speed';
+import { capstoneRowAt, glowComingInAt } from './capstone-landing-shape';
 import {
   createChromePanel,
   createGlow,
@@ -12,14 +13,13 @@ import {
   PAST_THE_EDGE,
   STRIP_INSET,
   standChromePanel,
-  standGlow,
   veilOverStripRow,
 } from './chrome';
 import { CAPSTONE_GLOWS } from './chrome-kit';
-import { addText, type Box, inked, type Stratum } from './design-space';
+import { addText, type Box, boxAcross, inked, type Stratum } from './design-space';
 import { faintRule } from './drawn-lines';
 import { capstoneName } from './event-text';
-import { litAt } from './flourish';
+import { FLOURISH, litAt } from './flourish';
 import { createFoldTab, createTabLook, TAB_OUTSIDE, TAB_ROOM } from './fold-tab';
 import {
   type RowFlourishAt,
@@ -31,7 +31,14 @@ import { colourOver, css, LOOK } from './look';
 import { createPanel, cutToStencil, type Held, type Panel } from './panel';
 import { LEDGER, LOG } from './pinned-layout';
 import { drawRun, NAME_LINE, NAME_STYLE, PAD_X, PAD_Y, TEXT_LINE, TEXT_STYLE } from './plate';
-import { checkMarkScale, flourishShare, OUT_STAY, ROW_AT_REST, rowChangeAt } from './row-flourish';
+import {
+  checkMarkScale,
+  flourishShare,
+  OUT_STAY,
+  ROW_AT_REST,
+  ROW_TURN,
+  rowChangeAt,
+} from './row-flourish';
 import { type Name, namedAt, spotOn } from './run-label';
 import type { SmallCards } from './small-card';
 import type { Point } from './stack';
@@ -63,6 +70,50 @@ type AchievementRow = Row & {
   /** Its goal cut to its box standing there while it closes. */
   cut(at: Omit<RowFlourishAt, 'shown'>): void;
 };
+
+/**
+ * The capstone's row: what of it reacts to the pointer, and its laying at a top as the chronicle
+ * stands, read as it stood before its landing, opening to its landing that long after the panel landed
+ * on it at the designed speed, or as the chronicle has it.
+ */
+type CapstoneRow = Row & {
+  landing(at: 'held' | number | undefined): void;
+  /** The box the window's panel lands on, in the ledger's stratum: its glow's, on its one line. */
+  landsOn(): Box;
+};
+
+/**
+ * The capstone's row as its landing's window's panel flies to it, which `land` answers for; a fold
+ * or a bring-back while the panel flies, or the row opens, lands the row at once.
+ */
+export type CapstoneLanding = {
+  /**
+   * Where the panel lands, on the canvas: the capstone's row standing on its one line, or the folded
+   * tab's face; nothing once the row no longer waits for it.
+   */
+  target(): Box | undefined;
+  /** The panel flying to the row. */
+  flies(): void;
+  /**
+   * The panel landed: the row opening and its glow coming in, or the tab's; answering once the row
+   * stands open, at once on the tab, and as the landing is taken down.
+   */
+  land(): Promise<void>;
+};
+
+/**
+ * The capstone landing on screen: its row waiting on its first reading for the panel, as the window
+ * stands and as the panel flies, then opening, that long after the panel landed at the designed
+ * speed, the motion carrying it and the play-out told once the row stands open.
+ */
+type RowLanding =
+  | { readonly phase: 'held' | 'flying' }
+  | {
+      readonly phase: 'opening';
+      elapsed: number;
+      readonly motion: Phaser.Tweens.Tween;
+      readonly open: () => void;
+    };
 
 /** How tall a row reading its name line alone stands. */
 const NAME_ROW = 2 * PAD_Y + NAME_LINE;
@@ -130,9 +181,17 @@ export function createPinnedAchievements(
   },
 ): {
   render(chronicle: Chronicle): void;
+  /**
+   * Plays an achievement reached on its row; from the capstone's landing, holds its row on its first
+   * reading for the panel of the window it raises, and stands the rows at their top as it rises.
+   */
   play(stage: Stage): undefined;
-  /** Every reach playing taken down, its row at rest, and the folded ledger's row back in the edge. */
+  /**
+   * Every reach playing taken down, its row at rest, the folded ledger's row back in the edge, and
+   * the capstone's landing taken down, its row landed.
+   */
   takeDown(): void;
+  readonly landing: CapstoneLanding;
   readonly scrolls: Pick<Panel, 'under' | 'wheel'>;
 } {
   const read = chronicle.achievements.flatMap(({ id }): Pinned[] => {
@@ -146,7 +205,7 @@ export function createPinnedAchievements(
     tooltip,
     unaim,
     fold: () => {
-      takeDown();
+      takeDown('kept');
     },
   });
   const back = createChromePanel(scene, PANEL_RIMS.strip).setName('pinned-achievements');
@@ -155,15 +214,14 @@ export function createPinnedAchievements(
   const achievementRows = read.map((each) =>
     createRow(scene, held, catalogue, each, { small, inspect, on }),
   );
-  const rows: Row[] = [
-    createCapstoneRow(scene, held, catalogue, chronicle.timeline.capstone.id, {
-      unaim,
-      capstone,
-      small,
-      inspect,
-    }),
-    ...achievementRows,
-  ];
+  const capstoneRow = createCapstoneRow(scene, held, catalogue, chronicle.timeline.capstone.id, {
+    unaim,
+    capstone,
+    small,
+    inspect,
+    on,
+  });
+  const rows: Row[] = [capstoneRow, ...achievementRows];
   const panel = createPanel(
     { scene, on, follow: small.follow },
     {
@@ -190,6 +248,7 @@ export function createPinnedAchievements(
   let laid = { foot: 0, rows: 0 };
   const reaches = new Map<AchievementRow, Reach>();
   let out: Out | undefined;
+  let landing: RowLanding | undefined;
 
   /** The folded ledger's row and the rows on it laid as far out as it stands, the folded tab giving way to it. */
   const layOut = (): void => {
@@ -228,6 +287,18 @@ export function createPinnedAchievements(
   };
 
   const lay = (): void => {
+    const landingAt = (() => {
+      switch (landing?.phase) {
+        case undefined:
+          return undefined;
+        case 'held':
+        case 'flying':
+          return 'held';
+        case 'opening':
+          return landing.elapsed;
+      }
+    })();
+    capstoneRow.landing(landingAt);
     let top = LEDGER.top;
     const outside: readonly Row[] = out?.rows ?? [];
     for (const row of rows) if (!outside.includes(row)) top += row.lay(standing, top);
@@ -255,7 +326,10 @@ export function createPinnedAchievements(
         rowIn(standing, row.id).reached &&
         (out === undefined || out.phase === 'going' || !out.rows.includes(row)),
     ).length;
-    tab.glows(capstoneLanded(standing));
+    tab.glows(
+      capstoneLanded(standing) && landingAt !== 'held',
+      landingAt === undefined || landingAt === 'held' ? undefined : glowComingInAt(landingAt),
+    );
     tab.lay(
       LEDGER.top,
       read.length > 0
@@ -418,7 +492,11 @@ export function createPinnedAchievements(
     throw new Error(`no phase is ${JSON.stringify(unlisted)}`);
   };
 
-  const takeDown = (): void => {
+  /**
+   * Every reach and the capstone's landing taken down, the capstone's row waiting for a panel that has
+   * not flown yet kept waiting where `waiting` says so.
+   */
+  const takeDown = (waiting: 'kept' | 'ended'): void => {
     for (const [row, playing] of reaches) {
       playing.motion.stop();
       rest(row, playing);
@@ -428,8 +506,41 @@ export function createPinnedAchievements(
       for (const row of out.waiting) row.reaching(undefined);
       putBack();
     }
+    if (landing?.phase === 'opening') {
+      landing.motion.stop();
+      landing.open();
+    }
+    if (!(waiting === 'kept' && landing?.phase === 'held')) landing = undefined;
     lay();
   };
+
+  /** The capstone's row opening from the panel's landing, its glow coming in, or the folded tab's. */
+  const land = (): Promise<void> =>
+    new Promise((open) => {
+      const opening: Extract<RowLanding, { readonly phase: 'opening' }> = {
+        phase: 'opening',
+        elapsed: 0,
+        open,
+        motion: scene.tweens.addCounter({
+          from: 0,
+          to: FLOURISH.length,
+          duration: FLOURISH.length,
+          onUpdate: (counter) => {
+            opening.elapsed = counter.getValue() ?? 0;
+            if (opening.elapsed >= ROW_TURN) open();
+            lay();
+          },
+          onComplete: () => {
+            landing = undefined;
+            open();
+            lay();
+          },
+        }),
+      };
+      landing = opening;
+      if (tab.folded) open();
+      lay();
+    });
 
   lay();
 
@@ -446,9 +557,29 @@ export function createPinnedAchievements(
           }
         }
       }
+      if (
+        stage.kind === 'change' &&
+        !capstoneLanded(stage.before) &&
+        capstoneLanded(stage.chronicle)
+      ) {
+        landing = { phase: 'held' };
+      }
+      if (stage.kind === 'group' && stage.name === 'capstone-landing') panel.toTop();
       return undefined;
     },
-    takeDown,
+    takeDown: () => {
+      takeDown('ended');
+    },
+    landing: {
+      target() {
+        if (landing?.phase !== 'held' && landing?.phase !== 'flying') return undefined;
+        return boxAcross(tab.folded ? tab.face() : capstoneRow.landsOn(), on.onCanvas);
+      },
+      flies() {
+        if (landing?.phase === 'held') landing = { phase: 'flying' };
+      },
+      land,
+    },
     scrolls: panel,
   };
 }
@@ -526,16 +657,20 @@ type GoalRead = {
   nameAt(at: Point): Name | undefined;
   /** The small card of the name read under the pointer raised, or none. */
   point(at: Point | undefined): void;
+  /** Cut to the box of its row standing there on its stratum, as it reads while its row turns, or uncut. */
+  cut(at: Box | undefined): void;
 };
 
 function goalReadOf(
   scene: Phaser.Scene,
-  { face, plate }: { face: Phaser.GameObjects.Container; plate: string },
+  { face, plate, on }: { face: Phaser.GameObjects.Container; plate: string; on: Stratum },
   entries: readonly { readonly entry: string; readonly label: string }[],
   small: SmallCards,
 ): GoalRead {
   const run = scene.add.container(0, 0).setName(`${plate}-goal-run`);
   face.add(run);
+  const { stencil, mask } = cutToStencil(scene, run, on.camera);
+  mask?.setActive(false);
   const drawn: Name[] = [];
   let lines = 0;
   for (const { entry, label } of entries) {
@@ -561,6 +696,12 @@ function goalReadOf(
         under === undefined ? undefined : { name: under, where: () => spotOn(run, under) },
       );
     },
+    cut(at) {
+      mask?.setActive(at !== undefined);
+      if (at !== undefined) {
+        stencil.setPosition(at.x + at.width / 2, at.y + at.height / 2).setSize(at.width, at.height);
+      }
+    },
   };
 }
 
@@ -579,8 +720,9 @@ function createCapstoneRow(
     readonly capstone: () => void;
     readonly small: SmallCards;
     readonly inspect: (name: Name) => void;
+    readonly on: Stratum;
   },
-): Row {
+): CapstoneRow {
   const plate = 'pinned-capstone';
   const { need } = capstoneOf(catalogue, id);
   const { root, face, endOf, box, standAt } = rowFormOf(scene, held, {
@@ -593,7 +735,7 @@ function createCapstoneRow(
   const lays = capstoneLays(id);
   const goal = goalReadOf(
     scene,
-    { face, plate },
+    { face, plate, on: presses.on },
     [
       { entry: capstonePasses(id, need), label: `${plate}-goal` },
       ...(lays === undefined ? [] : [{ entry: lays, label: `${plate}-lays` }]),
@@ -602,9 +744,64 @@ function createCapstoneRow(
   );
   const veil = createVeil(scene, `${plate}-veil`);
   const glow = createGlow(scene, CAPSTONE_GLOWS.row, `${plate}-glow`);
-  root.addAt([glow, veil], root.list.indexOf(face));
-  /** How tall the row was last laid. */
-  let laid = 0;
+  root.addAt([...glow.slices, veil], root.list.indexOf(face));
+  /** How tall the row was last laid, and how many times its own reach its glow was. */
+  let laid = { height: 0, reach: 0 };
+  let landing: 'held' | number | undefined;
+
+  /** The box its glow stands on as the row stands that tall, in the row's own space. */
+  const glowBox = (height: number): Box => ({
+    x: 0,
+    // The row stands against the ledger's top: its glow starts under the panel's rim.
+    y: STRIP_INSET,
+    width: LEDGER.width - STRIP_INSET,
+    height: height - STRIP_INSET,
+  });
+
+  /** The veil and the glow laid on the row standing that tall, the glow reaching `reach` times its own. */
+  const standGlowAndVeil = (height: number, reach: number): void => {
+    if (laid.height === height && laid.reach === reach) return;
+    laid = { height, reach };
+    veilOverStripRow(veil, LEDGER.width, height);
+    glow.stand(glowBox(height), reach);
+  };
+
+  /** The row as it reads opening that long after the panel landed on it; how tall it stands. */
+  const opening = (standing: Chronicle, top: number, elapsed: number): number => {
+    const { closed, word: kept, read } = capstoneRowAt(elapsed);
+    const height = goal.height - (goal.height - NAME_ROW) * closed;
+    standAt(top, height);
+    word.setVisible(kept > 0).setAlpha(kept);
+    count
+      .setText(text('achievement.count', { count: capstoneCountOn(catalogue, standing), need }))
+      .setVisible(need > 1 && read > 0)
+      .setAlpha(read);
+    goal.run.setVisible(read > 0).setAlpha(read);
+    goal.read(closed === 0);
+    const { tx, ty } = root.getWorldTransformMatrix();
+    goal.cut(closed > 0 ? { x: tx, y: ty, width: LEDGER.width, height } : undefined);
+    const coming = glowComingInAt(elapsed);
+    standGlowAndVeil(height, coming.reach);
+    glow.strength(coming.strength);
+    return height;
+  };
+
+  /** The row as it reads landed, or not, as the chronicle stands; how tall it stands. */
+  const atRest = (standing: Chronicle, top: number, landed: boolean): number => {
+    const height = landed ? goal.height : NAME_ROW;
+    standAt(top, height);
+    word.setVisible(!landed).setAlpha(1);
+    count
+      .setText(text('achievement.count', { count: capstoneCountOn(catalogue, standing), need }))
+      .setVisible(landed && need > 1)
+      .setAlpha(1);
+    goal.run.setVisible(landed).setAlpha(1);
+    goal.read(landed);
+    goal.cut(undefined);
+    glow.strength(landed ? 1 : 0);
+    standGlowAndVeil(height, 1);
+    return height;
+  };
 
   return {
     held: {
@@ -630,27 +827,17 @@ function createCapstoneRow(
     },
     lay(standing, top) {
       const landed = capstoneLanded(standing);
-      const height = landed ? goal.height : NAME_ROW;
-      standAt(top, height);
-      word.setVisible(!landed);
-      count
-        .setText(text('achievement.count', { count: capstoneCountOn(catalogue, standing), need }))
-        .setVisible(landed && need > 1);
-      goal.run.setVisible(landed);
-      goal.read(landed);
-      glow.setVisible(landed);
-      if (laid !== height) {
-        laid = height;
-        veilOverStripRow(veil, LEDGER.width, height);
-        standGlow(glow, CAPSTONE_GLOWS.row, {
-          x: 0,
-          // The row stands against the ledger's top: its glow starts under the panel's rim.
-          y: STRIP_INSET,
-          width: LEDGER.width - STRIP_INSET,
-          height: height - STRIP_INSET,
-        });
-      }
-      return height;
+      if (!landed || landing === undefined) return atRest(standing, top, landed);
+      if (landing === 'held') return atRest(standing, top, false);
+      return opening(standing, top, landing);
+    },
+    landing(at) {
+      landing = at;
+    },
+    landsOn() {
+      const { tx, ty } = root.getWorldTransformMatrix();
+      const { x, y, width, height } = glowBox(NAME_ROW);
+      return { x: tx + x, y: ty + y, width, height };
     },
   };
 }
@@ -703,14 +890,12 @@ function createRow(
 
   const goal = goalReadOf(
     scene,
-    { face, plate },
+    { face, plate, on },
     [{ entry: achievementGoal(id, need), label: `${plate}-goal` }],
     small,
   );
   const fullHeight = goal.height;
   const goalRun = goal.run;
-  const { stencil, mask: goalCut } = cutToStencil(scene, goalRun, on.camera);
-  goalCut?.setActive(false);
 
   /** How long after its reach the row stands at the designed speed, and nothing at rest. */
   let elapsed: number | undefined;
@@ -787,7 +972,7 @@ function createRow(
     },
     reaching(since) {
       elapsed = since;
-      if (since === undefined) goalCut?.setActive(false);
+      if (since === undefined) goal.cut(undefined);
     },
     ruled(on) {
       rule.setVisible(on);
@@ -802,10 +987,9 @@ function createRow(
         stamp: { x: check.x, y: check.y },
       };
     },
-    cut({ x, y, width, height }) {
+    cut(at) {
       const cutting = elapsed !== undefined && elapsed > 0 && goalRun.visible;
-      goalCut?.setActive(cutting);
-      if (cutting) stencil.setPosition(x + width / 2, y + height / 2).setSize(width, height);
+      goal.cut(cutting ? at : undefined);
     },
   };
 }

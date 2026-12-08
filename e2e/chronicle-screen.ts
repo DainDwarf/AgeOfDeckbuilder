@@ -485,12 +485,14 @@ export function watch(page: Page): string[] {
 }
 
 /**
- * Closes the capstone's window standing by a press on the capstone, and rests: the back key is
- * rebindable, and specs rebind it.
+ * Closes the capstone's window standing by a press on the capstone once it stands whole, waits out
+ * the landing that plays out after it, and rests: the back key is rebindable, and specs rebind it.
  */
 export async function capstoneClosed(page: Page): Promise<void> {
+  await restedWhole(page, 'capstone');
   await click(page, 'capstone-card-0');
   await expect.poll(() => standing(page, 'capstone')).toBe(false);
+  await playedOut(page);
   await rested(page);
 }
 
@@ -1701,15 +1703,31 @@ export async function reacted(page: Page): Promise<void> {
 }
 
 /**
- * Waits for the deal's window to stand whole, its rise ended on the scrim's stratum drawn at full
- * strength, then for a drawn frame: a left click on an entry before it is whole takes nothing.
+ * Waits for the deal's window to stand whole, then for a drawn frame: a left click on an entry before
+ * it is whole takes nothing.
  */
 export async function restedOnDeal(page: Page): Promise<void> {
-  await page.waitForFunction(() => {
-    const stratum = window.named?.('scrim')?.object as Phaser.GameObjects.Layer | undefined;
-    return window.readName?.('deal').standing === true && stratum?.alpha === 1;
-  });
+  await restedWhole(page, 'deal');
+}
+
+/**
+ * Waits for the window of that name to stand whole, its rise ended on the scrim's stratum drawn at
+ * full strength, then for a drawn frame.
+ */
+async function restedWhole(page: Page, name: 'deal' | 'capstone'): Promise<void> {
+  await page.waitForFunction(windowWhole, name);
   await rested(page);
+}
+
+/** In the page: whether the object of that name stands. */
+export function namedStanding(name: string): boolean {
+  return window.readName?.(name).standing === true;
+}
+
+/** In the page: whether the window of that name stands whole, its rise ended on the scrim's stratum. */
+export function windowWhole(name: string): boolean {
+  const stratum = window.named?.('scrim')?.object as Phaser.GameObjects.Layer | undefined;
+  return window.readName?.(name).standing === true && stratum?.alpha === 1;
 }
 
 /** The deal window, standing whole, minimized by a left click on its button. */
@@ -5626,9 +5644,7 @@ export async function turnStopped(page: Page, turn: number): Promise<void> {
 export async function endTurn(page: Page): Promise<void> {
   await stoppedTurn(page);
   while (await standing(page, 'deal')) await take(page, firstAdmitted(await chronicleOf(page)));
-  if (!(await standing(page, 'capstone'))) return;
-  await click(page, 'capstone-card-0');
-  await playedOut(page);
+  if (await standing(page, 'capstone')) await capstoneClosed(page);
 }
 
 /** Takes the entry the deal window offers in that place, by one press once the window stands whole. */

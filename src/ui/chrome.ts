@@ -163,18 +163,34 @@ export function standChromeFrame(
   lay(frame, MODE_FRAMES[stood], { x: 0, y: 0, ...screen }, FRAME_SCALE, FRAME_MARGIN);
 }
 
-/** A glow made by code, named `name`, drawn nowhere until `standGlow` lays it. */
-export function createGlow(
-  scene: Phaser.Scene,
-  glow: GlowPiece,
-  name: string,
-): Phaser.GameObjects.NineSlice {
-  return sliceOf(scene, glow).setName(name);
-}
+/** A glow made by code, standing nowhere until it is laid and given a strength. */
+export type GlowShown = {
+  /** Its slices, the second over the first holding what stands past the first at its whole. */
+  readonly slices: readonly Phaser.GameObjects.NineSlice[];
+  /** Laid against the edges of the box, falling inward or outward as it was made, `reach` times as far. */
+  stand(box: Box, reach?: number): void;
+  /** At `times` its own strength, and shown nowhere at none. */
+  strength(times: number): void;
+};
 
-/** The glow laid against the edges of the box, falling inward from them or outward as it was made. */
-export function standGlow(slice: Phaser.GameObjects.NineSlice, glow: GlowPiece, box: Box): void {
-  lay(slice, glow, box, 1 / GLOW_PIXELS, glow.margin);
+/** A glow made by code, its slices named `name`. */
+export function createGlow(scene: Phaser.Scene, piece: GlowPiece, name: string): GlowShown {
+  const slices = [sliceOf(scene, piece), sliceOf(scene, piece)].map((slice) =>
+    slice.setName(name).setVisible(false),
+  );
+  return {
+    slices,
+    stand(box, reach = 1) {
+      for (const slice of slices) lay(slice, piece, box, reach / GLOW_PIXELS, piece.margin);
+    },
+    strength(times) {
+      const whole = times * piece.strength;
+      for (const [at, slice] of slices.entries()) {
+        const alpha = Math.min(1, Math.max(0, whole - at));
+        slice.setAlpha(alpha).setVisible(alpha > 0);
+      }
+    },
+  };
 }
 
 /** How far inside the edge of a panel standing as a strip its rim reaches. */

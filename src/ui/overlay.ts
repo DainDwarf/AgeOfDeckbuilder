@@ -1,4 +1,4 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import type { Catalogue } from '../rules/catalogue';
 import { answerCost, answerOf, answerRefusal, offered } from '../rules/schedule';
 import type { Group, Stage } from '../rules/stages';
@@ -16,7 +16,7 @@ import {
   playable,
   type Refusal,
 } from '../rules/state';
-import { atWallClock, OUT_OF_NOTHING } from './animation-speed';
+import { atWallClock, INTO_NOTHING, OUT_OF_NOTHING } from './animation-speed';
 import {
   ANSWER_WIDTH,
   type AnswerPlate,
@@ -27,15 +27,20 @@ import {
 import { balancedWrap } from './balanced-wrap';
 import { type Bind, boundTo } from './bindings';
 import { countedStackOf, type SetAside, standBrowser, WINDOW_RIBBON } from './browse';
+import { flightAt, PANEL_FLIGHT } from './capstone-landing-shape';
 import { CARD_HEIGHT, createCardFace } from './card-face';
 import { CARD_WIDTH } from './card-frames';
-import { EASE, ended } from './card-motion';
+import { EASE, ended, stopMotion } from './card-motion';
 import type { PileKind } from './cast';
+import { createGlow } from './chrome';
+import { CAPSTONE_GLOWS } from './chrome-kit';
 import { pileStacksOf } from './collection-layout';
 import {
   addText,
   type Box,
+  boxAcross,
   DESIGN_WIDTH,
+  heldByCamera,
   MARGIN,
   ownBoxOf,
   placedWhileUp,
@@ -46,6 +51,7 @@ import {
 import { type EndingOf, standEnding } from './ending-screen';
 import { type AnswerShown, answerShown, capstoneShown, eventName } from './event-text';
 import { cardFace, cardFaceAtStart, type Face, namedFace, type SignsRead } from './face';
+import { FLOURISH } from './flourish';
 import { css, LOOK } from './look';
 import { capstoneLore, captureLore, eventLore } from './lore';
 import { raiseMenu } from './menu';
@@ -53,13 +59,17 @@ import { createMinimizeButton, createMinimized } from './minimize';
 import type { OverlayScene } from './overlay-scene';
 import type { Filled, Held, Panel } from './panel';
 import { nameOver, pileOf } from './piles';
+import type { CapstoneLanding } from './pinned-achievement';
 import { refused, type Said } from './refusal-lines';
 import { createRefusalNote } from './refusal-note';
+import { stampAt } from './row-flourish';
 import type { Name } from './run-label';
 import { type Reactions, reactionsOf, reactionsOfNames } from './stack';
 import { buildingName, cardName, text } from './text';
 import { namedOnce, type Reference } from './text-run';
 import type { Tooltip } from './tooltip';
+import { BANNER_STAMP } from './war-declared-shape';
+import { drawStampLight, type RingedStampMark, ringedStampMark } from './war-stamps';
 
 const GRID_GAP = 26;
 
@@ -87,6 +97,11 @@ export type Overlay = {
   inspectNamed(name: Name): void;
   /** The capstone's window raised over the chronicle as it stands, closing onto the screen as it stood. */
   raiseCapstone(chronicle: Chronicle): void;
+  /**
+   * The capstone's landing taken down at once: its window, rising or whole, standing whole with no
+   * flash and closing as it stands; its panel's flight ended, the window gone with it.
+   */
+  takeDown(): void;
   /** Whether the deal window stands minimized. */
   minimized(): boolean;
   /** The minimized deal window brought back, whole at once and as it stood. */
@@ -98,7 +113,7 @@ export type Overlay = {
   render(chronicle: Chronicle): void;
   /**
    * Raises the capstone's window at the cue of the `capstone-landing` group, over the screen as it
-   * stood before the landing, and holds the play-out until the window closes; raises the ending
+   * stood before the landing, and holds the play-out until it has closed and landed into the ledger; raises the ending
    * screen on the stage that ends the chronicle.
    */
   play(stage: Stage): Promise<void> | undefined;
@@ -181,15 +196,38 @@ type Capstone = { readonly stands: 'capstone'; readonly on: Chronicle } & {
   [R in Raising]: { readonly raised: R } & RaisedWith[R];
 }[Raising];
 
-/** What the capstone's window carries beside each raising: the landing's is told when it closes. */
+/**
+ * What the capstone's window carries beside each raising: the landing's is told when it has closed
+ * and landed, and carries where it stands in its moment and the panel that leaves it for the ledger.
+ */
 type RaisedWith = {
   readonly opening: object;
-  readonly landing: { readonly closed: () => void };
+  readonly landing: {
+    readonly closed: () => void;
+    phase: LandingPhase;
+    readonly panel: Flies;
+  };
   readonly asked: object;
+};
+
+/**
+ * Where the landing's window stands: rising out of nothing, standing whole, its panel leaving for the
+ * ledger, or let go of with the play-out, closing as it stands.
+ */
+type LandingPhase = 'rising' | 'whole' | 'leaving' | 'let go';
+
+/** What of the capstone's panel flies: its holder, the box it covers in it, and its light under the pointer put out. */
+type Flies = {
+  readonly holder: Phaser.GameObjects.Container;
+  readonly size: { readonly width: number; readonly height: number };
+  unlit(): void;
 };
 
 /** What raises the capstone's window: the screen opening, the capstone landing, or the player asking. */
 type Raising = keyof RaisedWith;
+
+/** The capstone's window its landing raises. */
+type LandingWindow = Extract<Capstone, { readonly raised: 'landing' }>;
 
 /** What the scrim carries: a pile's browse, the deal window, the capstone's window, or the ending screen. */
 type Carried = Browsing | Dealing | Capstone | { readonly stands: 'ending' };
@@ -212,6 +250,8 @@ type OverlayOf = EndingOf & {
   readonly covering: (covered: boolean) => void;
   readonly take: (at: number) => void;
   readonly minimizing: Minimizing;
+  /** The capstone's row the landing's panel flies to, asked for as it leaves. */
+  readonly capstoneLanding: () => CapstoneLanding;
 };
 
 /**
@@ -228,6 +268,7 @@ export function createOverlay({
   paid,
   leave,
   minimizing,
+  capstoneLanding,
 }: OverlayOf): Overlay {
   const note = createRefusalNote(scene, scene.strata.note);
   /** What stands on the scrim, and nothing while the scrim is down. */
@@ -236,6 +277,8 @@ export function createOverlay({
   let standingDeal: Dealing | undefined;
   /** Whether the first render has opened the screen on the capstone's window. */
   let opened = false;
+  /** What takes the capstone's landing down at once while it plays, and nothing while none does. */
+  let landingDown: (() => void) | undefined;
 
   const browser = standBrowser(scene, catalogue, signs, {
     covering,
@@ -395,13 +438,13 @@ export function createOverlay({
   /**
    * A window laid from its title down: its title on the kit's ribbon, its lore, then what `body`
    * lays from the top it is handed, the deal row's under the lore; the lore stands over what scrolls
-   * under it. Answers the panel, and the box the ribbon is painted on.
+   * under it. Answers the panel, the box the ribbon is painted on, and what `body` laid.
    */
-  const layWindow = (
+  const layWindow = <Laid extends Filled>(
     name: string,
     { heading, lore }: Titled,
-    body: (top: number) => Filled,
-  ): { readonly panel: Panel; readonly ribbon: () => Box } => {
+    body: (top: number) => Laid,
+  ): { readonly panel: Panel; readonly ribbon: () => Box; readonly laid: Laid } => {
     const { foot: ribbonFoot, ribbon } = browser
       .raiseTitle(name, heading)
       .standAt(DEAL_RIBBON_MIDDLE);
@@ -416,17 +459,20 @@ export function createOverlay({
       .setOrigin(0.5, 0);
     told.setY(ribbonFoot + LORE_UNDER_RIBBON + told.y - ownBoxOf(told).y);
 
+    const laid = body(told.y + told.height + ROW_UNDER_LORE);
     const panel = browser.lay({
       name,
       top: ribbonFoot + MARGIN,
-      ...body(told.y + told.height + ROW_UNDER_LORE),
+      parts: laid.parts,
+      held: laid.held,
+      foot: laid.foot,
     });
     carries(
       placedWhileUp(told, () => {
         told.setX(screenSize().width / 2);
       }),
     );
-    return { panel, ribbon };
+    return { panel, ribbon, laid };
   };
 
   /**
@@ -474,9 +520,15 @@ export function createOverlay({
 
   /**
    * The capstone on one panel from `top`, its column beside a card to each thing its text names, a
-   * left click anywhere on the panel running `closing`.
+   * left click anywhere on the panel running `closing`, and nothing of it reacting to the pointer once
+   * it no longer `stays` in its window; and what of it flies.
    */
-  const capstoneOnPanel = (shown: AnswerShown, top: number, closing: () => void): Filled => {
+  const capstoneOnPanel = (
+    shown: AnswerShown,
+    top: number,
+    closing: () => void,
+    stays: () => boolean,
+  ): Filled & { readonly flies: Flies } => {
     const column = createAnswerColumn(scene, shown, NO_REFUSAL);
     column.root.setName('capstone-card-0');
     const placed = namedOnce(column.named).map(({ reference, number }, at): Placed => {
@@ -511,22 +563,37 @@ export function createOverlay({
     const onPanel = (box: Box): Box => ({ ...box, x: left + box.x, y: top + box.y });
     const whole: Held = {
       box: onPanel({ x: 0, y: 0, width, height }),
-      reactions: litReactions({
-        nameAt: column.nameAt,
-        spotOf: column.spotOf,
-        pointed(on) {
-          lit.veil.setVisible(on);
-        },
-      }),
+      reactions: reactingWhile(
+        stays,
+        litReactions({
+          nameAt: column.nameAt,
+          spotOf: column.spotOf,
+          pointed(on) {
+            lit.veil.setVisible(on);
+          },
+        }),
+      ),
       press: closing,
     };
     return {
       parts: [holder],
       held: [
-        ...placed.map((entry) => heldOf({ ...entry, box: onPanel(entry.box) }, () => closing)),
+        ...placed.map((entry) =>
+          heldOf(
+            { ...entry, box: onPanel(entry.box), reactions: reactingWhile(stays, entry.reactions) },
+            () => closing,
+          ),
+        ),
         whole,
       ],
       foot: top + height,
+      flies: {
+        holder,
+        size: { width, height },
+        unlit() {
+          lit.veil.setVisible(false);
+        },
+      },
     };
   };
 
@@ -546,11 +613,12 @@ export function createOverlay({
   };
 
   /**
-   * The deal window risen out of nothing, everything the scrim's stratum holds fading in together, and
-   * whole once the fade has ended.
+   * A window rising out of nothing, everything the scrim's stratum holds fading in together at the
+   * wall clock's pace; answers once the fade has ended.
    */
-  const riseWhole = (dealing: Dealing): Promise<void> => {
+  const riseWhole = (): Promise<void> => {
     const { layer } = scene.strata.scrim;
+    stopMotion(scene, layer);
     const fade = atWallClock(
       scene,
       scene.tweens.add({
@@ -560,9 +628,7 @@ export function createOverlay({
         ease: EASE,
       }),
     );
-    return ended(fade).then(() => {
-      dealing.whole = true;
-    });
+    return ended(fade);
   };
 
   /**
@@ -610,7 +676,8 @@ export function createOverlay({
     );
     carries(button.face);
     carries(button.sign);
-    void riseWhole(dealing).then(() => {
+    void riseWhole().then(() => {
+      dealing.whole = true;
       // An ending raised mid-rise has wiped the window, its button with it.
       if (standingDeal === dealing) button.dress();
     });
@@ -638,19 +705,31 @@ export function createOverlay({
 
   /**
    * The capstone's window closed: the opening's closes onto the screen as the chronicle stands, the
-   * landing's is told it closed once the scrim is down, and the one the player asked for closes onto
-   * the screen as it stood.
+   * landing's takes no press until it stands whole and then leaves for the ledger, and the one the
+   * player asked for closes onto the screen as it stood.
    */
   const closeCapstone = (closing: Capstone): void => {
-    close();
     switch (closing.raised) {
       case 'opening':
+        close();
         standAs(closing.on);
         return;
       case 'landing':
-        closing.closed();
+        switch (closing.phase) {
+          case 'rising':
+          case 'leaving':
+            return;
+          case 'whole':
+            leaveForLedger(closing);
+            return;
+          case 'let go':
+            close();
+            closing.closed();
+            return;
+        }
         return;
       case 'asked':
+        close();
         return;
     }
     const unlisted: never = closing;
@@ -658,23 +737,211 @@ export function createOverlay({
   };
 
   /**
-   * The capstone's window raised, reading the lore of the moment. A left press on its panel closes
-   * the window, as a press beside it does.
+   * The landing's window leaving for the ledger, told it closed once the row has opened; a ledger no
+   * longer waiting for the panel takes it all down at once.
    */
-  const showCapstone = (announcement: Capstone): void => {
-    raiseOnScrim(announcement);
+  const leaveForLedger = (closing: LandingWindow): void => {
+    const lands = capstoneLanding();
+    if (lands.target() === undefined) {
+      close();
+      closing.closed();
+      return;
+    }
+    closing.phase = 'leaving';
+    lands.flies();
+    browser.tooltip.hide();
+    inspecting.small.down();
+    const { holder, size, unlit } = closing.panel;
+    unlit();
 
-    const { on } = announcement;
+    const { tx, ty } = holder.getWorldTransformMatrix();
+    const from = { x: tx, y: ty, ...size };
+    holder.parentContainer?.remove(holder);
+    const { leaving } = scene.strata;
+    leaving.layer.add(holder.setPosition(from.x, from.y));
+    const glow = createGlow(scene, CAPSTONE_GLOWS.row, 'capstone-flight-glow');
+    leaving.layer.add([...glow.slices]);
+
+    const { layer } = scene.strata.scrim;
+    /** The window's last, once its fade has ended or its landing is taken down. */
+    const gone = (): void => {
+      if (carried === closing) close();
+      layer.setAlpha(1);
+    };
+    const fade = scene.tweens.add({
+      targets: layer,
+      alpha: 0,
+      duration: INTO_NOTHING,
+      ease: EASE,
+      onComplete: gone,
+    });
+    const end = (): void => {
+      landingDown = undefined;
+      flight.stop();
+      fade.stop();
+      gone();
+      holder.destroy();
+      for (const slice of glow.slices) slice.destroy();
+    };
+    const fly = (share: number): void => {
+      const target = lands.target();
+      if (target === undefined) {
+        end();
+        closing.closed();
+        return;
+      }
+      const at = flightAt(share, from, boxAcross(target, leaving.at));
+      holder
+        .setPosition(at.box.x, at.box.y)
+        .setScale(at.box.width / from.width, at.box.height / from.height)
+        .setAlpha(at.alpha);
+      glow.stand(at.box, at.glow.reach);
+      glow.strength(at.glow.strength * at.alpha);
+    };
+    const flight = scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: PANEL_FLIGHT,
+      onUpdate: (counter) => {
+        fly(counter.getValue() ?? 0);
+      },
+      onComplete: () => {
+        end();
+        void lands.land().then(closing.closed);
+      },
+    });
+    landingDown = () => {
+      end();
+      closing.closed();
+    };
+    fly(0);
+  };
+
+  /**
+   * The light the landing's window rises under, carried ahead of the window so it stands under it: the
+   * screen's edges glowing in the capstone's red, and the ring of light over its flare about the
+   * ribbon's middle, drawing nothing until it plays.
+   */
+  const landingLight = (): { readonly flash: RingedStampMark } => {
+    const edges = createGlow(scene, CAPSTONE_GLOWS.edges, 'capstone-edges-glow');
+    for (const slice of edges.slices) carries(slice);
+    placedWhileUp(edges.slices[0], () => {
+      edges.stand(heldByCamera(scene.game).shown);
+    });
+    edges.strength(1);
+    const flash = ringedStampMark(scene);
+    carries(flash.root.setName('capstone-flash'));
+    placedWhileUp(flash.root, () => {
+      flash.root.setPosition(screenSize().width / 2, DEAL_RIBBON_MIDDLE);
+    });
+    return { flash };
+  };
+
+  /** The ring of light and its flare playing once, as war's banner's do, in the capstone's red. */
+  const playFlash = ({ root, flare, ring }: RingedStampMark): void => {
+    const drawAt = (progress: number): void => {
+      drawStampLight(flare, ring, stampAt(progress, BANNER_STAMP.sizes), 1, LOOK.capstone);
+    };
+    const flashing = scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: FLOURISH.length,
+      onUpdate: (counter) => {
+        drawAt(counter.getValue() ?? 0);
+      },
+      onComplete: () => {
+        root.setVisible(false);
+      },
+    });
+    root.once(Phaser.GameObjects.Events.DESTROY, () => {
+      flashing.stop();
+    });
+    root.setVisible(true);
+    drawAt(0);
+  };
+
+  /**
+   * The landing's window rising out of nothing under its light, as a deal's does, and standing whole
+   * as the flash plays; a play-out let go of stands it whole at once, with no flash, closing as it
+   * stands.
+   */
+  const riseLanding = (
+    landing: LandingWindow,
+    { flash }: { readonly flash: RingedStampMark },
+  ): void => {
+    const letGo = (): void => {
+      landingDown = undefined;
+      landing.phase = 'let go';
+      stopMotion(scene, scene.strata.scrim.layer);
+      scene.strata.scrim.layer.setAlpha(1);
+      flash.root.setVisible(false);
+    };
+    landingDown = letGo;
+    void riseWhole().then(() => {
+      if (landing.phase !== 'rising') return;
+      if (carried !== landing) {
+        if (landingDown === letGo) landingDown = undefined;
+        return;
+      }
+      landing.phase = 'whole';
+      playFlash(flash);
+    });
+  };
+
+  /**
+   * The capstone's window laid on the scrim over the chronicle, reading the lore of the moment, a left
+   * press on its panel running `closing` and its panel reacting while it `stays`; what of the panel flies.
+   */
+  const layCapstone = (on: Chronicle, closing: () => void, stays: () => boolean): Flies => {
     const shown = capstoneShown(catalogue, on);
     const titled: Titled = {
       heading: text('capstone.word'),
       lore: capstoneLore(shown.id, capstoneLanded(on) ? 'landing' : 'opening'),
     };
-    layWindow('capstone', titled, (top) =>
-      capstoneOnPanel(shown, top, () => {
+    return layWindow('capstone', titled, (top) => capstoneOnPanel(shown, top, closing, stays)).laid
+      .flies;
+  };
+
+  /**
+   * The capstone's window the screen's opening or the player raises. A left press on its panel closes
+   * the window, as a press beside it does.
+   */
+  const showCapstone = (
+    announcement: Extract<Capstone, { readonly raised: 'opening' | 'asked' }>,
+  ): void => {
+    raiseOnScrim(announcement);
+    layCapstone(
+      announcement.on,
+      () => {
         closeCapstone(announcement);
-      }),
+      },
+      () => true,
     );
+  };
+
+  /**
+   * The capstone's window its landing raises over the chronicle, under its light, told `closed` once
+   * it has closed and landed into the ledger; its panel reacts to nothing once it leaves.
+   */
+  const showLanding = (on: Chronicle, closed: () => void): void => {
+    void browser.raise();
+    const light = landingLight();
+    const landing: LandingWindow = {
+      stands: 'capstone',
+      on,
+      raised: 'landing',
+      closed,
+      phase: 'rising',
+      panel: layCapstone(
+        on,
+        () => {
+          closeCapstone(landing);
+        },
+        () => landing.phase !== 'leaving',
+      ),
+    };
+    carried = landing;
+    riseLanding(landing, light);
   };
 
   /**
@@ -723,7 +990,7 @@ export function createOverlay({
     switch (stage.name) {
       case 'capstone-landing':
         return new Promise((closed) => {
-          showCapstone({ stands: 'capstone', on: stage.chronicle, raised: 'landing', closed });
+          showLanding(stage.chronicle, closed);
         });
       case 'capstone-continued':
       case 'played':
@@ -766,6 +1033,9 @@ export function createOverlay({
     raiseCapstone(chronicle: Chronicle): void {
       showCapstone({ stands: 'capstone', on: chronicle, raised: 'asked' });
     },
+    takeDown(): void {
+      landingDown?.();
+    },
     minimized(): boolean {
       return standingDeal?.minimized !== undefined;
     },
@@ -800,6 +1070,19 @@ export function createOverlay({
         case 'group':
           return stage.name === 'capstone-landing';
       }
+    },
+  };
+}
+
+/** What reacts with those reactions while `live` holds, and reacts with nothing once it does not. */
+function reactingWhile(live: () => boolean, reactions: Reactions): Reactions {
+  return {
+    point(at) {
+      reactions.point(live() ? at : undefined);
+    },
+    rests: (at) => live() && reactions.rests(at),
+    inspect(at) {
+      if (live()) reactions.inspect(at);
     },
   };
 }

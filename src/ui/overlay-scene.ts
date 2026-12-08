@@ -11,6 +11,8 @@ export type CoversOverlay = Phaser.Scene & { covered(): boolean };
 /** The overlay's strata, in the order they stand, all painted by its one camera. */
 export type Strata = {
   readonly scrim: Stratum;
+  /** Over the scrim and under the cards shown large: what leaves a window for the screen under it. */
+  readonly leaving: Stratum;
   readonly large: Stratum;
   readonly note: Stratum;
   readonly smallCard: Stratum;
@@ -39,6 +41,7 @@ export class OverlayScene extends Phaser.Scene {
     const camera = this.cameras.main;
     this.strata = {
       scrim: stratumOf(this.add.layer().setName('scrim'), camera),
+      leaving: stratumOf(this.add.layer().setName('leaving'), camera),
       large: stratumOf(this.add.layer().setName('large'), camera),
       note: stratumOf(this.add.layer().setName('note'), camera),
       smallCard: stratumOf(this.add.layer().setName('small-card'), camera),

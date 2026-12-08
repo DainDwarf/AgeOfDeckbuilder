@@ -11,15 +11,14 @@ import { capstoneText } from '../src/ui/event-text';
 import { capstoneLore } from '../src/ui/lore';
 import {
   beforeTheLanding,
+  capstoneClosed,
   chronicleOf,
   cleared,
-  click,
   drawnFaces,
   idsOf,
   onScreen,
   openSaved,
   panelFace,
-  playedOut,
   playerCityTile,
   readings,
   rested,
@@ -89,8 +88,7 @@ test('the long winter’s landing raises its window, adds its Cold nights to the
   ]);
   expect(shown('capstone-card-0').answerText).toBe(capstoneText(WINTER, reading));
 
-  await click(page, 'capstone-card-0');
-  await playedOut(page);
+  await capstoneClosed(page);
   expect(await chronicleOf(page)).toEqual(landed);
 
   // The city's tile steps its unit, if one stands there, then the city, then its terrain.

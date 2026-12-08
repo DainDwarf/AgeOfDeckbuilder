@@ -40,8 +40,8 @@ export function checkMarkScale(progress: number): number {
   return landedScale(progress * FLOURISH.length, CHECK_MARK_LANDING);
 }
 
-/** How long the row takes to close to its name line, at the designed speed. */
-const CLOSING = 300;
+/** How long a row takes to turn between its open reading and its name line, either way, at the designed speed. */
+export const ROW_TURN = 300;
 
 /** How long the check mark and the name's step right take to come in, at the designed speed. */
 const COMING_IN = 150;
@@ -139,6 +139,29 @@ export function stampAt(
 }
 
 /**
+ * A row turning between its open reading and its name line, that long into the turn at the designed
+ * speed, toward the line or away from it: how far it stands closed, and how far what it reads under its
+ * name line has faded.
+ */
+export function rowTurnAt(
+  elapsed: number,
+  toward: 'line' | 'open',
+): { readonly closed: number; readonly faded: number } {
+  const closed = easedInOut(shareTowardLine(clampedShare(elapsed / ROW_TURN), toward));
+  return { closed, faded: clampedShare(closed / FADED_BY) };
+}
+
+/** A share of a row's turn as the share of the way from its open reading to its name line. */
+function shareTowardLine(share: number, toward: 'line' | 'open'): number {
+  switch (toward) {
+    case 'line':
+      return share;
+    case 'open':
+      return 1 - share;
+  }
+}
+
+/**
  * An achievement's row that long after the reach at the designed speed: its flourish's share, its
  * height from `open` to `reached`, and how far its goal and count have faded, its check mark come in
  * and its name turned to the reached ink.
@@ -153,11 +176,11 @@ export function rowChangeAt(
   readonly came: number;
   readonly inked: number;
 } {
-  const closed = easedInOut(elapsed / CLOSING);
+  const { closed, faded } = rowTurnAt(elapsed, 'line');
   return {
     progress: flourishShare(elapsed),
     height: open - (open - reached) * closed,
-    faded: clampedShare(closed / FADED_BY),
+    faded,
     came: easedOut(elapsed / COMING_IN),
     inked: easedInOut((elapsed - FLOURISH.length) / INK_TURN),
   };

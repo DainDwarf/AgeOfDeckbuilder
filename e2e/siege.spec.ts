@@ -16,16 +16,15 @@ import { text, victoryLine } from '../src/ui/text';
 import {
   ARCHER,
   beforeTheLanding,
+  capstoneClosed,
   chronicleOf,
   cleared,
-  click,
   dragTiles,
   enemiesOf,
   freeFor,
   onScreen,
   openSaved,
   panelFace,
-  playedOut,
   playerCityTile,
   readings,
   rested,
@@ -149,8 +148,7 @@ test('the siege’s landing raises its window and enters a leader and its band o
   ]);
   expect(shown('capstone-card-0').answerText).toBe(capstoneText(SIEGE, reading));
 
-  await click(page, 'capstone-card-0');
-  await playedOut(page);
+  await capstoneClosed(page);
   expect(await chronicleOf(page)).toEqual(landed);
   expect(problems).toEqual([]);
 });

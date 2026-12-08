@@ -197,7 +197,7 @@ export const FRAME_SCALE = 12 / RIM.breadth;
  * A glow: its colour, its strength against the edge it falls from, how many pixels of its file from
  * that edge it is gone, and whether it falls into the box the edge rounds or out of it.
  */
-type Glow = {
+type GlowPaint = {
   readonly colour: number;
   readonly strength: number;
   readonly reach: number;
@@ -221,7 +221,7 @@ const FRAME_CUTS: Cuts = { left: FRAME_CUT, top: FRAME_CUT, right: FRAME_CUT, bo
  */
 function glowing(
   { inset, corner }: { readonly inset: number; readonly corner: number },
-  { colour, strength, reach, falls }: Glow,
+  { colour, strength, reach, falls }: GlowPaint,
 ): (pixels: ImageData) => void {
   const channels = [(colour >> 16) & 0xff, (colour >> 8) & 0xff, colour & 0xff];
   const way = falls === 'inward' ? -1 : 1;
@@ -268,13 +268,16 @@ function framed(colour: number): (pixels: ImageData) => void {
 /** How many pixels of a glow made by code stand across a unit. */
 export const GLOW_PIXELS = 2;
 
-/** A glow made by code: its frame and cuts, and how many pixels of its file reach past the box it is laid on. */
-export type GlowPiece = Piece & { readonly margin: number };
+/**
+ * A glow made by code: its frame and cuts, how many pixels of its file reach past the box it is laid
+ * on, and its strength against the edge, its file painted at full strength.
+ */
+export type GlowPiece = Piece & { readonly margin: number; readonly strength: number };
 
 /**
- * A glow of a landed capstone's red made by code under that frame, against the edge of a box whose
- * corners are rounded `corner` units: at that strength against the edge, gone `reach` units from it,
- * falling into the box or out of it.
+ * A glow of the capstone's red made by code under that frame, against the edge of a box whose corners
+ * are rounded `corner` units: at that strength against the edge, gone `reach` units from it, falling
+ * into the box or out of it.
  */
 function capstoneGlow(
   frame: string,
@@ -283,15 +286,15 @@ function capstoneGlow(
     reach,
     corner,
     falls,
-  }: Pick<Glow, 'strength' | 'reach' | 'falls'> & { readonly corner: number },
+  }: Pick<GlowPaint, 'strength' | 'reach' | 'falls'> & { readonly corner: number },
 ): { readonly piece: GlowPiece; readonly made: Made } {
-  const glow = { colour: LOOK.capstone, strength, reach: reach * GLOW_PIXELS, falls };
+  const glow = { colour: LOOK.capstone, strength: 1, reach: reach * GLOW_PIXELS, falls };
   const rounded = corner * GLOW_PIXELS;
   const margin = falls === 'inward' ? 0 : glow.reach;
   const cut = margin + Math.max(rounded, falls === 'inward' ? glow.reach : 0);
   const side = 2 * cut + 2;
   return {
-    piece: { frame, cuts: { left: cut, top: cut, right: cut, bottom: cut }, margin },
+    piece: { frame, cuts: { left: cut, top: cut, right: cut, bottom: cut }, margin, strength },
     made: {
       frame,
       width: side,
@@ -324,8 +327,19 @@ const TAB_GLOW = capstoneGlow('capstone-tab-glow', {
   falls: 'outward',
 });
 
-/** The glows a landed capstone stands: in its row of the ledger, and round the folded tab. */
-export const CAPSTONE_GLOWS: Readonly<Record<'row' | 'tab', GlowPiece>> = {
+/** The glow the screen's edges stand in while the capstone's landing raises its window: a frame's, with no rim. */
+const EDGES_GLOW = capstoneGlow('capstone-edges-glow', {
+  ...FRAME_GLOW,
+  corner: 0,
+  falls: 'inward',
+});
+
+/**
+ * The capstone's glows: the screen's edges' while its landing's window stands, and once it has
+ * landed its row's of the ledger and the folded tab's.
+ */
+export const CAPSTONE_GLOWS: Readonly<Record<'edges' | 'row' | 'tab', GlowPiece>> = {
+  edges: EDGES_GLOW.piece,
   row: ROW_GLOW.piece,
   tab: TAB_GLOW.piece,
 };
@@ -420,6 +434,7 @@ export const CHROME_SHEET: Sheet = {
   ],
   made: [
     PANEL_FRAME,
+    EDGES_GLOW.made,
     ROW_GLOW.made,
     TAB_GLOW.made,
     {

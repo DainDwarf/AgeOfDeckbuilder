@@ -15,7 +15,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The capstone lands** — on an End turn press that lands the capstone, the window rises as a deal's does under a red glow round the screen's edges and takes no press until it stands whole, war's ring opening behind its title then; closed, its panel flies into the capstone's row of the ledger, which holds its first reading until then and opens to its landed reading and its glow as the panel lands, or into the folded tab, whose glow comes in; the landing plays out once the row has opened, and `e2e/capstone.spec.ts` proves the order on a real press. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`. [board/the-capstone-lands.md](board/the-capstone-lands.md)
 - **Victory and defeat** — the ending rising differently for a victory and for a defeat, each judged against the other.
 - **A technology learned** — a flourish on the campaign screen as a technology is learned.
 - **A card bought** — a flourish on the collection screen as a card is bought.

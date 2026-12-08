@@ -34,7 +34,7 @@ export function animationSpeed(): AnimationSpeed {
 /** How long what rises out of nothing takes to stand whole, at the wall clock's pace. */
 export const OUT_OF_NOTHING = 1000 / 3;
 
-/** How long what goes takes to be gone, at the wall clock's pace. */
+/** How long what goes takes to be gone. */
 export const INTO_NOTHING = 200;
 
 /** Every tween `atWallClock` was handed. */
