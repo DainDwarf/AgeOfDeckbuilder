@@ -283,6 +283,8 @@ export type Look = {
   readonly unknownInk: number;
   /** The ink a learned technology's line reads its number and its signs in. */
   readonly learnedLineInk: number;
+  /** The ink of the check mark stamped over a technology's round as it is learned on the tree. */
+  readonly learnedStampInk: number;
   /** The shadow a technology's name falls on the tree under it. */
   readonly technologyNameShadow: Shadow;
 };
@@ -444,6 +446,7 @@ export const LOOK: Look = {
   link: { colour: 0x7b828b, strength: 0.9 },
   unknownInk: 0x7b828b,
   learnedLineInk: 0x9aa1a9,
+  learnedStampInk: 0xeacd97,
   technologyNameShadow: { colour: 0x000000, strength: 0.85, blur: 4, fall: 1 },
 };
 

@@ -10,6 +10,7 @@ import {
   civilizationIn,
   dealt,
   learnedInto,
+  learningsShown,
   newCampaign,
   openingChoices,
   paidAbandoned,
@@ -150,7 +151,27 @@ test('an ended chronicle pays into the campaign each achievement it reached, in 
       ...opened.pins.filter((pin) => pin !== hoard.technology && pin !== victory.technology),
       CENSUS,
     ],
+    unshown: [
+      { technology: hoard.technology, pinned: true },
+      { technology: victory.technology, pinned: true },
+    ],
   });
+});
+
+test('an ending’s pay keeps each technology it learned unshown, in the order learned and after those a pay before kept, each with whether it was pinned as it was learned; the campaign screen shows them all at once', () => {
+  const opened = unpinned(newCampaign(CATALOGUE, CIVILIZATION_ID), GRANARY);
+  const victory = achievementOf(CATALOGUE, AGE, victoryOf(AGE)).technology;
+
+  const first = paidInto(CATALOGUE, opened, hoardedDefeat()).campaign;
+  const second = paidInto(CATALOGUE, first, hoardedVictory({}, first.technologies)).campaign;
+
+  expect(opened.pins).toContain(victory);
+  expect(second.technologies).toEqual([GRANARY, victory]);
+  expect(second.unshown).toEqual([
+    { technology: GRANARY, pinned: false },
+    { technology: victory, pinned: true },
+  ]);
+  expect(learningsShown(second)).toEqual({ ...second, unshown: [] });
 });
 
 test('a card a technology unlocks that the collection already owns enters as new cards beside the ones owned: nothing merges', () => {

@@ -35,6 +35,9 @@ export type CampaignCivilization = {
   readonly cards: readonly number[];
 };
 
+/** A technology an ending's pay learned, and whether the campaign pinned it as it was learned. */
+export type Learning = { readonly technology: string; readonly pinned: boolean };
+
 /** The meta's progression: what the chronicles have paid into it, the cards it owns and its civilizations. */
 export type Campaign = {
   readonly technologies: readonly string[];
@@ -49,6 +52,11 @@ export type Campaign = {
   readonly civilizations: Readonly<Record<string, CampaignCivilization>>;
   /** The technologies the campaign pins, each available. */
   readonly pins: readonly string[];
+  /**
+   * The technologies the endings' pays learned that the campaign screen has not shown yet, in the
+   * order learned, each learned.
+   */
+  readonly unshown: readonly Learning[];
 };
 
 /** A technology the catalogue does not hold is refused. */
@@ -191,7 +199,13 @@ export function newCampaign(catalogue: Catalogue, civilization: string): Campaig
       },
     },
     pins: availableTechnologies(catalogue, []),
+    unshown: [],
   };
+}
+
+/** The campaign with every technology its endings' pays learned shown. */
+export function learningsShown(campaign: Campaign): Campaign {
+  return { ...campaign, unshown: [] };
 }
 
 /**
@@ -444,9 +458,9 @@ export type Payment = {
 };
 
 /**
- * An ended chronicle paid into the campaign, the technology of each achievement it reached learned in
- * the chronicle's order, then the influence of the influence cards it kept. A chronicle that has not
- * ended, and an achievement reached whose technology is not available, are refused.
+ * An ended chronicle paid into the campaign, the technology of each achievement it reached learned and
+ * kept unshown in the chronicle's order, then the influence of the influence cards it kept. A chronicle
+ * not ended, and an achievement reached whose technology is not available, are refused.
  */
 export function paidInto(catalogue: Catalogue, campaign: Campaign, chronicle: Chronicle): Payment {
   checkContent(catalogue, chronicle);
@@ -461,7 +475,9 @@ export function paidInto(catalogue: Catalogue, campaign: Campaign, chronicle: Ch
     if (paid.technologies.includes(technology)) {
       refuse(catalogue, `the achievement ${id} earns ${technology}, which is already learned`);
     }
+    const learning = { technology, pinned: paid.pins.includes(technology) };
     paid = learnedInto(catalogue, paid, technology);
+    paid = { ...paid, unshown: [...paid.unshown, learning] };
     achievements.push(id);
     learned.push(technology);
   }

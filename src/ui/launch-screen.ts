@@ -233,7 +233,6 @@ function segmentOn(
     .setScale(1 / ARROW_PIXELS);
   const middle = { x: area.x + area.width / 2, y: area.y + area.height / 2 };
   const name = shadowedBy(
-    scene,
     addText(scene, middle.x, middle.y, known ? ageName(age) : text('launch.unknown-age'), {
       ...WORD_STYLE,
       color: css(known ? LOOK.panelPalerInk : LOOK.unknownInk),
@@ -315,7 +314,6 @@ function regionSlotOn(
     drawn.strokeCircle(0, 0, (ROUND_SIZE * ROUND_GROWTH) / 2 + standoff);
   }).setY(BANDS.roundMiddle);
   const name = shadowedBy(
-    scene,
     addText(scene, 0, BANDS.regionName, '', WORD_STYLE).setOrigin(0.5).setName(`${id}-name`),
     LOOK.launchWordShadow,
   ).setInteractive();
@@ -572,7 +570,6 @@ export class LaunchScreen extends Phaser.Scene {
     arrowTexture(this.textures, ages);
     const word = (key: TextKey, y: number): Phaser.GameObjects.Text =>
       shadowedBy(
-        this,
         addText(this, CHOICES.left, y, text(key), WORD_STYLE)
           .setOrigin(0, 0.5)
           .setName(`launch-word-${key.slice('launch.'.length)}`),

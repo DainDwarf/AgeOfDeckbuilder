@@ -55,6 +55,11 @@ const FADED_BY = 0.6;
 /** How long after its achievement is reached a row comes to rest, at the designed speed. */
 export const ROW_AT_REST = FLOURISH.length + INK_TURN;
 
+/** How far a name has turned to its reached ink that long into its flourish, at the designed speed: from the flourish's end. */
+export function nameTurnedAt(elapsed: number): number {
+  return easedInOut((elapsed - FLOURISH.length) / INK_TURN);
+}
+
 /**
  * How long a folded ledger's row stays out once the last row on it has come to rest, at the wall
  * clock's pace.
@@ -192,6 +197,6 @@ export function rowChangeAt(
     height: open - (open - reached) * closed,
     faded,
     came: easedOut(elapsed / COMING_IN),
-    inked: easedInOut((elapsed - FLOURISH.length) / INK_TURN),
+    inked: nameTurnedAt(elapsed),
   };
 }

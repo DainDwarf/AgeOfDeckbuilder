@@ -29,17 +29,23 @@ export const VICTORY_GLOW_FILE: WholeFile = {
 /** How wide the glow behind a victory's ribbon stands, and how strong. */
 export const VICTORY_GLOW = { width: 560, strength: 0.35 } as const;
 
-/** How many times as wide as an achievement row's a victory's first glints are. */
-const RIBBON_GLINT_SIZE = 2;
+/**
+ * How glints spark along a ribbon: how many times as wide as an achievement row's, and how far in
+ * from the ribbon's ends and from its top and its foot.
+ */
+export type RibbonGlints = {
+  readonly size: number;
+  readonly inset: { readonly end: number; readonly edge: number };
+};
+
+/** A victory's glints along its ribbon. */
+const VICTORY_RIBBON_GLINTS: RibbonGlints = { size: 2, inset: { end: 23, edge: 2 } };
 
 /**
  * The glints that stay on a victory's ribbon: how long each one's cycle lasts at the wall clock's
  * pace, over what share of it the glint shows, and how wide and how strong it stands at its most.
  */
 export const STANDING_GLINT = { cycle: 2600, shows: 0.3, width: 52, strength: 0.65 } as const;
-
-/** How far in from a ribbon's ends its glints spark, and how far in from its top and its foot. */
-const RIBBON_GLINT_INSET = { end: 23, edge: 2 };
 
 /**
  * How the payout's rows come: how far apart two start at the most, how long after the first the last
@@ -49,6 +55,11 @@ export const PAYOUT_ROW = { apart: 400, within: 2000, length: 200, under: 6 } as
 
 /** How an achievement's check mark lands on its row of the payout: out of see-through that quickly, never fading. */
 const PAYOUT_CHECK_MARK: GlyphStamp = { comingIn: 60, fades: false };
+
+/** What lands as an achievement's check mark lands on the payout, that long after it started to, at the designed speed. */
+export function payoutCheckMarkAt(since: number): StampedGlyphAt {
+  return stampedGlyphAt(since, 0, PAYOUT_CHECK_MARK);
+}
 
 /** How long after the screen stands whole the row at that place among `count` rows starts to come, at the designed speed. */
 export function payoutRowStart(at: number, count: number): number {
@@ -81,7 +92,7 @@ export function payoutRowAt(since: number): PayoutRowAt {
     shown: since >= 0,
     strength: come,
     under: PAYOUT_ROW.under * (1 - easedOut(come)),
-    check: stampedGlyphAt(since, 0, PAYOUT_CHECK_MARK),
+    check: payoutCheckMarkAt(since),
     rested: since >= Math.max(PAYOUT_ROW.length, CHECK_MARK_LANDING.length),
   };
 }
@@ -111,22 +122,34 @@ export function payoutTotalAt(elapsed: number, added: readonly number[]): number
 /** A ribbon's size, which its glints spark along. */
 export type RibbonSize = { readonly width: number; readonly height: number };
 
-/** Where a glint that far along a ribbon's top, 0, or its foot, 1, sparks, about the ribbon's middle. */
-function ribbonGlintPlace({ width, height }: RibbonSize, far: number, edge: number): Point {
-  const { end, edge: off } = RIBBON_GLINT_INSET;
+/**
+ * Where a glint that far along a ribbon's top, 0, or its foot, 1, sparks, that far in, about the
+ * ribbon's middle.
+ */
+function ribbonGlintPlace(
+  { width, height }: RibbonSize,
+  { end, edge: off }: RibbonGlints['inset'],
+  far: number,
+  edge: number,
+): Point {
   return {
     x: -width / 2 + end + (width - 2 * end) * far,
     y: edge === 0 ? -height / 2 + off : height / 2 - off,
   };
 }
 
+/** Glints sparking along a ribbon as a victory's first do, at a share of their flourish, about the ribbon's middle. */
+export function glintsOnRibbon(
+  ribbon: RibbonSize,
+  progress: number,
+  { size, inset }: RibbonGlints,
+): ParticleAt[] {
+  return glintsAlong((far, edge) => ribbonGlintPlace(ribbon, inset, far, edge), progress, size);
+}
+
 /** A victory's first glints along its ribbon at a share of their flourish, about the ribbon's middle. */
 export function ribbonGlintsAt(ribbon: RibbonSize, progress: number): ParticleAt[] {
-  return glintsAlong(
-    (far, edge) => ribbonGlintPlace(ribbon, far, edge),
-    progress,
-    RIBBON_GLINT_SIZE,
-  );
+  return glintsOnRibbon(ribbon, progress, VICTORY_RIBBON_GLINTS);
 }
 
 /**
@@ -138,7 +161,12 @@ export function standingGlintsAt(ribbon: RibbonSize, cycles: number): ParticleAt
   return ROW_GLINT_STARS.map((_, at) => {
     const into = cycles + scatter(at + 11);
     const own = bell((into % 1) / STANDING_GLINT.shows, GLINT_RISE);
-    const { x, y } = ribbonGlintPlace(ribbon, scatter(at + 31 + Math.floor(into)), at % 2);
+    const { x, y } = ribbonGlintPlace(
+      ribbon,
+      VICTORY_RIBBON_GLINTS.inset,
+      scatter(at + 31 + Math.floor(into)),
+      at % 2,
+    );
     return {
       x,
       y,

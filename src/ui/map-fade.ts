@@ -25,8 +25,8 @@ const RING_KEY = 'unit-ring';
 
 // A texture is the game's and outlives the scene's restart (docs/PHASER.md).
 /**
- * A canvas texture under `key` until the scene's shutdown, as `mipmappedSide` sizes one for `span`
- * across and `tall` down.
+ * A canvas texture under `key` until the scene's shutdown or its removal, whichever comes first, as
+ * `mipmappedSide` sizes one for `span` across and `tall` down.
  */
 export function sceneCanvas(
   scene: Phaser.Scene,
@@ -36,7 +36,14 @@ export function sceneCanvas(
 ): Phaser.Textures.CanvasTexture {
   const texture = scene.textures.createCanvas(key, mipmappedSide(span), mipmappedSide(tall));
   if (texture === null) throw new Error(`a texture stands under ${key} already`);
-  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.textures.remove(key));
+  const drop = (): void => {
+    scene.textures.remove(key);
+  };
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, drop);
+  // Removing a key no texture stands under warns on the console (`TextureManager.js:303-314`).
+  scene.textures.once(Phaser.Textures.Events.REMOVE_KEY + key, () => {
+    scene.events.off(Phaser.Scenes.Events.SHUTDOWN, drop);
+  });
   return texture;
 }
 

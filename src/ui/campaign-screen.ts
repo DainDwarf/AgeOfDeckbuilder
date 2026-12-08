@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { CATALOGUE } from '../content/catalogue';
-import { pinned, unpinned } from '../rules/campaign';
+import { learningsShown, pinned, unpinned } from '../rules/campaign';
 import { offerEntries } from './debug-console';
 import { holdDesignSpace } from './design-space';
 import { UNSIGNED } from './face';
@@ -28,17 +28,12 @@ export class CampaignScreen extends Phaser.Scene {
     const large = standLarge(overlay, CATALOGUE, UNSIGNED, (up) => {
       tree.cover(away('overlay', up));
     });
-    const tree = createTree(
-      this,
-      bubbles,
-      CATALOGUE,
-      campaignHeld(),
-      large.show,
-      (technology, on) => {
-        const campaign = campaignHeld();
-        keepCampaign(on ? pinned(CATALOGUE, campaign, technology) : unpinned(campaign, technology));
-      },
-    );
+    const held = campaignHeld();
+    if (held.unshown.length > 0) keepCampaign(learningsShown(held));
+    const tree = createTree(this, bubbles, CATALOGUE, held, large.show, (technology, on) => {
+      const campaign = campaignHeld();
+      keepCampaign(on ? pinned(CATALOGUE, campaign, technology) : unpinned(campaign, technology));
+    });
     offerEntries(this, { seed: undefined, veiled: undefined, unit: undefined });
     resetMenu(this, (under) => {
       tree.cover(away('menu', under));

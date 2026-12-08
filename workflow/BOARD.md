@@ -15,7 +15,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **A technology learned** — the campaign screen shows each technology learned since it last stood: the tree opens as it stood before, each learned medallion takes an achievement row's flourish on its round under a large check mark stamped and fading, its links are drawn along in gold, what it makes available comes out of the dark as its last link arrives and takes its pin, and an age reached has its ribbon lit; a medallion that is changing takes no pointer until its part has played, and the save keeps what is not shown yet and holds none once the screen has opened; `e2e/learned.spec.ts` proves it on a campaign the rules' own payment paid. Doc-impact: `docs/META-SCREENS.md`, `docs/META.md`, `docs/LOOK.md`. [board/a-technology-learned.md](board/a-technology-learned.md)
 - **A card bought** — a flourish on the collection screen as a card is bought.
 - **One effect, one look** — the flourishes' effects checked for differences nobody meant, the attack's glint beside a claimed tile's first among them: the same effect used everywhere it makes sense, an artist's file favoured over a shape drawn by code.
 - **Change the path display when out of range**

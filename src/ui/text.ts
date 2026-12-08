@@ -657,13 +657,22 @@ export function technologyName(technology: string): string {
   return named('technology', technology, 'the technology');
 }
 
+/** A name read after a check mark: the line, and the check mark it reads before the name. */
+type Checked = { readonly line: string; readonly check: string };
+
+function checkedOf(line: string, name: string): Checked {
+  return { line, check: line.slice(0, line.indexOf(name)).trimEnd() };
+}
+
 /** An achievement of that name reached as its row reads it, and the check mark the row reads before the name. */
-export function achievementReached(achievement: string): {
-  readonly line: string;
-  readonly check: string;
-} {
-  const line = text('achievement.reached', { achievement });
-  return { line, check: line.slice(0, line.indexOf(achievement)).trimEnd() };
+export function achievementReached(achievement: string): Checked {
+  return checkedOf(text('achievement.reached', { achievement }), achievement);
+}
+
+/** A learned technology's name as its medallion reads it, and the check mark it reads before the name. */
+export function medallionLearned(technology: string): Checked {
+  const name = technologyName(technology);
+  return checkedOf(text('medallion.learned', { technology: name }), name);
 }
 
 /** An achievement's condition in words, with the need it counts toward; an achievement no entry names is refused. */

@@ -8,6 +8,7 @@ import {
   type Campaign,
   type Choices,
   civilizationIn,
+  learningsShown,
   openingChoices,
   type Payment,
   paidInto,
@@ -1282,11 +1283,17 @@ function entryShownBy(screen: NavbarScreen): string {
   }
 }
 
-/** The screen a press has just opened waited for, pressable. */
+/** In the page: whether the campaign screen's tree plays no learning, every medallion on it reacting. */
+export function treeStands(): boolean {
+  return window.named?.('tree-learning') === undefined;
+}
+
+/** The screen a press has just opened waited for, pressable, the learnings the campaign screen plays played. */
 export async function screenOpened(page: Page, screen: NavbarScreen): Promise<void> {
   await screenChanged(page);
   await page.waitForFunction((key) => window.game?.scene.isActive(key) === true, screen);
   await expect.poll(() => standing(page, entryShownBy(screen))).toBe(true);
+  if (screen === 'campaign') await page.waitForFunction(treeStands);
   await rested(page);
 }
 
@@ -3589,8 +3596,13 @@ export function landed(): {
   });
 }
 
-/** A new campaign the win on the first seed's capstone landing has paid into. */
+/** A new campaign the win on the first seed's capstone landing has paid into, as its campaign screen has stood since. */
 export function wonCampaign(): Campaign {
+  return learningsShown(paidWin());
+}
+
+/** A new campaign the win on the first seed's capstone landing has paid into, its learnings not shown yet. */
+export function paidWin(): Campaign {
   return paidInto(CATALOGUE, freshCampaign(CATALOGUE), landed().won).campaign;
 }
 

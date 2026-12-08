@@ -22,6 +22,19 @@ export function crossingLine(
   return scene.add.rectangle(x, y, width, 2, LOOK.unpaidInk).setOrigin(0, 0.5);
 }
 
+/** A path stroked whole in the line style the graphics holds, its turns joined. */
+export function strokeAlong(
+  graphics: Phaser.GameObjects.Graphics,
+  points: readonly { readonly x: number; readonly y: number }[],
+): void {
+  // Graphics.strokePoints does this, but its typings refuse plain points for `Vector2[]`.
+  const [first, ...rest] = points;
+  graphics.beginPath();
+  graphics.moveTo(first.x, first.y);
+  for (const { x, y } of rest) graphics.lineTo(x, y);
+  graphics.strokePath();
+}
+
 /** A dashed outline that thick in that colour, drawn just inside the box. */
 export function dashedBox(
   scene: Phaser.Scene,

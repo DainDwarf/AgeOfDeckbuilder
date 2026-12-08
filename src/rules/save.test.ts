@@ -988,8 +988,13 @@ test('a pin naming a technology the catalogue does not hold, one learned, one un
       `fixture: the save's campaign.pins[${at + 2}] names the technology ${technology} a second time`,
     ],
   });
-  expect(read((written) => ({ ...written, technologies: [] }))).toEqual({
-    campaign: { ...held, technologies: [], pins: held.pins.filter((pin) => pin !== CENSUS) },
+  expect(read((written) => ({ ...written, technologies: [], unshown: [] }))).toEqual({
+    campaign: {
+      ...held,
+      technologies: [],
+      pins: held.pins.filter((pin) => pin !== CENSUS),
+      unshown: [],
+    },
     dropped: [
       `fixture: the save's campaign.pins[${held.pins.indexOf(CENSUS)}] names the unknown technology ${CENSUS}`,
     ],
@@ -1003,6 +1008,45 @@ test('a campaign carrying no list of pins reads with nothing pinned, and a singl
   expect(
     campaignRead(campaignTampered(({ pins: _, ...written }) => ({ ...written, pin: technology }))),
   ).toEqual({ campaign: { ...held, pins: [] }, dropped: [] });
+});
+
+test('a technology a pay learned and the campaign screen has not shown, named by no technology of the catalogue, not learned, or named a second time, is dropped with its reason, and the rest stand', () => {
+  const held = campaign();
+  const [learning] = held.unshown;
+  const at = held.unshown.length;
+
+  expect(learning).toBeDefined();
+  expect(held.technologies).not.toContain(CENSUS);
+  expect(
+    campaignRead(
+      campaignTampered((written) => ({
+        ...written,
+        unshown: [
+          ...written.unshown,
+          { technology: 'PH_Unheld', pinned: false },
+          { technology: CENSUS, pinned: true },
+          learning,
+        ],
+      })),
+    ),
+  ).toEqual({
+    campaign: held,
+    dropped: [
+      `fixture: the save's campaign.unshown[${at}] names no technology PH_Unheld`,
+      `fixture: the save's campaign.unshown[${at + 1}] names the technology ${CENSUS}, which is not learned`,
+      `fixture: the save's campaign.unshown[${at + 2}] names the technology ${learning.technology} a second time`,
+    ],
+  });
+});
+
+test('a campaign written with no technology kept unshown reads as holding none', () => {
+  const held = campaign();
+
+  expect(held.unshown.length).toBeGreaterThan(0);
+  expect(campaignRead(campaignTampered(({ unshown: _, ...written }) => written))).toEqual({
+    campaign: { ...held, unshown: [] },
+    dropped: [],
+  });
 });
 
 test('a card of the collection the catalogue does not hold is dropped, and every number the deck names it by with it', () => {

@@ -63,8 +63,11 @@ export function ringedStampOn(
   root.setName(name).setPosition(x, y - stamped.raised * TILE_WIDTH);
 }
 
-/** A glyph drawn as `stampedGlyphAt` reads it. */
-export function drawStampedGlyph(glyph: Phaser.GameObjects.Container, at: StampedGlyphAt): void {
+/** A glyph, or a text stamped as one, drawn as `stampedGlyphAt` reads it. */
+export function drawStampedGlyph(
+  glyph: Phaser.GameObjects.Container | Phaser.GameObjects.Text,
+  at: StampedGlyphAt,
+): void {
   glyph.setScale(at.scale).setAlpha(at.glyph).setVisible(at.shown);
 }
 

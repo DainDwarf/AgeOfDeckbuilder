@@ -399,7 +399,6 @@ export function addText(
 
 /** A label laid over a soft shadow, re-cut with it whenever its resolution moves. */
 export function shadowedBy(
-  scene: Phaser.Scene,
   label: Phaser.GameObjects.Text,
   shadow: Shadow,
 ): Phaser.GameObjects.Text {
@@ -408,11 +407,10 @@ export function shadowedBy(
   label.setPadding(reach, reach, reach, reach);
   const shade = cssWash(shadow);
   // A canvas draws a shadow in its own pixels, whatever the scale a Text's resolution sets on it.
-  onResize(scene, () => {
+  return placedWhileUp(label, () => {
     const resolution = resolutionAt(1);
     label.setShadow(0, fall * resolution, shade, blur * resolution, false, true);
   });
-  return label;
 }
 
 /** A Text's ink, written where it moved: `setColor` redraws the Text whatever it is handed. */

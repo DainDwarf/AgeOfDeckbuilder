@@ -1604,12 +1604,15 @@ export function reaching(learned: readonly string[], carrying: Carrying): Chroni
 }
 
 /**
- * A first-age chronicle launched with nothing learned, `HOARD` reached and then won on the tillage:
- * a victory with two achievements reached, keeping the cards `kept` lays in its piles, the hand's
- * after the card played.
+ * A first-age chronicle launched with `learned` learned, `HOARD` reached unless `GRANARY` is among
+ * them, then won on the tillage, keeping the cards `kept` lays in its piles, the hand's after the card
+ * played.
  */
-export function hoardedVictory(kept: Pick<Carrying, ChroniclePile> = {}): Chronicle {
-  const city = reaching([], {
+export function hoardedVictory(
+  kept: Pick<Carrying, ChroniclePile> = {},
+  learned: readonly string[] = [],
+): Chronicle {
+  const city = reaching(learned, {
     ...kept,
     tiles: builtOn(field(2), TILLAGE, [{ q: 1, r: 0 }]),
     timeline: { ...NO_DEALS, capstone: { id: 'PH_Tillage', turn: 1 } },

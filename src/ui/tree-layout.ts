@@ -251,6 +251,48 @@ export function layOutTree(catalogue: Catalogue, learned: readonly string[], roo
   };
 }
 
+/** How wide a link is drawn, and how far its corners are rounded at most. */
+export const LINK_WEIGHT = 3;
+const LINK_CORNER = 8;
+/** How many steps a link's corner is drawn in. */
+const CORNER_STEPS = 6;
+
+/** The way a link is drawn through its corners, each rounded as far as the corner and half its sides allow. */
+export function linkPath(points: readonly Point[]): Point[] {
+  const [first, ...rest] = points;
+  const path: Point[] = [first];
+  for (const [at, corner] of rest.slice(0, -1).entries()) {
+    const before = points[at];
+    const after = rest[at + 1];
+    const toward = (to: Point): Point => {
+      const length = Math.hypot(to.x - corner.x, to.y - corner.y);
+      return { x: (to.x - corner.x) / length, y: (to.y - corner.y) / length };
+    };
+    const radius = Math.min(
+      LINK_CORNER,
+      Math.hypot(before.x - corner.x, before.y - corner.y) / 2,
+      Math.hypot(after.x - corner.x, after.y - corner.y) / 2,
+    );
+    const into = toward(before);
+    const out = toward(after);
+    const enter = { x: corner.x + into.x * radius, y: corner.y + into.y * radius };
+    const leave = { x: corner.x + out.x * radius, y: corner.y + out.y * radius };
+    path.push(enter);
+    for (let step = 1; step <= CORNER_STEPS; step++) {
+      const t = step / CORNER_STEPS;
+      const a = (1 - t) * (1 - t);
+      const b = 2 * (1 - t) * t;
+      const c = t * t;
+      path.push({
+        x: a * enter.x + b * corner.x + c * leave.x,
+        y: a * enter.y + b * corner.y + c * leave.y,
+      });
+    }
+  }
+  path.push(points[points.length - 1]);
+  return path;
+}
+
 /** Where the tree stands moved to that point: stopped at whichever end it would pass. */
 export function stopped(tree: Pick<Tree, 'least' | 'most'>, at: number): number {
   return Math.min(Math.max(at, tree.least), tree.most);

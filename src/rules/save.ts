@@ -4,6 +4,7 @@ import {
   type CampaignCivilization,
   dealt,
   FIRST_CARD_NUMBER,
+  type Learning,
   newCampaign,
   type Payment,
   paidInto,
@@ -286,6 +287,17 @@ function campaignOf(
     optional(field('pins'), (pins) =>
       list(catalogue, pins, (item) => ({ slot: item, id: string(catalogue, item) })),
     ) ?? [];
+  const unshownRead =
+    optional(field('unshown'), (unshown) =>
+      list(catalogue, unshown, (item) => {
+        const learning = record(catalogue, item);
+        return {
+          slot: item,
+          technology: string(catalogue, learning('technology')),
+          pinned: flag(catalogue, learning('pinned')),
+        };
+      }),
+    ) ?? [];
 
   dealtOnce(
     catalogue,
@@ -316,6 +328,18 @@ function campaignOf(
           ? `names the technology ${technology} a second time`
           : undefined;
     if (stands(item, misfit)) pins.push(technology);
+  }
+
+  const unshown: Learning[] = [];
+  for (const { slot: item, technology, pinned } of unshownRead) {
+    const misfit = !Object.hasOwn(catalogue.technologies, technology)
+      ? `names no technology ${technology}`
+      : !learned.includes(technology)
+        ? `names the technology ${technology}, which is not learned`
+        : unshown.some((held) => held.technology === technology)
+          ? `names the technology ${technology} a second time`
+          : undefined;
+    if (stands(item, misfit)) unshown.push({ technology, pinned });
   }
 
   const owned = new Map<number, CardId>();
@@ -373,6 +397,7 @@ function campaignOf(
       collection: collection.flatMap(({ card }) => (owned.has(card.number) ? [card] : [])),
       civilizations: Object.fromEntries(held),
       pins,
+      unshown,
     },
     dropped,
   };
