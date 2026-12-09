@@ -13,7 +13,7 @@ Everything drawn is one of two families, and each has one job.
 
 **The chrome** is neither either: DRStudios' metal kit, a piece of the interface from another hand, drawn round every panel, window and button the screens are worked through (_The chrome_, below).
 
-**An effect** is neither: what a motion throws or lights to mark a moment, a puff of dust, a glint, a ring. A ring of light is Kenney's ring wherever one opens: his picture of a ring, its brightest band where the ring opens to, so its band widens as it opens. It is made of light and plain shapes that code draws, of **Kenney's particle textures**, neutral white shapes thrown small and tinted by code, or of both, and of nothing else: a tinted particle has no style of its own, where an animation drawn by another hand would stand its drawing beside Baumgart's paintings.
+**An effect** is neither: what a motion throws or lights to mark a moment, a puff of dust, a glint, a ring. A ring of light is Kenney's ring wherever one opens: his picture of a ring, its brightest band where the ring opens to, so its band widens as it opens. An effect is made of light and plain shapes that code draws, of **Kenney's particle textures**, neutral white shapes thrown small and tinted by code, or of both, and of nothing else: a tinted particle has no style of its own, where an animation drawn by another hand would stand its drawing beside Baumgart's paintings.
 
 A painted world under flat symbols is the convention of the genre, and neither the two families nor the hands read as several styles, because none of them does another's job.
 
