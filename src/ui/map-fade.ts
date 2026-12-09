@@ -23,7 +23,6 @@ const RING_REACH = 15;
 
 const RING_KEY = 'unit-ring';
 
-// A texture is the game's and outlives the scene's restart (docs/PHASER.md).
 /**
  * A canvas texture under `key` until the scene's shutdown or its removal, whichever comes first, as
  * `mipmappedSide` sizes one for `span` across and `tall` down.
@@ -36,6 +35,13 @@ export function sceneCanvas(
 ): Phaser.Textures.CanvasTexture {
   const texture = scene.textures.createCanvas(key, mipmappedSide(span), mipmappedSide(tall));
   if (texture === null) throw new Error(`a texture stands under ${key} already`);
+  droppedWithScene(scene, key);
+  return texture;
+}
+
+// A texture is the game's and outlives the scene's restart (docs/PHASER.md).
+/** The texture under that key removed as the scene shuts down, unless it was removed before. */
+export function droppedWithScene(scene: Phaser.Scene, key: string): void {
   const drop = (): void => {
     scene.textures.remove(key);
   };
@@ -44,7 +50,6 @@ export function sceneCanvas(
   scene.textures.once(Phaser.Textures.Events.REMOVE_KEY + key, () => {
     scene.events.off(Phaser.Scenes.Events.SHUTDOWN, drop);
   });
-  return texture;
 }
 
 /** How far inside its path `paintFaded` paints a fade that deep, in the canvas's pixels. */

@@ -18,6 +18,7 @@ import {
   type LinePrice,
   type LineSign,
   linesOf,
+  type PricedStack,
   priceButtonOf,
   type Reading,
   signButtonOf,
@@ -400,8 +401,8 @@ export function createDeckPanel(
 export type CopyMoves = {
   readonly remove: (card: CardId) => void;
   readonly add: (card: CardId) => void;
-  /** Buys a copy and adds it. */
-  readonly buy: (card: CardId) => void;
+  /** Buys a copy and adds it, through the price pressed under its stack. */
+  readonly buy: (card: CardId, priced: PricedStack) => void;
 };
 
 /** What a stack of the civilization mode reads: the copies the deck holds, the copies owned, under the city section, on the campaign. */
@@ -476,7 +477,9 @@ function civilizationStackOf(laying: Laying, id: CardId, first: CopiesRead): Civ
     }
     add?.show(false);
     const cost = priceOf(catalogue, campaign, id);
-    const buy = unaffordableIn(catalogue, campaign, id) ? undefined : () => moves.buy(id);
+    const buy = unaffordableIn(catalogue, campaign, id)
+      ? undefined
+      : (pressed: LinePrice) => moves.buy(id, { stack, price: pressed });
     if (price === undefined) price = priceButtonOf(scene, stack, { name, price: cost, buy });
     else {
       price.show(true);

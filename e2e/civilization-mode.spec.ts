@@ -362,7 +362,7 @@ test('in the civilization mode each stack’s reading stands centred between its
   expect(problems).toEqual([]);
 });
 
-test('in the civilization mode, on a campaign a won chronicle paid into, under a stack whose copies the deck all holds the right button reads the card’s price, and a press on it buys a copy and adds it: the navbar, the reading, the doubled price and the save following at once; the price of an unaffordable card stands greyed, the arrow over it, and a press on it changes nothing', async ({
+test('in the civilization mode, on a campaign a won chronicle paid into, under a stack whose copies the deck all holds the right button reads the card’s price, and a press on it buys a copy and adds it: the reading, the doubled price and the save following at once, the navbar once the copy has played; the price of an unaffordable card stands greyed, the arrow over it, and a press on it changes nothing', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -394,13 +394,7 @@ test('in the civilization mode, on a campaign a won chronicle paid into, under a
 
   await pressed(page, `${face}-buy`, campaign, () => after);
   const unaffordable = `civilization-card-${greyed.id}-buy`;
-  const afterBuy = await readings(page, [
-    'reading-influence-value',
-    `${face}-copies`,
-    `${face}-price`,
-    unaffordable,
-  ]);
-  expect(afterBuy('reading-influence-value').text).toBe(String(campaign.influence - price));
+  const afterBuy = await readings(page, [`${face}-copies`, `${face}-price`, unaffordable]);
   expect(afterBuy(`${face}-copies`).text).toBe(
     text('collection.held-of-owned', {
       held: card.copies + 1,
@@ -410,6 +404,9 @@ test('in the civilization mode, on a campaign a won chronicle paid into, under a
   expect(afterBuy(`${face}-price`).text).toBe(
     text('collection.price', { price: priceOf(CATALOGUE, after, card.id) }),
   );
+  await expect
+    .poll(() => textOf(page, 'reading-influence-value'))
+    .toBe(String(campaign.influence - price));
 
   expect(pieceWornOf(afterBuy(unaffordable))).toEqual({ piece: 'steel' });
   expect(await cursorAt(page, afterBuy(unaffordable).onScreen)).toBe('arrow');

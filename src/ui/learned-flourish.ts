@@ -88,7 +88,7 @@ function shownAt(parts: readonly Fading[], strength: number): void {
 }
 
 /** A picture added as light in influence's gold, hidden. */
-function goldLight(scene: Phaser.Scene, key: string): Phaser.GameObjects.Image {
+export function goldLight(scene: Phaser.Scene, key: string): Phaser.GameObjects.Image {
   return scene.add
     .image(0, 0, key)
     .setTint(LOOK.influence)

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { Point } from './border-loops';
 import { drawParticles, lineAt, lineReach, paintLine } from './flourish';
+import { goldLight } from './learned-flourish';
 import { LOOK } from './look';
 import { sceneCanvas } from './map-fade';
 import {
@@ -51,13 +52,8 @@ export function rowFlourishMark(
     .setOrigin(0)
     .setScale(1 / LINE_PIXELS)
     .setBlendMode(Phaser.BlendModes.ADD);
-  const glints = ROW_GLINT_STARS.map((star) =>
-    scene.add.image(0, 0, star).setTint(LOOK.influence).setBlendMode(Phaser.BlendModes.ADD),
-  );
-  const flare = scene.add
-    .image(0, 0, FLARE_FILE.key)
-    .setTint(LOOK.influence)
-    .setBlendMode(Phaser.BlendModes.ADD);
+  const glints = ROW_GLINT_STARS.map((star) => goldLight(scene, star));
+  const flare = goldLight(scene, FLARE_FILE.key);
   const ring = scene.add.circle(0, 0, 1).setBlendMode(Phaser.BlendModes.ADD);
   const layer = scene.add.layer([line, ...glints, flare, ring]).setVisible(false);
   on.add(layer);

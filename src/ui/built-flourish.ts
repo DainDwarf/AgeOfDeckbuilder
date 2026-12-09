@@ -16,8 +16,11 @@ import type { WholeFile } from './sheet';
 /** How long what a build brings takes to be stamped, at the designed speed. */
 export const BUILT_STAMP = 350;
 
+/** How long what a build brings takes to land, at the designed speed. */
+export const BUILT_LANDED = 0.8 * BUILT_STAMP;
+
 /** How what a build brings lands. */
-const LANDING: StampLanding = { from: 1.7, length: 0.8 * BUILT_STAMP };
+const LANDING: StampLanding = { from: 1.7, length: BUILT_LANDED };
 
 /** How far into the stamp what is stamped stands whole, and the patch under a building. */
 const WHOLE_BY = 0.35 * BUILT_STAMP;

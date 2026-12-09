@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { layOutReadings } from './bar-layout';
+import { layOutReadings, READING_TICK } from './bar-layout';
+import { EASE, stopMotion } from './card-motion';
 import {
   createChromeButton,
   createChromePanel,
@@ -77,8 +78,10 @@ export type Worn = {
   /** The stratum the screen's one bubble stands on, over everything else the screen draws. */
   readonly bubbles: Stratum;
   readonly tooltip: Tooltip;
-  /** The navbar reads the influence the save holds, as it stands now. */
+  /** The navbar reads the influence the save holds, as it stands now, a tick ended. */
   readInfluence(): void;
+  /** The navbar's influence ticks from what it reads to what the save holds, as a reading of the resource bar ticks. */
+  tickInfluence(): void;
 };
 
 /**
@@ -149,16 +152,43 @@ export function wearNavbar(scene: Phaser.Scene, standing: NavbarScreen): Worn {
   });
   inked(influence.value, LOOK.charcoalInk);
 
-  const readInfluence = (): void => {
-    influence.value.setText(String(campaignHeld().influence));
-    const row = layOutReadings([readingWidth(ownBoxOf(influence.value).width)], OFF_THE_MENU);
+  /** What the influence's number reads, as the number a tick runs through. */
+  const ticking = { count: campaignHeld().influence };
+  /** How wide the number stood when the reading was last laid, and nothing where it is to be laid again. */
+  let laidWide: number | undefined;
+  /** The number reading that count, the reading laid off the Menu button where its width moved. */
+  const show = (count: number): void => {
+    influence.value.setText(String(count));
+    const wide = ownBoxOf(influence.value).width;
+    if (wide === laidWide) return;
+    laidWide = wide;
+    const row = layOutReadings([readingWidth(wide)], OFF_THE_MENU);
     const [{ at, zone }] = row.readings;
     const left = cornerNow().menu.x - row.width;
     placeReading(influence, { at: left + at, zone: { x: left + zone.x, width: zone.width } });
+  };
+  const readInfluence = (): void => {
+    stopMotion(scene, ticking);
+    ticking.count = campaignHeld().influence;
+    laidWide = undefined;
+    show(ticking.count);
+  };
+  const tickInfluence = (): void => {
+    stopMotion(scene, ticking);
+    ticking.count = Math.round(ticking.count);
+    scene.tweens.add({
+      targets: ticking,
+      count: campaignHeld().influence,
+      duration: READING_TICK,
+      ease: EASE,
+      onUpdate: () => {
+        show(Math.round(ticking.count));
+      },
+    });
   };
   readInfluence();
 
   const content = scene.add.layer();
   scene.children.bringToTop(bubbles.layer);
-  return { content, bubbles, tooltip, readInfluence };
+  return { content, bubbles, tooltip, readInfluence, tickInfluence };
 }

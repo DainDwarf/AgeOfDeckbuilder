@@ -1288,6 +1288,15 @@ export function treeStands(): boolean {
   return window.named?.('tree-learning') === undefined;
 }
 
+/** The flourish of a copy of that card bought on the collection screen waited out, its price reacting again. */
+export async function boughtPlayed(page: Page, card: CardId): Promise<void> {
+  await page.waitForFunction(
+    (name) => window.named?.(name) === undefined,
+    `bought-flourish-${card}`,
+  );
+  await rested(page);
+}
+
 /** The screen a press has just opened waited for, pressable, the learnings the campaign screen plays played. */
 export async function screenOpened(page: Page, screen: NavbarScreen): Promise<void> {
   await screenChanged(page);

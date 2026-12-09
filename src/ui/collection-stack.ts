@@ -17,7 +17,7 @@ import { asGlyph, type GlyphPaint } from './glyphs';
 import { css, dimmedTo, LOOK, type Tone, untoned } from './look';
 import type { Held } from './panel';
 import { chipAt, READING_GLYPH } from './resource-bar';
-import { type Laying, lightingReactions, reactionsAround } from './stack';
+import { type Laying, lightingReactions, type Reactions, reactionsAround } from './stack';
 import { text } from './text';
 
 const UNDER_MOST = 3;
@@ -182,8 +182,13 @@ const FACE: Box = { x: 0, y: 0, width: CARD_WIDTH, height: CARD_HEIGHT };
  * again, and stands wherever it is stood.
  */
 export type LaidStack = {
+  readonly id: CardId;
   /** What a piece laid on the stack joins. */
   readonly root: Phaser.GameObjects.Container;
+  /** Its top card, its top left at the stack's. */
+  readonly top: CardFace;
+  /** A face of its top card as it now shows, made apart from the stack, about the card's bottom centre. */
+  copyTop(): CardFace;
   /** What the stack reads, standing at the reading line's left end. */
   readonly reading: Phaser.GameObjects.Text;
   /** The reading line's top and middle, and its two ends, the front card's, in the stack's own room. */
@@ -270,7 +275,10 @@ export function stackOf(
   });
 
   return {
+    id,
     root,
+    top: card,
+    copyTop: () => createCardFace(scene, shown, NO_REFUSAL, { tone: toneOf() }),
     reading: count,
     line: { top: lineTop, middle, left: 0, right: CARD_WIDTH },
     bottom: lineTop + LINE_HEIGHT,
@@ -315,10 +323,18 @@ export type LineButton = {
 /** A button bearing a sign, greyed while it is handed no press. */
 export type LineSign = LineButton & { read(press: (() => void) | undefined): void };
 
-/** A button bearing a price, greyed while it is handed no buy, a press on it running the buy. */
+/** A button bearing a price, greyed while it is handed no buy, a press on it running the buy on it. */
 export type LinePrice = LineButton & {
-  read(price: number, buy: (() => void) | undefined): void;
+  read(price: number, buy: ((price: LinePrice) => void) | undefined): void;
+  /** Taking no press and wearing no look under the pointer while it waits, standing in its look. */
+  wait(on: boolean): void;
 };
+
+/** A stack and the price under it. */
+export type PricedStack = { readonly stack: LaidStack; readonly price: LinePrice };
+
+/** What a waiting price reacts with: nothing. */
+const WAITING: Reactions = { point: () => {}, rests: () => false, inspect: () => {} };
 
 /** What a button on a stack's reading line drawn as these parts holds of itself, its box and its press as they now stand. */
 function lineButtonOf(
@@ -397,25 +413,30 @@ export function signButtonOf(
 /**
  * The price as a button of the kit's bright silver on the stack's reading line at its right end, as
  * wide as its glyph, its number and their margins, joining the stack, its parts named from `name`:
- * greyed where no buy is handed, and a press on it runs the buy.
+ * greyed where no buy is handed, and a press on it runs the buy on it.
  */
 export function priceButtonOf(
   scene: Phaser.Scene,
   stack: LaidStack,
   {
     name,
-    price,
+    price: cost,
     buy: first,
-  }: { readonly name: string; readonly price: number; readonly buy: (() => void) | undefined },
+  }: {
+    readonly name: string;
+    readonly price: number;
+    readonly buy: ((price: LinePrice) => void) | undefined;
+  },
 ): LinePrice {
   const { root, line, bottom } = stack;
   let buy = first;
   let live = buy !== undefined;
+  let waiting = false;
   const priced = addText(
     scene,
     0,
     line.middle,
-    text('collection.price', { price }),
+    text('collection.price', { price: cost }),
     buttonStyle(live),
   )
     .setOrigin(1, 0.5)
@@ -436,11 +457,14 @@ export function priceButtonOf(
   root.add([drawn.face, chip, priced]);
   const button = lineButtonOf(stack, drawn, [drawn.face, chip, priced], {
     box: () => box,
-    press: () => buy,
+    press: () => {
+      const buying = buy;
+      return buying === undefined ? undefined : () => buying(price);
+    },
   });
-  return {
+  const price: LinePrice = {
     box: button.box,
-    held: button.held,
+    held: () => (waiting ? { box: stack.placed(box), reactions: WAITING } : button.held()),
     show: button.show,
     read(next, buying) {
       buy = buying;
@@ -456,7 +480,12 @@ export function priceButtonOf(
       inked(priced, buttonInk(live));
       asGlyph(chip, 'influence', READING_GLYPH, chipPaint(live));
     },
+    wait(on) {
+      waiting = on;
+      if (on) drawn.point(false);
+    },
   };
+  return price;
 }
 
 /**

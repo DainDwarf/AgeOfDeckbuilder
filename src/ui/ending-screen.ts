@@ -33,6 +33,7 @@ import {
   VICTORY_LIGHT_FROM,
 } from './ending-shape';
 import { drawParticles, FLOURISH } from './flourish';
+import { goldLight } from './learned-flourish';
 import { css, LOOK } from './look';
 import { BUTTON_HEIGHT, createButton } from './menu';
 import {
@@ -368,14 +369,7 @@ function victoryParts(
     .setName('ending-glow');
   const flash = ringedStampMark(scene);
   flash.root.setPosition(x, y).setName('ending-flash');
-  const glints = ROW_GLINT_STARS.map((star) =>
-    scene.add
-      .image(0, 0, star)
-      .setTint(LOOK.influence)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setVisible(false)
-      .setName('ending-glint'),
-  );
+  const glints = ROW_GLINT_STARS.map((star) => goldLight(scene, star).setName('ending-glint'));
   return { under: [glow, flash.root], flash, glints };
 }
 

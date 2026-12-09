@@ -9,9 +9,13 @@ import { css, darkeningOf, LOOK } from '../src/ui/look';
 import { cardName, civilizationName, text } from '../src/ui/text';
 import { learnedWithNeeds, technologiesEarnedIn } from '../tools/learned-with-needs';
 import {
+  boughtPlayed,
   cardOnFace,
+  clockAhead,
   cursorOverCanvas,
   dragBetween,
+  FRAME,
+  heldClock,
   heldFor,
   heldSave,
   offsetOf,
@@ -22,6 +26,7 @@ import {
   pieceWorn,
   pieceWornOf,
   plantCampaign,
+  pressed,
   reading,
   readings,
   readOrder,
@@ -134,7 +139,7 @@ test('the navbar’s Collection opens the collection screen on a new campaign, C
   expect(problems).toEqual([]);
 });
 
-test('on a campaign a won chronicle paid into, the price of a card still affordable once a copy of it is bought is a button of the kit’s bright silver, its hover look under the pointer, and a press on it buys a copy of it: the navbar reads the influence less the price, the stack one copy more and its price doubled, the save the campaign the buy makes, and the price laid again under the pointer holding still wears its hover look; the price of an unaffordable card stands greyed on the kit’s steel darkened, the arrow over it, and a press on it buys nothing', async ({
+test('on a campaign a won chronicle paid into, the price of a card still affordable once a copy of it is bought is a button of the kit’s bright silver, its hover look under the pointer, and a press on it buys a copy of it at once: the save holds the campaign the buy makes, the stack one copy more and its price doubled, and a second press sent at once buys nothing, the price under the pointer holding still standing in its live look with no hover and the arrow over it; once the copy has played, with no move of the pointer, the price wears its hover look, the pointing hand over it, the navbar reads the influence left, and a press buys again; the price of an unaffordable card stands greyed on the kit’s steel darkened, the arrow over it, and a press on it buys nothing', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -149,9 +154,9 @@ test('on a campaign a won chronicle paid into, the price of a card still afforda
       'the won campaign’s first lines hold no card affordable after a buy and no unaffordable card',
     );
   }
-  const price = priceOf(CATALOGUE, campaign, card.id);
   const after = bought(CATALOGUE, campaign, card.id);
 
+  await page.clock.install();
   await plantCampaign(page, campaign);
   await openCollection(page);
   const buy = `collection-card-${card.id}-buy`;
@@ -168,34 +173,42 @@ test('on a campaign a won chronicle paid into, the price of a card still afforda
   expect(await cursorOverCanvas(page)).toBe('pointing hand');
   expect(await pieceWorn(page, buy)).toEqual({ piece: 'silver', look: 'hover' });
 
+  await heldClock(page);
   await page.mouse.click(button.x, button.y);
-  await expect.poll(async () => (await heldSave(page)).campaign).toEqual(after);
-  await rested(page);
-  const afterBuy = await readings(page, [
-    'reading-influence-value',
+  await page.mouse.click(button.x, button.y);
+  await clockAhead(page, 2 * FRAME);
+  expect((await heldSave(page)).campaign).toEqual(after);
+  const pressedNow = await readings(page, [
     `collection-card-${card.id}-copies`,
     `collection-card-${card.id}-price`,
     buy,
-    greyedBuy,
   ]);
-  expect(afterBuy('reading-influence-value').text).toBe(String(campaign.influence - price));
-  expect(afterBuy(`collection-card-${card.id}-copies`).text).toBe(
+  expect(pressedNow(`collection-card-${card.id}-copies`).text).toBe(
     text('collection.copies', { copies: card.copies + 1 }),
   );
-  expect(afterBuy(`collection-card-${card.id}-price`).text).toBe(
+  expect(pressedNow(`collection-card-${card.id}-price`).text).toBe(
     text('collection.price', { price: priceOf(CATALOGUE, after, card.id) }),
   );
-  expect(pieceWornOf(afterBuy(buy))).toEqual({ piece: 'silver', look: 'hover' });
+  expect(pieceWornOf(pressedNow(buy))).toEqual({ piece: 'silver', look: 'normal' });
+  expect(await cursorOverCanvas(page)).toBe('arrow');
 
-  const unaffordable = afterBuy(greyedBuy).onScreen;
+  await page.clock.resume();
+  await boughtPlayed(page, card.id);
+  expect(await pieceWorn(page, buy)).toEqual({ piece: 'silver', look: 'hover' });
+  expect(await cursorOverCanvas(page)).toBe('pointing hand');
+  await expect.poll(() => textOf(page, 'reading-influence-value')).toBe(String(after.influence));
+
+  const again = await pressed(page, buy, after, (held) => bought(CATALOGUE, held, card.id));
+
+  const unaffordable = await onScreen(page, greyedBuy);
   await page.mouse.move(unaffordable.x, unaffordable.y);
   await rested(page);
   expect(await cursorOverCanvas(page)).toBe('arrow');
 
   await page.mouse.click(unaffordable.x, unaffordable.y);
   await rested(page);
-  expect(await textOf(page, 'reading-influence-value')).toBe(String(after.influence));
-  expect((await heldSave(page)).campaign).toEqual(after);
+  expect((await heldSave(page)).campaign).toEqual(again);
+  await expect.poll(() => textOf(page, 'reading-influence-value')).toBe(String(again.influence));
 
   expect(problems).toEqual([]);
 });

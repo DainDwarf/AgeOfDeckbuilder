@@ -8,7 +8,8 @@ import {
   removedFrom,
   unaffordableIn,
 } from '../rules/campaign';
-import { type CardId, NO_REFUSAL } from '../rules/state';
+import { NO_REFUSAL } from '../rules/state';
+import { type BoughtOn, boughtFlourishes } from './bought-flourish';
 import { standBrowse } from './browse';
 import { CARD_RISE, createCardFace, createFootBubble } from './card-face';
 import { createChromeButton, createChromePanel, PANEL_RIMS, standChromePanel } from './chrome';
@@ -122,6 +123,8 @@ type Screen = Laying &
     readonly open: (mode: Mode) => void;
     /** The campaign moved and kept, and the mode standing as it now reads, its panels where they stood. */
     readonly edit: (move: (held: Campaign) => Campaign) => void;
+    /** The campaign moved by a buy as `edit` moves it, the copy shown on its stack and the navbar ticking down. */
+    readonly buy: (move: (held: Campaign) => Campaign, on: BoughtOn) => void;
     /** The browse of the campaign's civilization of that name raised. */
     readonly browse: (civilization: string) => void;
   };
@@ -213,14 +216,14 @@ function standPaper({ paper, rule }: Paper, { paper: box }: Place): void {
   rule.setX(box.x + RULE_IN).setSize(box.width - 2 * RULE_IN, 1);
 }
 
-/** A panel cut at its place's cards, holding the container handed, which what it shows joins. */
+/** A panel cut at its place's cards, holding the containers handed, which what it shows joins, the last over the others. */
 function panelOn(
   screen: Screen,
   { cards }: Place,
   name: string,
-  holder: Phaser.GameObjects.Container,
+  holders: readonly Phaser.GameObjects.Container[],
 ): Panel {
-  return createPanel(screen, { name, frame: cards, parts: [holder], held: [], foot: cards.y });
+  return createPanel(screen, { name, frame: cards, parts: holders, held: [], foot: cards.y });
 }
 
 /** Where a card carried onto a place's side of the room lands, its dashed edge inside its cards, clear of its scrollbar. */
@@ -309,7 +312,8 @@ function collectionSideOf(
   const word = wordOf(scene, text('collection.collection'), share.x + share.width / 2, first.place);
   root.add([paper.paper, paper.rule, word]);
   const holder = scene.add.container(0, 0);
-  const panel = panelOn(screen, first.place, 'collection-panel', holder);
+  const lights = scene.add.container(0, 0);
+  const panel = panelOn(screen, first.place, 'collection-panel', [holder, lights]);
   const stacks = keptIn<{
     readonly root: Phaser.GameObjects.Container;
     readonly stack: LaidStack;
@@ -327,11 +331,11 @@ function collectionSideOf(
     },
     lay(campaign, readingOf, moves) {
       const standing = stacksOf(catalogue, campaign.collection, cardName);
-      const buyOf = (card: CardId): (() => void) | undefined =>
-        unaffordableIn(catalogue, campaign, card)
+      const buyOf = (stack: LaidStack): ((price: LinePrice) => void) | undefined =>
+        unaffordableIn(catalogue, campaign, stack.id)
           ? undefined
-          : () => {
-              screen.edit((held) => bought(catalogue, held, card));
+          : (price) => {
+              screen.buy((held) => bought(catalogue, held, stack.id), { stack, price, lights });
             };
       const laid = stacks(
         standing.map(({ id }) => id),
@@ -347,7 +351,7 @@ function collectionSideOf(
           const price = priceButtonOf(scene, stack, {
             name: `collection-card-${id}`,
             price: priceOf(catalogue, campaign, id),
-            buy: buyOf(id),
+            buy: buyOf(stack),
           });
           return { root: stack.root, stack, price };
         },
@@ -359,7 +363,7 @@ function collectionSideOf(
             const { id, copies } = shown;
             stack.stand(left, top);
             stack.read({ copies, city: undefined, reading: readingOf(shown) });
-            price.read(priceOf(catalogue, campaign, id), buyOf(id));
+            price.read(priceOf(catalogue, campaign, id), buyOf(stack));
             const face = stack.face();
             const { box } = face;
             const held: Held =
@@ -442,7 +446,7 @@ function collectionViewOf(
     piles.push({ id, pile });
     pileTop = pile.bottom + PILES_APART;
   }
-  const panel = panelOn(screen, sides.right, 'civilizations-panel', holder);
+  const panel = panelOn(screen, sides.right, 'civilizations-panel', [holder]);
 
   const lay = (now: Campaign): void => {
     side.lay(
@@ -554,7 +558,7 @@ function deckEditingViewOf(
     { left: cards.x + ROWS_IN, right: cards.x + cards.width - ROWS_IN, top: cards.y },
     readingOf(campaign),
   );
-  const panel = panelOn(screen, sides.right, 'civilization-panel', holder);
+  const panel = panelOn(screen, sides.right, 'civilization-panel', [holder]);
 
   const lay = (now: Campaign): void => {
     const { civilization } = mode;
@@ -642,22 +646,24 @@ function civilizationViewOf(
         add: (card) => {
           screen.edit((held) => addedTo(catalogue, held, civilization, card));
         },
-        buy: (card) => {
-          screen.edit((held) =>
-            addedTo(catalogue, bought(catalogue, held, card), civilization, card),
+        buy: (card, priced) => {
+          screen.buy(
+            (held) => addedTo(catalogue, bought(catalogue, held, card), civilization, card),
+            { ...priced, lights },
           );
         },
       },
     };
   };
   const holder = scene.add.container(0, 0);
+  const lights = scene.add.container(0, 0);
   const civilizationPanel = createCivilizationPanel(
     screen,
     holder,
     { left: cards.x + (cards.width - spanOf(across)) / 2, top: cards.y, across },
     readingOf(campaign),
   );
-  const panel = panelOn(screen, place, 'civilization-mode-panel', holder);
+  const panel = panelOn(screen, place, 'civilization-mode-panel', [holder, lights]);
 
   const lay = (now: Campaign): void => {
     title.setText(titleOf());
@@ -689,7 +695,10 @@ export class CollectionScreen extends Phaser.Scene {
 
   create(): void {
     holdDesignSpace(this, this.cameras.main);
-    const { content, bubbles, tooltip, readInfluence } = wearNavbar(this, 'collection');
+    const { content, bubbles, tooltip, readInfluence, tickInfluence } = wearNavbar(
+      this,
+      'collection',
+    );
     backLeavesForMainMenu(this);
     const away = awayUnder(this);
     /** Whether either scrim stands over the screen, or a change of screen covers it. */
@@ -719,6 +728,9 @@ export class CollectionScreen extends Phaser.Scene {
     content.add(root);
     const panels = stratumOf(content, this.cameras.main);
     const carrier = createCarrier(this, panels);
+    const flourishes = boughtFlourishes(this, panels, () => {
+      shown?.lay(campaignHeld());
+    });
 
     onScrollKeys(this, (way, delta) => {
       if (covered) return;
@@ -765,6 +777,7 @@ export class CollectionScreen extends Phaser.Scene {
       open: (mode) => {
         inspecting.small.down();
         carrier.down();
+        flourishes.end();
         readInfluence();
         const leaving = shown?.parts ?? [];
         const coming = openedIn(mode, campaignHeld());
@@ -775,8 +788,13 @@ export class CollectionScreen extends Phaser.Scene {
       edit: (move) => {
         keepCampaign(move(campaignHeld()));
         inspecting.small.down();
-        readInfluence();
         shown?.lay(campaignHeld());
+      },
+      buy: (move, on) => {
+        on.price.wait(true);
+        screen.edit(move);
+        flourishes.play(on);
+        tickInfluence();
       },
       browse: (civilization) => {
         browse(campaignHeld(), civilization);
