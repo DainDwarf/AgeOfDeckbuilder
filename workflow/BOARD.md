@@ -15,6 +15,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **One point type and one additive light** — the identical `Point` types in `src/ui/` (`border-loops.ts`, `card-shape.ts`, `stack.ts`, `tree-layout.ts`) become one, and the additive-light image built inline across the flourishes one shared maker.
+- **One point type and one additive light** — `src/ui/` holds one `Point` type, which the four named ones and every inline `{ x, y }` annotation there have become, and every picture added as light that the flourishes build is made through one maker; check, test and lint pass and no screen changes. Doc-impact: none. [board/one-point-and-one-light.md](board/one-point-and-one-light.md)
 - **The licences read without Vite's warning** — Vite warns on every serve that `public/assets/LICENSES.md?raw`, imported in `src/ui/menu.ts`, is a public asset imported from JS.
 - **A background image** — a picture behind the map on the chronicle screen, mostly, which could also stand beside the design on an extra-wide window.
