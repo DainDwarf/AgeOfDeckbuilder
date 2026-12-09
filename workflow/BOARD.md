@@ -15,5 +15,5 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **One effect, one look** — the flourishes' effects checked for differences nobody meant, the attack's glint beside a claimed tile's first among them: the same effect used everywhere it makes sense, an artist's file favoured over a shape drawn by code.
+- **One effect, one look** — every ring of light the game opens is Kenney's `circle_02`, drawn through one shared drawing, the achievement's check mark included, and no ring of light is drawn by code. Doc-impact: `docs/LOOK.md`. [board/one-effect-one-look.md](board/one-effect-one-look.md)
 - **Change the path display when out of range**
