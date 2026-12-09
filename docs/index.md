@@ -20,4 +20,4 @@ What the game **is**: the standing design. Not a journal of how it came to be �
 - [`SIMULATOR.md`](SIMULATOR.md) — the headless simulator: what it plays, what a persona may read, and what its numbers can say.
 - [`ASSET-SOURCES.md`](ASSET-SOURCES.md) — where free art, sound, music and fonts come from, with each site's licence terms. Browsed for creativity fuel; used when the look is built.
 
-Domain pages (standing knowledge of the genre, the platform, the audience — each claim naming its source) are added here when there is a domain to describe.
+A domain page — standing knowledge of the genre, the platform or the audience, as `PHASER.md` is the platform's — names each claim's source.

@@ -97,7 +97,7 @@ const TEXT = {
   'city-panel.name': '{civilization} {building}',
   'button.icons': 'Icons',
   'button.faction-signs': 'Faction signs',
-  'button.hex-grid': 'Hex grid',
+  'button.hex-grid': 'Hex grid', // glossary exception: hex, grid
   'button.pinned-achievements': 'Goals',
   'button.log': 'Log',
   'button.minimize': 'Minimize',

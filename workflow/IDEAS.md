@@ -38,3 +38,4 @@ The unordered pool of features that may or may not happen. Nothing here is promi
 - **A food surplus kept at growth**: a technology that sets a surplus for population growth, so that when the population grows the player still has a minimum of food in stock; set through food's reading on city mode's panel, which reacts to no press today (the user, 2026-11-26, at the panel's intake).
 - **A technology unlocking a civilization**: `docs/META.md` decides that a technology may unlock a civilization, authored with its city section and the deck it opens with, but no technology can yet (the user, 2026-12-04, at the docs lint).
 - **The lifetime of improvement and unit cards revisited**: whether a played improvement card or unit card should go to the discard pile or be exhausted (the user, 2026-12-04, at the upkeep).
+- **The Iron Age's painting**: J. M. W. Turner's _Dido building Carthage_, beside his _Ulysses deriding Polyphemus_ for the Bronze Age.
