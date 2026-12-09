@@ -8,13 +8,7 @@ export type MapStrata = {
   readonly buildings: Stratum;
   /** The marks of the selection and the aim. */
   readonly selection: Stratum;
-  /** The units, and over them a city's bars and its badge. */
   readonly units: Stratum;
-  /**
-   * The yield glyphs on their patches, over them the marks of the assigned tiles and the empty ones,
-   * over those the culture threshold and what an aimed card would give, then the yields rising and
-   * the flourishes.
-   */
   readonly yields: Stratum;
   readonly infopanel: Stratum;
   readonly note: Stratum;

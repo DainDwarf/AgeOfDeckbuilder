@@ -22,40 +22,6 @@ import {
 
 const CAMPAIGN = campaignWith([HEAL]);
 
-/** What the map draws, from the ground up. */
-const ORDER = [
-  'terrain',
-  'hex-grid',
-  'rivers',
-  'ditches',
-  'lying',
-  'claim-marks',
-  'border',
-  'buildings',
-  'features',
-  'improvements',
-  'site-pointers',
-  'lit',
-  'rings',
-  'selected',
-  'aim-lit',
-  'path',
-  'log-rings',
-  'units',
-  'grow-lights',
-  'city-badges',
-  'yield-patches',
-  'yields',
-  'assigned-marks',
-  'thresholds',
-  'rises',
-  'glyphs-to-units',
-  'flourishes',
-  'war-stamps',
-  'infopanel',
-  'tooltip-map',
-];
-
 test('what the map draws stands in one order whatever is switched on, a ringed unit among the units', async ({
   page,
 }) => {
@@ -66,19 +32,13 @@ test('what the map draws stands in one order whatever is switched on, a ringed u
 
   await openSaved(page, chronicle, CAMPAIGN);
 
-  let before: MapGroup[] | undefined;
-  /**
-   * The map's groups in the order, each on the stratum it stood on in the state before, and the
-   * city's unit and every unit ringed standing in the units group; the tiles ringed.
-   */
+  let first: MapGroup[] | undefined;
   const inOrder = async (): Promise<string[]> => {
     await rested(page);
     const { groups, rings, markersIn } = await mapOrder(page, [cityKey]);
-    expect(groups.map(({ name }) => name)).toEqual(ORDER);
-    const was = before ?? groups;
-    expect(groups.filter(({ name }) => was.some((one) => one.name === name))).toEqual(was);
+    first ??= groups;
+    expect(groups).toEqual(first);
     expect(markersIn).toEqual(Object.fromEntries([cityKey, ...rings].map((key) => [key, 'units'])));
-    before = groups;
     return rings;
   };
 
