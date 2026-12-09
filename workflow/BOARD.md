@@ -15,6 +15,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **A card bought** — a flourish on the collection screen as a card is bought.
+- **A card bought** — on the collection screen, in every mode, a copy bought is stamped onto its stack as a building built is, the card's own shape lit and glints sparking up its two sides in influence's gold; the stack, its reading and the prices change at the press as today, the navbar's influence ticks down as a reading of the resource bar does, and that card's price takes no press and wears no look under the pointer until its lights have gone; `e2e/collection.spec.ts` proves it. Doc-impact: `docs/META-SCREENS.md`, `docs/LOOK.md`. [board/a-card-bought.md](board/a-card-bought.md)
 - **One effect, one look** — the flourishes' effects checked for differences nobody meant, the attack's glint beside a claimed tile's first among them: the same effect used everywhere it makes sense, an artist's file favoured over a shape drawn by code.
 - **Change the path display when out of range**
