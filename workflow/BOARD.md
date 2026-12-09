@@ -15,5 +15,5 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The ending's risen frame on CI** — `ending.spec.ts`'s "a defeat that paid nothing holds no row, its total reading 0 and End chronicle reacting as the screen has risen" went red on CI (run 48379752460, shard 3), the frame it read as risen coming before the last of its 152 frames.
+- **The ending's risen frame on CI** — the specs read a rise as ended once its tween no longer plays, never off the strength it has reached, through one reading the ending's payout frames, the chronicle screen's window whole and the capture's deal risen share; `docs/PHASER.md` carries the fact; `e2e/ending.spec.ts` passes. Doc-impact: `docs/PHASER.md`. [board/ending-risen-frame.md](board/ending-risen-frame.md)
 - **A background image** — the chronicle screen's map stands on a black marble beyond its disc, fixed to the land, under its wash and the disc's shadow, and the collection screen stands on the same marble to the window's edges; the licence record and the Credits window carry ambientCG; `e2e/marble.spec.ts` passes. Doc-impact: `docs/LOOK.md`, `docs/INTERFACE.md`, `docs/META-SCREENS.md`. [board/background-image.md](board/background-image.md)
