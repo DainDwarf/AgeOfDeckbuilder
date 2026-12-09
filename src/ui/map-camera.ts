@@ -5,6 +5,7 @@ import { trayNow } from './band';
 import { boundTo, type Control, type Press, pressOf } from './bindings';
 import { EASE, ended } from './card-motion';
 import {
+  type Box,
   heldByCamera,
   onResize,
   type Point,
@@ -91,6 +92,11 @@ export type MapCamera = {
    * press the UI does not. It is framed in map space, so it is re-cut on every pan and every zoom.
    */
   catcherZone(name: string): Phaser.GameObjects.Zone;
+  /**
+   * `lay` handed the box the whole screen the camera draws covers in map space, now and again on
+   * every pan and every zoom.
+   */
+  cover(lay: (box: Box) => void): void;
   /** Whether this zone is a catcher standing on the screen. */
   catches(zone: Phaser.GameObjects.Zone): boolean;
   /**
@@ -136,6 +142,8 @@ export function createMapCamera(
   const centre: { x: number; y: number } = positionOf(CENTRE);
   let zoom = allowed(fitting(boxOf(discAround(CENTRE, OPENED_RADIUS)), trayNow().mapFrame));
   const catchers = new Set<Phaser.GameObjects.Zone>();
+  /** What is laid over the whole screen the camera draws, by the way each is laid. */
+  const covers = new Set<(box: Box) => void>();
 
   /** Where the middle of the frame may sit on one axis: KEPT design pixels of the map stay in it. */
   const bounded = (at: number, near: number, far: number, span: number): number => {
@@ -172,8 +180,7 @@ export function createMapCamera(
     };
     const seen = { x: size.width / zoom, y: size.height / zoom };
     camera.centerOn(topLeft.x + seen.x / 2, topLeft.y + seen.y / 2);
-    for (const catcher of catchers)
-      catcher.setPosition(topLeft.x, topLeft.y).setSize(seen.x, seen.y);
+    for (const lay of covers) lay({ x: topLeft.x, y: topLeft.y, width: seen.x, height: seen.y });
   };
   /**
    * The frame carried to that middle at that zoom, brought inside what the frame allows. A pan carries
@@ -288,11 +295,23 @@ export function createMapCamera(
 
     catcherZone(name: string): Phaser.GameObjects.Zone {
       const catcher = scene.add.zone(0, 0, 1, 1).setOrigin(0, 0).setName(name).setInteractive();
-      catcher.once(Phaser.GameObjects.Events.DESTROY, () => catchers.delete(catcher));
+      const lay = ({ x, y, width, height }: Box): void => {
+        catcher.setPosition(x, y).setSize(width, height);
+      };
+      catcher.once(Phaser.GameObjects.Events.DESTROY, () => {
+        catchers.delete(catcher);
+        covers.delete(lay);
+      });
       catchers.add(catcher);
       map.layer.add(catcher);
+      covers.add(lay);
       place();
       return catcher;
+    },
+
+    cover(lay: (box: Box) => void): void {
+      covers.add(lay);
+      place();
     },
 
     catches(zone: Phaser.GameObjects.Zone): boolean {

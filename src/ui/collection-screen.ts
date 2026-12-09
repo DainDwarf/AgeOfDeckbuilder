@@ -44,14 +44,24 @@ import {
   createDeckPanel,
   type DeckReading,
 } from './deck-panel';
-import { addText, type Box, holdDesignSpace, ownBoxOf, stratumOf, UI_FONT } from './design-space';
+import {
+  addText,
+  type Box,
+  holdDesignSpace,
+  onResize,
+  ownBoxOf,
+  stratumOf,
+  UI_FONT,
+} from './design-space';
 import { faintRule } from './drawn-lines';
 import { cardFaceAtStart, UNSIGNED } from './face';
 import { onScrollKeys, onWheel } from './keys';
 import { css, LOOK } from './look';
 import { backLeavesForMainMenu } from './main-menu';
+import { createMarble } from './marble';
+import { MARBLE_REPEAT } from './marble-picture';
 import { resetMenu } from './menu-scene';
-import { ROOM, wearNavbar } from './navbar';
+import { groundBox, groundLayer, ROOM, wearNavbar } from './navbar';
 import { overlayOf } from './overlay-scene';
 import {
   createCarrier,
@@ -700,6 +710,11 @@ export class CollectionScreen extends Phaser.Scene {
       'collection',
     );
     backLeavesForMainMenu(this);
+    const marble = createMarble(this, MARBLE_REPEAT.collection, 'collection');
+    groundLayer(this).add([marble.marble, marble.wash]);
+    onResize(this, () => {
+      marble.lay(groundBox(this.game));
+    });
     const away = awayUnder(this);
     /** Whether either scrim stands over the screen, or a change of screen covers it. */
     let covered = false;

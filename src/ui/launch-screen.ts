@@ -57,7 +57,7 @@ import { backLeavesForMainMenu, createGroundPicture } from './main-menu';
 import { groundColourOf } from './marks';
 import { BUTTON_HEIGHT, createButton } from './menu';
 import { resetMenu, warnOfLaunch } from './menu-scene';
-import { groundBox, wearNavbar } from './navbar';
+import { groundBox, groundLayer, wearNavbar } from './navbar';
 import { overlayOf } from './overlay-scene';
 import { abandonPayoutOf } from './payout';
 import { awayUnder, CLICKS, COVERED, NO_REACTION, onClick, RESTS, reactsTo } from './pointer';
@@ -552,16 +552,13 @@ export class LaunchScreen extends Phaser.Scene {
       show();
     };
 
-    // Under the navbar, whose panel's shadow falls past its foot onto the room.
-    const ground = this.add.layer();
-    this.children.sendToBack(ground);
     const painting = createGroundPicture(
       this,
       paintingOf(chosen.age).key,
       LOOK.launchWash,
       'launch',
     );
-    ground.add([painting.picture, painting.wash]);
+    groundLayer(this).add([painting.picture, painting.wash]);
     const layGround = (): void => {
       const shown = paintingOf(chosen.age);
       painting.lay(shown.key, paintingLaid(shown, groundBox(this.game)));

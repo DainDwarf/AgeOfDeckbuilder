@@ -131,3 +131,10 @@ Every pack in this folder is recorded here the moment it enters the repository, 
 - **From:** Kenney Vleugels, <https://kenney.nl/assets/smoke-particles>, the page showing no version, the transparent PNG files of the white puff as released.
 - **Licence:** CC0 1.0, <http://creativecommons.org/publicdomain/zero/1.0/>, as the pack's `license.txt` has it: "Credit (Kenney or www.kenney.nl) would be nice but is not mandatory." No credit is required; the Credits window gives one.
 - **Credit:** Particles: Kenney, [kenney.nl](https://kenney.nl)
+
+## ambientCG's Marble 016
+
+- **What:** a photograph of polished black marble, repeating without a seam, 2048 by 2048 pixels, in `marble/`: `marble016-color.jpg`, the pack's colour map alone, the pack's other maps and files left out.
+- **From:** ambientCG, <https://ambientcg.com/view?id=Marble016>, the 2K JPG pack `Marble016_2K-JPG.zip`, fetched on 2026-12-09; its `Marble016_2K-JPG_Color.jpg` re-encoded as a JPEG at quality 88.
+- **Licence:** CC0 1.0, <https://creativecommons.org/publicdomain/zero/1.0/>, as ambientCG's licence page has it: "All ambientCG assets are provided under the Creative Commons CC0 1.0 Universal License". No credit is required; the Credits window gives one.
+- **Credit:** Marble: ambientCG, [ambientcg.com](https://ambientcg.com)

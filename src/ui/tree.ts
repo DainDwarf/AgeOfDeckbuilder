@@ -13,7 +13,15 @@ import {
   WINDOW_TITLE,
 } from './chrome';
 import { CHROME_SHEET_KEY, KIT_BADGE } from './chrome-kit';
-import { addText, MARGIN, onResize, type Stratum, shadowedBy, UI_FONT } from './design-space';
+import {
+  addText,
+  groundWash,
+  MARGIN,
+  onResize,
+  type Stratum,
+  shadowedBy,
+  UI_FONT,
+} from './design-space';
 import { crossingLine, faintRule, strokeAlong } from './drawn-lines';
 import type { Face } from './face';
 import { glyphOf } from './glyphs';
@@ -36,7 +44,7 @@ import {
   medallionFrameOf,
   medallionPictureOf,
 } from './medallion-picture';
-import { groundBox, ROOM } from './navbar';
+import { groundBox, groundLayer, ROOM } from './navbar';
 import { drawRun, NAME_LINE, NAME_STYLE, PAD_X, PAD_Y, TEXT_LINE, TEXT_STYLE } from './plate';
 import {
   CLICKS,
@@ -278,16 +286,10 @@ export function createTree(
   const stoodAs = new Map(stood.medallions.map(({ technology, state }) => [technology, state]));
   const pinnedAs = new Map(unshown.map(({ technology, pinned }) => [technology, pinned]));
 
-  // Under the navbar, whose panel's shadow falls past its foot onto the room.
-  const layer = scene.add.layer();
-  scene.children.sendToBack(layer);
   const paintings = scene.add.container(0, ROOM.y).setName('tree-paintings');
-  const wash = scene.add
-    .rectangle(0, ROOM.y, 1, 1, LOOK.scrim.colour, LOOK.treeWash)
-    .setOrigin(0, 0)
-    .setName('tree-wash');
+  const wash = groundWash(scene, LOOK.treeWash, 'tree');
   const root = scene.add.container(0, ROOM.y).setName('tree');
-  layer.add([paintings, wash, root]);
+  groundLayer(scene).add([paintings, wash, root]);
 
   const painted = [
     ...tree.grounds.map(({ age }) => ({ name: `ground-${age}`, painting: paintingOf(age) })),

@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { chromium, type Page } from '@playwright/test';
+import type Phaser from 'phaser';
 import {
   consoleKey,
   dealMinimized,
@@ -69,6 +70,9 @@ const DENSITY = UNITS_PER_MAP_UNIT / MAIN_MENU_PICTURE.unitsPerPixel;
 
 /** The scenes standing over the map, hidden for the shot. */
 const OVER_THE_MAP = ['ui', 'overlay', 'menu', 'console'];
+
+/** What the map lays beyond its disc, the marble, its wash and the disc's shadow, hidden for the shot. */
+const BEYOND_THE_DISC = 'beyond-the-disc';
 
 const SETTLED_EAST: Gambit = {
   sentence:
@@ -272,9 +276,15 @@ async function shotWritten({
     await enter(page, 'uncharted');
     await enter(page, 'fog');
     await consoleKey(page);
-    await page.evaluate((keys) => {
-      for (const key of keys) window.game?.scene.getScene(key)?.sys.setVisible(false);
-    }, OVER_THE_MAP);
+    await page.evaluate(
+      ({ scenes, beyond }) => {
+        for (const key of scenes) window.game?.scene.getScene(key)?.sys.setVisible(false);
+        const laid = window.named?.(beyond)?.object as Phaser.GameObjects.Layer | undefined;
+        if (laid === undefined) throw new Error(`nothing named ${beyond} stands on the map`);
+        laid.setVisible(false);
+      },
+      { scenes: OVER_THE_MAP, beyond: BEYOND_THE_DISC },
+    );
     await rested(page);
     const lattice = await latticeOnScreen(page);
     if (Math.abs(lattice.middle.unit - CLOSEST_ZOOM) > 1e-3) {

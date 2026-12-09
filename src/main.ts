@@ -24,6 +24,8 @@ import { css, LOOK } from './ui/look';
 import { MainMenu } from './ui/main-menu';
 import { MAIN_MENU_PICTURE } from './ui/main-menu-picture';
 import { MapScene } from './ui/map-scene';
+import { filterMarble } from './ui/marble';
+import { MARBLE_FILE } from './ui/marble-picture';
 import {
   BUILDING_SHEET,
   FACE_SHEET,
@@ -132,6 +134,7 @@ const SHEETS: readonly Sheet[] = [
 
 const WHOLES: readonly WholeFile[] = [
   MAIN_MENU_PICTURE,
+  MARBLE_FILE,
   ...agePaintingsOf(CATALOGUE),
   paintingToComeOf(CATALOGUE),
   ...GLINT_FILES,
@@ -189,7 +192,10 @@ game.events.once(Phaser.Core.Events.READY, () => {
   // `maxTextures`: that caps the units every draw binds, and at one the browse's mask binds nothing.
   renderer.renderNodes.setMaxParallelTextureUnits(1);
   drawSheets(game.textures, SHEETS, decoded, WHOLES);
-  const filter = (): void => filterAnisotropically(renderer, game.textures, SHEETS);
+  const filter = (): void => {
+    filterAnisotropically(renderer, game.textures, SHEETS);
+    filterMarble(game.textures);
+  };
   filter();
   // A restored context makes every texture anew, without the filter (docs/PHASER.md).
   renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, filter);

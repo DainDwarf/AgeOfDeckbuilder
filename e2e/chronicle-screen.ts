@@ -190,6 +190,7 @@ type PageReading = {
   discs: Answer<DiscRead[]>;
   stats: Answer<StatShown[]>;
   answerNameOnScreen: Answer<Spot>;
+  repeat: Answer<Repeat>;
   boundsOnScreen: Answer<Frame>;
   across: Answer<Across>;
   scrolled: Answer<Scrolled>;
@@ -1133,6 +1134,24 @@ export async function readNames(page: Page): Promise<void> {
             });
         }),
         answerNameOnScreen: answer(() => partOnScreen('name', `${name} is no answer`)),
+        // A TileSprite's texture coordinate at a point of its own is its tile position plus the
+        // point over its tile scale (`renderNodes/texturer/TexturerTileSprite.js:93-102`).
+        repeat: answer(() => {
+          const tiled = found().object as Partial<Phaser.GameObjects.TileSprite>;
+          if (tiled.type !== 'TileSprite') throw new Error(`${name} repeats nothing`);
+          const sprite = tiled as Phaser.GameObjects.TileSprite;
+          const at = matrix();
+          const first = at.transformPoint(
+            -sprite.tilePositionX * sprite.tileScaleX - sprite.displayOriginX,
+            -sprite.tilePositionY * sprite.tileScaleY - sprite.displayOriginY,
+          );
+          const shown = onPage(found().camera, first.x, first.y);
+          return {
+            x: shown.x,
+            y: shown.y,
+            across: sprite.frame.width * sprite.tileScaleX * at.a * shown.unit,
+          };
+        }),
         boundsOnScreen: answer(() => {
           const box = bounds();
           const corner = onPage(found().camera, box.x, box.y);
@@ -2045,15 +2064,22 @@ export function canvasOf(page: Page): Promise<DOMRect> {
 /** A rectangle on the page. */
 export type Frame = { x: number; y: number; width: number; height: number };
 
-/** A frame on the page expected to cover the whole of a window that size. */
+/** Where a repeating texture's first repeat starts on the page, and how wide one repeat stands there. */
+export type Repeat = { x: number; y: number; across: number };
+
+/**
+ * A frame on the page expected to cover the whole of a window that size, short of it by `stray` at
+ * the most: a frame read through a world matrix strays (docs/PHASER.md).
+ */
 export function expectCovering(
   frame: Frame,
   { width, height }: { width: number; height: number },
+  stray = 0,
 ): void {
-  expect(frame.x).toBeLessThanOrEqual(0);
-  expect(frame.y).toBeLessThanOrEqual(0);
-  expect(frame.x + frame.width).toBeGreaterThanOrEqual(width);
-  expect(frame.y + frame.height).toBeGreaterThanOrEqual(height);
+  expect(frame.x).toBeLessThanOrEqual(stray);
+  expect(frame.y).toBeLessThanOrEqual(stray);
+  expect(frame.x + frame.width).toBeGreaterThanOrEqual(width - stray);
+  expect(frame.y + frame.height).toBeGreaterThanOrEqual(height - stray);
 }
 
 /**
@@ -2508,6 +2534,8 @@ export type Reading = {
   readonly stats: readonly StatShown[];
   /** Where the answer's name sits on the page, its middle, and how tall it stands there. */
   readonly answerNameOnScreen: Spot;
+  /** Where a repeating texture's repeats stand on the page; an object that repeats nothing throws. */
+  readonly repeat: Repeat;
   /** Where the object's bounds stand on the page. */
   readonly boundsOnScreen: Frame;
   readonly across: Across;
@@ -2627,6 +2655,9 @@ function readingOf(name: string, answered: PageReading | undefined): Reading {
     },
     get answerNameOnScreen() {
       return owed(name, answered?.answerNameOnScreen);
+    },
+    get repeat() {
+      return owed(name, answered?.repeat);
     },
     get boundsOnScreen() {
       return owed(name, answered?.boundsOnScreen);
@@ -5194,6 +5225,45 @@ export function mapOrder(
     );
     return { groups, rings, markersIn };
   }, tiles);
+}
+
+/**
+ * Whether the first named object of each pair is drawn under the second, the two standing on one
+ * scene: their places in its display list and in the Layers and containers they stand in, as the last
+ * frame drew them.
+ */
+export function drawnUnder(
+  page: Page,
+  pairs: readonly (readonly [string, string])[],
+): Promise<boolean[]> {
+  return page.evaluate((asked) => {
+    const underIn = ([first, second]: readonly [string, string]): boolean => {
+      type Held = Phaser.GameObjects.GameObject & { list: Phaser.GameObjects.GameObject[] };
+      const placeOf = (name: string): { scene: Phaser.Scene; path: number[] } => {
+        const found = window.named?.(name)?.object;
+        if (found === undefined) throw new Error(`nothing named ${name} stands on the screen`);
+        const root = found.scene.children;
+        const path: number[] = [];
+        let child: Phaser.GameObjects.GameObject = found;
+        for (;;) {
+          const holder = (child.parentContainer ?? child.displayList) as unknown as Held | null;
+          if (holder === null) throw new Error(`${name} stands on no display list`);
+          path.unshift(holder.list.indexOf(child));
+          if ((holder as unknown) === root) break;
+          child = holder;
+        }
+        return { scene: found.scene, path };
+      };
+      const one = placeOf(first);
+      const other = placeOf(second);
+      if (one.scene !== other.scene) throw new Error(`${first} and ${second} stand on two scenes`);
+      const shared = Math.min(one.path.length, other.path.length);
+      const at = one.path.slice(0, shared).findIndex((place, depth) => place !== other.path[depth]);
+      if (at === -1) throw new Error(`${first} holds ${second} or stands in it`);
+      return one.path[at] < other.path[at];
+    };
+    return asked.map(underIn);
+  }, pairs);
 }
 
 /** The names of what the named group of the map shows, in the order it was drawn at the last frame. */

@@ -64,6 +64,16 @@ export function groundBox(game: Phaser.Game): Box {
   return { x: shown.x, y: ROOM.y, width: shown.width, height: shown.y + shown.height - ROOM.y };
 }
 
+/**
+ * The layer a screen of the meta's ground stands on, under everything the screen draws: the navbar's
+ * panel and the shadow it falls past its foot onto the room among them.
+ */
+export function groundLayer(scene: Phaser.Scene): Phaser.GameObjects.Layer {
+  const layer = scene.add.layer();
+  scene.children.sendToBack(layer);
+  return layer;
+}
+
 const BUTTON_WIDTH = 164;
 const BUTTON_HEIGHT = 40;
 const BUTTON_GAP = 8;

@@ -12,7 +12,7 @@ import {
 } from './border-loops';
 import { EASE } from './card-motion';
 import type { Point } from './design-space';
-import { LOOK } from './look';
+import { cssWash, LOOK } from './look';
 import { fadedReach, paintFaded, sceneCanvas, tracedPolygon } from './map-fade';
 import { cornerAt, darkened, FACTION_COLOURS, fogDark, hexagonOn, positionOf } from './map-marks';
 import { PAINTING_CHANGE } from './map-walk';
@@ -41,6 +41,7 @@ const BAND_KEY = 'border-band';
 const GIVING_WAY_KEY = 'border-giving-way';
 const REACH_KEY = 'reach-band';
 const CLAIM_KEY = 'claim-band';
+const DISC_SHADOW_KEY = 'disc-shadow';
 
 /** A tile the map draws wearing a border, and whether it draws it in fog. */
 export type WornAsDrawn = { readonly tile: TileCoords; readonly inFog: boolean };
@@ -227,6 +228,45 @@ export function createHexGrid(
       });
     },
   };
+}
+
+/**
+ * The shadow the disc these tiles make falls round its rim, every tile's hexagon casting it, painted
+ * once on a canvas of its own at a pixel to the unit and standing on the map's own surface; the disc
+ * itself is not painted.
+ */
+export function createDiscShadow(
+  scene: Phaser.Scene,
+  tiles: readonly TileCoords[],
+): Phaser.GameObjects.Image {
+  const { blur, fall, laid } = LOOK.discShadow;
+  const corners = tiles.flatMap((tile) => hexagonOn(tile, TILE_SIZE));
+  const xs = corners.map(({ x }) => x);
+  const ys = corners.map(({ y }) => y);
+  const room = 2 * blur;
+  const origin = { x: Math.floor(Math.min(...xs)) - room, y: Math.floor(Math.min(...ys)) - room };
+  const texture = sceneCanvas(
+    scene,
+    DISC_SHADOW_KEY,
+    Math.ceil(Math.max(...xs)) + room - origin.x,
+    Math.ceil(Math.max(...ys)) + fall + room - origin.y,
+  );
+  const context = texture.getContext();
+  // A shadow's offset is not transformed: the disc is traced a canvas's width off it, its shadow cast back on.
+  const away = texture.width;
+  context.setTransform(1, 0, 0, 1, -origin.x - away, -origin.y);
+  context.shadowColor = cssWash(LOOK.discShadow);
+  context.shadowBlur = blur;
+  context.shadowOffsetX = away;
+  context.shadowOffsetY = fall;
+  context.beginPath();
+  for (const tile of tiles) tracedPolygon(context, hexagonOn(tile, TILE_SIZE));
+  for (let lay = 0; lay < laid; lay++) context.fill();
+  texture.refresh();
+  return scene.add
+    .image(origin.x, origin.y, DISC_SHADOW_KEY)
+    .setOrigin(0, 0)
+    .setName('disc-shadow');
 }
 
 /** Every point a stretch is traced through, a curved one's control among them. */

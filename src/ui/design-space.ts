@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { interfaceSize, pixelsAt } from './interface-size';
-import { css, cssWash, type Shadow } from './look';
+import { css, cssWash, LOOK, type Shadow } from './look';
 
 export const DESIGN_WIDTH = 1280;
 export const DESIGN_HEIGHT = 720;
@@ -395,6 +395,21 @@ export function addText(
     resolution: resolutionAt(1),
     padding: TEXT_INSET,
   });
+}
+
+/**
+ * The wash of the scrim's colour at that strength over a ground, named `${name}-wash`, a unit square
+ * at the origin until its caller lays it on the ground's box.
+ */
+export function groundWash(
+  scene: Phaser.Scene,
+  strength: number,
+  name: string,
+): Phaser.GameObjects.Rectangle {
+  return scene.add
+    .rectangle(0, 0, 1, 1, LOOK.scrim.colour, strength)
+    .setOrigin(0, 0)
+    .setName(`${name}-wash`);
 }
 
 /** A label laid over a soft shadow, re-cut with it whenever its resolution moves. */

@@ -267,6 +267,10 @@ export type Look = {
   readonly treeWash: number;
   /** The strength the wash over the launch screen's painting rests at, in the scrim's colour. */
   readonly launchWash: number;
+  /** The strength the wash over the marble rests at, in the scrim's colour. */
+  readonly marbleWash: number;
+  /** The shadow the map's disc falls on the marble round it, laid over itself that many times. */
+  readonly discShadow: Shadow & { readonly laid: number };
   /**
    * The strength an age's colour rests at over the technology tree's wash across its ground's body,
    * and the strength two ages' colours rise to on their border.
@@ -440,6 +444,8 @@ export const LOOK: Look = {
   groundToCome: 0x6b4a26,
   treeWash: 0.6,
   launchWash: 0.8,
+  marbleWash: 0.75,
+  discShadow: { colour: 0x000000, strength: 0.5, blur: 64, fall: 0, laid: 2 },
   groundOverWash: 0.1,
   borderOverWash: 0.6,
   learnedLink: 0xd9a441,

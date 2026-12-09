@@ -92,6 +92,7 @@ import { LOOK } from './look';
 import {
   createBorder,
   createClaimMarks,
+  createDiscShadow,
   createHexGrid,
   createReach,
   type GivingWay,
@@ -186,6 +187,8 @@ import {
   riverPieces,
 } from './map-rivers';
 import type { MapStrata } from './map-scene';
+import { createMarble } from './marble';
+import { MARBLE_REPEAT } from './marble-picture';
 import {
   BUILDING_SHEET,
   buildingPaintingsOf,
@@ -606,6 +609,12 @@ export function createMapView(
     return layer;
   };
 
+  const marble = createMarble(scene, MARBLE_REPEAT.chronicle, 'map');
+  group(strata.terrain, 'beyond-the-disc').add([
+    marble.marble,
+    marble.wash,
+    createDiscShadow(scene, chronicle.tiles),
+  ]);
   const ground = group(strata.terrain, 'terrain');
   const hexGridGroup = group(strata.terrain, 'hex-grid').setVisible(displays.hexGrid);
   const hexGrid = createHexGrid(scene, hexGridGroup, chronicle.tiles);
@@ -774,6 +783,7 @@ export function createMapView(
     paintAtZoom();
     rescale?.();
   });
+  frame.cover(marble.lay);
 
   /** The resources the yield overlay is showing; empty while it is off. */
   let showing: ReadonlySet<Resource> = new Set();

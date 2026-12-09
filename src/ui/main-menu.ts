@@ -16,6 +16,7 @@ import {
   type Box,
   DESIGN_HEIGHT,
   DESIGN_WIDTH,
+  groundWash,
   holdDesignSpace,
   type SizedStyle,
   stratumOf,
@@ -234,10 +235,7 @@ export function createGroundPicture(
   name: string,
 ): GroundPicture {
   const picture = scene.add.image(0, 0, key).setOrigin(0, 0).setName(`${name}-picture`);
-  const wash = scene.add
-    .rectangle(0, 0, 1, 1, LOOK.scrim.colour, strength)
-    .setOrigin(0, 0)
-    .setName(`${name}-wash`);
+  const wash = groundWash(scene, strength, name);
   return {
     picture,
     wash,
