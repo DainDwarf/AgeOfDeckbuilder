@@ -15,7 +15,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The map's order, written once** — `map-order.spec` drops its hand-copied list of the map's groups, which every delivery adding to the map has to retype, and keeps what it proves: one order whatever is switched on, a ringed unit among the units, a dragged unit over the others; and whether `docs/LOOK.md`'s ordered list of everything the map draws is needed, or too exhaustive.
+- **The map's order, written once** — `e2e/map-order.spec.ts` holds no list of the map's group names and checks each situation against the first, `docs/LOOK.md`'s map order and `docs/INTERFACE.md`'s UI order read in broad bands, and `npx playwright test e2e/map-order.spec.ts -x` passes. Doc-impact: `docs/LOOK.md`, `docs/INTERFACE.md`. [board/map-order-written-once.md](board/map-order-written-once.md)
 - **The e2e helpers ask in one question** — the `e2e/chronicle-screen.ts` helpers that ask the page one question per object inside an `expect.poll`, as `controls`' `rows()` did, read what stands together in one question.
 - **One point type and one additive light** — the identical `Point` types in `src/ui/` (`border-loops.ts`, `card-shape.ts`, `stack.ts`, `tree-layout.ts`) become one, and the additive-light image built inline across the flourishes one shared maker.
 - **The licences read without Vite's warning** — Vite warns on every serve that `public/assets/LICENSES.md?raw`, imported in `src/ui/menu.ts`, is a public asset imported from JS.
