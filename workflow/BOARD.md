@@ -15,7 +15,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The capstone's landing window after a play-out let go** — a play-out let go of before its landing (the window resized, an abandon) while the turn's banner holds it raises the deal's window but skips the capstone's landing window.
+- **The capstone's landing window after a play-out let go** — an end of turn landing the capstone, its play-out let go of by a change of the window's shape under the turn's banner or under the landing's window whole, stands that window whole with no flash, the row landed and no deal's window over it; closed, it goes with no flight and the deal's window rises; `e2e/capstone.spec.ts` proves both. Doc-impact: `docs/CHRONICLE-SCREEN.md`. [board/capstone-landing-let-go.md](board/capstone-landing-let-go.md)
 - **The map's order, written once** — `map-order.spec` drops its hand-copied list of the map's groups, which every delivery adding to the map has to retype, and keeps what it proves: one order whatever is switched on, a ringed unit among the units, a dragged unit over the others; and whether `docs/LOOK.md`'s ordered list of everything the map draws is needed, or too exhaustive.
 - **The e2e helpers ask in one question** — the `e2e/chronicle-screen.ts` helpers that ask the page one question per object inside an `expect.poll`, as `controls`' `rows()` did, read what stands together in one question.
 - **One point type and one additive light** — the identical `Point` types in `src/ui/` (`border-loops.ts`, `card-shape.ts`, `stack.ts`, `tree-layout.ts`) become one, and the additive-light image built inline across the flourishes one shared maker.
