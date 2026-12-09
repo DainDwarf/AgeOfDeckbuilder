@@ -15,7 +15,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The e2e helpers ask in one question** — the `e2e/chronicle-screen.ts` helpers that ask the page one question per object inside an `expect.poll`, as `controls`' `rows()` did, read what stands together in one question.
 - **One point type and one additive light** — the identical `Point` types in `src/ui/` (`border-loops.ts`, `card-shape.ts`, `stack.ts`, `tree-layout.ts`) become one, and the additive-light image built inline across the flourishes one shared maker.
 - **The licences read without Vite's warning** — Vite warns on every serve that `public/assets/LICENSES.md?raw`, imported in `src/ui/menu.ts`, is a public asset imported from JS.
 - **A background image** — a picture behind the map on the chronicle screen, mostly, which could also stand beside the design on an extra-wide window.
