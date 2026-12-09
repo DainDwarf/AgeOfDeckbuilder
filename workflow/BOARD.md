@@ -14,5 +14,3 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
-
-- **Change the path display when out of range** — a unit being aimed shows its path only while the pointer, or the unit dragged, is on a lit tile, and its attack only while it is on a marked unit; anywhere else neither is drawn, since letting go there does nothing; `e2e/path.spec.ts` proves the path gone beside the tiles, after a pointer and after a drag, and `e2e/attack.spec.ts` the attack's reading gone there. Doc-impact: `docs/MAP-SCREEN.md`. [board/path-out-of-range.md](board/path-out-of-range.md)

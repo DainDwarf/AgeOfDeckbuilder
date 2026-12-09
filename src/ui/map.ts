@@ -1874,21 +1874,19 @@ export function createMapView(
 
   /**
    * The pointer read once a frame while a unit is being aimed: a lit tile it is on takes the path, a
-   * marked unit the attack, the unit's own tile takes either down, and anywhere else leaves it where
-   * it stands.
+   * marked unit the attack, and anywhere else, neither is drawn.
    */
   const followPointer = (): void => {
     if (lit === undefined || !lit.aimed || presser === undefined) return;
-    if (thingUnder(scene.game) !== presser) return;
-    const tile = pointerTile();
-    if (tile === undefined) return;
-    if (sameTile(tile, lit.standing.tile)) {
-      if (pointerReading !== undefined) showReading(undefined);
+    const tile = thingUnder(scene.game) === presser ? pointerTile() : undefined;
+    if (
+      tile !== undefined &&
+      pointerReading !== undefined &&
+      sameTile(readOn(pointerReading), tile)
+    )
       return;
-    }
-    if (pointerReading !== undefined && sameTile(readOn(pointerReading), tile)) return;
-    const read = readingOn(tile);
-    if (read !== undefined) showReading(read);
+    const read = tile === undefined ? undefined : readingOn(tile);
+    if (read !== undefined || pointerReading !== undefined) showReading(read);
   };
 
   /**

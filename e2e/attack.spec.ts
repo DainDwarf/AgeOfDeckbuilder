@@ -151,7 +151,7 @@ test('a warrior dragged onto an enemy attacks it, the enemy wearing its health b
   expect(problems).toEqual([]);
 });
 
-test('a warrior selected beside an enemy marks it with the attack’s ring; the pointer on it reads the attack, a lit tile takes the path in its place and gives it back, the reading stays beside the tiles and goes on the warrior’s own tile, a drag over the enemy reads the same, and after the attack nothing is marked or read', async ({
+test('a warrior selected beside an enemy marks it with the attack’s ring; the pointer on it reads the attack, a lit tile takes the path in its place and gives it back, the reading goes beside the tiles, the enemy’s bar with it, a drag over the enemy reads the same, and after the attack nothing is marked or read', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -196,7 +196,8 @@ test('a warrior selected beside an enemy marks it with the attack’s ring; the 
 
   const off = await besideTiles(page);
   await page.mouse.move(off.x, off.y);
-  expect(await attackRead(page)).toEqual([own, foe]);
+  await expect.poll(() => attackRead(page)).toBeUndefined();
+  expect((await unitMarksOn(page, [enemy.tile]))[0]?.bar).toBeUndefined();
 
   await pointAt(page, warrior.tile);
   await expect.poll(() => aimDrawn(page)).toEqual(resting);

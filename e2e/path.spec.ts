@@ -111,7 +111,7 @@ async function drawnTo(
   }
 }
 
-test('a scout being aimed wears its path to the lit tile the pointer is on, keeps it beside the lit tiles, and drops it on its own tile and at a step', async ({
+test('a scout being aimed wears its path to the lit tile the pointer is on, and drops it beside the lit tiles, on its own tile, dragged beside the tiles and let go there, and at a step', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -133,7 +133,7 @@ test('a scout being aimed wears its path to the lit tile the pointer is on, keep
 
   const off = await besideTiles(page);
   await page.mouse.move(off.x, off.y);
-  expect(await pathKeys(page)).toEqual(pathTo(CATALOGUE, chronicle, scout, far)?.map(tileKey));
+  await expect.poll(() => pathKeys(page)).toBeUndefined();
 
   await pointAt(page, other);
   await drawnTo(page, chronicle, scout, other);
@@ -141,17 +141,16 @@ test('a scout being aimed wears its path to the lit tile the pointer is on, keep
   await pointAt(page, own);
   await expect.poll(() => pathKeys(page)).toBeUndefined();
 
-  // Dragged over a lit tile, then let go beside the tiles: home again, the path still on that tile.
   await page.mouse.down();
   const toward = await onScreen(page, `tile-${tileKey(far)}`);
   await page.mouse.move(toward.x, toward.y, { steps: 5 });
   await drawnTo(page, chronicle, scout, far);
   await page.mouse.move(off.x, off.y);
-  await rested(page);
+  await expect.poll(() => pathKeys(page)).toBeUndefined();
   await page.mouse.up();
   await rested(page);
   expect(await chronicleOf(page)).toEqual(chronicle);
-  expect(await pathKeys(page)).toEqual(pathTo(CATALOGUE, chronicle, scout, far)?.map(tileKey));
+  expect(await pathKeys(page)).toBeUndefined();
 
   // A click on the lit tile beside it is the step: the path goes with the click, and the pointer
   // rests on the scout's tile once it has landed.
