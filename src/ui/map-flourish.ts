@@ -52,9 +52,12 @@ import {
   drawRingedStamp,
   drawStampedGlyph,
   drawStampLight,
+  placeStampLight,
   type RingedStampMark,
   ringedStampMark,
   ringedStampOn,
+  type StampLight,
+  stampLightMark,
 } from './war-stamps';
 
 /** How many pixels of the line's canvas make a unit. */
@@ -483,19 +486,17 @@ export type StandingBadge = { readonly box: Box; readonly number: Phaser.GameObj
  * The flourish of a city growing round its badge, made once and played again: a group of its own;
  * the flare, the ring over it, the badge's shape lit, and a copy of its number over all.
  */
-export type GrowFlourishMark = BadgeLit & {
-  readonly layer: Phaser.GameObjects.Layer;
-  readonly flare: Phaser.GameObjects.Image;
-  readonly ring: Phaser.GameObjects.Arc;
-};
+export type GrowFlourishMark = BadgeLit &
+  StampLight & {
+    readonly layer: Phaser.GameObjects.Layer;
+  };
 
 /** A growth flourish's marks standing in the group handed, hidden, its light added to what it passes over. */
 export function growFlourishMark(
   scene: Phaser.Scene,
   on: Phaser.GameObjects.Layer,
 ): GrowFlourishMark {
-  const flare = scene.add.image(0, 0, FLARE_FILE.key).setBlendMode(Phaser.BlendModes.ADD);
-  const ring = scene.add.circle(0, 0, 1).setBlendMode(Phaser.BlendModes.ADD);
+  const { flare, ring } = stampLightMark(scene);
   const pill = scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
   const number = badgeNumber(scene);
   const layer = scene.add.layer([flare, ring, pill, number]).setVisible(false);
@@ -552,15 +553,14 @@ export function showGrowFlourish(
   badge: StandingBadge,
   standing: () => StandingBadge | undefined,
 ): (progress: number) => void {
-  const { layer, flare, ring } = mark;
   const colour = growColourOf(whose);
   const drawBadge = badgeLit(mark, badge, colour, standing);
-  for (const part of [flare, ring]) part.setPosition(mark.number.x, mark.number.y);
-  layer.setName(`grow-flourish-${tileKey(tile)}`).setVisible(true);
+  placeStampLight(mark, mark.number.x, mark.number.y);
+  mark.layer.setName(`grow-flourish-${tileKey(tile)}`).setVisible(true);
   return (progress) => {
     const { swell, light, ...stamp } = growFlourishAt(progress);
     drawBadge(swell, light);
-    drawStampLight(flare, ring, stamp, TILE_WIDTH, colour);
+    drawStampLight(mark, stamp, TILE_WIDTH, colour);
   };
 }
 

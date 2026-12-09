@@ -17,7 +17,7 @@ export type RingedStamp = GlyphStamp & { readonly sizes: StampSizes };
 
 /** The glyph stamped over the banner, in the UI's units. */
 export const BANNER_STAMP: RingedStamp = {
-  sizes: { ring: { from: 32, to: 90, width: 3 }, flare: 205 },
+  sizes: { ring: { from: 32, to: 90 }, flare: 205 },
   comingIn: 60,
   fades: false,
 };
@@ -30,7 +30,7 @@ export const BANNER_GLYPH = { width: 64, over: 30, late: 120 } as const;
 
 /** A stamp on the map, in tile widths. */
 export const MAP_STAMP: RingedStamp = {
-  sizes: { ring: { from: 0.14, to: 0.8, width: 0.034 }, flare: 1.5 },
+  sizes: { ring: { from: 0.14, to: 0.8 }, flare: 1.5 },
   comingIn: 56,
   fades: true,
 };
@@ -87,7 +87,7 @@ export function stampedGlyphAt(
 
 /** A ringed stamp at a moment: its glyph as `stampedGlyphAt` answers it, and its ring and its flare as `stampAt` does. */
 export type RingedStampAt = StampedGlyphAt & {
-  readonly ring: { readonly radius: number; readonly width: number; readonly strength: number };
+  readonly ring: { readonly radius: number; readonly strength: number };
   readonly flare: { readonly width: number; readonly strength: number };
 };
 

@@ -22,7 +22,7 @@ test('the glyph over the banner is stamped 120 ms after the banner: nothing of i
   expect(stamp(180).glyph).toBe(1);
   expect(stamp(340).scale).toBe(1);
 
-  expect(stamp(120 + 490).ring).toMatchObject({ width: 3, strength: 0 });
+  expect(stamp(120 + 490).ring.strength).toBe(0);
   expect(stamp(120 + 490).ring.radius).toBeCloseTo(90);
   expect(stamp(120 + 105).flare.width).toBeCloseTo(205);
 
@@ -42,7 +42,6 @@ test('a stamp on the map starts 35 ms later for each tile’s width from the pre
   const landing = stamp(late);
   expect(landing).toMatchObject({ shown: true, glyph: 0 });
   expect(landing.scale).toBeCloseTo(2.4);
-  expect(landing.ring).toMatchObject({ width: 0.034 });
   expect(landing.ring.radius).toBeCloseTo(0.14);
   expect(stamp(late + 28).glyph).toBeCloseTo(0.5);
   expect(stamp(late + 490).glyph).toBe(1);

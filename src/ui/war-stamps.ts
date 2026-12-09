@@ -5,7 +5,7 @@ import { asGlyph, glyphMark } from './glyphs';
 import { LOOK } from './look';
 import { positionOf } from './map-marks';
 import { TILE_WIDTH } from './marks';
-import { FLARE_FILE, stampAt } from './row-flourish';
+import { FLARE_FILE, RING_FILE, stampAt } from './row-flourish';
 import {
   BANNER_STAMP,
   MAP_GLYPH,
@@ -17,27 +17,43 @@ import {
   type StampedGlyphAt,
 } from './war-declared-shape';
 
-/**
- * One ringed stamp, made once and played again: the flare under the ring, whatever it is handed
- * over them, and the glyph over all.
- */
-export type RingedStampMark = {
-  readonly root: Phaser.GameObjects.Container;
+/** A stamp's light: Kenney's flare, and his ring over it. */
+export type StampLight = {
   readonly flare: Phaser.GameObjects.Image;
-  readonly ring: Phaser.GameObjects.Arc;
+  readonly ring: Phaser.GameObjects.Image;
+};
+
+/** A stamp's light, hidden, added to what it passes over. */
+export function stampLightMark(scene: Phaser.Scene): StampLight {
+  const added = (key: string): Phaser.GameObjects.Image =>
+    scene.add.image(0, 0, key).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+  return { flare: added(FLARE_FILE.key), ring: added(RING_FILE.key) };
+}
+
+/** A stamp's light standing about that point. */
+export function placeStampLight({ flare, ring }: StampLight, x: number, y: number): void {
+  flare.setPosition(x, y);
+  ring.setPosition(x, y);
+}
+
+/**
+ * One ringed stamp, made once and played again: its light, whatever it is handed over it, and the
+ * glyph over all.
+ */
+export type RingedStampMark = StampLight & {
+  readonly root: Phaser.GameObjects.Container;
   readonly glyph: Phaser.GameObjects.Container;
 };
 
 /**
- * A ringed stamp drawing nothing yet, its glyph painted nothing until `asGlyph` paints it, its flare
- * and its ring added to what they pass over, and `between` standing over them and under the glyph.
+ * A ringed stamp drawing nothing yet, its glyph painted nothing until `asGlyph` paints it, and
+ * `between` standing over its light and under the glyph.
  */
 export function ringedStampMark(
   scene: Phaser.Scene,
   between: readonly Phaser.GameObjects.GameObject[] = [],
 ): RingedStampMark {
-  const flare = scene.add.image(0, 0, FLARE_FILE.key).setBlendMode(Phaser.BlendModes.ADD);
-  const ring = scene.add.circle(0, 0, 1).setBlendMode(Phaser.BlendModes.ADD);
+  const { flare, ring } = stampLightMark(scene);
   const glyph = glyphMark(scene);
   const root = scene.add.container(0, 0, [flare, ring, ...between, glyph]).setVisible(false);
   return { root, flare, ring, glyph };
@@ -73,30 +89,32 @@ export function drawStampedGlyph(
 
 /** A ringed stamp drawn as `ringedStampAt` reads it, its light in that colour, its sizes so many of the units it stands in. */
 export function drawRingedStamp(
-  { root, flare, ring, glyph }: RingedStampMark,
+  mark: RingedStampMark,
   at: RingedStampAt,
   unit: number,
   light: number,
 ): void {
-  root.setVisible(at.shown);
-  drawStampedGlyph(glyph, at);
-  drawStampLight(flare, ring, at, unit, light);
+  mark.root.setVisible(at.shown);
+  drawStampedGlyph(mark.glyph, at);
+  drawStampLight(mark, at, unit, light);
 }
 
 /**
- * A stamp's flare and its ring drawn as `stampAt` reads them, both in that colour, their sizes so
- * many of the units they stand in.
+ * A stamp's light drawn as `stampAt` reads it, in that colour, its sizes so many of the units it
+ * stands in.
  */
 export function drawStampLight(
-  flare: Phaser.GameObjects.Image,
-  ring: Phaser.GameObjects.Arc,
+  { flare, ring }: StampLight,
   at: Pick<RingedStampAt, 'ring' | 'flare'>,
   unit: number,
   colour: number,
 ): void {
+  // Kenney's ring stands its brightest band 144 of its 256 pixels from its middle.
+  const side = (at.ring.radius * unit * 2 * 256) / 144;
   ring
-    .setRadius(at.ring.radius * unit)
-    .setStrokeStyle(at.ring.width * unit, colour, at.ring.strength)
+    .setTint(colour)
+    .setDisplaySize(side, side)
+    .setAlpha(at.ring.strength)
     .setVisible(at.ring.strength > 0);
   const wide = at.flare.width * unit;
   flare
@@ -113,12 +131,13 @@ export function drawStampLight(
  */
 export function playRingedLight(
   scene: Phaser.Scene,
-  { root, flare, ring }: RingedStampMark,
+  mark: RingedStampMark,
   colour: number,
   delay = 0,
 ): Phaser.Tweens.Tween {
+  const { root } = mark;
   const drawAt = (progress: number): void => {
-    drawStampLight(flare, ring, stampAt(progress, BANNER_STAMP.sizes), 1, colour);
+    drawStampLight(mark, stampAt(progress, BANNER_STAMP.sizes), 1, colour);
   };
   const hide = (): void => {
     root.setVisible(false);

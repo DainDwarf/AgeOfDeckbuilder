@@ -37,7 +37,7 @@ import { MenuScene } from './ui/menu-scene';
 import { OverlayScene, standMetaScreen } from './ui/overlay-scene';
 import { followPointer, releaseOnBlur } from './ui/pointer';
 import { regionSheet } from './ui/region-pictures';
-import { FLARE_FILE } from './ui/row-flourish';
+import { FLARE_FILE, RING_FILE } from './ui/row-flourish';
 import { type Saved, savedOpening } from './ui/save-entry';
 import { openFirst, ScreenChange } from './ui/screen-change';
 import { assetAt, decodedFiles, drawSheets, type Sheet, type WholeFile } from './ui/sheet';
@@ -136,6 +136,7 @@ const WHOLES: readonly WholeFile[] = [
   paintingToComeOf(CATALOGUE),
   ...GLINT_FILES,
   FLARE_FILE,
+  RING_FILE,
   VICTORY_GLOW_FILE,
   ...DUST_FILES,
   ...DIRT_FILES,

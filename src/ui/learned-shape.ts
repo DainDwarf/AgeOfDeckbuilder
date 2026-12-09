@@ -51,7 +51,7 @@ const RIM_STEPS = 24;
 /** The stamp over a learned technology's round, in the tree's units: war's on the map, of sizes of its own. */
 const ROUND_STAMP: RingedStamp = {
   ...MAP_STAMP,
-  sizes: { ring: { from: 10, to: 58, width: 3.6 }, flare: 92 },
+  sizes: { ring: { from: 10, to: 58 }, flare: 92 },
 };
 
 /** How tall the check mark stamped over a learned technology's round stands, in the tree's units. */

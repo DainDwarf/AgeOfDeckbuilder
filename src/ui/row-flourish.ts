@@ -20,6 +20,12 @@ import type { WholeFile } from './sheet';
 /** Kenney's flare, a texture of its own whole. */
 export const FLARE_FILE: WholeFile = { key: 'flare-01', file: 'kenney-particle-pack/flare_01.png' };
 
+/** Kenney's ring, a texture of its own whole. */
+export const RING_FILE: WholeFile = {
+  key: 'circle-02',
+  file: 'kenney-particle-pack/circle_02.png',
+};
+
 /** The line of light along an achievement's row, in the ledger's units. */
 export const ROW_LINE: FlourishLine = { core: 1.8, glow: 4, blur: 8 };
 
@@ -118,26 +124,26 @@ export function rowGlintsAt(paths: readonly (readonly Point[])[], progress: numb
 
 /**
  * A stamp's sizes, in the units of what it is stamped on: its ring's radius as it opens and once
- * opened, the ring's width, and the flare's width at its fullest.
+ * opened, and the flare's width at its fullest.
  */
 export type StampSizes = {
-  readonly ring: { readonly from: number; readonly to: number; readonly width: number };
+  readonly ring: { readonly from: number; readonly to: number };
   readonly flare: number;
 };
 
 /** The check mark's stamp, in the ledger's units. */
-export const CHECK_MARK_STAMP: StampSizes = { ring: { from: 5, to: 29, width: 1.8 }, flare: 46 };
+export const CHECK_MARK_STAMP: StampSizes = { ring: { from: 5, to: 29 }, flare: 46 };
 
 /**
  * A stamp of those sizes at a share of the flourish, as the check mark is stamped: the ring of light
- * opening round what is stamped, its radius, width and strength; and the flare under it, its width
- * and strength.
+ * opening round what is stamped, its radius and strength; and the flare under it, its width and
+ * strength.
  */
 export function stampAt(
   progress: number,
   sizes: StampSizes,
 ): {
-  readonly ring: { readonly radius: number; readonly width: number; readonly strength: number };
+  readonly ring: { readonly radius: number; readonly strength: number };
   readonly flare: { readonly width: number; readonly strength: number };
 } {
   const opening = progress / 0.7;
@@ -146,7 +152,6 @@ export function stampAt(
   return {
     ring: {
       radius: ring.from + (ring.to - ring.from) * easedOut(opening),
-      width: ring.width,
       strength: FLOURISH.strength * (1 - clampedShare(opening)) ** 1.5,
     },
     flare: { width: sizes.flare * flash, strength: 0.8 * FLOURISH.strength * flash },

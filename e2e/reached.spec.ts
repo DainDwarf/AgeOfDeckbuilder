@@ -92,11 +92,10 @@ function rowFlourishes(): { row: string; colours: number[] }[] {
   const marks = (window.shownIn?.('pinned-flourishes') ?? []) as Phaser.GameObjects.Layer[];
   // A mark is `rowFlourishMark`'s in `src/ui/ledger-flourish.ts`: the line, the glints, the flare, the ring.
   return marks.map((mark) => {
-    const ring = mark.list.at(-1) as Phaser.GameObjects.Arc;
-    const images = mark.list.slice(1, -1) as Phaser.GameObjects.Image[];
+    const images = mark.list.slice(1) as Phaser.GameObjects.Image[];
     return {
       row: mark.name.replace(/^flourish-/, ''),
-      colours: [...new Set([...images.map(({ tint }) => tint), ring.strokeColor])],
+      colours: [...new Set(images.map(({ tint }) => tint))],
     };
   });
 }

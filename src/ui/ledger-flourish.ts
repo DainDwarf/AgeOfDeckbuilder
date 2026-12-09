@@ -6,13 +6,13 @@ import { LOOK } from './look';
 import { sceneCanvas } from './map-fade';
 import {
   CHECK_MARK_STAMP,
-  FLARE_FILE,
   ROW_GLINT_STARS,
   ROW_LINE,
   rowGlintsAt,
   rowPaths,
   stampAt,
 } from './row-flourish';
+import { drawStampLight, placeStampLight, type StampLight, stampLightMark } from './war-stamps';
 
 /** How many pixels of the line's canvas make a unit, and how far past the row the line reaches. */
 const LINE_PIXELS = 2;
@@ -20,15 +20,14 @@ const REACH = lineReach(ROW_LINE);
 
 /**
  * The flourish over an achievement's row, made once and played again: a group of its own; the line of
- * light, an image of a canvas of its own; the glints; the ring round the check mark; and the flare.
+ * light, an image of a canvas of its own; the glints; and the stamp's light round the check mark.
  */
 export type RowFlourishMark = {
   readonly layer: Phaser.GameObjects.Layer;
   readonly line: Phaser.GameObjects.Image;
   readonly canvas: Phaser.Textures.CanvasTexture;
   readonly glints: readonly Phaser.GameObjects.Image[];
-  readonly ring: Phaser.GameObjects.Arc;
-  readonly flare: Phaser.GameObjects.Image;
+  readonly light: StampLight;
 };
 
 /**
@@ -53,11 +52,10 @@ export function rowFlourishMark(
     .setScale(1 / LINE_PIXELS)
     .setBlendMode(Phaser.BlendModes.ADD);
   const glints = ROW_GLINT_STARS.map((star) => goldLight(scene, star));
-  const flare = goldLight(scene, FLARE_FILE.key);
-  const ring = scene.add.circle(0, 0, 1).setBlendMode(Phaser.BlendModes.ADD);
-  const layer = scene.add.layer([line, ...glints, flare, ring]).setVisible(false);
+  const light = stampLightMark(scene);
+  const layer = scene.add.layer([line, ...glints, light.flare, light.ring]).setVisible(false);
   on.add(layer);
-  return { layer, line, canvas, glints, ring, flare };
+  return { layer, line, canvas, glints, light };
 }
 
 /**
@@ -78,7 +76,7 @@ export function showRowFlourish(
   mark: RowFlourishMark,
   name: string,
 ): (progress: number, at: RowFlourishAt) => void {
-  const { layer, line, canvas, glints, ring, flare } = mark;
+  const { layer, line, canvas, glints, light } = mark;
   layer.setName(name).setVisible(true);
   const lining = {
     pixels: LINE_PIXELS,
@@ -95,16 +93,7 @@ export function showRowFlourish(
     }
     line.setPosition(x - REACH, y - REACH).setAlpha(strength);
     drawParticles(glints, { x, y }, rowGlintsAt(paths, progress));
-    const stamped = stampAt(progress, CHECK_MARK_STAMP);
-    ring
-      .setPosition(x + stamp.x, y + stamp.y)
-      .setRadius(stamped.ring.radius)
-      .setStrokeStyle(stamped.ring.width, LOOK.influence, stamped.ring.strength)
-      .setVisible(stamped.ring.strength > 0);
-    flare
-      .setPosition(x + stamp.x, y + stamp.y)
-      .setDisplaySize(stamped.flare.width, stamped.flare.width)
-      .setAlpha(stamped.flare.strength)
-      .setVisible(stamped.flare.strength > 0);
+    placeStampLight(light, x + stamp.x, y + stamp.y);
+    drawStampLight(light, stampAt(progress, CHECK_MARK_STAMP), 1, LOOK.influence);
   };
 }

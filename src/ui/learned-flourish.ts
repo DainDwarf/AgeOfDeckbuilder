@@ -19,7 +19,7 @@ import { css, LOOK } from './look';
 import { sceneCanvas } from './map-fade';
 import { FLARE_FILE, ROW_GLINT_STARS } from './row-flourish';
 import { LINK_WEIGHT, linkPath, type MedallionState, type Point, ROUND } from './tree-layout';
-import { drawStampedGlyph, drawStampLight } from './war-stamps';
+import { drawStampedGlyph, drawStampLight, placeStampLight, stampLightMark } from './war-stamps';
 
 /** How many pixels of a learned round's line canvas make a unit of the tree. */
 const LINE_PIXELS = 4;
@@ -130,11 +130,8 @@ function learnedLights(
     .setScale(1 / LINE_PIXELS)
     .setBlendMode(Phaser.BlendModes.ADD)
     .setVisible(false);
-  const flare = goldLight(scene, FLARE_FILE.key).setPosition(middle.x, middle.y);
-  const ring = scene.add
-    .circle(middle.x, middle.y, 1)
-    .setBlendMode(Phaser.BlendModes.ADD)
-    .setVisible(false);
+  const light = stampLightMark(scene);
+  placeStampLight(light, middle.x, middle.y);
   const stamp = outlinedAsGlyphs(
     addText(scene, middle.x, middle.y, check, {
       fontFamily: UI_FONT,
@@ -146,7 +143,7 @@ function learnedLights(
     .setOrigin(0.5)
     .setName(`${id}-stamp`)
     .setVisible(false);
-  on.add([laid, added, ...glints, line, flare, ring, stamp]);
+  on.add([laid, added, ...glints, line, light.flare, light.ring, stamp]);
   const paths = rimPaths();
   const lining = { pixels: LINE_PIXELS, origin: { x: canvas.width / 2, y: canvas.height / 2 } };
   let painted: number | undefined;
@@ -160,7 +157,7 @@ function learnedLights(
       painted = at.line.drawn;
       paintLine(canvas, lining, RIM_LINE, paths, at.line.drawn, LOOK.influence);
     }
-    drawStampLight(flare, ring, at.stamp, 1, LOOK.influence);
+    drawStampLight(light, at.stamp, 1, LOOK.influence);
     drawStampedGlyph(stamp, at.stamp);
   };
   return { draw, canvas: canvas.key };
