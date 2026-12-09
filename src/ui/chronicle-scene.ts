@@ -457,6 +457,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       const running = { leaves: after };
       this.sequence = running;
       log.hear(stages);
+      overlay.hear(stages);
       let held = false;
       const flourishes: Promise<void>[] = [];
       // The walk meets an attack's declaration twice, in its group and as the group's own change.
@@ -520,9 +521,9 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     };
 
     /**
-     * The play-out in flight let go of, its skipped lines logged, every flourish taken down, the
-     * screen standing on what it leaves. Its motions are dropped, not stopped: a stop would run what
-     * each chains after it over that screen.
+     * The play-out in flight let go of, its skipped lines logged and a skipped landing's window
+     * raised, every flourish taken down, the screen standing on what it leaves. Its motions are
+     * dropped, not stopped: a stop would run what each chains after it over that screen.
      */
     const jumpToEnd = (): void => {
       const running = this.sequence;
@@ -532,6 +533,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       dropWaitedMotion(map);
       takeDownFlourishes();
       log.cutShort();
+      overlay.cutShort();
       stand(running.leaves);
     };
 

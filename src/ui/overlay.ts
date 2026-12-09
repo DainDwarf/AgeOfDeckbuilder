@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import type { Catalogue } from '../rules/catalogue';
 import { answerCost, answerOf, answerRefusal, offered } from '../rules/schedule';
-import type { Group, Stage } from '../rules/stages';
+import { type Group, type Stage, walked } from '../rules/stages';
 import {
   type Chronicle,
   type ChronicleCard,
@@ -104,9 +104,14 @@ export type Overlay = {
   bringBack(): void;
   /**
    * Raises the capstone's window on the first render; after it, the deal window while the chronicle
-   * waits on a deal and the ending screen once it has ended, and nothing while it runs.
+   * waits on a deal and the ending screen once it has ended, and nothing while it runs; the landing's
+   * window standing holds either back until it closes.
    */
   render(chronicle: Chronicle): void;
+  /** The stages a play-out is about to play, read ahead for the capstone's landing among them. */
+  hear(stages: readonly Stage[]): void;
+  /** The play-out cut short: a capstone's landing it skipped raises its window as `takeDown` leaves one. */
+  cutShort(): void;
   /**
    * Raises the capstone's window at the cue of the `capstone-landing` group, over the screen as it
    * stood before the landing, and holds the play-out until it has closed and landed into the ledger; raises the ending
@@ -194,7 +199,8 @@ type Capstone = { readonly stands: 'capstone'; readonly on: Chronicle } & {
 
 /**
  * What the capstone's window carries beside each raising: the landing's is told when it has closed
- * and landed, and carries where it stands in its moment and the panel that leaves it for the ledger.
+ * and landed, and carries where it stands in its moment, the panel that leaves it for the ledger, and
+ * the chronicle it closes onto let go of, the one the screen last stood on under it.
  */
 type RaisedWith = {
   readonly opening: object;
@@ -202,6 +208,7 @@ type RaisedWith = {
     readonly closed: () => void;
     phase: LandingPhase;
     readonly panel: Flies;
+    onto: Chronicle;
   };
   readonly asked: object;
 };
@@ -275,6 +282,8 @@ export function createOverlay({
   let opened = false;
   /** What takes the capstone's landing down at once while it plays, and nothing while none does. */
   let landingDown: (() => void) | undefined;
+  /** The capstone's landing among the stages of the play-out heard that it has not played yet. */
+  let landingAhead: Group | undefined;
 
   const browser = standBrowser(scene, catalogue, signs, {
     covering,
@@ -721,6 +730,7 @@ export function createOverlay({
           case 'let go':
             close();
             closing.closed();
+            standAs(closing.onto);
             return;
         }
         return;
@@ -837,12 +847,13 @@ export function createOverlay({
     landing: LandingWindow,
     { flash }: { readonly flash: RingedStampMark },
   ): void => {
+    let flashing: Phaser.Tweens.Tween | undefined;
     const letGo = (): void => {
       landingDown = undefined;
       landing.phase = 'let go';
       stopMotion(scene, scene.strata.scrim.layer);
       scene.strata.scrim.layer.setAlpha(1);
-      flash.root.setVisible(false);
+      flashing?.stop();
     };
     landingDown = letGo;
     void riseWhole().then(() => {
@@ -852,7 +863,7 @@ export function createOverlay({
         return;
       }
       landing.phase = 'whole';
-      playRingedLight(scene, flash, LOOK.capstone);
+      flashing = playRingedLight(scene, flash, LOOK.capstone);
     });
   };
 
@@ -907,9 +918,18 @@ export function createOverlay({
         },
         () => landing.phase !== 'leaving',
       ),
+      onto: on,
     };
     carried = landing;
     riseLanding(landing, light);
+  };
+
+  /** The capstone's landing played, answering once its window has closed and landed into the ledger. */
+  const playLanding = (landing: Group): Promise<void> => {
+    landingAhead = undefined;
+    return new Promise((closed) => {
+      showLanding(landing.chronicle, closed);
+    });
   };
 
   /**
@@ -923,8 +943,27 @@ export function createOverlay({
     return endingScreen.raise(chronicle, ending);
   };
 
-  /** What stands over the chronicle as it stands: its ending screen, else the deal it waits on. */
+  /** Whether the landing's window stands on the scrim, rising, whole or let go of, and not leaving it. */
+  const landingStands = (landing: LandingWindow): boolean => {
+    switch (landing.phase) {
+      case 'rising':
+      case 'whole':
+      case 'let go':
+        return true;
+      case 'leaving':
+        return false;
+    }
+  };
+
+  /**
+   * What stands over the chronicle as it stands: its ending screen, else the deal it waits on; under
+   * the landing's window standing, nothing until it closes onto the chronicle.
+   */
   const standAs = (chronicle: Chronicle): void => {
+    if (carried?.stands === 'capstone' && carried.raised === 'landing' && landingStands(carried)) {
+      carried.onto = chronicle;
+      return;
+    }
     const { ending } = chronicle;
     if (ending !== undefined) {
       if (endingScreen.raised) endingScreen.stand();
@@ -957,9 +996,7 @@ export function createOverlay({
   const grouped = (stage: Group): Promise<void> | undefined => {
     switch (stage.name) {
       case 'capstone-landing':
-        return new Promise((closed) => {
-          showLanding(stage.chronicle, closed);
-        });
+        return playLanding(stage);
       case 'capstone-continued':
       case 'played':
       case 'refused':
@@ -1015,6 +1052,16 @@ export function createOverlay({
       }
       opened = true;
       showCapstone({ stands: 'capstone', on: chronicle, raised: 'opening' });
+    },
+    hear(stages) {
+      landingAhead = [...walked(stages)].find(
+        (stage): stage is Group => stage.kind === 'group' && stage.name === 'capstone-landing',
+      );
+    },
+    cutShort() {
+      if (landingAhead === undefined) return;
+      void playLanding(landingAhead);
+      landingDown?.();
     },
     play(stage: Stage): Promise<void> | undefined {
       switch (stage.kind) {
