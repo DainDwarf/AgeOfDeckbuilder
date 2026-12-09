@@ -24,6 +24,7 @@ Check each and report only what fails:
 - **At altitude** — a `docs/` sentence the diff adds or changes, `docs/LOOK.md`'s among them, names no number the content holds, no measure of the look, no list of cases, no example naming a piece of content, and no door for content that does not exist.
 - **No handholding** — no guard rail, warning, or safety net against a move in play, and no press refused until the player has done something else first; a warning stands only where a press discards what the player earned and would otherwise keep, or declares war, as `DOGMAS.md` → _Design principles_ says.
 - **No re-copy** — a helper, a value or a block the tree already holds, or that the diff writes twice, is blocking; name the one it repeats.
+- **Colour by meaning** — a look entry the diff adds or reads is named for what it means and is the one entry of that meaning, as `DOGMAS.md` → _Code_ says.
 - **Data coherent** — a declaration the diff adds to the catalogue or to a region is refused by the validator for a value out of its range, an empty list, or a draw it can deal twice; a value the validator never reads is blocking.
 - **Interface surface earns its depth** — no shallow module, no wrapper re-export, no layer for layering's sake.
 - **Deletion power** — demand removal of compat shims, dead branches, defensive bloat, comments that paraphrase or narrate.

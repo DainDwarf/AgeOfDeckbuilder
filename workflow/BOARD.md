@@ -15,4 +15,5 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
+- **The map's order, written once** — `map-order.spec` drops its hand-copied list of the map's groups, which every delivery adding to the map has to retype, and keeps what it proves: one order whatever is switched on, a ringed unit among the units, a dragged unit over the others; and whether `docs/LOOK.md`'s ordered list of everything the map draws is needed, or too exhaustive.
 - **A background image** — a picture behind the map on the chronicle screen, mostly, which could also stand beside the design on an extra-wide window.
