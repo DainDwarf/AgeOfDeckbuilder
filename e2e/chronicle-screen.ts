@@ -109,7 +109,6 @@ import {
   serialiseAnimationSpeed,
 } from '../src/ui/animation-speed';
 import { type Bindings, DEFAULTS, STORED, serialiseControls, UPRIGHT } from '../src/ui/bindings';
-import type { Point } from '../src/ui/border-loops';
 import { PUFFS } from '../src/ui/built-flourish';
 import { CARD_WIDTH } from '../src/ui/card-frames';
 import { heightOf } from '../src/ui/card-shape';
@@ -126,6 +125,7 @@ import {
 import type { ChronicleScene } from '../src/ui/chronicle-scene';
 import { inCollectionOrder, type PileStack, pileStacksOf } from '../src/ui/collection-layout';
 import { CURSORS, type Cursor } from '../src/ui/cursor';
+import type { Point } from '../src/ui/design-space';
 import { eventName } from '../src/ui/event-text';
 import { type Face, namedFace, terrainFace, terrainOnTile } from '../src/ui/face';
 import { type BarReading, css, drained, LOOK, multiplied } from '../src/ui/look';

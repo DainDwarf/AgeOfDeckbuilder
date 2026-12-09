@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { Box } from './design-space';
+import type { Box, Point } from './design-space';
 import { LOOK } from './look';
 
 /** The faint rule between two rows: a line of the pale ink that wide, its top left at the point. */
@@ -23,10 +23,7 @@ export function crossingLine(
 }
 
 /** A path stroked whole in the line style the graphics holds, its turns joined. */
-export function strokeAlong(
-  graphics: Phaser.GameObjects.Graphics,
-  points: readonly { readonly x: number; readonly y: number }[],
-): void {
+export function strokeAlong(graphics: Phaser.GameObjects.Graphics, points: readonly Point[]): void {
   // Graphics.strokePoints does this, but its typings refuse plain points for `Vector2[]`.
   const [first, ...rest] = points;
   graphics.beginPath();
@@ -55,7 +52,7 @@ export function dashedBox(
 }
 
 /** Dashes of six on, five off, stretched so a whole number of them spans the outline. */
-function dashAlong(outline: Phaser.GameObjects.Graphics, points: { x: number; y: number }[]): void {
+function dashAlong(outline: Phaser.GameObjects.Graphics, points: Point[]): void {
   const lengths: number[] = [];
   let total = 0;
   for (let i = 0; i + 1 < points.length; i++) {
@@ -67,7 +64,7 @@ function dashAlong(outline: Phaser.GameObjects.Graphics, points: { x: number; y:
 
   let travelled = 0;
   for (let i = 0; i + 1 < points.length; i++) {
-    const at = (t: number): { x: number; y: number } => ({
+    const at = (t: number): Point => ({
       x: points[i].x + (points[i + 1].x - points[i].x) * t,
       y: points[i].y + (points[i + 1].y - points[i].y) * t,
     });

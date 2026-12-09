@@ -37,6 +37,7 @@ import {
   cutTexts,
   inked,
   ownBoxOf,
+  type Point,
   resolutionAt,
   TYPE_FLOOR,
   UI_FONT,
@@ -423,7 +424,7 @@ type FaceBox = {
 };
 
 /** Whether a point stands inside a box. */
-function insideBox({ x, y }: { x: number; y: number }, box: FaceBox): boolean {
+function insideBox({ x, y }: Point, box: FaceBox): boolean {
   return Math.abs(x - box.x) <= box.width / 2 && Math.abs(y - box.y) <= box.height / 2;
 }
 
@@ -461,7 +462,7 @@ function showDisc(
     readonly glyphColour?: number;
     readonly tint: number;
     readonly tone: Tone;
-    readonly at: { readonly x: number; readonly y: number };
+    readonly at: Point;
   },
 ): void {
   disc.setTint(tint);
@@ -557,7 +558,7 @@ export function createCardFace(
 
   const influenceAt = onFace(width, DISC.influence);
   const painted = DISC.painted * unit;
-  const badgeAt: Readonly<Record<BadgeStat, { x: number; y: number }>> = {
+  const badgeAt: Readonly<Record<BadgeStat, Point>> = {
     damage: onFace(width, BADGE_AT.damage),
     health: onFace(width, BADGE_AT.health),
   };
@@ -935,11 +936,7 @@ export function createCardFace(
     },
     explainFoot(tooltip: Tooltip, label: FootLabel): void {
       if (!shows(label)) return;
-      const besideAt = (
-        saying: string,
-        at: () => { x: number; y: number },
-        title?: string,
-      ): void => {
+      const besideAt = (saying: string, at: () => Point, title?: string): void => {
         tooltip.beside(
           root,
           saying,

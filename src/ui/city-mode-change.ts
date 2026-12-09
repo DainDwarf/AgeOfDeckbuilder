@@ -4,7 +4,7 @@ import type { Chronicle } from '../rules/state';
 import { atWallClock, INTO_NOTHING, OUT_OF_NOTHING } from './animation-speed';
 import { EASE } from './card-motion';
 import type { CityBarStock } from './city-bar';
-import { type Box, boxAcross, whileUp } from './design-space';
+import { type Box, boxAcross, type Point, whileUp } from './design-space';
 
 /**
  * What of the player's city flies between its tile and city mode's panel: its badge, to the
@@ -67,7 +67,7 @@ function eachPiece(boxOf: (piece: CityPiece) => Box): Record<CityPiece, Box> {
 /** The box of each piece carried onto another surface by the conversion of a point onto it. */
 export function piecesAcross(
   boxes: Readonly<Record<CityPiece, Box>>,
-  across: (x: number, y: number) => { x: number; y: number },
+  across: (x: number, y: number) => Point,
 ): Record<CityPiece, Box> {
   return eachPiece((piece) => boxAcross(boxes[piece], across));
 }

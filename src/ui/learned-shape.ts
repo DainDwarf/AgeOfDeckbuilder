@@ -1,5 +1,6 @@
 import { ageUnlockedBy, type Catalogue, technologyOf } from '../rules/catalogue';
 import { builtLightAt } from './built-flourish';
+import type { Point } from './design-space';
 import {
   glintsOnRibbon,
   payoutCheckMarkAt,
@@ -18,7 +19,7 @@ import {
   type ParticleAt,
 } from './flourish';
 import { CHECK_MARK_LANDING, glintsAlong, nameTurnedAt, ROW_AT_REST } from './row-flourish';
-import { type Link, type MedallionState, type Point, ROUND, type Tree } from './tree-layout';
+import { type Link, type MedallionState, ROUND, type Tree } from './tree-layout';
 import {
   MAP_STAMP,
   type RingedStamp,

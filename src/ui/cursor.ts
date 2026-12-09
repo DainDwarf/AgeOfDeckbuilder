@@ -10,6 +10,7 @@ export type Cursor =
   | 'attack sign'
   | 'aim sign';
 
+import type { Point } from './design-space';
 import { assetAt } from './sheet';
 
 /** The folder the pictures stand in under the assets folder, one folder in it for each size they are painted at. */
@@ -22,7 +23,7 @@ const DENSE_SIDE = 64;
 /** A picture: its file, the point it points with in the 32 px picture's pixels, and the browser's own it falls back to. */
 type CursorPicture = {
   readonly file: string;
-  readonly point: { readonly x: number; readonly y: number };
+  readonly point: Point;
   readonly fallback: string;
 };
 

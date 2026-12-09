@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { UI_FONT } from './design-space';
+import { type Point, UI_FONT } from './design-space';
 import { glyphOf } from './glyphs';
 import { css, LOOK } from './look';
 import { addRun, GLYPH_SHARE, linePitchOf, type Name, runMarksOf } from './run-label';
@@ -25,7 +25,7 @@ export function drawRun(
   scene: Phaser.Scene,
   face: Phaser.GameObjects.Container,
   entry: string,
-  first: { readonly x: number; readonly y: number },
+  first: Point,
   width: number,
   ink: number,
 ): { label: Phaser.GameObjects.Text; lines: number; names: Name[] } {

@@ -1,6 +1,7 @@
 import type { TileCoords } from '../rules/map';
 import { RESOURCES, type Resource } from '../rules/resources';
 import type { Group, Stage } from '../rules/stages';
+import type { Point } from './design-space';
 
 /**
  * A yield rising from a tile: a side of a glyph's square, how far the glyphs rise, how long the rise
@@ -71,7 +72,7 @@ export function yieldGlyphsLaid(
   count: number,
   side: number,
 ): {
-  readonly places: readonly { readonly x: number; readonly y: number }[];
+  readonly places: readonly Point[];
   readonly width: number;
   readonly height: number;
 } {

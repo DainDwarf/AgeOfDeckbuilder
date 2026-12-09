@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { CENTRE } from '../rules/map';
 import type { Resource } from '../rules/resources';
 import { CARD_WIDTH } from './card-frames';
-import { addText, corners, inked, ownBoxOf, UI_FONT } from './design-space';
+import { addText, corners, inked, ownBoxOf, type Point, UI_FONT } from './design-space';
 import type { GoesOn } from './face';
 import { asGlyph, glyphMark } from './glyphs';
 import { LOOK, type Tone } from './look';
@@ -52,14 +52,13 @@ export type GoesOnMark = {
 };
 
 /** A convex polygon's corners with every edge moved outward along its normal by `by`. */
-function grownBy(points: readonly { x: number; y: number }[], by: number): number[] {
-  const at = (index: number): { x: number; y: number } =>
-    points[(index + points.length) % points.length];
+function grownBy(points: readonly Point[], by: number): number[] {
+  const at = (index: number): Point => points[(index + points.length) % points.length];
   let area = 0;
   for (const [index, { x, y }] of points.entries())
     area += x * at(index + 1).y - at(index + 1).x * y;
   const turn = Math.sign(area);
-  const outward = (from: { x: number; y: number }, to: { x: number; y: number }) => {
+  const outward = (from: Point, to: Point) => {
     const length = Math.hypot(to.x - from.x, to.y - from.y);
     return { x: (turn * (to.y - from.y)) / length, y: (-turn * (to.x - from.x)) / length };
   };

@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import type { Payment } from '../rules/campaign';
 import type { Catalogue } from '../rules/catalogue';
 import { type Chronicle, type DefeatCause, type Ending, onSettlePhase } from '../rules/state';
-import type { Point } from './border-loops';
 import { type Breath, cycle } from './breath';
 import type { Browser } from './browse';
 import { EASE, ended } from './card-motion';
@@ -13,6 +12,7 @@ import {
   DESIGN_HEIGHT,
   DESIGN_WIDTH,
   offMiddle,
+  type Point,
   placedWhileUp,
   type SizedStyle,
   UI_FONT,
@@ -45,7 +45,7 @@ import {
 } from './payout';
 import { ROW_GLINT_STARS } from './row-flourish';
 import { achievementReached, defeatLine, text, victoryLine } from './text';
-import { playRingedLight, type RingedStampMark, ringedStampMark } from './war-stamps';
+import { addedLight, playRingedLight, type RingedStampMark, ringedStampMark } from './war-stamps';
 
 /** What the ending screen is handed: what the chronicle paid once it has ended, and the way out. */
 export type EndingOf = {
@@ -360,12 +360,11 @@ function victoryParts(
   readonly flash: RingedStampMark;
   readonly glints: readonly Phaser.GameObjects.Image[];
 } {
-  const glow = scene.add
-    .image(x, y, VICTORY_GLOW_FILE.key)
+  const glow = addedLight(scene, VICTORY_GLOW_FILE.key)
+    .setPosition(x, y)
     .setDisplaySize(VICTORY_GLOW.width, VICTORY_GLOW.width)
     .setTint(LOOK.influence)
     .setAlpha(VICTORY_GLOW.strength)
-    .setBlendMode(Phaser.BlendModes.ADD)
     .setName('ending-glow');
   const flash = ringedStampMark(scene);
   flash.root.setPosition(x, y).setName('ending-flash');

@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { Point } from './border-loops';
+import type { Point } from './design-space';
 import { css } from './look';
 import type { WholeFile } from './sheet';
 

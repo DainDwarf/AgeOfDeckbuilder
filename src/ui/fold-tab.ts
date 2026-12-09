@@ -1,10 +1,9 @@
 import type Phaser from 'phaser';
-import type { Point } from './border-loops';
 import { type Breath, breathe, CAPSTONE_BREATH } from './breath';
 import type { GlowComingIn } from './capstone-landing-shape';
 import { createChromeButton, createDrawnButton, createGlow } from './chrome';
 import { CAPSTONE_GLOWS } from './chrome-kit';
-import { addText, type Box, ownBoxOf, type Stratum, UI_FONT } from './design-space';
+import { addText, type Box, ownBoxOf, type Point, type Stratum, UI_FONT } from './design-space';
 import { glyphOf } from './glyphs';
 import { css, LOOK } from './look';
 import { LEDGER } from './pinned-layout';

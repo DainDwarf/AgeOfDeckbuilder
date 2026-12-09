@@ -34,7 +34,7 @@ import {
   turnOver,
 } from './card-motion';
 import type { ChronicleFaces } from './chronicle-faces';
-import { onResize, type Stratum, whileUp } from './design-space';
+import { onResize, type Point, type Stratum, whileUp } from './design-space';
 import { cardFace } from './face';
 import { LOOK } from './look';
 import { atPile, pileOf } from './piles';
@@ -80,8 +80,8 @@ type CardRecord = {
 /** The card being dragged, where it was taken hold of, and where it stood at that moment. */
 type Drag = {
   readonly record: CardRecord;
-  readonly grabbed: { x: number; y: number };
-  readonly lifted: { x: number; y: number };
+  readonly grabbed: Point;
+  readonly lifted: Point;
 };
 
 /**

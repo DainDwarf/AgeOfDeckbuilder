@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { pressOf } from './bindings';
 import { SLIDE_HOME, stopMotion, travel } from './card-motion';
-import { type Box, type Stratum, whileUp } from './design-space';
+import { type Box, type Point, type Stratum, whileUp } from './design-space';
 import { dashedBox } from './drawn-lines';
 import { LOOK } from './look';
 import {
@@ -23,7 +23,7 @@ import {
   type Thumb,
   thumbOf,
 } from './scroll';
-import type { Point, Reactions } from './stack';
+import type { Reactions } from './stack';
 
 /**
  * Where a carried copy lands: the box of the design space a release lands it in, where it does what a

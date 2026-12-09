@@ -1,4 +1,5 @@
 import { CARD_KINDS } from '../rules/cards';
+import type { Point } from './design-space';
 import type { BadgeStat, CardFront, DecoratedColour, FrontColour, FrontWindow } from './face';
 import { cssWash, type KindColour, LOOK } from './look';
 import { blankCanvas, type InSheet, type Made, type PaintingIn, type Sheet } from './sheet';
@@ -116,7 +117,7 @@ type Badge = {
     readonly width: number;
     readonly height: number;
   };
-  readonly number: { readonly x: number; readonly y: number };
+  readonly number: Point;
 };
 
 export const BADGES: Readonly<Record<BadgeStat, Badge>> = {

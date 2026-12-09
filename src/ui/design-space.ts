@@ -14,6 +14,9 @@ export type Box = {
   readonly height: number;
 };
 
+/** A point, its two coordinates. */
+export type Point = { readonly x: number; readonly y: number };
+
 // Bare for the FontFace constructor, which keeps quotes as part of the name; quoted for a font string,
 // which takes no bare name holding a digit.
 export const UI_FAMILY = 'Source Sans 3';
@@ -110,7 +113,7 @@ export function screenSize(): { width: number; height: number } {
  * How far the middle of the design space stands from the middle of 1280 by 720: what a group laid
  * out about the one is moved by to stand about the other.
  */
-export function offMiddle(): { x: number; y: number } {
+export function offMiddle(): Point {
   const { width, height } = screenSize();
   return { x: (width - DESIGN_WIDTH) / 2, y: (height - DESIGN_HEIGHT) / 2 };
 }
@@ -282,9 +285,9 @@ export type Stratum = {
   readonly layer: Phaser.GameObjects.Layer;
   readonly camera: Phaser.Cameras.Scene2D.Camera;
   /** Where a canvas point falls on this stratum. */
-  at(x: number, y: number): { x: number; y: number };
+  at(x: number, y: number): Point;
   /** Where a point of this stratum falls on the canvas: `at` turned back. */
-  onCanvas(x: number, y: number): { x: number; y: number };
+  onCanvas(x: number, y: number): Point;
   /**
    * How much of this stratum one design pixel covers: what anything standing on it scales by to
    * keep the size on screen it was laid out at. One on a surface that never zooms.
@@ -293,10 +296,7 @@ export type Stratum = {
 };
 
 /** A box carried onto another surface by the conversion of a point onto it, `at` or `onCanvas`. */
-export function boxAcross(
-  box: Box,
-  across: (x: number, y: number) => { x: number; y: number },
-): Box {
+export function boxAcross(box: Box, across: (x: number, y: number) => Point): Box {
   const from = across(box.x, box.y);
   const to = across(box.x + box.width, box.y + box.height);
   return { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y };

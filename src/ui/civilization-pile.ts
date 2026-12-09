@@ -4,7 +4,7 @@ import { CARD_HEIGHT, cardGrown, createCardBack } from './card-face';
 import { CARD_WIDTH } from './card-frames';
 import { inRoundedBox } from './card-shape';
 import { countsOf } from './collection-layout';
-import { addText, type Box, inked, UI_FONT } from './design-space';
+import { addText, type Box, inked, type Point, UI_FONT } from './design-space';
 import { PILE_LIFT } from './launch-layout';
 import { css, dimmedTo, LOOK, type Tone, untoned } from './look';
 import type { Reactions } from './stack';
@@ -161,7 +161,7 @@ export function createPile(
       boxOf(counts),
     );
   const ringReach = cardGrown(RING_REACH);
-  const ringed = (at: { x: number; y: number }): boolean =>
+  const ringed = (at: Point): boolean =>
     selected && inRoundedBox(at, ringReach.box, ringReach.radius);
   const within = (shown: Phaser.GameObjects.Text, atX: number, atY: number): boolean => {
     const at = shown.getLocalPoint(atX, atY);

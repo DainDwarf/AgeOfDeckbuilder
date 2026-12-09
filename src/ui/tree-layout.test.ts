@@ -7,6 +7,7 @@ import {
   technologyOf,
 } from '../rules/catalogue';
 import { AGE, CATALOGUE, QUIET } from '../rules/fixtures';
+import type { Point } from './design-space';
 import { colourOver } from './look';
 import {
   type ColourStop,
@@ -14,7 +15,6 @@ import {
   layOutTree,
   type Medallion,
   PITCH,
-  type Point,
   paintingsAcross,
   ROUND,
   ROW,

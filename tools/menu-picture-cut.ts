@@ -1,5 +1,5 @@
 import { CENTRE, type TileCoords } from '../src/rules/map';
-import type { Point } from '../src/ui/border-loops';
+import type { Point } from '../src/ui/design-space';
 import { REGION_PICTURE } from '../src/ui/region-pictures';
 
 /** Where the map's lattice stands: the middles of its middle tile and of the tiles one step from it along q and along r. */

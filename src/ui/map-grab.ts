@@ -4,7 +4,7 @@ import type { TileCoords } from '../rules/map';
 import { assignedTo, type Chronicle } from '../rules/state';
 import { unitAt, unitOf } from '../rules/units';
 import { EASE, SLIDE_HOME } from './card-motion';
-import type { Stratum } from './design-space';
+import type { Point, Stratum } from './design-space';
 import type { MapCamera } from './map-camera';
 import { heldMarkAt, positionOf } from './map-marks';
 import { dragged, thingUnder, tookHold } from './pointer';
@@ -14,7 +14,7 @@ import { dragged, thingUnder, tookHold } from './pointer';
  * by the tile it is assigned to — with where the press landed and whether it has come past the slack
  * that tells a drag from a click. A press holds one of them or nothing at all.
  */
-type Grab = { readonly from: { x: number; y: number }; dragging: boolean } & GrabTarget;
+type Grab = { readonly from: Point; dragging: boolean } & GrabTarget;
 
 /** What a left press on the map takes hold of: a unit by its number, or population by its tile. */
 type GrabTarget =
@@ -112,7 +112,7 @@ export function createMapGrab(
    * Where the map draws what a press has hold of standing: the unit on the tile it stands on, the
    * population under the tile it is assigned to.
    */
-  const homeOf = (grab: Grab): { x: number; y: number } | undefined => {
+  const homeOf = (grab: Grab): Point | undefined => {
     switch (grab.kind) {
       case 'unit': {
         const tile = tileOfUnit(grab.unit);

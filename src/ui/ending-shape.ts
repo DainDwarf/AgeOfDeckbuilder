@@ -1,5 +1,5 @@
 import { READING_TICK } from './bar-layout';
-import type { Point } from './border-loops';
+import type { Point } from './design-space';
 import {
   bell,
   clampedShare,

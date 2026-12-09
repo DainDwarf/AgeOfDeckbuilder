@@ -1,5 +1,5 @@
 import { CENTRE, cornersOf, neighbours, type TileCoords } from '../rules/map';
-import type { Point } from './border-loops';
+import type { Point } from './design-space';
 import {
   drawnTo,
   FLOURISH,

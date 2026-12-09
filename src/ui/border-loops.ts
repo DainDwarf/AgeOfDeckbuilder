@@ -7,9 +7,7 @@ import {
   tileKey,
   tilesOfEdge,
 } from '../rules/map';
-
-/** A point on the map's own surface. */
-export type Point = { readonly x: number; readonly y: number };
+import type { Point } from './design-space';
 
 /** One stretch of a loop's line, run straight from corner to corner along one tile's edge. */
 export type Straight = {

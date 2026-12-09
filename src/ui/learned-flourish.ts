@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { OUT_OF_NOTHING } from './animation-speed';
-import { addText, UI_FONT } from './design-space';
+import { addText, type Point, UI_FONT } from './design-space';
 import { strokeAlong } from './drawn-lines';
 import type { RibbonSize } from './ending-shape';
 import { drawnTo, drawParticles, lineReach, paintLine } from './flourish';
@@ -18,8 +18,14 @@ import {
 import { css, LOOK } from './look';
 import { sceneCanvas } from './map-fade';
 import { FLARE_FILE, ROW_GLINT_STARS } from './row-flourish';
-import { LINK_WEIGHT, linkPath, type MedallionState, type Point, ROUND } from './tree-layout';
-import { drawStampedGlyph, drawStampLight, placeStampLight, stampLightMark } from './war-stamps';
+import { LINK_WEIGHT, linkPath, type MedallionState, ROUND } from './tree-layout';
+import {
+  addedLight,
+  drawStampedGlyph,
+  drawStampLight,
+  placeStampLight,
+  stampLightMark,
+} from './war-stamps';
 
 /** How many pixels of a learned round's line canvas make a unit of the tree. */
 const LINE_PIXELS = 4;
@@ -89,11 +95,7 @@ function shownAt(parts: readonly Fading[], strength: number): void {
 
 /** A picture added as light in influence's gold, hidden. */
 export function goldLight(scene: Phaser.Scene, key: string): Phaser.GameObjects.Image {
-  return scene.add
-    .image(0, 0, key)
-    .setTint(LOOK.influence)
-    .setBlendMode(Phaser.BlendModes.ADD)
-    .setVisible(false);
+  return addedLight(scene, key).setTint(LOOK.influence).setVisible(false);
 }
 
 /** A disc the round's size about a point, hidden; added as light where it says. */
@@ -125,10 +127,9 @@ function learnedLights(
     `${id}-light-line`,
     (ROUND + 2 * lineReach(RIM_LINE)) * LINE_PIXELS,
   );
-  const line = scene.add
-    .image(middle.x, middle.y, canvas.key)
+  const line = addedLight(scene, canvas.key)
+    .setPosition(middle.x, middle.y)
     .setScale(1 / LINE_PIXELS)
-    .setBlendMode(Phaser.BlendModes.ADD)
     .setVisible(false);
   const light = stampLightMark(scene);
   placeStampLight(light, middle.x, middle.y);

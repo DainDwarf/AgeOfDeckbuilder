@@ -6,10 +6,10 @@ import {
   edgeLoops,
   edgePieces,
   lineAlong,
-  type Point,
   type Rounding,
   type Stretch,
 } from './border-loops';
+import type { Point } from './design-space';
 
 /** The lattice's own corners, standing where the lattice names them. */
 const onLattice = ({ x, y }: Corner): Point => ({ x, y });

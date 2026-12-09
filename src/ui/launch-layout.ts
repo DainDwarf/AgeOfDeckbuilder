@@ -2,8 +2,7 @@
 
 import { type Campaign, type Choices, regionsReached } from '../rules/campaign';
 import { ageOf, type Catalogue } from '../rules/catalogue';
-import type { Box } from './design-space';
-import type { Point } from './stack';
+import type { Box, Point } from './design-space';
 
 /**
  * The choices with another age selected: the region kept where that age holds one of its name, and

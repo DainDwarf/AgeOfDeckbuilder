@@ -7,6 +7,7 @@ import { EASE, ended } from './card-motion';
 import {
   heldByCamera,
   onResize,
+  type Point,
   renderFactor,
   resolutionAt,
   type Stratum,
@@ -132,7 +133,7 @@ export function createMapCamera(
   const box = boxOf(tiles);
   /** That zoom brought inside what the frame allows, which moves with every change of window. */
   const allowed = (at: number): number => allowedZoom(at, box, trayNow().mapFrame);
-  const centre = positionOf(CENTRE);
+  const centre: { x: number; y: number } = positionOf(CENTRE);
   let zoom = allowed(fitting(boxOf(discAround(CENTRE, OPENED_RADIUS)), trayNow().mapFrame));
   const catchers = new Set<Phaser.GameObjects.Zone>();
 
@@ -143,7 +144,7 @@ export function createMapCamera(
   };
 
   /** The middle the frame may hold nearest that one, at the zoom it stands at. */
-  const keptNear = (at: { x: number; y: number }): { x: number; y: number } => {
+  const keptNear = (at: Point): Point => {
     const { mapFrame: frame } = trayNow();
     return {
       x: bounded(at.x, box.left, box.right, frame.width / zoom),
@@ -200,7 +201,7 @@ export function createMapCamera(
   };
 
   /** The frame's middle carried to that one, its zoom standing; no pan where it stands there. */
-  const panTo = (to: { x: number; y: number }): Phaser.Tweens.Tween | undefined => {
+  const panTo = (to: Point): Phaser.Tweens.Tween | undefined => {
     const away = Math.hypot(to.x - centre.x, to.y - centre.y) * zoom;
     if (away === 0) return undefined;
     const moving = { x: centre.x, y: centre.y };
@@ -302,7 +303,7 @@ export function createMapCamera(
       /** Which button is holding the press, and nothing while none is. */
       let taken: Press | undefined;
       /** Where the press landed on the canvas, and the middle the map held then, while it may pan. */
-      let from: { x: number; y: number; centre: { x: number; y: number } } | undefined;
+      let from: { x: number; y: number; centre: Point } | undefined;
       let panned = false;
 
       catcher.on('pointerdown', (pointer: Phaser.Input.Pointer) => {

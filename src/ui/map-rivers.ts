@@ -13,6 +13,7 @@ import {
   water,
 } from '../rules/map';
 import type { MapContent } from '../rules/map-kinds';
+import type { Point } from './design-space';
 import { asDarkened, cornerAt, fogDark, positionOf } from './map-marks';
 import {
   armOf,
@@ -28,7 +29,7 @@ import {
 } from './marks';
 
 /** The middles of his edges about his hexagon's middle, in his pixels, in the order his masks name them. */
-const EDGE_MIDDLES: readonly { readonly x: number; readonly y: number }[] = [
+const EDGE_MIDDLES: readonly Point[] = [
   { x: -64, y: -96 },
   { x: 64, y: -96 },
   { x: 128, y: 0 },
@@ -105,7 +106,7 @@ export function riverPieces(
 function onCorner(
   image: Phaser.GameObjects.Image,
   { corner, painting, inFog }: RiverPiece,
-  held: { readonly x: number; readonly y: number },
+  held: Point,
 ): Phaser.GameObjects.Image {
   const centre = positionOf(CENTRE);
   const { at, origin, scale, rotation } = riverPieceLaying(corner, held);

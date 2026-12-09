@@ -13,6 +13,7 @@ import {
   type Solid,
   solidOf,
 } from './card-shape';
+import type { Point } from './design-space';
 
 /** A picture that wide and tall, solid where `solid` says and see-through everywhere else. */
 function pictured(width: number, height: number, solid: (x: number, y: number) => boolean): Solid {
@@ -26,13 +27,7 @@ function pictured(width: number, height: number, solid: (x: number, y: number) =
 }
 
 /** Whether a point lies in the ellipse about that middle, that wide and tall either side of it. */
-function inEllipse(
-  x: number,
-  y: number,
-  middle: { x: number; y: number },
-  across: number,
-  down: number,
-) {
+function inEllipse(x: number, y: number, middle: Point, across: number, down: number) {
   return ((x - middle.x) / across) ** 2 + ((y - middle.y) / down) ** 2 <= 1;
 }
 

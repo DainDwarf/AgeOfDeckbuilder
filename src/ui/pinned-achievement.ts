@@ -16,7 +16,7 @@ import {
   veilOverStripRow,
 } from './chrome';
 import { CAPSTONE_GLOWS } from './chrome-kit';
-import { addText, type Box, boxAcross, inked, type Stratum } from './design-space';
+import { addText, type Box, boxAcross, inked, type Point, type Stratum } from './design-space';
 import { faintRule } from './drawn-lines';
 import { capstoneName } from './event-text';
 import { FLOURISH, litAt } from './flourish';
@@ -41,7 +41,6 @@ import {
 } from './row-flourish';
 import { type Name, namedAt, spotOn } from './run-label';
 import type { SmallCards } from './small-card';
-import type { Point } from './stack';
 import {
   achievementGoal,
   achievementReached,

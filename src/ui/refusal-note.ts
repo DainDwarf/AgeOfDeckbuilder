@@ -1,7 +1,15 @@
 import type Phaser from 'phaser';
 import { type Press, pressOf } from './bindings';
 import { createChromePanel, PANEL_RIMS, standChromePanel } from './chrome';
-import { addText, MARGIN, onResize, type Stratum, screenSize, UI_FONT } from './design-space';
+import {
+  addText,
+  MARGIN,
+  onResize,
+  type Point,
+  type Stratum,
+  screenSize,
+  UI_FONT,
+} from './design-space';
 import { css, LOOK } from './look';
 import type { TileFace } from './map';
 import { dragged, onLetGoOffCanvas } from './pointer';
@@ -51,7 +59,7 @@ export function createRefusalNote(scene: Phaser.Scene, on: Stratum): RefusalNote
   const held = new Map<
     Press,
     {
-      readonly from: { x: number; y: number };
+      readonly from: Point;
       readonly standing: Phaser.GameObjects.Container | undefined;
     }
   >();

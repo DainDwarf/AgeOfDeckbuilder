@@ -1,5 +1,5 @@
-import Phaser from 'phaser';
-import type { Point } from './border-loops';
+import type Phaser from 'phaser';
+import type { Point } from './design-space';
 import { drawParticles, lineAt, lineReach, paintLine } from './flourish';
 import { goldLight } from './learned-flourish';
 import { LOOK } from './look';
@@ -12,7 +12,13 @@ import {
   rowPaths,
   stampAt,
 } from './row-flourish';
-import { drawStampLight, placeStampLight, type StampLight, stampLightMark } from './war-stamps';
+import {
+  addedLight,
+  drawStampLight,
+  placeStampLight,
+  type StampLight,
+  stampLightMark,
+} from './war-stamps';
 
 /** How many pixels of the line's canvas make a unit, and how far past the row the line reaches. */
 const LINE_PIXELS = 2;
@@ -46,11 +52,9 @@ export function rowFlourishMark(
     (width + 2 * REACH) * LINE_PIXELS,
     (height + 2 * REACH) * LINE_PIXELS,
   );
-  const line = scene.add
-    .image(0, 0, key)
+  const line = addedLight(scene, key)
     .setOrigin(0)
-    .setScale(1 / LINE_PIXELS)
-    .setBlendMode(Phaser.BlendModes.ADD);
+    .setScale(1 / LINE_PIXELS);
   const glints = ROW_GLINT_STARS.map((star) => goldLight(scene, star));
   const light = stampLightMark(scene);
   const layer = scene.add.layer([line, ...glints, light.flare, light.ring]).setVisible(false);

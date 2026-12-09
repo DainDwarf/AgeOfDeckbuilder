@@ -25,6 +25,7 @@ import {
   inked,
   onResize,
   ownBoxOf,
+  type Point,
   type SizedStyle,
   type Stratum,
   screenSize,
@@ -433,7 +434,7 @@ export const READING_GLYPH = 10 * Math.SQRT2;
 /** A glyph of `READING_GLYPH` standing at that point. */
 export function chipAt(
   scene: Phaser.Scene,
-  { x, y }: { x: number; y: number },
+  { x, y }: Point,
   symbol: CastSymbol,
   paint?: GlyphPaint,
 ): Phaser.GameObjects.Container {

@@ -5,6 +5,7 @@
 
 import { available } from '../rules/campaign';
 import { type Catalogue, technologyOf, victoryTechnologyOf } from '../rules/catalogue';
+import type { Point } from './design-space';
 import { colourOver } from './look';
 
 /** How wide a medallion's round is. */
@@ -42,8 +43,6 @@ export type Medallion = {
   readonly x: number;
   readonly y: number;
 };
-
-export type Point = { readonly x: number; readonly y: number };
 
 /** A link from a technology to one that needs it, drawn through its corners in order. */
 export type Link = {

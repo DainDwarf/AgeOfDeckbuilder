@@ -23,11 +23,17 @@ export type StampLight = {
   readonly ring: Phaser.GameObjects.Image;
 };
 
+/** A picture of that texture standing in the scene, added as light to what it passes over. */
+export function addedLight(scene: Phaser.Scene, key: string): Phaser.GameObjects.Image {
+  return scene.add.image(0, 0, key).setBlendMode(Phaser.BlendModes.ADD);
+}
+
 /** A stamp's light, hidden, added to what it passes over. */
 export function stampLightMark(scene: Phaser.Scene): StampLight {
-  const added = (key: string): Phaser.GameObjects.Image =>
-    scene.add.image(0, 0, key).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
-  return { flare: added(FLARE_FILE.key), ring: added(RING_FILE.key) };
+  return {
+    flare: addedLight(scene, FLARE_FILE.key).setVisible(false),
+    ring: addedLight(scene, RING_FILE.key).setVisible(false),
+  };
 }
 
 /** A stamp's light standing about that point. */

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { plains } from '../src/rules/fixtures';
 import { CENTRE, cornersOf, tileMiddle } from '../src/rules/map';
-import type { Point } from '../src/ui/border-loops';
+import type { Point } from '../src/ui/design-space';
 import {
   cutOnPage,
   type Lattice,

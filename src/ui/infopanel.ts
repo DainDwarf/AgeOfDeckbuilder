@@ -15,7 +15,7 @@ import {
 } from './card-face';
 import { CARD_WIDTH } from './card-frames';
 import { stopMotion } from './card-motion';
-import type { Stratum } from './design-space';
+import type { Point, Stratum } from './design-space';
 import {
   buildingFace,
   type Face,
@@ -175,7 +175,7 @@ export function createInfoPanel(
   };
 
   /** Where a point of the map stands on the screen the small cards stand on. */
-  const onScreen = (x: number, y: number): { x: number; y: number } => {
+  const onScreen = (x: number, y: number): Point => {
     const canvas = on.onCanvas(x, y);
     return names.on.at(canvas.x, canvas.y);
   };

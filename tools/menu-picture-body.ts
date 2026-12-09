@@ -20,9 +20,9 @@ import { admitted, launched, launchedFromCampaign } from '../src/rules/chronicle
 import { CENTRE, type TileCoords, tileKey } from '../src/rules/map';
 import { freshCampaign } from '../src/rules/save';
 import { type Chronicle, onSettlePhase } from '../src/rules/state';
-import type { Point } from '../src/ui/border-loops';
 import { CARD_WIDTH } from '../src/ui/card-frames';
 import { heightOf } from '../src/ui/card-shape';
+import type { Point } from '../src/ui/design-space';
 import { MAIN_MENU_PICTURE } from '../src/ui/main-menu-picture';
 import { CLOSEST_ZOOM, ZOOM_PER_NOTCH } from '../src/ui/map-zoom';
 import { REGION_PICTURE, regionPictureOf } from '../src/ui/region-pictures';

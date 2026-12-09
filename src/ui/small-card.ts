@@ -9,7 +9,7 @@ import {
   pressedOnFace,
 } from './card-face';
 import { CARD_WIDTH } from './card-frames';
-import { afterResize, MARGIN, type Stratum, screenSize } from './design-space';
+import { afterResize, MARGIN, type Point, type Stratum, screenSize } from './design-space';
 import { type Face, namedFace, type SignsRead } from './face';
 import { COVERED, onClick, onHover, reactsTo } from './pointer';
 import type { Name, Spot } from './run-label';
@@ -42,7 +42,7 @@ type Link = {
   readonly raiser: Raiser;
   readonly root: Phaser.GameObjects.Container;
   /** Where the card stands from the middle of its name's top edge, as it was raised. */
-  readonly off: { readonly x: number; readonly y: number };
+  readonly off: Point;
   onCard: boolean;
   under: Raiser | undefined;
 };

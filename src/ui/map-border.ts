@@ -8,10 +8,10 @@ import {
   edgeLoops,
   edgePieces,
   lineAlong,
-  type Point,
   type Stretch,
 } from './border-loops';
 import { EASE } from './card-motion';
+import type { Point } from './design-space';
 import { LOOK } from './look';
 import { fadedReach, paintFaded, sceneCanvas, tracedPolygon } from './map-fade';
 import { cornerAt, darkened, FACTION_COLOURS, fogDark, hexagonOn, positionOf } from './map-marks';

@@ -64,7 +64,6 @@ import {
 } from '../rules/units';
 import { tileYield } from '../rules/yields';
 import type { Press } from './bindings';
-import type { Point } from './border-loops';
 import { AIM_BREATH, type Breath, breathe, SELECTION_BREATH } from './breath';
 import { builtFoot } from './built-flourish';
 import { stopMotion } from './card-motion';
@@ -76,7 +75,15 @@ import {
   cityBarOf,
 } from './city-bar';
 import { between, CITY_PIECES, type CityPiece } from './city-mode-change';
-import { type Box, boxAcross, cutTexts, onResize, type Stratum, whileUp } from './design-space';
+import {
+  type Box,
+  boxAcross,
+  cutTexts,
+  onResize,
+  type Point,
+  type Stratum,
+  whileUp,
+} from './design-space';
 import { glyphMark } from './glyphs';
 import { type HealthBar, healthBarOf } from './health-bar';
 import { boxRound } from './launch-layout';

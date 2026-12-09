@@ -31,6 +31,7 @@ import {
   holdDesignSpace,
   inked,
   onResize,
+  type Point,
   type SizedStyle,
   shadowedBy,
   UI_FONT,
@@ -63,7 +64,7 @@ import { awayUnder, CLICKS, COVERED, NO_REACTION, onClick, RESTS, reactsTo } fro
 import { REGION_PIXELS, REGION_SHEET_KEY, ROUND_PIXELS, regionFramesOf } from './region-pictures';
 import { campaignHeld, type Opening, savedOpening } from './save-entry';
 import { type Made, mipmappedSide, paintMade, type Sheet } from './sheet';
-import { inspectedThrough, type Laying, layingOf, type Point, reactionsAround } from './stack';
+import { inspectedThrough, type Laying, layingOf, reactionsAround } from './stack';
 import { ageName, civilizationName, regionName, type TextKey, text } from './text';
 
 /** The key of the texture the time arrow's segments are painted into, and how many pixels a unit of it is. */

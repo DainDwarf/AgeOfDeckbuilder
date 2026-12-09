@@ -15,8 +15,8 @@ import {
   type TileCoords,
 } from '../rules/map';
 import { cardArtOf } from './art-box';
-import type { Point } from './border-loops';
 import { artShapeOf, BODY, CARD_WIDTH, FRONTS } from './card-frames';
+import type { Point } from './design-space';
 import {
   type ArtPicture,
   artPictureOf,
@@ -387,7 +387,7 @@ function drawLaid(on: CanvasRenderingContext2D, { from, x, y, scale, flipped }: 
 function laidAt(
   from: InSheet,
   frame: string,
-  at: { readonly x: number; readonly y: number },
+  at: Point,
   scale: number,
   down: number,
   flipped = false,

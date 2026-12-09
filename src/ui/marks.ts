@@ -11,8 +11,8 @@ import {
 } from '../rules/map';
 import { featureKind, type MapContent } from '../rules/map-kinds';
 import { ARMS_ICONS, GOODS_ICONS } from './art-box';
-import type { Point } from './border-loops';
 import { EVERY_GLYPH_FILE } from './cast';
+import type { Point } from './design-space';
 import { grownOf, haloOf } from './fade';
 import { css, cssWash, LOOK, type Wash } from './look';
 import { aroundPicture, type Made, type Picture, roomFor, type Sheet, washed } from './sheet';
@@ -106,7 +106,7 @@ export const PAINTED_SCALE = TILE_WIDTH / PAINTING.width;
 export const FACE_SCALE = PAINTED_SCALE * FACE_OVERLAP;
 
 /** Where a tile's middle stands on the map's lattice about the middle of the tile at its centre. */
-export function latticeAt({ q, r }: TileCoords): { x: number; y: number } {
+export function latticeAt({ q, r }: TileCoords): Point {
   return { x: TILE_WIDTH * (q + r / 2), y: 1.5 * TILE_SIZE * SQUASH * r };
 }
 
@@ -963,7 +963,7 @@ export type LaidPainting = {
 export type Ditches = {
   readonly kind: 'ditches';
   readonly file: string;
-  readonly held: { readonly x: number; readonly y: number };
+  readonly held: Point;
   readonly inset: number;
   readonly along: number;
   readonly across: number;

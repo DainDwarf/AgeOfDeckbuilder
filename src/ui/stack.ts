@@ -11,7 +11,7 @@ import {
 } from './card-face';
 import { LARGE_WIDTH } from './card-frames';
 import { heightOf } from './card-shape';
-import { type Box, onResize, type Stratum, screenSize } from './design-space';
+import { type Box, onResize, type Point, type Stratum, screenSize } from './design-space';
 import { type Face, namedFace, type SignsRead } from './face';
 import type { OverlayScene } from './overlay-scene';
 import { createScrim, onClick, onHover, pressedWhere } from './pointer';
@@ -281,9 +281,6 @@ export function layingOf(
   };
   return { scene, catalogue, inspecting };
 }
-
-/** A point of the design space. */
-export type Point = { readonly x: number; readonly y: number };
 
 /**
  * What a face on a screen of the meta or in a browse reacts to the pointer with, read at a point of

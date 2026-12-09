@@ -14,11 +14,11 @@ import {
 import { pathTo, type Unit, unitAt, unitOf } from '../rules/units';
 import { BLOW, type BlowMark, blowMarkOf } from './blow-flourish';
 import { flourishStart } from './border-flourish';
-import type { Point } from './border-loops';
 import { BUILT_FLOURISH_LATE, BUILT_STAMP, builtFoot, builtStampAt } from './built-flourish';
 import { type Capture, captureLeaving, cityCaptured, opensCapture } from './capture-flourish';
 import { EASE, ended } from './card-motion';
 import type { CastSymbol } from './cast';
+import type { Point } from './design-space';
 import { FLOURISH } from './flourish';
 import {
   arrivalHold,

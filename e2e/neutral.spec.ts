@@ -10,7 +10,7 @@ import { followed, walked } from '../src/rules/stages';
 import { type Chronicle, type CityFaction, holderOf } from '../src/rules/state';
 import { relationsOf, unitAt } from '../src/rules/units';
 import { tileYield } from '../src/rules/yields';
-import type { Point } from '../src/ui/border-loops';
+import type { Point } from '../src/ui/design-space';
 import { buildingFace, freshUnitFace } from '../src/ui/face';
 import { LOOK } from '../src/ui/look';
 import { captureLore } from '../src/ui/lore';

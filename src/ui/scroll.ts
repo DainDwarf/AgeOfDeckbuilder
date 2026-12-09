@@ -1,6 +1,6 @@
 /** What scrolls on a screen computes before it draws: how far it moves, and what reacts where. */
 
-import type { Box } from './design-space';
+import type { Box, Point } from './design-space';
 
 /** The pointer's travel over these last milliseconds is the speed a release runs the scroll on at. */
 const FLING_WINDOW = 80;
@@ -163,13 +163,7 @@ export function pointInBox(box: Box, x: number, y: number): boolean {
  */
 export function heldAt<
   T extends { readonly box: Box; readonly liesUnder?: (x: number, y: number) => boolean },
->(
-  frame: Box,
-  moved: { readonly x: number; readonly y: number },
-  held: readonly T[],
-  x: number,
-  y: number,
-): T | undefined {
+>(frame: Box, moved: Point, held: readonly T[], x: number, y: number): T | undefined {
   if (!pointInBox(frame, x, y)) return undefined;
   return held.find(
     (thing) => thing.liesUnder?.(x, y) ?? pointInBox(thing.box, x - moved.x, y - moved.y),

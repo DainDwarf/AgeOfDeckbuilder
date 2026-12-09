@@ -3,7 +3,7 @@ import { CATALOGUE } from '../src/content/catalogue';
 import { neighbours, type TileCoords, tileAt, tileKey } from '../src/rules/map';
 import { inSight } from '../src/rules/sight';
 import type { Chronicle } from '../src/rules/state';
-import type { Point } from '../src/ui/border-loops';
+import type { Point } from '../src/ui/design-space';
 import { LOOK, multiplied } from '../src/ui/look';
 import { text } from '../src/ui/text';
 import {

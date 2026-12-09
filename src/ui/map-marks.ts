@@ -4,7 +4,14 @@ import { type BuildingTypeId, CENTRE, type Corner, cornersOf, type TileCoords } 
 import type { Faction } from '../rules/units';
 import type { CastSymbol } from './cast';
 import type { CityBar, CityBarStock } from './city-bar';
-import { addText, DESIGN_HEIGHT, DESIGN_WIDTH, ownBoxOf, UI_FONT } from './design-space';
+import {
+  addText,
+  DESIGN_HEIGHT,
+  DESIGN_WIDTH,
+  ownBoxOf,
+  type Point,
+  UI_FONT,
+} from './design-space';
 import { inMovePoints } from './face';
 import { asGlyph, glyphMark } from './glyphs';
 import type { HealthBar } from './health-bar';
@@ -31,7 +38,7 @@ import {
 } from './marks';
 
 /** A tile's hexagon on the map's own surface, at `size` about the tile's middle: its corners at `TILE_SIZE`. */
-export function hexagonOn(tile: TileCoords, size: number): { x: number; y: number }[] {
+export function hexagonOn(tile: TileCoords, size: number): Point[] {
   const middle = positionOf(tile);
   return cornersOf(tile)
     .map(cornerAt)
@@ -114,19 +121,19 @@ const SKULL: BarGlyph = { symbol: 'killed', square: 8 };
 /** A threshold's bar: how long and how thick it is drawn, lying flat. */
 export type ThresholdBarSize = { readonly length: number; readonly width: number };
 
-export function positionOf(tile: TileCoords): { x: number; y: number } {
+export function positionOf(tile: TileCoords): Point {
   const { x, y } = latticeAt(tile);
   return { x: DESIGN_WIDTH / 2 + x, y: DESIGN_HEIGHT / 2 + y };
 }
 
 /** Where a unit's painting stands on a tile: below its middle. */
-export function unitStandsAt(tile: TileCoords): { x: number; y: number } {
+export function unitStandsAt(tile: TileCoords): Point {
   const { x, y } = positionOf(tile);
   return { x, y: y + UNIT_DROP };
 }
 
 /** Where the mark city mode puts on a held tile lies: below the middle of that tile. */
-export function heldMarkAt(tile: TileCoords): { x: number; y: number } {
+export function heldMarkAt(tile: TileCoords): Point {
   const { x, y } = positionOf(tile);
   return { x, y: y + HELD_MARK_DROP };
 }
@@ -262,7 +269,7 @@ function paintBox(image: Phaser.GameObjects.Image): Phaser.Geom.Rectangle {
  * Where on the map the point an image's place is read about stands: the place of the container it
  * stands in, unscaled and unturned, or the map's own origin.
  */
-export function placeReadAbout(image: Phaser.GameObjects.Image): { x: number; y: number } {
+export function placeReadAbout(image: Phaser.GameObjects.Image): Point {
   // Typed as always there, and null outside a container (`GameObject.js:120`).
   const parent = image.parentContainer as Phaser.GameObjects.Container | null;
   return parent === null ? { x: 0, y: 0 } : { x: parent.x, y: parent.y };

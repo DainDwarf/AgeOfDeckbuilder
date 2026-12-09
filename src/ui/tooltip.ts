@@ -1,6 +1,14 @@
 import type Phaser from 'phaser';
 import { createChromePanel, PANEL_RIMS, standChromePanel } from './chrome';
-import { addText, afterResize, MARGIN, type Stratum, screenSize, UI_FONT } from './design-space';
+import {
+  addText,
+  afterResize,
+  MARGIN,
+  type Point,
+  type Stratum,
+  screenSize,
+  UI_FONT,
+} from './design-space';
 import { css, LOOK } from './look';
 
 /** The clear water between a tooltip and what it points at. */
@@ -43,7 +51,7 @@ export type Tooltip = {
   beside(
     anchor: Phaser.GameObjects.GameObject,
     message: string,
-    at: () => { x: number; y: number },
+    at: () => Point,
     title?: string,
   ): void;
   /** The bubble standing beside a point moved to where that point now stands; one hung under stays. */
@@ -131,11 +139,7 @@ export function createTooltip(scene: Phaser.Scene, on: Stratum): Tooltip {
     rest();
   };
 
-  const paintBeside = (
-    message: string,
-    at: () => { x: number; y: number },
-    title?: string,
-  ): void => {
+  const paintBeside = (message: string, at: () => Point, title?: string): void => {
     const { height } = measure(message, title);
     const unit = on.unit();
     place = () => {
@@ -201,7 +205,7 @@ export function createTooltip(scene: Phaser.Scene, on: Stratum): Tooltip {
     beside(
       anchor: Phaser.GameObjects.GameObject,
       message: string,
-      at: () => { x: number; y: number },
+      at: () => Point,
       title?: string,
     ): void {
       raise(anchor, () => {

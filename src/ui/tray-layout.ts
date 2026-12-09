@@ -1,5 +1,5 @@
 import type { PileKind } from './cast';
-import type { Box } from './design-space';
+import type { Box, Point } from './design-space';
 
 /** How far under the screen's bottom edge the middle resting card's bottom edge stands. */
 const SINK = 52;
@@ -53,7 +53,7 @@ export type TrayLayout = {
   /** The tray's own box, down to the screen's bottom edge. */
   readonly tray: Box;
   /** The middle of each pile's round. */
-  readonly piles: Readonly<Record<PileKind, { readonly x: number; readonly y: number }>>;
+  readonly piles: Readonly<Record<PileKind, Point>>;
   /**
    * The end-turn button's box: in the screen's bottom right corner where it stands clear of the tray
    * there, else over the exhaust pile, its right edge on the pile's.

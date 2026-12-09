@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { cornerKey, cornersOf, neighbours, sameTile, type TileCoords } from '../rules/map';
 import { flourishPaths, flourishStart, GLINT_STARS, glintsAt } from './border-flourish';
-import type { Point } from './border-loops';
+import type { Point } from './design-space';
 import { drawnTo, FLOURISH, lineAt, litAt } from './flourish';
 import { TILE_WIDTH } from './marks';
 

@@ -20,7 +20,6 @@ import {
   glintsAt,
   LINE_REACH,
 } from './border-flourish';
-import type { Point } from './border-loops';
 import { builtLightAt, PUFFS, puffsAt } from './built-flourish';
 import {
   CAPTURE_FLAG,
@@ -28,7 +27,7 @@ import {
   captureGlintsAt,
   captureStampAt,
 } from './capture-flourish';
-import { type Box, cutTexts } from './design-space';
+import { type Box, cutTexts, type Point } from './design-space';
 import { drawParticles, GLINT_FILES, lineAt, litAt, paintLine } from './flourish';
 import { glyphOf } from './glyphs';
 import { growColourOf, growFlourishAt, takenFlourishAt, unitMadeGlintAt } from './grow-flourish';
@@ -49,6 +48,7 @@ import { TILE_SIZE, TILE_WIDTH } from './marks';
 import { type Pool, poolOf } from './pool';
 import { FLARE_FILE } from './row-flourish';
 import {
+  addedLight,
   drawRingedStamp,
   drawStampedGlyph,
   drawStampLight,
@@ -85,13 +85,8 @@ export function borderFlourishMark(
   const hexagon = (): Phaser.GameObjects.Polygon =>
     scene.add.polygon(0, 0, mapHexagon(TILE_SIZE * FLOURISH_LIT));
   const lit = [hexagon(), hexagon().setBlendMode(Phaser.BlendModes.ADD)] as const;
-  const line = scene.add
-    .image(0, 0, key)
-    .setScale(1 / LINE_PIXELS)
-    .setBlendMode(Phaser.BlendModes.ADD);
-  const glints = GLINT_STARS.map((star) =>
-    scene.add.image(0, 0, star).setBlendMode(Phaser.BlendModes.ADD),
-  );
+  const line = addedLight(scene, key).setScale(1 / LINE_PIXELS);
+  const glints = GLINT_STARS.map((star) => addedLight(scene, star));
   // The depth alone keeps a tile's light over a build's flourish whose marks were made after it.
   const layer = scene.add
     .layer([...lit, line, ...glints])
@@ -166,7 +161,7 @@ const BUILT_LIGHT: CopiesFill = { colour: LOOK.builtLight, added: true };
 
 /** A picture standing in the scene in the pale light of a building built, added. */
 function builtLit(scene: Phaser.Scene, key: string): Phaser.GameObjects.Image {
-  return scene.add.image(0, 0, key).setTint(LOOK.builtLight).setBlendMode(Phaser.BlendModes.ADD);
+  return addedLight(scene, key).setTint(LOOK.builtLight);
 }
 
 /** The copies of paintings a flourish lights, in the group handed, each filled whole as handed. */
@@ -273,9 +268,7 @@ export function captureFlourishMark(
   on: Phaser.GameObjects.Layer,
 ): CaptureFlourishMark {
   const puffs = PUFFS.map((puff) => scene.add.image(0, 0, puff).setTint(LOOK.dust));
-  const glints = CAPTURE_GLINT_STARS.map((star) =>
-    scene.add.image(0, 0, star).setBlendMode(Phaser.BlendModes.ADD),
-  );
+  const glints = CAPTURE_GLINT_STARS.map((star) => addedLight(scene, star));
   const stamp = ringedStampMark(scene, glints);
   const layer = scene.add.layer([...puffs, stamp.root]).setVisible(false);
   on.add(layer);

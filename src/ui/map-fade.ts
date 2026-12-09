@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { CENTRE } from '../rules/map';
-import type { Point } from './border-loops';
+import type { Point } from './design-space';
 import { fadedAt } from './fade';
 import { css, LOOK } from './look';
 import { hexagonOn, positionOf } from './map-marks';

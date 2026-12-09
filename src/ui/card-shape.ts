@@ -10,7 +10,7 @@ import {
   pixelsOf,
   walkedFrom,
 } from './card-frames';
-import type { Box } from './design-space';
+import type { Box, Point } from './design-space';
 import {
   BADGE_STATS,
   type BadgeStat,
@@ -36,7 +36,7 @@ export function downOf(width: number): number {
 }
 
 /** Where a point of the pack's pixels, from a body's top-left corner, stands on a face that wide, about its bottom centre. */
-export function onFace(width: number, { x, y }: PackPoint): { x: number; y: number } {
+export function onFace(width: number, { x, y }: PackPoint): Point {
   return { x: -width / 2 + x * unitOf(width), y: -heightOf(width) + y * downOf(width) };
 }
 
@@ -100,9 +100,6 @@ export function silhouettesIn(paintingIn: PaintingIn): Silhouettes {
     back: read(BACK.file),
   };
 }
-
-/** A point, its two coordinates. */
-type Point = { readonly x: number; readonly y: number };
 
 /** Whether a point lies in the box, its corners rounded that far, its edges included. */
 export function inRoundedBox({ x, y }: Point, box: Box, radius: number): boolean {

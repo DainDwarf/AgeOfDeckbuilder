@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { PRESSES, type Press, pressOf } from './bindings';
 import { type Cursor, cursorStyle, dense } from './cursor';
-import { heldByCamera, placedWhileUp } from './design-space';
+import { heldByCamera, type Point, placedWhileUp } from './design-space';
 import { LOOK } from './look';
 import { assetAt } from './sheet';
 
@@ -63,11 +63,7 @@ export function stopsThePointer(
 // A pointer records `downX` / `downY` for its primary button alone, so where a press landed is the
 // taker's to remember: a right press would measure from wherever the last left press landed.
 /** Whether the press a pointer is holding has travelled far enough to be a drag and not a click. */
-export function dragged(
-  scene: Phaser.Scene,
-  from: { x: number; y: number },
-  pointer: Phaser.Input.Pointer,
-): boolean {
+export function dragged(scene: Phaser.Scene, from: Point, pointer: Phaser.Input.Pointer): boolean {
   const travel = Phaser.Math.Distance.Between(from.x, from.y, pointer.x, pointer.y);
   return travel >= scene.input.dragDistanceThreshold;
 }
@@ -110,7 +106,7 @@ export function onClick(
   const input = scene.input;
   let pressed = false;
   /** Where the press landed while its travel counts, and whether it has gone past the slack. */
-  let from: { x: number; y: number } | undefined;
+  let from: Point | undefined;
   let strayed = false;
   const drop = (): void => {
     pressed = false;
@@ -275,7 +271,7 @@ type HitTested = Phaser.GameObjects.Components.Transform & {
 };
 
 /** The point a hit test hands the object's hit area callback, at its place in the world. */
-export function hitPointInWorld(object: HitTested, x: number, y: number): { x: number; y: number } {
+export function hitPointInWorld(object: HitTested, x: number, y: number): Point {
   return object
     .getWorldTransformMatrix()
     .transformPoint(x - object.displayOriginX, y - object.displayOriginY);

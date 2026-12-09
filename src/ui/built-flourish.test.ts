@@ -7,6 +7,7 @@ import {
   PUFFS,
   puffsAt,
 } from './built-flourish';
+import type { Point } from './design-space';
 import { FLOURISH } from './flourish';
 
 const WIDTH = 40;
@@ -44,7 +45,7 @@ test('the dust is eight puffs, the four in turn, thrown all round the foot, spre
 
   const early = puffsAt(0.1, WIDTH);
   const late = puffsAt(0.9, WIDTH);
-  const off = ({ x, y }: { x: number; y: number }, progress: number): number =>
+  const off = ({ x, y }: Point, progress: number): number =>
     Math.hypot(x, y + 0.05 * WIDTH + 0.07 * WIDTH * progress);
   early.forEach((puff, at) => {
     expect(off(late[at], 0.9)).toBeGreaterThan(off(puff, 0.1));

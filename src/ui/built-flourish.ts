@@ -1,5 +1,4 @@
-import type { Point } from './border-loops';
-import type { Box } from './design-space';
+import type { Box, Point } from './design-space';
 import {
   bell,
   clampedShare,
