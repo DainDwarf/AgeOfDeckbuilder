@@ -1,5 +1,5 @@
+import RECORD from 'virtual:licence-record';
 import { describe, expect, it } from 'vitest';
-import RECORD from '../../public/assets/LICENSES.md?raw';
 import { creditsListed, packCredits } from './credits';
 import { text } from './text';
 

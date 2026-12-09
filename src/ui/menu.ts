@@ -1,5 +1,5 @@
+import RECORD from 'virtual:licence-record';
 import Phaser from 'phaser';
-import RECORD from '../../public/assets/LICENSES.md?raw';
 import { animationSpeed, pressAnimationSpeed } from './animation-speed';
 import { balancedLines, balancedWrap } from './balanced-wrap';
 import {
