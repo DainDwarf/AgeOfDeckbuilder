@@ -16,4 +16,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 ## Lines
 
 - **One effect, one look** — every ring of light the game opens is Kenney's `circle_02`, drawn through one shared drawing, the achievement's check mark included, and no ring of light is drawn by code. Doc-impact: `docs/LOOK.md`. [board/one-effect-one-look.md](board/one-effect-one-look.md)
-- **Change the path display when out of range**
+- **Change the path display when out of range** — a unit being aimed shows its path only while the pointer, or the unit dragged, is on a lit tile, and its attack only while it is on a marked unit; anywhere else neither is drawn, since letting go there does nothing; `e2e/path.spec.ts` proves the path gone beside the tiles, after a pointer and after a drag, and `e2e/attack.spec.ts` the attack's reading gone there. Doc-impact: `docs/MAP-SCREEN.md`. [board/path-out-of-range.md](board/path-out-of-range.md)
