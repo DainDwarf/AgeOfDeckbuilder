@@ -37,7 +37,9 @@ Once every fork is settled, and not before, search the tree for what already doe
 
 ## 5. Write the dossier
 
-Once every fork is settled and every likeness chosen, and not before, write `workflow/board/<slug>.md`:
+A line whose work is `docs/` pages alone, or a measurement alone, with its context in this intake, gets no dossier: once its forks are settled the intake makes the edit, deletes the line, commits as `Deliver: <title>` and pushes; no implementer, no reviewer.
+
+Otherwise, once every fork is settled and every likeness chosen, and not before, write `workflow/board/<slug>.md`:
 
 ```
 # <Title>
