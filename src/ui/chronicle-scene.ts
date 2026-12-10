@@ -404,20 +404,22 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     };
 
     /**
-     * The screen standing on the chronicle, every part painted on it, the bar reckoning, and the hand,
-     * the button and the map's hold livened.
+     * The screen standing on the chronicle, every part painted on it, the bar reckoning, the hand, the
+     * button and the map's hold livened, and no end of turn playing out.
      */
     const stand = (on: Chronicle): void => {
       this.current = on;
       paint();
       liven();
       reckons(true);
+      view.turnEnding(false);
       this.sequence = undefined;
     };
 
     /** The command played out, and whether its play-out ran to its end: none starts over another. */
     const playOut = async (command: Command): Promise<boolean> => {
       if (this.sequence !== undefined) return false;
+      if (command.type === 'end-turn') view.turnEnding(true);
       return playStages(
         apply(CATALOGUE, this.current, command),
         reckonsThrough(command),

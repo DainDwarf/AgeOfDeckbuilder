@@ -61,6 +61,9 @@ export const FACTION_COLOURS: Record<Faction, number> = {
 const UNIT_DROP = 8;
 const CANOE_DROP = 8;
 
+/** How far a unit's painting, its halo and his canoe rise at the top of its bob, in the map's units. */
+const BOB_RISE = 3;
+
 /** How far below its tile's middle the mark city mode puts on a held tile stands. */
 const HELD_MARK_DROP = 16;
 
@@ -561,22 +564,31 @@ export function asUnit(
   haloImage
     .setTexture(UNIT_SHEET.key, halo)
     .setScale(scale)
-    .setPosition(0, UNIT_DROP)
+    .setX(0)
     .setTint(multiplied(FACTION_COLOURS[faction], tint));
   canoe
     .setScale(CANOE_WIDTH / canoe.frame.width)
-    .setPosition(0, UNIT_DROP + CANOE_DROP)
+    .setX(0)
     .setTint(tint)
     .setVisible(canoed);
-  paintingImage
-    .setTexture(UNIT_SHEET.key, painting)
-    .setScale(scale)
-    .setPosition(0, UNIT_DROP)
-    .setTint(tint);
+  paintingImage.setTexture(UNIT_SHEET.key, painting).setScale(scale).setX(0).setTint(tint);
+  unitBobbed(mark, 0);
   asUnitDisc(unitSignOf(mark), -UNIT_SIGN_OFF, faction, signed ? faction : undefined, tint);
   asUnitDisc(unitBadgeOf(mark), UNIT_BADGE_OFF, faction, prepares, tint);
   asUnitHealthBar(mark, bar, shade);
   return mark;
+}
+
+/**
+ * A `unitMarker`'s painting, its halo and his canoe standing that high into its bob, from 0 at rest
+ * to 1 at its top, the rest of the mark where it stands.
+ */
+export function unitBobbed(mark: Phaser.GameObjects.Container, height: number): void {
+  const [canoe, halo, painting] = mark.list as Phaser.GameObjects.Image[];
+  const lift = BOB_RISE * height;
+  halo.setY(UNIT_DROP - lift);
+  painting.setY(UNIT_DROP - lift);
+  canoe.setY(UNIT_DROP + CANOE_DROP - lift);
 }
 
 /** A rim round a pill: how wide it is, and its colour at its strength. */

@@ -3980,6 +3980,69 @@ export function embarkedOnRaft(
   return embarked === manned.chronicle ? undefined : embarked;
 }
 
+/**
+ * What `made` makes of the first seed's turn 1 on the campaign, on the free tile nearest the city
+ * that it makes something of, no further south than one row below the city, clear of the line over
+ * the hand, each tile beside it it reads cleared the same way.
+ */
+export function nearTheCity<T>(
+  campaign: Campaign,
+  complaint: string,
+  made: (
+    opened: Chronicle,
+    water: TileCoords,
+    clear: (coord: TileCoords) => boolean,
+  ) => T | undefined,
+): T {
+  return firstSeed(complaint, (seed) => {
+    const opened = settledOn(seed, [], campaign);
+    const city = playerCityTile(opened);
+    const clear = (coord: TileCoords): boolean =>
+      coord.r <= city.r + 1 && unitAt(opened.units, coord) === undefined;
+    const nearest = [...opened.tiles].sort((a, b) => distance(a, city) - distance(b, city));
+    for (const { q, r } of nearest) {
+      const water = { q, r };
+      if (!clear(water)) continue;
+      const found = made(opened, water, clear);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  });
+}
+
+/**
+ * Turn 2 of the first seed on a campaign that learned Raft with a warrior of the player's embarked on
+ * a raft near the city, as `nearTheCity` finds it, beside a tile ashore it steps onto by hand: the
+ * chronicle, the warrior, the raft's tile and that tile ashore.
+ */
+export function embarkedATurnOn(campaign: Campaign): {
+  chronicle: Chronicle;
+  warrior: Unit;
+  water: TileCoords;
+  ashore: TileCoords;
+} {
+  return nearTheCity(
+    campaign,
+    `opens turn 2 on a ${WARRIOR} embarked on a ${RAFT} near its city, beside a tile ashore`,
+    (opened, water, clear) => {
+      for (const bank of neighbours(water).filter(clear)) {
+        const embarked = embarkedOnRaft(opened, water, bank, WARRIOR);
+        if (embarked === undefined) continue;
+        const ticked = endedTurn(embarked);
+        const standing = unitAt(ticked.units, water);
+        if (ticked.ending !== undefined || standing?.stats.type !== WARRIOR) continue;
+        const off = byHand(CATALOGUE, ticked, standing).steps.find(
+          (step) => step.landing === undefined && clear(step.tile),
+        );
+        if (off !== undefined) {
+          return { chronicle: ticked, warrior: standing, water, ashore: off.tile };
+        }
+      }
+      return undefined;
+    },
+  );
+}
+
 /** The technology that unlocks the card; a card no technology unlocks throws. */
 function unlockerOf(card: CardId): string {
   const found = Object.keys(CATALOGUE.technologies).find((technology) =>

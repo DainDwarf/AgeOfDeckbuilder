@@ -64,6 +64,7 @@ import {
 } from '../rules/units';
 import { tileYield } from '../rules/yields';
 import type { Press } from './bindings';
+import { type Bob, unitBob } from './bob';
 import { AIM_BREATH, type Breath, breathe, SELECTION_BREATH } from './breath';
 import { builtFoot } from './built-flourish';
 import { stopMotion } from './card-motion';
@@ -128,6 +129,7 @@ import {
   type TileDark,
   tileFace,
   type UnitShade,
+  unitBobbed,
   unitMarker,
   unitStandsAt,
 } from './map-marks';
@@ -402,6 +404,8 @@ export type MapView = {
   pressCarries(): boolean;
   /** Whether the city's bars read what ending the turn would add, or show the stocks alone. */
   reckons(on: boolean): void;
+  /** Whether the end of turn is playing out: no unit bobs while it is. */
+  turnEnding(on: boolean): void;
   /** Notches of zoom, in above zero, about the pointer. */
   zoom(notches: number): void;
   /** Each tile handed wearing the log's ring of its faction, in place of those worn before. */
@@ -770,6 +774,10 @@ export function createMapView(
 
   /** The marker of each unit of the chronicle the map stands on, by the number it is named by. */
   const unitMarkers = new Map<number, Phaser.GameObjects.Container>();
+  /** The bob of each unit's marker that has bobbed, by the unit's number. */
+  const bobs = new Map<number, Bob>();
+  /** Whether the end of turn is playing out. */
+  let endingTurn = false;
   /** The mark drawn on each tile the population stands on while city mode is on, by its tile's key. */
   let assignedMarks = new Map<string, Phaser.GameObjects.Container>();
 
@@ -2062,7 +2070,10 @@ export function createMapView(
     const bar = barOf(unit, damageReadOn(unit));
     const shade = shadeOf(chronicle, unit);
     const canoed = inCanoe(catalogue, unit);
-    return asUnit(marker, stats.type, faction, canoed, shade, prepares, bar, signed);
+    asUnit(marker, stats.type, faction, canoed, shade, prepares, bar, signed);
+    // `asUnit` stands the painting, the halo and the canoe at rest, under whatever bob is under way.
+    bobs.get(unit.id)?.again();
+    return marker;
   };
 
   /**
@@ -2079,11 +2090,58 @@ export function createMapView(
         marker.setVisible(false);
         continue;
       }
+      bobs.get(id)?.stop();
+      bobs.delete(id);
       marker.destroy();
       unitMarkers.delete(id);
     }
     for (const unit of current.units) paintUnit(current, { drawn, live, charted }, unit);
   };
+
+  /**
+   * Each unit of the player's the map draws bobbing while it stands undimmed and is neither selected,
+   * ringed by an aim, moved by a motion, nor standing through the end of turn or city mode, from the
+   * press entering it until its look has left the map; each other coming to rest.
+   */
+  const bobUnits = (): void => {
+    const current = shown;
+    const free = new Set<number>();
+    const allStill =
+      endingTurn ||
+      marking ||
+      cityFlight !== undefined ||
+      cityRings.some((strength) => strength > 0);
+    if (current !== undefined && !allStill) {
+      const onSelection = selectedUnit();
+      const stillOn = new Set(
+        [...aimRinged, ...(onSelection === undefined ? [] : [onSelection])].map(tileKey),
+      );
+      for (const unit of current.units) {
+        const marker = unitMarkers.get(unit.id);
+        if (
+          unit.faction === 'player' &&
+          marker?.visible === true &&
+          shadeOf(current, unit) === 'clear' &&
+          !stillOn.has(tileKey(unit.tile)) &&
+          !unitMotionTargets(marker).some((target) => scene.tweens.isTweening(target))
+        ) {
+          free.add(unit.id);
+          if (!bobs.has(unit.id)) {
+            bobs.set(
+              unit.id,
+              unitBob(scene, unit.id, (height) => {
+                unitBobbed(marker, height);
+              }),
+            );
+          }
+        }
+      }
+    }
+    for (const [id, bob] of bobs) bob.may(free.has(id));
+  };
+  // Before the frame's motions move anything: a motion that ends in it has not yet handed on what
+  // follows it, a selection or a render (docs/PHASER.md).
+  whileUp(scene, scene.events, Phaser.Scenes.Events.PRE_UPDATE, bobUnits);
 
   /** A layer of its own for the units on a ring inside the outermost, made as first needed. */
   const ringLayers: Phaser.GameObjects.Layer[] = [];
@@ -2445,6 +2503,10 @@ export function createMapView(
     reckons(on: boolean): void {
       reckoning = on;
       paintCityBars();
+    },
+
+    turnEnding(on: boolean): void {
+      endingTurn = on;
     },
 
     zoom: frame.zoomBy,

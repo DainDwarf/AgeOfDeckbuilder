@@ -18,58 +18,26 @@ import {
   campaignWith,
   chronicleOf,
   click,
-  embarkedOnRaft,
-  endedTurn,
-  firstSeed,
+  embarkedATurnOn,
   litFor,
   marksIn,
+  nearTheCity,
   openSaved,
   paintedOn,
   pathDrawn,
   playedOut,
-  playerCityTile,
   pointAt,
   RAFT,
   rafted,
   rested,
   ringedAndLit,
   ringedTile,
-  settledOn,
   unitMarksOn,
   WARRIOR,
   watch,
 } from './chronicle-screen';
 
 const CAMPAIGN = campaignWith([RAFT]);
-
-/**
- * What `made` makes of the first seed's turn 1 on a campaign that learned Raft, on the free tile
- * nearest the city that it makes something of, no further south than one row below the city, clear
- * of the line over the hand, each tile beside it it reads cleared the same way.
- */
-function nearTheCity<T>(
-  complaint: string,
-  made: (
-    opened: Chronicle,
-    water: TileCoords,
-    clear: (coord: TileCoords) => boolean,
-  ) => T | undefined,
-): T {
-  return firstSeed(complaint, (seed) => {
-    const opened = settledOn(seed, [], CAMPAIGN);
-    const city = playerCityTile(opened);
-    const clear = (coord: TileCoords): boolean =>
-      coord.r <= city.r + 1 && unitAt(opened.units, coord) === undefined;
-    const nearest = [...opened.tiles].sort((a, b) => distance(a, city) - distance(b, city));
-    for (const { q, r } of nearest) {
-      const water = { q, r };
-      if (!clear(water)) continue;
-      const found = made(opened, water, clear);
-      if (found !== undefined) return found;
-    }
-    return undefined;
-  });
-}
 
 /** The step a unit takes by hand onto the tile, and nothing where it takes none. */
 function stepOnto(chronicle: Chronicle, unit: Unit, tile: TileCoords): Step | undefined {
@@ -83,6 +51,7 @@ test('a warrior beside a raft lights the raft’s tile, and a click there embark
 }) => {
   const problems = watch(page);
   const { chronicle, unit, water } = nearTheCity(
+    CAMPAIGN,
     `opens turn 1 with a ${WARRIOR} beside a ${RAFT} near its city`,
     (opened, water, clear) => {
       for (const bank of neighbours(water).filter(clear)) {
@@ -124,25 +93,7 @@ test('a warrior on a raft, a turn on, lights the tiles ashore beside it, and a c
   page,
 }) => {
   const problems = watch(page);
-  const { chronicle, warrior, water, ashore } = nearTheCity(
-    `opens turn 2 on a ${WARRIOR} embarked on a ${RAFT} near its city, beside a tile ashore`,
-    (opened, water, clear) => {
-      for (const bank of neighbours(water).filter(clear)) {
-        const embarked = embarkedOnRaft(opened, water, bank, WARRIOR);
-        if (embarked === undefined) continue;
-        const ticked = endedTurn(embarked);
-        const standing = unitAt(ticked.units, water);
-        if (ticked.ending !== undefined || standing?.stats.type !== WARRIOR) continue;
-        const off = byHand(CATALOGUE, ticked, standing).steps.find(
-          (step) => step.landing === undefined && clear(step.tile),
-        );
-        if (off !== undefined) {
-          return { chronicle: ticked, warrior: standing, water, ashore: off.tile };
-        }
-      }
-      return undefined;
-    },
-  );
+  const { chronicle, warrior, water, ashore } = embarkedATurnOn(CAMPAIGN);
   const landed = outcome(
     apply(CATALOGUE, chronicle, { type: 'move', unit: warrior.id, tile: ashore }),
   );
@@ -181,6 +132,7 @@ test('a warrior a walk away from a raft reads its path to the raft’s tile with
 }) => {
   const problems = watch(page);
   const { chronicle, unit, water, step } = nearTheCity(
+    CAMPAIGN,
     `opens turn 1 with a ${WARRIOR} a walk away from a ${RAFT} near its city`,
     (opened, water, clear) => {
       const away = opened.tiles.filter((tile) => distance(tile, water) === 2 && clear(tile));

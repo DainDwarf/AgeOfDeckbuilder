@@ -14,7 +14,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The units to act sway** — a unit of the player's the map leaves undimmed bobs on the chronicle screen and stands still while dimmed, selected, aimed at, in city mode and through an end of turn's play-out, `e2e/sway.spec.ts` proving it. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`. [board/units-to-act-sway.md](board/units-to-act-sway.md)
 - **Life at rest held still** — an option of the Graphics window that holds still everything that loops by itself, life at rest, the folded tab's glow under a landed capstone and the glints on a victory's ribbon among it, moving by default; whether the selection's and the aim's breaths are held too is settled at its intake.
 - **The herds wander** — each animal of a herd drifts inside its tile while nothing happens to it.
 - **Smoke off a hearth** — as a try, smoke rising off the fires the map draws, from Kenney's puffs; taken or dropped on its page.
