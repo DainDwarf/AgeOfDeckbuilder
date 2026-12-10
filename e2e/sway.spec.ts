@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { aimOf } from '../src/rules/cards';
 import { cardOf } from '../src/rules/catalogue';
@@ -8,6 +8,7 @@ import type { Unit } from '../src/rules/units';
 import { BOB_TO_REST, UNIT_BOB } from '../src/ui/breath';
 import {
   begun,
+  bobWaitedOut,
   campaignWith,
   carriedBetween,
   chronicleOf,
@@ -21,41 +22,18 @@ import {
   onDesignedSpeed,
   onScreen,
   openSaved,
-  partsOn,
   playedOut,
   playersOf,
   playing,
-  RISE_STEP,
-  riseAtRest,
+  swayed,
   tileOnScreen,
   watch,
 } from './chronicle-screen';
-
-/**
- * That each unit in `still` stands still and each in `bob` bobs: two readings of where its painting
- * stands, a stretch of the clock apart, that agree or that differ.
- */
-async function swayed(page: Page, still: readonly Unit[], bob: readonly Unit[]): Promise<void> {
-  const tiles = [...still, ...bob].map(({ tile }) => tile);
-  const first = await partsOn(page, tiles);
-  await clockAhead(page, RISE_STEP);
-  const second = await partsOn(page, tiles);
-  expect(first.map(({ painting }, at) => riseAtRest(second[at].painting - painting))).toEqual([
-    ...still.map(() => true),
-    ...bob.map(() => false),
-  ]);
-}
 
 /** The units handed but those of the numbers of `but`. */
 function besides(units: readonly Unit[], but: readonly Unit[]): Unit[] {
   const left = new Set(but.map(({ id }) => id));
   return units.filter(({ id }) => !left.has(id));
-}
-
-/** The clock moved on past a gesture's first frame and a whole bob, so every bob it stopped or let go of has done so. */
-async function bobWaitedOut(page: Page): Promise<void> {
-  await begun(page);
-  await clockAhead(page, UNIT_BOB);
 }
 
 test('a dimmed unit of the player’s and an enemy do not bob; the unit selected, each unit a card being aimed admits, and a unit a held press carries stand still; a unit still to act that is none of those bobs', async ({

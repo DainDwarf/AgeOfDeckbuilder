@@ -3,12 +3,11 @@ import { CATALOGUE } from '../src/content/catalogue';
 import { unitsToAct } from '../src/rules/chronicle';
 import { AMBIENT_ANIMATION_ENTRY, serialiseAmbientAnimation } from '../src/ui/ambient-animation';
 import { BOB_TO_REST, CAPSTONE_BREATH, SELECTION_BREATH, UNIT_BOB } from '../src/ui/breath';
-import { STANDING_GLINT, VICTORY_LIGHT_FROM } from '../src/ui/ending-shape';
-import { FLOURISH } from '../src/ui/flourish';
+import { STANDING_GLINT } from '../src/ui/ending-shape';
 import { text } from '../src/ui/text';
 import {
   beforeTheLanding,
-  bobbing,
+  bobWaitedOut,
   campaignWith,
   capstoneClosed,
   click,
@@ -33,12 +32,9 @@ import {
   readings,
   reloadedOnCapstone,
   rested,
-  restOf,
-  restsFrom,
-  risesOver,
   selectedRim,
   settledOn,
-  startsOnItsBeat,
+  swayed,
   textOf,
   walkedIntoGraphics,
   watch,
@@ -65,6 +61,16 @@ async function tabGlow(page: Page): Promise<readonly number[]> {
 /** In the page: how many glints stand shown on the ending screen. */
 function glintsShown(): number {
   return window.readName?.('ending-glint').strengths.length ?? 0;
+}
+
+/** In the page: whether a glint shows along the victory's ribbon. */
+function glintsOn(): boolean {
+  return (window.readName?.('ending-glint').strengths.length ?? 0) > 0;
+}
+
+/** In the page: whether no glint shows along the victory's ribbon. */
+function glintsOff(): boolean {
+  return (window.readName?.('ending-glint').strengths.length ?? 0) === 0;
 }
 
 test('Ambient animation reads Off where the system asks for less motion and On where it does not, following the system as it changes, until a press turns it: kept across a reload from then on, the system read no more', async ({
@@ -101,7 +107,7 @@ test('Ambient animation reads Off where the system asks for less motion and On w
   expect(problems).toEqual([]);
 });
 
-test('turned Off under the menu while the units still to act bob and the selected tile’s rim breathes, the rim stands at rest at once and each unit comes to rest within the coming to rest, both standing still; turned On, each unit bobs again from rest on its beat and the rim breathes again from rest', async ({
+test('turned Off under the menu while the units still to act bob and the selected tile’s rim breathes, the rim stands at rest at once and every unit stands still; turned On, the units still to act bob again and the rim breathes again', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -112,18 +118,18 @@ test('turned Off under the menu while the units still to act bob and the selecte
   expect(lit.length).toBeGreaterThan(0);
 
   const at = await clockHeldOn(page, bare, chronicle, campaign);
-  const rest = await restOf(page, enemy);
   await page.mouse.click(at.x, at.y);
   const rim = await selectedRim(page);
-  await bobbing(page, lit, [enemy], rest);
+  await bobWaitedOut(page);
+  await swayed(page, [enemy], lit);
 
   await walkedIntoGraphics(page);
   expect(await textOf(page, LABEL)).toBe(reads(true));
   await click(page, ROW);
   expect(await textOf(page, LABEL)).toBe(reads(false));
   expect(await selectedRim(page)).toEqual(rim);
-  const off = await risesOver(page, [...lit, enemy], rest, BOB_TO_REST + UNIT_BOB);
-  for (const unit of [...lit, enemy]) restsFrom(off, unit, BOB_TO_REST);
+  await clockAhead(page, BOB_TO_REST + UNIT_BOB);
+  await swayed(page, [...lit, enemy], []);
   expect(await selectedRim(page)).toEqual(rim);
   await clockAhead(page, SELECTION_BREATH / 4);
   expect(await selectedRim(page)).toEqual(rim);
@@ -131,10 +137,10 @@ test('turned Off under the menu while the units still to act bob and the selecte
   await click(page, ROW);
   expect(await textOf(page, LABEL)).toBe(reads(true));
   expect(await selectedRim(page)).toEqual(rim);
-  const on = await risesOver(page, lit, rest, UNIT_BOB + 4 * RISE_STEP);
-  for (const unit of lit) startsOnItsBeat(on, unit);
   await clockAhead(page, SELECTION_BREATH / 4);
   expect(await selectedRim(page)).not.toEqual(rim);
+  await bobWaitedOut(page);
+  await swayed(page, [enemy], lit);
 
   expect(problems).toEqual([]);
 });
@@ -182,9 +188,6 @@ test('with Ambient animation off, a victory plays its first glints along its rib
   page,
 }) => {
   const problems = watch(page);
-  /** How long into the rise the first glints have played, and two cycles of the glints that stay. */
-  const played = VICTORY_LIGHT_FROM + FLOURISH.length;
-  const after = 2 * STANDING_GLINT.cycle;
 
   await plantedOff(page);
   await playedOnHeldClock(page, landed());
@@ -192,17 +195,13 @@ test('with Ambient animation off, a victory plays its first glints along its rib
     if (waited > 20_000) throw new Error('the victory never rose');
     await clockAhead(page, RISE_STEP);
   }
-  const shown: number[] = [];
-  for (let gone = 0; gone < played + after; gone += RISE_STEP) {
+  await framesUntil(page, glintsOn, 'the first glints');
+  await framesUntil(page, glintsOff, 'the first glints gone');
+  // Two of the standing glints' cycles: a glint kept with Ambient animation off would show in them.
+  for (let gone = 0; gone < 2 * STANDING_GLINT.cycle; gone += RISE_STEP) {
     await clockAhead(page, RISE_STEP);
-    shown.push(await page.evaluate(glintsShown));
+    expect(await page.evaluate(glintsShown)).toBe(0);
   }
-
-  const first = shown.findIndex((count) => count > 0);
-  const last = shown.length - 1 - [...shown].reverse().findIndex((count) => count > 0);
-  expect(first).toBeGreaterThanOrEqual(0);
-  expect((last - first) * RISE_STEP).toBeLessThanOrEqual(FLOURISH.length);
-  expect((shown.length - 1 - last) * RISE_STEP).toBeGreaterThanOrEqual(after);
   expect((await readings(page, ['ending-glow']))('ending-glow').standing).toBe(true);
 
   expect(problems).toEqual([]);

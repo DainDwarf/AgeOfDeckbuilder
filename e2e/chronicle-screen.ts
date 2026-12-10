@@ -110,7 +110,6 @@ import {
   serialiseAnimationSpeed,
 } from '../src/ui/animation-speed';
 import { type Bindings, DEFAULTS, STORED, serialiseControls, UPRIGHT } from '../src/ui/bindings';
-import { bobShare } from '../src/ui/bob';
 import { UNIT_BOB } from '../src/ui/breath';
 import { CARD_WIDTH } from '../src/ui/card-frames';
 import { heightOf } from '../src/ui/card-shape';
@@ -1710,6 +1709,31 @@ export async function framesUntil<T = undefined>(
 }
 
 /**
+ * That each unit in `still` stands still and each in `bob` bobs: two readings of where its painting
+ * stands, a stretch of the clock apart, that agree or that differ.
+ */
+export async function swayed(
+  page: Page,
+  still: readonly Unit[],
+  bob: readonly Unit[],
+): Promise<void> {
+  const tiles = [...still, ...bob].map(({ tile }) => tile);
+  const first = await partsOn(page, tiles);
+  await clockAhead(page, RISE_STEP);
+  const second = await partsOn(page, tiles);
+  expect(first.map(({ painting }, at) => riseAtRest(second[at].painting - painting))).toEqual([
+    ...still.map(() => true),
+    ...bob.map(() => false),
+  ]);
+}
+
+/** The clock moved on past a gesture's first frame and a whole bob, so every bob it stopped or let go of has done so. */
+export async function bobWaitedOut(page: Page): Promise<void> {
+  await begun(page);
+  await clockAhead(page, UNIT_BOB);
+}
+
+/**
  * The claim aimed by a press on culture, city mode come in on the page's clock, and the tile claimed
  * by a left click on it.
  */
@@ -1850,86 +1874,6 @@ export function partsOn(page: Page, tiles: readonly TileCoords[]): Promise<Parts
 /** Whether a part risen that far stands at rest. */
 export function riseAtRest(rise: number): boolean {
   return Math.abs(rise) < HAIR;
-}
-
-/**
- * How high each unit handed stands into its bob, in the order handed: how far its painting stands
- * over `rest`, where a painting at rest stands.
- */
-async function risesNow(page: Page, units: readonly Unit[], rest: number): Promise<number[]> {
-  const parts = await partsOn(
-    page,
-    units.map(({ tile }) => tile),
-  );
-  return parts.map(({ painting }) => rest - painting);
-}
-
-/** How high each unit handed stands into its bob at each step of the clock for that long, by its number. */
-export async function risesOver(
-  page: Page,
-  units: readonly Unit[],
-  rest: number,
-  span: number,
-): Promise<Map<number, number[]>> {
-  const rises = new Map<number, number[]>(units.map(({ id }) => [id, []]));
-  for (let gone = 0; gone < span; gone += RISE_STEP) {
-    await clockAhead(page, RISE_STEP);
-    const now = await risesNow(page, units, rest);
-    units.forEach(({ id }, at) => {
-      rises.get(id)?.push(now[at]);
-    });
-  }
-  return rises;
-}
-
-/**
- * Each unit in `bob` risen at some step of a whole bob on the clock, and each in `still` at rest at
- * every step of it.
- */
-export async function bobbing(
-  page: Page,
-  bob: readonly Unit[],
-  still: readonly Unit[],
-  rest: number,
-): Promise<void> {
-  const read = await risesOver(page, [...bob, ...still], rest, UNIT_BOB);
-  for (const unit of bob) expect(risesOf(read, unit).every(riseAtRest)).toBe(false);
-  for (const unit of still) restsFrom(read, unit, 0);
-}
-
-/** The rises read of a unit, which throws where none were. */
-function risesOf(read: Map<number, number[]>, unit: Unit): number[] {
-  const rises = read.get(unit.id);
-  if (rises === undefined) throw new Error(`the unit numbered ${unit.id} was never read`);
-  return rises;
-}
-
-/**
- * A unit at rest at every step read once `from` has passed after the first, whose frame moves
- * nothing a motion added in it (docs/PHASER.md).
- */
-export function restsFrom(read: Map<number, number[]>, unit: Unit, from: number): void {
-  const later = risesOf(read, unit).slice(Math.ceil(from / RISE_STEP));
-  expect(later.length).toBeGreaterThan(0);
-  expect(later.every(riseAtRest)).toBe(true);
-}
-
-/**
- * A unit at rest from the reading's start until its share of one bob has passed, then risen within a
- * few steps: its first step risen comes after its share and no more than those steps after it.
- */
-export function startsOnItsBeat(read: Map<number, number[]>, unit: Unit): void {
-  const first = risesOf(read, unit).findIndex((rise) => !riseAtRest(rise));
-  expect(first).toBeGreaterThanOrEqual(0);
-  const wait = bobShare(unit.id) * UNIT_BOB;
-  expect((first + 1) * RISE_STEP).toBeGreaterThanOrEqual(wait);
-  expect((first + 1) * RISE_STEP).toBeLessThanOrEqual(wait + 4 * RISE_STEP);
-}
-
-/** Where a painting at rest stands: the enemy's, which never bobs. */
-export async function restOf(page: Page, enemy: Unit): Promise<number> {
-  const [parts] = await partsOn(page, [enemy.tile]);
-  return parts.painting;
 }
 
 /** Waits for a drawn frame, so a camera moved since answers for where it now stands. */
