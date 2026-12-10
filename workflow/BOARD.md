@@ -14,7 +14,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **One opening per spec file** — the tests of a spec file share one booted page, each opening its save through the doors Import and Continue go through, a re-entry measured at 2.5 s against a boot's 5 to 8; the game holds the save and each setting in memory once read, so each is set back through its own door between tests, and a test on a held clock, a reload or another pixel density keeps a boot of its own.
+- **One opening per spec file** — every spec file's tests share one page booted for the file, each opening through the doors Import and Continue go through with the settings and the window set back through their own doors; the tests whose page is made before the boot or loaded again, and the boot, address and save-reading specs, boot their own; `DOGMAS.md` _Testing_ says so; CI green. Doc-impact: none in `docs/` (`DOGMAS.md` _Testing_). [board/one-opening-per-spec-file.md](board/one-opening-per-spec-file.md)
 - **The herds wander** — each animal of a herd drifts inside its tile while nothing happens to it.
 - **Smoke off a hearth** — as a try, smoke rising off the fires the map draws, from Kenney's puffs; taken or dropped on its page.
 - **The main menu's picture drifts** — the main menu's picture moving slowly behind its block, held still by the same option.
