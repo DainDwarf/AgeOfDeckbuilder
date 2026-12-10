@@ -1,7 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
-import { CENTRE } from '../src/rules/map';
 import { walked } from '../src/rules/stages';
 import type { Chronicle } from '../src/rules/state';
 import type { ChronicleScene } from '../src/ui/chronicle-scene';
@@ -15,8 +14,6 @@ import {
   FRAME,
   firstSeed,
   framesUntil,
-  launchedAs,
-  playedOn,
   readings,
   settledOn,
   watch,
@@ -113,18 +110,6 @@ test('a turn ended onto a deal lands the banner reading that turn with no dealâ€
   }
   expect(seen.deal).toBe(true);
   expect(await chronicleOf(page)).toEqual(next);
-
-  expect(problems).toEqual([]);
-});
-
-test('the settle phase ended lands the banner reading the first turn', async ({ page }) => {
-  const problems = watch(page);
-  const settling = playedOn(launchedAs(1), 0, CENTRE);
-  const { next } = endedOn(settling);
-
-  await endedOnHeldClock(page, settling);
-  await framesUntil(page, bannerStanding, 'the banner');
-  expect(await bannerReads(page)).toBe(text('chronicle.turn', { turn: next.turn }));
 
   expect(problems).toEqual([]);
 });

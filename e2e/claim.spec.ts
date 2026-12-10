@@ -2,27 +2,13 @@ import { expect, type JSHandle, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { aimOf } from '../src/rules/cards';
-import { unitKind } from '../src/rules/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { arrived, claimable } from '../src/rules/city';
-import {
-  type Corner,
-  cornerKey,
-  cornersOf,
-  discAround,
-  type TileCoords,
-  tileKey,
-} from '../src/rules/map';
+import { type TileCoords, tileKey } from '../src/rules/map';
 import { charted, inSight } from '../src/rules/sight';
 import { type Change, type Stage, walked } from '../src/rules/stages';
 import { assignedTo, type Chronicle, holderOf } from '../src/rules/state';
-import { ANIMATION_SPEEDS } from '../src/ui/animation-speed';
-import type { ChronicleScene } from '../src/ui/chronicle-scene';
-import type { Point } from '../src/ui/design-space';
-import { FLOURISH } from '../src/ui/flourish';
 import { LOOK } from '../src/ui/look';
-import { PAINTING_CHANGE } from '../src/ui/map-walk';
-import { cornerOnLattice, latticeAt } from '../src/ui/marks';
 import {
   type BorderStroke,
   barReadingOn,
@@ -45,11 +31,9 @@ import {
   flourishing,
   flourishOn,
   framesUntil,
-  freeFor,
   heldClock,
   idsOf,
   inCityMode,
-  mapOrder,
   neutralCampaign,
   noFlourish,
   onDesignedSpeed,
@@ -62,12 +46,9 @@ import {
   settledOn,
   stoppedTurn,
   tileOnScreen,
-  unitEntered,
-  WARRIOR,
   watch,
   withOnTop,
   wornAsDrawn,
-  yieldShown,
 } from './chronicle-screen';
 
 /** In the page: whether a line of the map's borders stands partly faded, neither gone nor whole. */
@@ -78,28 +59,11 @@ function partlyGivenWay(): boolean {
   });
 }
 
-/** In the page: whether a flourish the map shows has a glint shown. */
-function glinting(): boolean {
-  return (window.flourishesShown?.() ?? []).some(({ glints }) => glints.length > 0);
-}
-
 /** In the page: whether the selection's rim shows, on the face of the tile of that key. */
 function rimOn(key: string): boolean {
   const [band] = (window.shownIn?.('selected') ?? []) as Phaser.GameObjects.Image[];
   const face = window.named?.(`tile-${key}`)?.object as Phaser.GameObjects.Image | undefined;
   return band !== undefined && face !== undefined && band.x === face.x && band.y === face.y;
-}
-
-/** The corner of a tile standing nearest a point about the tile's middle. */
-function cornerNearest(tile: TileCoords, at: Point): Corner {
-  const middle = latticeAt(tile);
-  const off = (corner: Corner): number => {
-    const { x, y } = cornerOnLattice(corner);
-    return Math.hypot(x - middle.x - at.x, y - middle.y - at.y);
-  };
-  return cornersOf(tile).reduce((nearest, corner) =>
-    off(corner) < off(nearest) ? corner : nearest,
-  );
 }
 
 /** The chronicle opened on the page's clock, its border read whole, and the clock held there. */
@@ -175,41 +139,6 @@ test('a claim in city mode lands at once, the tile held, selected and read, whil
   expect(problems).toEqual([]);
 });
 
-test('a claim in city mode lights the tile claimed in the player’s border’s colour over the yield glyphs it wears, its first glints either side of a corner it shares with a tile the city held; the tile, selected at once, wears its rim once the flourish has ended', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const paid = culturePaid();
-  const tile = firstClaim(paid);
-  const key = tileKey(tile);
-  onDesignedSpeed(page);
-
-  await openedOnHeldClock(page, paid);
-  await claimedOnScreen(page, tile);
-  await framesUntil(page, glinting, 'the first glints');
-
-  const shown = await flourishesShown(page);
-  expect(flourishOn(shown, tile, LOOK.civilization)).toBe(true);
-  expect(shown).toHaveLength(1);
-  const [one, other] = shown[0].glints;
-  expect(shown[0].glints).toHaveLength(2);
-  const corner = cornerNearest(tile, { x: (one.x + other.x) / 2, y: (one.y + other.y) / 2 });
-  expect(paid.held.some((held) => cornersOf(held).map(cornerKey).includes(cornerKey(corner)))).toBe(
-    true,
-  );
-  expect((await yieldShown(page)).patched).toContain(key);
-  const groups = (await mapOrder(page, [])).groups.map(({ name }) => name);
-  expect(groups.indexOf('flourishes')).toBeGreaterThan(groups.indexOf('yields'));
-  expect(await ringedTile(page)).toBe(key);
-  expect(await page.evaluate(rimOn, key)).toBe(false);
-
-  await framesUntil(page, noFlourish, 'the flourish ending');
-  expect(await ringedTile(page)).toBe(key);
-  expect(await page.evaluate(rimOn, key)).toBe(true);
-
-  expect(problems).toEqual([]);
-});
-
 test('a press on another tile while the claimed tile’s flourish plays selects that tile with its rim at once, and the claimed tile’s rim never comes', async ({
   page,
 }) => {
@@ -273,31 +202,6 @@ test('a population assigned while the border gives way and the claimed tile’s 
   expect(problems).toEqual([]);
 });
 
-for (const speed of [ANIMATION_SPEEDS[0], ANIMATION_SPEEDS[ANIMATION_SPEEDS.length - 1]]) {
-  test(`at ×${speed}, the border gives way over a tile’s painting change and the claimed tile’s flourish plays over its own length, both at that speed, the tile’s rim coming as the flourish ends`, async ({
-    page,
-  }) => {
-    const problems = watch(page);
-    const paid = culturePaid();
-    const tile = firstClaim(paid);
-    if (speed === ANIMATION_SPEEDS[0]) onDesignedSpeed(page);
-
-    await openedOnHeldClock(page, paid);
-    await claimedOnScreen(page, tile);
-    const took = await framesUntil(page, borderWhole, 'the border standing whole');
-    expect(took).toBeGreaterThanOrEqual(PAINTING_CHANGE / speed - 2 * FRAME);
-    expect(took).toBeLessThanOrEqual(PAINTING_CHANGE / speed + 2 * FRAME);
-
-    expect(await page.evaluate(rimOn, tileKey(tile))).toBe(false);
-    const flourished = took + (await framesUntil(page, noFlourish, 'the flourish ending'));
-    expect(flourished).toBeGreaterThanOrEqual(FLOURISH.length / speed - 2 * FRAME);
-    expect(flourished).toBeLessThanOrEqual(FLOURISH.length / speed + 2 * FRAME);
-    expect(await page.evaluate(rimOn, tileKey(tile))).toBe(true);
-
-    expect(problems).toEqual([]);
-  });
-}
-
 /** Whether a stage is a tile taken into the border of `whose`. */
 function takenBy(
   stage: Stage,
@@ -350,25 +254,21 @@ function takingCardDrawn(): {
   );
 }
 
-/**
- * Each frame the map draws from here: whether its border gave way, the flourishes it showed, and
- * whether a play-out was running.
- */
-type Watched = { givingWay: boolean; flourishes: FlourishShown[]; playing: boolean }[];
+/** Each frame the map draws from here: whether its border gave way, and the flourishes it showed. */
+type Watched = { givingWay: boolean; flourishes: FlourishShown[] }[];
 
 /** What the map shows of its border and its flourishes at each of its frames from here on, kept in the page. */
 function borderWatched(page: Page): Promise<JSHandle<Watched>> {
   return page.evaluateHandle(() => {
     const seen: Watched = [];
     const map = window.game?.scene.getScene('map');
-    const ui = window.game?.scene.getScene<ChronicleScene>('ui');
-    if (map === undefined || ui === undefined) throw new Error('no chronicle screen stands');
+    if (map === undefined) throw new Error('no chronicle screen stands');
     map.events.on('postupdate', () => {
       const lines = window.shownIn?.('border') ?? [];
       const givingWay = lines.some(
         (object) => object.type === 'Graphics' && (object as Phaser.GameObjects.Graphics).alpha < 1,
       );
-      seen.push({ givingWay, flourishes: window.flourishesShown?.() ?? [], playing: ui.playing });
+      seen.push({ givingWay, flourishes: window.flourishesShown?.() ?? [] });
     });
     return seen;
   });
@@ -418,11 +318,9 @@ function seenAcross({ before, chronicle, tile }: Change & { tile: TileCoords }):
 
 /**
  * The first seed's turn on the campaign reaching the neutral, its turns ended, whose end of turn the
- * neutral's city takes a tile out of sight on; and that turn with a warrior of the player's entered
- * near the tile, which it then takes in sight.
+ * neutral's city takes a tile out of sight on.
  */
-function beforeTheNeutralTakes(): { unseen: Chronicle; seen: Chronicle } {
-  const stats = unitKind(CATALOGUE, WARRIOR);
+function beforeTheNeutralTakes(): { unseen: Chronicle } {
   return firstSeed('takes a tile into the neutral’s border by turn 10, out of sight', (seed) => {
     let chronicle = settledOn(seed, [], CAMPAIGN);
     while (chronicle.turn <= 10 && chronicle.ending === undefined) {
@@ -431,42 +329,11 @@ function beforeTheNeutralTakes(): { unseen: Chronicle; seen: Chronicle } {
         chronicle = endedTurn(chronicle);
         continue;
       }
-      if (seenAcross(taking)) return undefined;
-      for (const near of discAround(taking.tile, 2)) {
-        if (!freeFor(chronicle, stats, near)) continue;
-        const seen = unitEntered(chronicle, { type: WARRIOR, faction: 'player', tile: near });
-        const again = neutralTaking(seen);
-        if (again !== undefined && seenAcross(again)) return { unseen: chronicle, seen };
-      }
-      return undefined;
+      return seenAcross(taking) ? undefined : { unseen: chronicle };
     }
     return undefined;
   });
 }
-
-test('the neutral’s city taking a tile in sight makes its border give way and lights the tile in the neutral’s colour while the end of turn goes on', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const { seen } = beforeTheNeutralTakes();
-  const taking = neutralTaking(seen);
-  if (taking === undefined) throw new Error('the neutral’s city takes no tile on this end of turn');
-  onDesignedSpeed(page);
-
-  await openSaved(page, seen, CAMPAIGN);
-  const watched = await borderWatched(page);
-  await stoppedTurn(page);
-
-  const frames = await watched.jsonValue();
-  expect(frames.some(({ givingWay, playing }) => givingWay && playing)).toBe(true);
-  expect(
-    frames.some(
-      ({ flourishes, playing }) => playing && flourishOn(flourishes, taking.tile, LOOK.neutral),
-    ),
-  ).toBe(true);
-
-  expect(problems).toEqual([]);
-});
 
 test('the neutral’s city taking a tile out of sight gives no border way and lights nothing', async ({
   page,

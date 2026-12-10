@@ -1,28 +1,16 @@
 import { expect, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
-import { built, featurePlaced, improvementPlaced, made, slotFree } from '../src/rules/cards';
 import { ageOf, fullHealth, unitKind } from '../src/rules/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { enemyEntering } from '../src/rules/enemies';
-import {
-  cornerKey,
-  neighbours,
-  riversAlong,
-  sameTile,
-  type Tile,
-  type TileCoords,
-  tileKey,
-  tilesAtCorner,
-  tilesOfEdge,
-} from '../src/rules/map';
-import { buildingKind, featureKind, improvementKind } from '../src/rules/map-kinds';
+import { neighbours, type TileCoords, tileKey } from '../src/rules/map';
 import { unitDamaged } from '../src/rules/schedule';
-import { chartedAt, inSight } from '../src/rules/sight';
-import { followed, walked } from '../src/rules/stages';
+import { inSight } from '../src/rules/sight';
+import { walked } from '../src/rules/stages';
 import type { Chronicle } from '../src/rules/state';
 import { reachable, relationsOf, type UnitStats, unitAt } from '../src/rules/units';
 import { freshUnitFace } from '../src/ui/face';
-import { LOOK, multiplied } from '../src/ui/look';
+import { LOOK } from '../src/ui/look';
 import { text } from '../src/ui/text';
 import {
   campKind,
@@ -43,15 +31,12 @@ import {
   heldClock,
   nearestUncharted,
   neutralInFog,
-  onDeer,
   onDesignedSpeed,
   openSaved,
-  paintedOn,
   panelFace,
   playerCityTile,
   playersOf,
   readings,
-  readingsAndUnitMarks,
   rested,
   ringedTile,
   riverRuns,
@@ -59,7 +44,6 @@ import {
   settledOn,
   shownCard,
   standing,
-  TRAPPING,
   tileOnScreen,
   turnStopped,
   unitEntered,
@@ -172,107 +156,6 @@ function attackedUnseen(): { chronicle: Chronicle; alone: TileCoords } {
   });
 }
 
-/** Whether a river of the chronicle runs along an edge of the tile. */
-function alongRiver(chronicle: Chronicle, tile: TileCoords): boolean {
-  return chronicle.rivers.some((river) =>
-    river.some(
-      (corner, at) =>
-        at > 0 && tilesOfEdge(river[at - 1], corner).some((beside) => sameTile(beside, tile)),
-    ),
-  );
-}
-
-/**
- * The first seed's turn 1 with Trapping's feature in sight trapped under a worker and bare, and charted
- * out of sight the camp with its guard, that feature trapped and bare, and a tile on a river nothing
- * beside sees; the tiles, and how many river corners the map draws in sight and wholly in fog, both some.
- */
-function markedInFog(): {
-  chronicle: Chronicle;
-  lit: TileCoords;
-  wild: TileCoords;
-  camp: TileCoords;
-  trapped: TileCoords;
-  wildInFog: TileCoords;
-  corners: { inFog: number; inSight: number };
-} {
-  return firstSeed('runs a river’s corners both in sight and wholly in fog', (seed) => {
-    const { chronicle: opened, tile: lit } = onDeer(settledOn(seed), [TRAPPING]);
-    const seen = inSight(CATALOGUE, opened);
-    const empty = opened.tiles.filter((tile) => unitAt(opened.units, tile) === undefined);
-    const unseen = empty.filter((tile) => !seen.has(tileKey(tile)));
-    const kind = campKind(opened);
-    const { building, scripts } = ageOf(CATALOGUE, opened.age).camp;
-    const { terrains } = buildingKind(CATALOGUE, building);
-    const camp = unseen.find(
-      (tile) =>
-        made(CATALOGUE, tile, terrains) === undefined &&
-        slotFree(tile) === undefined &&
-        freeFor(opened, unitKind(CATALOGUE, kind), tile),
-    );
-    const [feature] = improvementKind(CATALOGUE, TRAPPING).features ?? [];
-    if (feature === undefined) throw new Error(`${TRAPPING} names no feature`);
-    const { terrain } = featureKind(CATALOGUE, feature);
-    const forFeature = (tile: Tile): boolean =>
-      tile.terrain === terrain &&
-      slotFree(tile) === undefined &&
-      (camp === undefined || !sameTile(tile, camp));
-    const [trapped, wildInFog] = unseen.filter(forFeature);
-    const wild = empty.find((tile) => seen.has(tileKey(tile)) && forFeature(tile));
-    const shore = unseen.find(
-      (tile) =>
-        alongRiver(opened, tile) &&
-        neighbours(tile).every((beside) => !seen.has(tileKey(beside))) &&
-        [trapped, wildInFog].every((one) => one === undefined || !sameTile(tile, one)),
-    );
-    if (
-      camp === undefined ||
-      trapped === undefined ||
-      wildInFog === undefined ||
-      wild === undefined ||
-      shore === undefined
-    ) {
-      return undefined;
-    }
-
-    let placed = followed(built(CATALOGUE, opened, camp, building), (left) =>
-      featurePlaced(CATALOGUE, left, trapped, feature),
-    );
-    placed = followed(placed, (left) => improvementPlaced(CATALOGUE, left, trapped, TRAPPING));
-    for (const bare of [wild, wildInFog]) {
-      placed = followed(placed, (left) => featurePlaced(CATALOGUE, left, bare, feature));
-    }
-    const guarded = unitEntered(placed.chronicle, enemyEntering(kind, scripts.guard, camp));
-    const chronicle = [camp, trapped, wildInFog, shore].reduce(
-      (left, at) => chartedAt(CATALOGUE, left, at),
-      guarded,
-    );
-    const sees = inSight(CATALOGUE, chronicle);
-    if ([camp, trapped, wildInFog, shore].some((at) => sees.has(tileKey(at)))) return undefined;
-
-    const drawn = new Set(chronicle.snapshots.map(tileKey));
-    const run = new Map(
-      riversAlong(chronicle.rivers, drawn)
-        .flat()
-        .map((corner) => [cornerKey(corner), corner]),
-    );
-    const inFog = [...run.values()].filter((corner) =>
-      tilesAtCorner(corner).every((at) => !sees.has(tileKey(at))),
-    ).length;
-    const inSightCount = run.size - inFog;
-    if (inFog === 0 || inSightCount === 0) return undefined;
-    return {
-      chronicle,
-      lit,
-      wild: { q: wild.q, r: wild.r },
-      camp: { q: camp.q, r: camp.r },
-      trapped: { q: trapped.q, r: trapped.r },
-      wildInFog: { q: wildInFog.q, r: wildInFog.r },
-      corners: { inFog, inSight: inSightCount },
-    };
-  });
-}
-
 test('the map draws a tile in sight live, a tile in fog darkened by the fog’s tint, and an uncharted tile as his void', async ({
   page,
 }) => {
@@ -313,83 +196,6 @@ test('the map draws a tile in sight live, a tile in fog darkened by the fog’s 
     shown: run.back.snapshots.length,
     inFog: run.back.snapshots.filter((snapshot) => !seen.has(tileKey(snapshot))).length,
   });
-
-  expect(problems).toEqual([]);
-});
-
-test('every painting and mark a tile in fog carries is darkened by the fog’s tint, the river’s pieces where no tile at their corner is in sight, and a tile in sight carries them as they are', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const { chronicle, lit, wild, camp, trapped, wildInFog, corners } = markedInFog();
-  const city = playerCityTile(chronicle);
-  const featureMarks = (key: string): string[] => [
-    `feature-${key}`,
-    `herd-${key}-0`,
-    `feature-disc-${key}`,
-  ];
-  const trappingMarks = (key: string): string[] => [
-    `improvement-disc-${TRAPPING}-${key}`,
-    `improvement-${TRAPPING}-${key}`,
-    `improvement-painting-${TRAPPING}-alone-${key}`,
-  ];
-  const [litKey, wildKey, trappedKey, wildInFogKey, cityKey, campKey] = [
-    lit,
-    wild,
-    trapped,
-    wildInFog,
-    city,
-    camp,
-  ].map(tileKey);
-  const fogged = (colour: number): number => multiplied(colour, LOOK.fog);
-
-  await openSaved(page, chronicle);
-
-  const { read, unitMarkOn } = await readingsAndUnitMarks(
-    page,
-    [
-      ...featureMarks(wildKey),
-      ...featureMarks(wildInFogKey),
-      ...trappingMarks(litKey),
-      ...trappingMarks(trappedKey),
-      `building-${cityKey}`,
-      `building-${campKey}`,
-      'river',
-    ],
-    [lit, camp],
-  );
-
-  // A tile in fog: its images carry the fog's tint, its shapes their colours multiplied by it.
-  expect(read(`feature-${wildInFogKey}`).tint).toBe(LOOK.fog);
-  expect(read(`herd-${wildInFogKey}-0`).tint).toBe(LOOK.fog);
-  expect(read(`feature-disc-${wildInFogKey}`).fill).toBe(fogged(LOOK.featureDisc.colour));
-  expect(read(`improvement-disc-${TRAPPING}-${trappedKey}`).fill).toBe(fogged(LOOK.workedStone));
-  expect(read(`improvement-${TRAPPING}-${trappedKey}`).tint).toBe(LOOK.fog);
-  expect(read(`improvement-painting-${TRAPPING}-alone-${trappedKey}`).tint).toBe(LOOK.fog);
-  expect(read(`building-${campKey}`).tint).toBe(LOOK.fog);
-  expect(unitMarkOn(camp)).toEqual({
-    halo: fogged(LOOK.enemy),
-    painting: LOOK.fog,
-    paintedAs: paintedOn(chronicle, camp),
-  });
-
-  // A tile in sight: no tint, and every colour as it is.
-  expect(read(`feature-${wildKey}`).tint).toBeUndefined();
-  expect(read(`herd-${wildKey}-0`).tint).toBeUndefined();
-  expect(read(`feature-disc-${wildKey}`).fill).toBe(LOOK.featureDisc.colour);
-  expect(read(`improvement-disc-${TRAPPING}-${litKey}`).fill).toBe(LOOK.workedStone);
-  expect(read(`improvement-${TRAPPING}-${litKey}`).tint).toBeUndefined();
-  expect(read(`improvement-painting-${TRAPPING}-alone-${litKey}`).tint).toBeUndefined();
-  expect(read(`building-${cityKey}`).tint).toBeUndefined();
-  expect(unitMarkOn(lit)).toEqual({
-    halo: LOOK.civilization,
-    painting: undefined,
-    paintedAs: paintedOn(chronicle, lit),
-  });
-
-  const tints = read('river').tints;
-  expect(tints.filter((tint) => tint === LOOK.fog).length).toBe(corners.inFog);
-  expect(tints.filter((tint) => tint === undefined).length).toBe(corners.inSight);
 
   expect(problems).toEqual([]);
 });

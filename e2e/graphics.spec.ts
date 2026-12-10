@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { INTERFACE_SIZES, type InterfaceSize, sizeRead } from '../src/ui/interface-size';
+import { type InterfaceSize, sizeRead } from '../src/ui/interface-size';
 import { text } from '../src/ui/text';
 import {
   capstoneClosed,
@@ -145,26 +145,6 @@ test('the Graphics window lists Fullscreen, Interface size, Animation speed and 
   await capstoneClosed(page);
   await intoGraphics(page);
   expect(await textOf(page, `${SIZE}-label`)).toBe(sizeRead(125));
-
-  expect(problems).toEqual([]);
-});
-
-test('on a 1280 by 720 window every interface size draws the chronicle screen alike', async ({
-  page,
-}) => {
-  const problems = watch(page);
-
-  await page.setViewportSize(DESIGN_WINDOW);
-  await openSaved(page, OPENED);
-  await intoGraphics(page);
-  const first = await drawnAt(page, DESIGN_WINDOW.width);
-
-  for (const size of [...INTERFACE_SIZES.slice(1), INTERFACE_SIZES[0]]) {
-    await sizedTo(page, size);
-    const drawn = await drawnAt(page, DESIGN_WINDOW.width);
-    expect(drawn.unit).toBeCloseTo(1, 6);
-    expect(drawn.card).toBeCloseTo(first.card, 1);
-  }
 
   expect(problems).toEqual([]);
 });

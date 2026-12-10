@@ -3,7 +3,6 @@ import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { CENTRE, distance, type TileCoords, tileKey } from '../src/rules/map';
 import type { Chronicle } from '../src/rules/state';
-import { ANIMATION_SPEEDS } from '../src/ui/animation-speed';
 import { TILE_SIZE } from '../src/ui/marks';
 import {
   begun,
@@ -22,7 +21,6 @@ import {
   launchedAs,
   mapFrame,
   type OnScreen,
-  onDesignedSpeed,
   onScreen,
   openSaved,
   pieceOnScreen,
@@ -78,15 +76,14 @@ function clearOfTheEdges(at: OnScreen, frame: Frame): boolean {
   );
 }
 
-/** The page's clock moved on a frame at a time until city mode's change has ended; how long that took. */
-async function changeEnded(page: Page): Promise<number> {
+/** The page's clock moved on a frame at a time until city mode's change has ended. */
+async function changeEnded(page: Page): Promise<void> {
   let took = 0;
   while (!(await page.evaluate(cityModeChanged))) {
     if (took > 3000) throw new Error('city mode’s change never ended');
     await clockAhead(page, FRAME);
     took += FRAME;
   }
-  return took;
 }
 
 /** The city key pressed on a held clock, and the change it began begun. */
@@ -208,27 +205,6 @@ test('midway in, the frame stands partly faded, the city’s own tile has taken 
 
   expect(problems).toEqual([]);
 });
-
-for (const speed of [ANIMATION_SPEEDS[0], ANIMATION_SPEEDS[ANIMATION_SPEEDS.length - 1]]) {
-  test(`at ×${speed}, city mode comes in over six tenths of a second and goes over four`, async ({
-    page,
-  }) => {
-    const problems = watch(page);
-    if (speed === ANIMATION_SPEEDS[0]) onDesignedSpeed(page);
-
-    await openedOnHeldClock(page, threeRings());
-    await cityKeyPressed(page);
-    const coming = await changeEnded(page);
-    expect(coming).toBeGreaterThanOrEqual(600 - 2 * FRAME);
-    expect(coming).toBeLessThanOrEqual(600 + 2 * FRAME);
-    await cityKeyPressed(page);
-    const going = await changeEnded(page);
-    expect(going).toBeGreaterThanOrEqual(400 - 2 * FRAME);
-    expect(going).toBeLessThanOrEqual(400 + 2 * FRAME);
-
-    expect(problems).toEqual([]);
-  });
-}
 
 test('on the settle phase, the phase’s frame and panel are gone once city mode has come in, and back where they stood once it has gone', async ({
   page,

@@ -14,7 +14,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The specs shaved** — `DOGMAS.md` _Testing_ holds the rule of what a spec asserts of a motion, and the 38 tests listed in the dossier are gone from `e2e/`, with the five spec files they empty and every helper they leave without a caller; `npm run check` and `npm run lint` pass. Doc-impact: none. [board/the-specs-shaved.md](board/the-specs-shaved.md)
 - **The kept motion specs trimmed** — each test the dossier lists asserts what its entry says and nothing of what its entry takes away, its title saying so; no spec reads how long a wait on the held clock took; `sway.spec.ts`'s carried-unit test is folded into its states test; `e2e/reached.spec.ts` proves it. Doc-impact: none. [board/the-kept-motion-specs-trimmed.md](board/the-kept-motion-specs-trimmed.md)
 - **One opening per spec file** — the tests of a spec file share one booted page, each opening its save through the doors Import and Continue go through, a re-entry measured at 2.5 s against a boot's 5 to 8; the game holds the save and each setting in memory once read, so each is set back through its own door between tests, and a test on a held clock, a reload or another pixel density keeps a boot of its own.
 - **The herds wander** — each animal of a herd drifts inside its tile while nothing happens to it.

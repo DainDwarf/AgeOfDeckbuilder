@@ -2,7 +2,6 @@ import { expect, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, type Command, outcome } from '../src/rules/chronicle';
-import { arrived } from '../src/rules/city';
 import { type TileCoords, tileKey } from '../src/rules/map';
 import { RESOURCES } from '../src/rules/resources';
 import { type Stage, walked } from '../src/rules/stages';
@@ -13,14 +12,11 @@ import { LOOK } from '../src/ui/look';
 import { YIELD_RISE, type YieldRise, yieldGlyphsLaid, yieldRiseOf } from '../src/ui/yield-rise';
 import {
   admits,
-  besideCity,
-  claimedAt,
   dragOut,
   idsOf,
   onDesignedSpeed,
   onScreen,
   openSaved,
-  stoppedTurn,
   watch,
   workerStepped,
 } from './chronicle-screen';
@@ -34,14 +30,14 @@ function gatheredOn(chronicle: Chronicle, tile: TileCoords): Command {
   return { type: 'play', key, aim: 'tile', tile };
 }
 
-/** A yield the rules raise, and the chronicle the stage raising it leaves. */
-type Raised = { readonly rise: YieldRise; readonly leaves: Chronicle };
+/** A yield the rules raise. */
+type Raised = { readonly rise: YieldRise };
 
 /** Every yield the stages raise, in the order they play. */
 function raisedBy(stages: readonly Stage[]): Raised[] {
   return [...walked(stages)].flatMap((stage) => {
     const rise = yieldRiseOf(stage);
-    return rise === undefined ? [] : [{ rise, leaves: stage.chronicle }];
+    return rise === undefined ? [] : [{ rise }];
   });
 }
 
@@ -94,24 +90,12 @@ function riseCaught({
   };
 }
 
-/** The map's motions let go again, at the speed handed where its clock was held. */
-async function resumed(page: Page, speed?: number): Promise<void> {
-  await page.evaluate((scale) => {
+/** The map's motions let go again. */
+async function resumed(page: Page): Promise<void> {
+  await page.evaluate(() => {
     const { tweens } = window.game?.scene.getScene('map') ?? {};
     if (tweens === undefined) throw new Error('the map is not on the chronicle screen');
-    if (scale !== undefined) tweens.timeScale = scale;
     tweens.resumeAll();
-  }, speed);
-}
-
-/** The map's clock held, every motion of it standing from its first frame; the speed it ran at. */
-function mapHeld(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    const { tweens } = window.game?.scene.getScene('map') ?? {};
-    if (tweens === undefined) throw new Error('the map is not on the chronicle screen');
-    const speed = tweens.timeScale;
-    tweens.timeScale = 0;
-    return speed;
   });
 }
 
@@ -134,54 +118,6 @@ function expectRising(caught: Caught, { owed }: YieldRise): void {
 
 /** The names the bar reads its stocks under, in the order it reads them. */
 const STOCKS = RESOURCES.map((resource) => `reading-${resource}-value`);
-
-test('at an end of turn the first tile’s yield rises over it, the bar reading that tile’s points and not yet the next tile’s', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const {
-    found: { chronicle, raised },
-  } = besideCity(
-    'claims a tile beside its city and works it, it and the city’s own yielding to the stock at income',
-    (tile, settled) => {
-      const claimed = claimedAt(settled, tile);
-      if (claimed === undefined) return undefined;
-      const peopled = arrived(claimed, 'player').chronicle;
-      const worked = outcome(apply(CATALOGUE, peopled, { type: 'assign', tile }));
-      const raised = raisedBy(apply(CATALOGUE, worked, { type: 'end-turn' }));
-      return raised.length === 2 ? { chronicle: worked, raised } : undefined;
-    },
-  );
-  const [first, second] = raised;
-  const [tile, next] = [first.rise.tile, second.rise.tile].map(tileKey);
-  onDesignedSpeed(page);
-
-  await openSaved(page, chronicle);
-
-  // A slow runner's frame can outlast the gap between two tiles: with the map's clock held, the
-  // play-out stands on the first tile's gap however long the frames run. It holds only while the end
-  // of turn waits on no map motion before its income, or the play-out stands there instead.
-  const speed = await mapHeld(page);
-  const caught = page.waitForFunction(riseCaught, {
-    tile,
-    others: [next],
-    settled: false,
-    stocks: STOCKS,
-  });
-  const ended = stoppedTurn(page);
-  const seen = await (await caught).jsonValue();
-  if (seen === undefined) throw new Error('waitForFunction resolved on no answer');
-  await resumed(page, speed);
-  await ended;
-
-  expectRising(seen, first.rise);
-  expect(seen.stocks).toEqual(
-    RESOURCES.map((resource) => String(first.leaves.resources[resource])),
-  );
-  expect(seen.others).toEqual([]);
-
-  expect(problems).toEqual([]);
-});
 
 test('a card that takes a tile’s yield leaves it rising over the tile once its play has played out, the hand live under it', async ({
   page,

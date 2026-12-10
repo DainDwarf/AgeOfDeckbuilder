@@ -1,21 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
-import { ANIMATION_SPEEDS, INTO_NOTHING, OUT_OF_NOTHING } from '../src/ui/animation-speed';
+import { INTO_NOTHING, OUT_OF_NOTHING } from '../src/ui/animation-speed';
 import {
   changeOver,
   click,
   FRAME,
   heldClock,
-  launchedAs,
-  onDesignedSpeed,
   openCampaign,
-  openSaved,
   pieceWorn,
   readings,
-  readNames,
-  rested,
-  screenChanged,
-  standing,
   watch,
 } from './chronicle-screen';
 
@@ -124,60 +117,12 @@ function expectFadedOut(steps: readonly StepSeen[], rooms: (step: StepSeen) => n
   expect(whole.at - nothing.at).toBeGreaterThanOrEqual(INTO_NOTHING - SLACK);
 }
 
-/** The whole dark's two parts, and the room's alone. */
-const WHOLE = ({ strip, room }: StepSeen): number[] => [strip, room];
+/** The room's dark alone. */
 const ROOM_ALONE = ({ room }: StepSeen): number[] => [room];
 
 /** How many steps the page has recorded. */
 async function stepsSoFar(page: Page): Promise<number> {
   return (await stepsSeen(page)).length;
-}
-
-test('the boot’s first screen is drawn under the whole dark and fades in out of it over a third of a second', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  await recordSteps(page);
-  await readNames(page);
-  await page.goto('/');
-  await screenChanged(page);
-
-  const steps = await stepsSeen(page);
-  for (const { screens } of steps) expect(screens).toEqual(['main-menu']);
-  expectFadedIn(steps, WHOLE);
-
-  expect(problems).toEqual([]);
-});
-
-for (const speed of [ANIMATION_SPEEDS[0], ANIMATION_SPEEDS[ANIMATION_SPEEDS.length - 1]]) {
-  test(`at ×${speed}, Main menu over the chronicle screen and Continue on the main menu each fade the screen out to the whole dark over a fifth of a second, open the next under it, and fade it in over a third`, async ({
-    page,
-  }) => {
-    const problems = watch(page);
-    if (speed === ANIMATION_SPEEDS[0]) onDesignedSpeed(page);
-    await recordSteps(page);
-    await openSaved(page, launchedAs(1));
-
-    await click(page, 'menu-button');
-    await expect.poll(() => standing(page, 'menu')).toBe(true);
-    await rested(page);
-    const toMainMenu = await stepsSoFar(page);
-    await click(page, 'menu-main-menu');
-    await screenChanged(page);
-    const leaving = halvesOf((await stepsSeen(page)).slice(toMainMenu - 1), 'ui', 'main-menu');
-    expectFadedOut(leaving.out, WHOLE);
-    expectFadedIn(leaving.in, WHOLE);
-
-    await rested(page);
-    const toChronicle = await stepsSoFar(page);
-    await click(page, 'main-menu-continue');
-    await screenChanged(page);
-    const continuing = halvesOf((await stepsSeen(page)).slice(toChronicle - 1), 'main-menu', 'ui');
-    expectFadedOut(continuing.out, WHOLE);
-    expectFadedIn(continuing.in, WHOLE);
-
-    expect(problems).toEqual([]);
-  });
 }
 
 /** The page's clock moved on a frame at a time, that long, a frame drawn at each. */

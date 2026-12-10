@@ -7,11 +7,8 @@ import { claimable } from '../src/rules/city';
 import { type TileCoords, tileKey } from '../src/rules/map';
 import { charted } from '../src/rules/sight';
 import type { Chronicle } from '../src/rules/state';
-import { ANIMATION_SPEEDS, INTO_NOTHING, OUT_OF_NOTHING } from '../src/ui/animation-speed';
-import { FLOURISH } from '../src/ui/flourish';
 import { css, LOOK } from '../src/ui/look';
 import { latticeAt } from '../src/ui/marks';
-import { OUT_STAY, ROW_AT_REST } from '../src/ui/row-flourish';
 import { technologyName, text } from '../src/ui/text';
 import {
   carriedUnder,
@@ -128,12 +125,6 @@ function nameInk({ row, ink }: { row: string; ink: string }): boolean {
 function outWhole(): boolean {
   const tab = window.named?.('pinned-achievements-tab')?.object as Phaser.GameObjects.NineSlice;
   return tab.alpha === 0;
-}
-
-/** In the page: whether the folded tab is coming back, the row brought out going. */
-function outGoing(): boolean {
-  const tab = window.named?.('pinned-achievements-tab')?.object as Phaser.GameObjects.NineSlice;
-  return tab.alpha > 0;
 }
 
 /** In the page: whether the row a folded ledger brought out has gone back into the edge. */
@@ -303,32 +294,3 @@ test('with the ledger folded, a claim reaching a pinned achievement brings its r
 
   expect(problems).toEqual([]);
 });
-
-for (const speed of [ANIMATION_SPEEDS[0], ANIMATION_SPEEDS[ANIMATION_SPEEDS.length - 1]]) {
-  test(`at ×${speed}, a folded ledger’s row comes out and goes back at the wall clock’s pace and stays its moment after the row comes to rest, while the row’s flourish plays over its own length at that speed`, async ({
-    page,
-  }) => {
-    const problems = watch(page);
-    const { paid, reaching } = oneClaimShort();
-    if (speed === ANIMATION_SPEEDS[0]) onDesignedSpeed(page);
-
-    await claimedFolded(page, paid, rightmost(reaching));
-    const within = (took: number, span: number, late = 2 * FRAME): void => {
-      expect(took).toBeGreaterThanOrEqual(span - 2 * FRAME);
-      expect(took).toBeLessThanOrEqual(span + late);
-    };
-
-    within(await framesUntil(page, outWhole, 'the row out whole'), OUT_OF_NOTHING);
-    expect(await page.evaluate(rowFlourishing)).toBe(true);
-    const flourished = await framesUntil(page, noRowFlourish, 'the flourish ending');
-    within(flourished, FLOURISH.length / speed);
-    const stayed = flourished + (await framesUntil(page, outGoing, 'the row going back'));
-    // The stay is 50 of the held clock's frames exactly, and Phaser sums a tween's frames in floats
-    // (`time - this.time * 1000`, TweenManager.js:662) that fall short of it on about one start in
-    // fifty, the stay then ending a frame later.
-    within(stayed, ROW_AT_REST / speed + OUT_STAY, 3 * FRAME);
-    within(await framesUntil(page, outGone, 'the row gone back'), INTO_NOTHING);
-
-    expect(problems).toEqual([]);
-  });
-}

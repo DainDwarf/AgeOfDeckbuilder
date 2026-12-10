@@ -25,10 +25,8 @@ import {
   herdDealt,
   onDesignedSpeed,
   openSaved,
-  paidOnDeer,
   playedOn,
   playedOnHeldClock,
-  TRAPPING,
   take,
   watch,
 } from './chronicle-screen';
@@ -61,36 +59,6 @@ test('a building played through a worker lands larger than it stands with the ha
 
   await clockAhead(page, FLOURISH.length);
   expect((await page.evaluate(buildShown, reading)).flourish).toBeUndefined();
-
-  expect(problems).toEqual([]);
-});
-
-test('an improvement played through a worker shows what it lays on the ground larger than at rest partway through its stamp, and its flourish over the tile once it lands, its own shape lit', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const campaign = campaignWith([TRAPPING]);
-  const paid = paidOnDeer(TRAPPING, [], campaign);
-  const placed = playedOn(paid.chronicle, paid.index, paid.tile);
-  const key = tileKey(paid.tile);
-  const reading: BuildReading = {
-    mark: `improvement-painting-${TRAPPING}-alone-${key}`,
-    key,
-    puffs: PUFFS,
-  };
-
-  await playedOnHeldClock(page, paid, campaign);
-  await framesUntil(page, comingIn, 'the stamp', reading);
-  const landing = await page.evaluate(buildShown, reading);
-  expect(landing.dead).toBe(true);
-
-  await clockAhead(page, BUILT_STAMP);
-  await framesUntil(page, handLive, 'the hand live');
-  const landed = await page.evaluate(buildShown, reading);
-  expect(await chronicleOf(page)).toEqual(placed);
-  expect(landed.mark?.alpha).toBe(1);
-  expect(landing.mark?.scale).toBeGreaterThan(landed.mark?.scale ?? Infinity);
-  flourishStanding(landed);
 
   expect(problems).toEqual([]);
 });

@@ -45,9 +45,6 @@ import {
 const BANNER = 'turn-banner';
 const WORDS = 'turn-banner-title';
 
-/** The warning a step onto a tile the neutral holds raises at peace. */
-const WARNING = 'move-warning';
-
 /** The warning an attack on a unit of the neutral's raises at peace. */
 const ATTACK_WARNING = 'attack-warning';
 
@@ -63,39 +60,6 @@ function bannerAndHand(): { banner: boolean; dead: boolean } {
     banner: window.readName?.('turn-banner').standing === true,
     dead: window.game?.scene.getScene<ChronicleScene>('ui').playing === true,
   };
-}
-
-/**
- * `besideTheNeutralCity`'s turn with a unit of the neutral's entered, as its script enters one, on
- * the first tile beside the neutral's city in sight that leaves the warrior's move landing it on the
- * city; that chronicle, the move, the tile the warrior leaves, and the tile of theirs.
- */
-function theirsInSight(): {
-  chronicle: Chronicle;
-  move: UnitCommand;
-  from: TileCoords;
-  theirs: TileCoords;
-} {
-  const { chronicle: beside, move, from } = besideTheNeutralCity();
-  const seen = inSight(CATALOGUE, beside);
-  const kind = kindEntered(beside);
-  const { guard } = neutralOf(CATALOGUE, neutralAge()).scripts;
-  for (const theirs of neighbours(move.tile)) {
-    if (!seen.has(tileKey(theirs)) || tileAt(beside.tiles, theirs) === undefined) continue;
-    if (unitAt(beside.units, theirs) !== undefined) continue;
-    const chronicle = unitEntered(beside, {
-      type: kind,
-      faction: 'neutral',
-      script: guard,
-      tile: theirs,
-    });
-    if (unitAt(chronicle.units, theirs)?.faction !== 'neutral') continue;
-    const lands = unitAt(outcome(apply(CATALOGUE, chronicle, move)).units, move.tile);
-    if (declaresWar(CATALOGUE, chronicle, move) && lands?.id === move.unit) {
-      return { chronicle, move, from, theirs };
-    }
-  }
-  throw new Error('no unit of the neutral’s in sight beside its city leaves the warrior’s step');
 }
 
 /**
@@ -141,61 +105,6 @@ function theirsBeside(): {
     'no unit of the neutral’s in sight beside the warrior is attacked where it stands',
   );
 }
-
-test('a step onto the neutral’s land gone through at the warning lands the banner reading War declared over the unit not yet moved, the neutral hostile and a stamp standing on a unit of theirs in sight, and the unit lands only once the banner has gone, the stamps gone with it', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const { chronicle, move, from, theirs } = theirsInSight();
-  const landed = outcome(apply(CATALOGUE, chronicle, move));
-  const stamp = `war-stamp-${tileKey(theirs)}`;
-
-  onDesignedSpeed(page);
-  await page.clock.install();
-  await openSaved(page, chronicle, CAMPAIGN);
-  await broughtIn(page, move.tile);
-  const unit = await tileOnScreen(page, from);
-  await page.mouse.click(unit.x, unit.y);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(from));
-  await rested(page);
-  const city = await tileOnScreen(page, move.tile);
-  await page.mouse.click(city.x, city.y);
-  await expect.poll(() => standing(page, WARNING)).toBe(true);
-  await rested(page);
-  await heldClock(page);
-  await click(page, `${WARNING}-through`);
-
-  let stood = await framesUntil(page, namedStanding, 'the stamp on theirs', stamp);
-  const held = await readingsAndUnitMarks(page, [BANNER, WORDS, stamp], [from, move.tile]);
-  expect([held.read(BANNER).standing, held.read(WORDS).text, held.read(stamp).standing]).toEqual([
-    true,
-    text('chronicle.war-declared'),
-    true,
-  ]);
-  expect(relationsOf(await chronicleOf(page))).toBe('hostile');
-
-  for (;;) {
-    const { read, unitMarkOn } = await readingsAndUnitMarks(page, [BANNER], [from, move.tile]);
-    if (!read(BANNER).standing) break;
-    expect([unitMarkOn(from) !== undefined, unitMarkOn(move.tile)]).toEqual([true, undefined]);
-    if (stood > TURN_BANNER_LENGTH + 4 * FRAME) throw new Error('the banner never went');
-    await clockAhead(page, FRAME);
-    stood += FRAME;
-  }
-  expect(stood).toBeGreaterThanOrEqual(TURN_BANNER_LENGTH - 2 * FRAME);
-  expect(stood).toBeLessThanOrEqual(TURN_BANNER_LENGTH + 2 * FRAME);
-
-  await framesUntil(page, handLive, 'the step played out');
-  const after = await readingsAndUnitMarks(page, [BANNER, stamp], [from, move.tile]);
-  expect([after.read(BANNER).standing, after.read(stamp).standing]).toEqual([false, false]);
-  expect([after.unitMarkOn(from), after.unitMarkOn(move.tile) !== undefined]).toEqual([
-    undefined,
-    true,
-  ]);
-  expect(await chronicleOf(page)).toEqual(landed);
-
-  expect(problems).toEqual([]);
-});
 
 test('an attack on a unit of the neutral’s beside the warrior gone through at the warning lands the banner with the screen standing on the neutral hostile, the unit attacked untouched, and the attack plays only once the banner has gone', async ({
   page,

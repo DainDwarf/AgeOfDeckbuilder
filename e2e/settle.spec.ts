@@ -25,7 +25,6 @@ import {
   faceCounts,
   hungFromTheBar,
   idsOf,
-  inCityMode,
   launchedAs,
   marksIn,
   onScreen,
@@ -165,34 +164,6 @@ test('a chronicle opens on the settle phase with the city standing nowhere, and 
   for (const pile of [ticked.hand, ticked.drawPile, ticked.discardPile, ticked.exhaustPile]) {
     for (const { id } of opened.hand) expect(idsOf(pile)).not.toContain(id);
   }
-
-  expect(problems).toEqual([]);
-});
-
-test('city mode entered once the city stands takes the settle phase’s frame and panel down, and leaving it brings them back', async ({
-  page,
-}) => {
-  const problems = watch(page);
-
-  await openSaved(page, launchedAs(1));
-
-  await dragOut(page, 0);
-  await aimed(page);
-  await click(page, `tile-${tileKey(CENTRE)}`);
-  await playedOut(page);
-  await expect.poll(async () => (await chronicleOf(page)).city).toEqual(CENTRE);
-
-  await page.keyboard.press('c');
-  await expect.poll(() => inCityMode(page)).toBe(true);
-  expect(await phaseShown(page)).toEqual({
-    ...onTheSettlePhase('gold', LOOK.metalInk),
-    frame: false,
-    panel: undefined,
-  });
-
-  await page.keyboard.press('Escape');
-  await expect.poll(() => inCityMode(page)).toBe(false);
-  expect(await phaseShown(page)).toEqual(onTheSettlePhase('gold', LOOK.metalInk));
 
   expect(problems).toEqual([]);
 });

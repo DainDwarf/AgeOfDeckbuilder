@@ -5581,45 +5581,6 @@ export function mapOrder(
   }, tiles);
 }
 
-/**
- * Whether the first named object of each pair is drawn under the second, the two standing on one
- * scene: their places in its display list and in the Layers and containers they stand in, as the last
- * frame drew them.
- */
-export function drawnUnder(
-  page: Page,
-  pairs: readonly (readonly [string, string])[],
-): Promise<boolean[]> {
-  return page.evaluate((asked) => {
-    const underIn = ([first, second]: readonly [string, string]): boolean => {
-      type Held = Phaser.GameObjects.GameObject & { list: Phaser.GameObjects.GameObject[] };
-      const placeOf = (name: string): { scene: Phaser.Scene; path: number[] } => {
-        const found = window.named?.(name)?.object;
-        if (found === undefined) throw new Error(`nothing named ${name} stands on the screen`);
-        const root = found.scene.children;
-        const path: number[] = [];
-        let child: Phaser.GameObjects.GameObject = found;
-        for (;;) {
-          const holder = (child.parentContainer ?? child.displayList) as unknown as Held | null;
-          if (holder === null) throw new Error(`${name} stands on no display list`);
-          path.unshift(holder.list.indexOf(child));
-          if ((holder as unknown) === root) break;
-          child = holder;
-        }
-        return { scene: found.scene, path };
-      };
-      const one = placeOf(first);
-      const other = placeOf(second);
-      if (one.scene !== other.scene) throw new Error(`${first} and ${second} stand on two scenes`);
-      const shared = Math.min(one.path.length, other.path.length);
-      const at = one.path.slice(0, shared).findIndex((place, depth) => place !== other.path[depth]);
-      if (at === -1) throw new Error(`${first} holds ${second} or stands in it`);
-      return one.path[at] < other.path[at];
-    };
-    return asked.map(underIn);
-  }, pairs);
-}
-
 /** The names of what the named group of the map shows, in the order it was drawn at the last frame. */
 export function drawnIn(page: Page, group: string): Promise<string[]> {
   return page.evaluate((target) => {

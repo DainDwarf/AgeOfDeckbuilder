@@ -23,8 +23,6 @@ import {
   framesUntil,
   handLive,
   idsOf,
-  LEDGER_PANEL,
-  LEDGER_TAB_GLOW,
   landingWhole,
   loreOf,
   namedIn,
@@ -157,29 +155,6 @@ test('a capstone landing on an End turn press keeps its row on its first reading
   expect(problems).toEqual([]);
 });
 
-test('with the ledger folded, the glow round its tab comes in only as the panel of the window the capstone’s landing raises lands on it, and the landing plays out from there', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const { before, landed } = beforeTheLanding(
-    'stands on an open turn the turn before the capstone lands',
-    (before, landed) => ({ before, landed }),
-  );
-
-  await endedOnHeldClock(page, before, true);
-  await landingWhole(page);
-  expect(await standing(page, LEDGER_TAB_GLOW)).toBe(false);
-  await click(page, 'capstone-card-0');
-  const flown = await framesUntil(page, namedStanding, 'the tab’s glow', LEDGER_TAB_GLOW);
-  expect(flown).toBeGreaterThanOrEqual(PANEL_FLIGHT);
-  expect(flown).toBeLessThanOrEqual(PANEL_FLIGHT + 4 * FRAME);
-  expect(await standing(page, LEDGER_PANEL)).toBe(false);
-
-  await framesUntil(page, handLive, 'the hand live');
-  expect(await chronicleOf(page)).toEqual(landed);
-  expect(problems).toEqual([]);
-});
-
 /** What says how the window the capstone's landing raises stands let go of: its flash, the edges' glow, the row. */
 const LET_GO_READS = ['capstone-flash', 'capstone-edges-glow', ...ROW_READS];
 
@@ -221,21 +196,6 @@ test('an end of turn landing the capstone let go of under the turn’s banner by
   await endedOnHeldClock(page, before, false);
   await framesUntil(page, namedStanding, 'the turn’s banner', 'turn-banner');
   expect(await standing(page, 'capstone')).toBe(false);
-  await letGoByShape(page, landed);
-  expect(problems).toEqual([]);
-});
-
-test('the window the capstone’s landing raises, let go of standing whole by a change of the window’s shape, stays whole with no flash, the row landed; closed, it goes with no flight', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const { before, landed } = beforeTheLanding(
-    'stands on an open turn the turn before the capstone lands',
-    (before, landed) => ({ before, landed }),
-  );
-
-  await endedOnHeldClock(page, before, false);
-  await framesUntil(page, windowWhole, 'the capstone’s window whole', 'capstone');
   await letGoByShape(page, landed);
   expect(problems).toEqual([]);
 });

@@ -4,22 +4,16 @@ import { aimOf } from '../src/rules/cards';
 import { cardOf } from '../src/rules/catalogue';
 import { admitted, unitsToAct } from '../src/rules/chronicle';
 import { tileKey } from '../src/rules/map';
-import { unitDamaged } from '../src/rules/schedule';
 import type { Unit } from '../src/rules/units';
-import { bobShare } from '../src/ui/bob';
 import { BOB_TO_REST, UNIT_BOB } from '../src/ui/breath';
 import {
-  begun,
   bobbing,
   campaignWith,
   carriedBetween,
   chronicleOf,
   cityModeChanged,
-  click,
   clockAhead,
-  embarkedATurnOn,
   enemiesOf,
-  FRAME,
   fiveUnits,
   framesUntil,
   HEAL,
@@ -28,10 +22,7 @@ import {
   idsOf,
   onScreen,
   openSaved,
-  type PartsShown,
-  partsOn,
   playersOf,
-  RAFT,
   RISE_STEP,
   restOf,
   restsFrom,
@@ -69,80 +60,6 @@ function homeSlid(key: string): boolean {
   const mark = window.named?.(`unit-${key}`)?.object;
   return mark !== undefined && window.game?.scene.getScene('map').tweens.isTweening(mark) === false;
 }
-
-/** How far a unit's painting, its halo and his canoe stand over the places they stood at rest. */
-function liftOf(
-  rest: PartsShown,
-  now: PartsShown,
-): { painting: number; halo: number; canoe: number } {
-  return {
-    painting: rest.painting - now.painting,
-    halo: rest.halo - now.halo,
-    canoe: rest.canoe - now.canoe,
-  };
-}
-
-test('a unit of the player’s still to act, embarked and hurt, bobs from rest its share of one bob after its selection leaves it, its painting, its halo and its canoe rising together, eased at both ends, to the top half a bob on and back at rest at its end, its health bar, its faction sign and every other part standing still, at the wall clock’s pace on the fastest speed', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const campaign = campaignWith([RAFT]);
-  const { chronicle: embarked, warrior, water } = embarkedATurnOn(campaign);
-  const chronicle = unitDamaged(embarked, water, 1).chronicle;
-  expect(unitsToAct(CATALOGUE, chronicle).has(warrior.id)).toBe(true);
-
-  await page.clock.install();
-  await openSaved(page, chronicle, campaign);
-  await click(page, 'faction-signs-button');
-  const at = await tileOnScreen(page, water);
-  await heldClock(page);
-
-  await page.mouse.click(at.x, at.y);
-  await begun(page);
-  await clockAhead(page, BOB_TO_REST);
-  const [rest] = await partsOn(page, [water]);
-  expect(rest).toMatchObject({ canoeShown: true, barShown: true, signShown: true });
-
-  await page.mouse.click(at.x, at.y);
-  await begun(page);
-  await clockAhead(page, bobShare(warrior.id) * UNIT_BOB - FRAME);
-  expect(await partsOn(page, [water])).toEqual([rest]);
-  let frames = 0;
-  let now = rest;
-  while (riseAtRest(liftOf(rest, now).painting)) {
-    if (frames === 3) throw new Error('the unit never rose after its share of one bob');
-    await clockAhead(page, FRAME);
-    frames += 1;
-    [now] = await partsOn(page, [water]);
-  }
-
-  await clockAhead(page, UNIT_BOB / 8 - FRAME);
-  const [eighth] = await partsOn(page, [water]);
-  await clockAhead(page, UNIT_BOB / 4);
-  const [threeEighths] = await partsOn(page, [water]);
-  await clockAhead(page, UNIT_BOB / 8);
-  const [top] = await partsOn(page, [water]);
-
-  const lift = liftOf(rest, top);
-  expect(lift.painting).toBeGreaterThan(0);
-  expect(lift.halo).toBeCloseTo(lift.painting, 6);
-  expect(lift.canoe).toBeCloseTo(lift.painting, 6);
-  expect(liftOf(rest, eighth).painting / lift.painting).toBeLessThan(1 / 4);
-  expect(liftOf(rest, threeEighths).painting / lift.painting).toBeGreaterThan(3 / 4);
-  for (const read of [eighth, threeEighths, top]) {
-    expect(read.others).toEqual(rest.others);
-    const { halo, canoe, painting } = liftOf(rest, read);
-    expect(halo).toBeCloseTo(painting, 6);
-    expect(canoe).toBeCloseTo(painting, 6);
-  }
-
-  await clockAhead(page, UNIT_BOB / 2);
-  const [ended] = await partsOn(page, [water]);
-  expect(ended.others).toEqual(rest.others);
-  for (const rise of Object.values(liftOf(rest, ended))) expect(riseAtRest(rise)).toBe(true);
-
-  expect(problems).toEqual([]);
-});
 
 test('a dimmed unit of the player’s and an enemy never bob, and the unit selected and each unit a card being aimed admits come to rest within the coming to rest and stand still, each bobbing again from rest on its beat once that has left it', async ({
   page,
@@ -189,45 +106,6 @@ test('a dimmed unit of the player’s and an enemy never bob, and the unit selec
   for (const read of [selected, aimed, letGo]) {
     for (const unit of neverBob) restsFrom(read, unit, 0);
   }
-
-  expect(problems).toEqual([]);
-});
-
-test('a unit of the player’s that bobbed, spent by its step, stands still dimmed once the selection has left it, while the units still to act bob on', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const campaign = campaignWith([HEAL]);
-  const { chronicle, stepper, to, stepped } = fiveUnits(campaign);
-  const [enemy] = enemiesOf(chronicle);
-  const lit = playersOf(chronicle).filter(({ id }) => unitsToAct(CATALOGUE, chronicle).has(id));
-  expect(unitsToAct(CATALOGUE, stepped).has(stepper.id)).toBe(false);
-  const [chosen, ...others] = lit.filter(({ id }) => id !== stepper.id);
-  expect(others.length).toBeGreaterThan(0);
-  const spentNow = playersOf(stepped).find(({ id }) => id === stepper.id);
-  if (spentNow === undefined) throw new Error('the stepper is gone after its step');
-
-  await page.clock.install();
-  await openSaved(page, chronicle, campaign);
-  const from = await tileOnScreen(page, stepper.tile);
-  const onto = await tileOnScreen(page, to);
-  const elsewhere = await tileOnScreen(page, chosen.tile);
-  await heldClock(page);
-  const rest = await restOf(page, enemy);
-
-  await bobbing(page, lit, [enemy], rest);
-
-  await page.mouse.click(from.x, from.y);
-  await begun(page);
-  await page.mouse.click(onto.x, onto.y);
-  await begun(page);
-  await framesUntil(page, handLive, 'the step’s end');
-  expect(await chronicleOf(page)).toEqual(stepped);
-
-  await page.mouse.click(elsewhere.x, elsewhere.y);
-  const after = await risesOver(page, [spentNow, ...others], rest, UNIT_BOB + 4 * RISE_STEP);
-  restsFrom(after, spentNow, BOB_TO_REST);
-  for (const unit of others) expect(risesOf(after, unit).every(riseAtRest)).toBe(false);
 
   expect(problems).toEqual([]);
 });

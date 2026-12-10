@@ -1,13 +1,9 @@
 import { expect, test } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
-import { fullHealth, neutralOf } from '../src/rules/catalogue';
 import { apply, outcome, type UnitCommand } from '../src/rules/chronicle';
-import { warDeclared } from '../src/rules/city';
-import { neighbours, type TileCoords, tileAt, tileKey } from '../src/rules/map';
-import { inSight } from '../src/rules/sight';
-import type { Chronicle } from '../src/rules/state';
-import { type Unit, unitAt } from '../src/rules/units';
+import { tileKey } from '../src/rules/map';
+import { unitAt } from '../src/rules/units';
 import { glyphFileOf } from '../src/ui/cast';
 import type { ChronicleScene } from '../src/ui/chronicle-scene';
 import { FLOURISH } from '../src/ui/flourish';
@@ -16,18 +12,13 @@ import { CHECK_MARK_LANDING } from '../src/ui/row-flourish';
 import {
   attackedOnHeldClock,
   type BarShown,
-  besideTheNeutralCity,
   bumping,
   chronicleOf,
   clockAhead,
   fading,
   framesUntil,
   handLive,
-  neutralAge,
-  neutralCampaign,
   noFlourish,
-  unitEntered,
-  WORKER,
   warriorBesideAHurtEnemy,
   watch,
 } from './chronicle-screen';
@@ -67,38 +58,6 @@ function killShown(key: string): KillShown {
   };
 }
 
-/**
- * `besideTheNeutralCity`'s turn, the neutral hostile, with a worker of the neutral's entered in sight
- * beside the warrior where its attack from where it stands kills it at its full health.
- */
-function neutralWorkerBeside(): {
-  chronicle: Chronicle;
-  attack: UnitCommand;
-  from: TileCoords;
-  worker: Unit;
-} {
-  const { chronicle: beside, move, from } = besideTheNeutralCity();
-  const hostile = warDeclared(beside).chronicle;
-  const seen = inSight(CATALOGUE, hostile);
-  const workers = neutralOf(CATALOGUE, neutralAge()).workers;
-  if (workers === undefined) throw new Error('the neutral enters no worker');
-  const { script } = workers;
-  for (const tile of neighbours(from)) {
-    if (!seen.has(tileKey(tile)) || tileAt(hostile.tiles, tile) === undefined) continue;
-    if (unitAt(hostile.units, tile) !== undefined) continue;
-    const chronicle = unitEntered(hostile, { type: WORKER, faction: 'neutral', script, tile });
-    const worker = unitAt(chronicle.units, tile);
-    if (worker?.faction !== 'neutral') continue;
-    if (worker.stats.health < fullHealth(CATALOGUE, worker.stats)) continue;
-    const attack: UnitCommand = { type: 'attack', unit: move.unit, tile };
-    const stages = apply(CATALOGUE, chronicle, attack);
-    if (stages.some((stage) => stage.kind === 'change' && stage.name === 'move')) continue;
-    if (unitAt(outcome(stages).units, tile) === undefined)
-      return { chronicle, attack, from, worker };
-  }
-  throw new Error('no worker of the neutral’s beside the warrior is killed at its full health');
-}
-
 test('an attack that kills shows the unit attacked whole with its bar empty and no skull, then partly faded at its full size under the skull larger than at rest with the hand dead, then gone with the hand live under the flourish, its skull at rest, then no flourish', async ({
   page,
 }) => {
@@ -130,24 +89,6 @@ test('an attack that kills shows the unit attacked whole with its bar empty and 
 
   await clockAhead(page, FLOURISH.length);
   expect(await page.evaluate(noFlourish)).toBe(true);
-
-  expect(problems).toEqual([]);
-});
-
-test('an attack that kills a unit at its full health shows it wearing an empty bar at once as the blow lands', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const { chronicle, attack, from, worker } = neutralWorkerBeside();
-  const key = tileKey(worker.tile);
-
-  await attackedOnHeldClock(page, chronicle, attack, from, neutralCampaign());
-
-  await framesUntil(page, bumping, 'the bump', key);
-  expect(await page.evaluate(killShown, key)).toMatchObject({
-    unit: { alpha: 1, barStrength: 1 },
-    bar: EMPTY,
-  });
 
   expect(problems).toEqual([]);
 });
