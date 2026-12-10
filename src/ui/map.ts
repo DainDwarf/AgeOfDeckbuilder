@@ -95,6 +95,7 @@ import {
   createDiscShadow,
   createHexGrid,
   createReach,
+  discInside,
   type GivingWay,
   type Reach,
   type WornAsDrawn,
@@ -609,11 +610,11 @@ export function createMapView(
     return layer;
   };
 
-  const marble = createMarble(scene, MARBLE_REPEAT.chronicle, 'map');
+  const inside = discInside(chronicle.tiles);
+  const marble = createMarble(scene, MARBLE_REPEAT.chronicle, 'map', inside);
   group(strata.terrain, 'beyond-the-disc').add([
-    marble.marble,
-    marble.wash,
-    createDiscShadow(scene, chronicle.tiles),
+    ...marble.pieces,
+    ...createDiscShadow(scene, chronicle.tiles, inside),
   ]);
   const ground = group(strata.terrain, 'terrain');
   const hexGridGroup = group(strata.terrain, 'hex-grid').setVisible(displays.hexGrid);

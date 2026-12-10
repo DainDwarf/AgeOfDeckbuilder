@@ -2067,19 +2067,15 @@ export type Frame = { x: number; y: number; width: number; height: number };
 /** Where a repeating texture's first repeat starts on the page, and how wide one repeat stands there. */
 export type Repeat = { x: number; y: number; across: number };
 
-/**
- * A frame on the page expected to cover the whole of a window that size, short of it by `stray` at
- * the most: a frame read through a world matrix strays (docs/PHASER.md).
- */
+/** A frame on the page expected to cover the whole of a window that size. */
 export function expectCovering(
   frame: Frame,
   { width, height }: { width: number; height: number },
-  stray = 0,
 ): void {
-  expect(frame.x).toBeLessThanOrEqual(stray);
-  expect(frame.y).toBeLessThanOrEqual(stray);
-  expect(frame.x + frame.width).toBeGreaterThanOrEqual(width - stray);
-  expect(frame.y + frame.height).toBeGreaterThanOrEqual(height - stray);
+  expect(frame.x).toBeLessThanOrEqual(0);
+  expect(frame.y).toBeLessThanOrEqual(0);
+  expect(frame.x + frame.width).toBeGreaterThanOrEqual(width);
+  expect(frame.y + frame.height).toBeGreaterThanOrEqual(height);
 }
 
 /**

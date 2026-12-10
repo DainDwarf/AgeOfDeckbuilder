@@ -711,7 +711,7 @@ export class CollectionScreen extends Phaser.Scene {
     );
     backLeavesForMainMenu(this);
     const marble = createMarble(this, MARBLE_REPEAT.collection, 'collection');
-    groundLayer(this).add([marble.marble, marble.wash]);
+    groundLayer(this).add([...marble.pieces]);
     onResize(this, () => {
       marble.lay(groundBox(this.game));
     });

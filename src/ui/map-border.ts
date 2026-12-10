@@ -11,7 +11,8 @@ import {
   type Stretch,
 } from './border-loops';
 import { EASE } from './card-motion';
-import type { Point } from './design-space';
+import type { Box, Point } from './design-space';
+import { beyondBoxes, boxNear, insideBoxes } from './disc-inside';
 import { cssWash, LOOK } from './look';
 import { fadedReach, paintFaded, sceneCanvas, tracedPolygon } from './map-fade';
 import { cornerAt, darkened, FACTION_COLOURS, fogDark, hexagonOn, positionOf } from './map-marks';
@@ -233,24 +234,23 @@ export function createHexGrid(
 /**
  * The shadow the disc these tiles make falls round its rim, every tile's hexagon casting it, painted
  * once on a canvas of its own at a pixel to the unit and standing on the map's own surface; the disc
- * itself is not painted.
+ * itself is not painted, and the shadow is drawn beyond the boxes `inside` only.
  */
 export function createDiscShadow(
   scene: Phaser.Scene,
   tiles: readonly TileCoords[],
-): Phaser.GameObjects.Image {
+  inside: readonly Box[],
+): Phaser.GameObjects.Image[] {
   const { blur, fall, laid } = LOOK.discShadow;
-  const corners = tiles.flatMap((tile) => hexagonOn(tile, TILE_SIZE));
+  const hexagons = tiles.map((tile) => hexagonOn(tile, TILE_SIZE));
+  const corners = hexagons.flat();
   const xs = corners.map(({ x }) => x);
   const ys = corners.map(({ y }) => y);
   const room = 2 * blur;
   const origin = { x: Math.floor(Math.min(...xs)) - room, y: Math.floor(Math.min(...ys)) - room };
-  const texture = sceneCanvas(
-    scene,
-    DISC_SHADOW_KEY,
-    Math.ceil(Math.max(...xs)) + room - origin.x,
-    Math.ceil(Math.max(...ys)) + fall + room - origin.y,
-  );
+  const width = Math.ceil(Math.max(...xs)) + room - origin.x;
+  const height = Math.ceil(Math.max(...ys)) + fall + room - origin.y;
+  const texture = sceneCanvas(scene, DISC_SHADOW_KEY, width, height);
   const context = texture.getContext();
   // A shadow's offset is not transformed: the disc is traced a canvas's width off it, its shadow cast back on.
   const away = texture.width;
@@ -260,13 +260,39 @@ export function createDiscShadow(
   context.shadowOffsetX = away;
   context.shadowOffsetY = fall;
   context.beginPath();
-  for (const tile of tiles) tracedPolygon(context, hexagonOn(tile, TILE_SIZE));
+  for (const hexagon of hexagons) tracedPolygon(context, hexagon);
   for (let lay = 0; lay < laid; lay++) context.fill();
   texture.refresh();
-  return scene.add
-    .image(origin.x, origin.y, DISC_SHADOW_KEY)
-    .setOrigin(0, 0)
-    .setName('disc-shadow');
+  const unmipped = (): void => {
+    texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  };
+  unmipped();
+  // A restored context makes the texture anew with its mipmaps (docs/PHASER.md).
+  scene.renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, unmipped);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    scene.renderer.off(Phaser.Renderer.Events.RESTORE_WEBGL, unmipped);
+  });
+  const painted = { x: origin.x, y: origin.y, width, height };
+  return beyondBoxes(painted, inside)
+    .flatMap((piece) => boxNear(piece, hexagons, room) ?? [])
+    .filter((piece) => piece.height > 0)
+    .map(({ x, y, width: across, height: down }, index) =>
+      scene.add
+        .image(origin.x, origin.y, DISC_SHADOW_KEY)
+        .setOrigin(0, 0)
+        .setCrop(x - origin.x, y - origin.y, across, down)
+        .setName(`disc-shadow-${index}`),
+    );
+}
+
+/** Boxes over the inside of the disc these tiles make: over the hexagons of its tiles whose six neighbours are all of it. */
+export function discInside(tiles: readonly TileCoords[]): Box[] {
+  const keys = new Set(tiles.map(tileKey));
+  return insideBoxes(
+    tiles
+      .filter((tile) => neighbours(tile).every((next) => keys.has(tileKey(next))))
+      .map((tile) => hexagonOn(tile, TILE_SIZE)),
+  );
 }
 
 /** Every point a stretch is traced through, a curved one's control among them. */

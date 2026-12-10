@@ -1152,7 +1152,7 @@ function heldOnScreen(
     const off = offMiddle();
     const tall = Math.min(height, Math.floor(screenSize().height - 2 * SCREEN_CLEAR));
     const raised = height - tall;
-    const down = off.y + Math.round((DESIGN_HEIGHT - tall) / 2) - top;
+    const down = Math.round(off.y + (DESIGN_HEIGHT - tall) / 2) - top;
     // A whole cut: the panel reads its reach as the rows' foot less the cut, and a fraction carried by
     // both leaves a sliver of reach, and a scrollbar, on rows standing whole.
     const cut = Math.round(top + CUT_OVER + down);

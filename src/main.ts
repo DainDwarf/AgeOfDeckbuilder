@@ -24,7 +24,7 @@ import { css, LOOK } from './ui/look';
 import { MainMenu } from './ui/main-menu';
 import { MAIN_MENU_PICTURE } from './ui/main-menu-picture';
 import { MapScene } from './ui/map-scene';
-import { filterMarble } from './ui/marble';
+import { filterMarble, washMarble } from './ui/marble';
 import { MARBLE_FILE } from './ui/marble-picture';
 import {
   BUILDING_SHEET,
@@ -192,6 +192,7 @@ game.events.once(Phaser.Core.Events.READY, () => {
   // `maxTextures`: that caps the units every draw binds, and at one the browse's mask binds nothing.
   renderer.renderNodes.setMaxParallelTextureUnits(1);
   drawSheets(game.textures, SHEETS, decoded, WHOLES);
+  washMarble(game.textures);
   const filter = (): void => {
     filterAnisotropically(renderer, game.textures, SHEETS);
     filterMarble(game.textures);

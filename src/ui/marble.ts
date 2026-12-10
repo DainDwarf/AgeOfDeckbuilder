@@ -1,40 +1,64 @@
 import Phaser from 'phaser';
-import { type Box, groundWash } from './design-space';
-import { LOOK } from './look';
+import type { Box } from './design-space';
+import { beyondBoxes } from './disc-inside';
+import { cssWash, LOOK } from './look';
 import { MARBLE_FILE } from './marble-picture';
 
-/** The marble a screen stands on, under its wash, laid on a box by `lay`. */
+/** The marble a screen stands on, in pieces, laid on a box by `lay`. */
 export type Marble = {
-  readonly marble: Phaser.GameObjects.TileSprite;
-  readonly wash: Phaser.GameObjects.Rectangle;
-  /** The marble and its wash stood on the box, its repeats standing where they stand on the units it is laid in. */
+  readonly pieces: readonly Phaser.GameObjects.TileSprite[];
+  /** The marble stood on the box beyond its boxes, its repeats standing where they stand on the units it is laid in. */
   lay(box: Box): void;
 };
 
 /**
  * The marble repeated without a seam, one repeat spanning `span` of the units it is laid in and the
- * first standing from their origin, under a wash of the scrim's colour, named `${name}-marble` and
- * `${name}-wash`; nothing is drawn until `lay` lays it.
+ * first standing from their origin, drawn beyond the boxes `inside` only: one piece named
+ * `${name}-marble`, or several named on from `${name}-marble-0`. Nothing is drawn until `lay` lays it.
  */
-export function createMarble(scene: Phaser.Scene, span: number, name: string): Marble {
-  const marble = scene.add
-    .tileSprite(0, 0, 1, 1, MARBLE_FILE.key)
-    .setOrigin(0, 0)
-    .setName(`${name}-marble`);
-  const scale = span / marble.frame.width;
-  marble.setTileScale(scale);
-  const wash = groundWash(scene, LOOK.marbleWash, name);
+export function createMarble(
+  scene: Phaser.Scene,
+  span: number,
+  name: string,
+  inside: readonly Box[] = [],
+): Marble {
+  const count = beyondBoxes({ x: 0, y: 0, width: 0, height: 0 }, inside).length;
+  const pieces = Array.from({ length: count }, (_, index) =>
+    scene.add
+      .tileSprite(0, 0, 1, 1, MARBLE_FILE.key)
+      .setOrigin(0, 0)
+      .setName(count === 1 ? `${name}-marble` : `${name}-marble-${index}`),
+  );
+  const scale = span / pieces[0].frame.width;
+  for (const piece of pieces) piece.setTileScale(scale);
   return {
-    marble,
-    wash,
-    lay({ x, y, width, height }) {
-      marble
-        .setPosition(x, y)
-        .setSize(width, height)
-        .setTilePosition(x / scale, y / scale);
-      wash.setPosition(x, y).setSize(width, height);
+    pieces,
+    lay(box) {
+      beyondBoxes(box, inside).forEach(({ x, y, width, height }, index) => {
+        const piece = pieces[index];
+        const shown = width > 0 && height > 0;
+        piece.setVisible(shown);
+        if (!shown) return;
+        piece
+          .setPosition(x, y)
+          .setSize(width, height)
+          .setTilePosition(x / scale, y / scale);
+      });
     },
   };
+}
+
+/** The marble's texture made anew under its key as a canvas, its file painted under the marble's wash. */
+export function washMarble(textures: Phaser.Textures.TextureManager): void {
+  const file = textures.get(MARBLE_FILE.key).getSourceImage() as HTMLImageElement;
+  textures.remove(MARBLE_FILE.key);
+  const washed = textures.createCanvas(MARBLE_FILE.key, file.width, file.height);
+  if (washed === null) throw new Error(`a texture stands under ${MARBLE_FILE.key} already`);
+  const context = washed.getContext();
+  context.drawImage(file, 0, 0);
+  context.fillStyle = cssWash({ colour: LOOK.scrim.colour, strength: LOOK.marbleWash });
+  context.fillRect(0, 0, file.width, file.height);
+  washed.refresh();
 }
 
 /**
