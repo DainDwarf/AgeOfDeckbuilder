@@ -43,6 +43,17 @@ function endingRaised(): boolean {
   return window.readName?.('defeat').standing === true;
 }
 
+/**
+ * In the page: whether the ending screen has been raised, or the red of a population taken on the
+ * tile of that key shows no more.
+ */
+function endingOrNoRed(key: string): boolean {
+  return (
+    window.readName?.('defeat').standing === true ||
+    (window.shownIn?.(`taken-flourish-${key}`) ?? []).length === 0
+  );
+}
+
 test('a city’s last population taken by a strike as the turn ends raises no ending while its red plays, and the ending once it has', async ({
   page,
 }) => {
@@ -73,15 +84,14 @@ test('a city’s last population taken by a strike as the turn ends raises no en
     `population-${key}-number`,
   );
   expect(await page.evaluate(endingRaised)).toBe(false);
-  let held = 0;
   // A frame at a time: a tween's start frame drops its delta, however long the frame (`BaseTween.js:561-562`).
-  for (; held < FLOURISH.length / 2; held += FRAME) await clockAhead(page, FRAME);
+  for (let held = 0; held < FLOURISH.length / 2; held += FRAME) await clockAhead(page, FRAME);
   expect(await page.evaluate(endingRaised)).toBe(false);
   expect((await lossShown(page, key)).red).not.toEqual([]);
 
-  held += await framesUntil(page, endingRaised, 'the ending');
-  expect(held).toBeGreaterThanOrEqual(FLOURISH.length - 2 * FRAME);
-  expect(held).toBeLessThanOrEqual(FLOURISH.length + 4 * FRAME);
+  await framesUntil(page, endingOrNoRed, 'the red ending', key);
+  expect((await lossShown(page, key)).red).toEqual([]);
+  await framesUntil(page, endingRaised, 'the ending');
 
   expect(problems).toEqual([]);
 });

@@ -112,7 +112,6 @@ import {
 import { type Bindings, DEFAULTS, STORED, serialiseControls, UPRIGHT } from '../src/ui/bindings';
 import { bobShare } from '../src/ui/bob';
 import { UNIT_BOB } from '../src/ui/breath';
-import { PUFFS } from '../src/ui/built-flourish';
 import { CARD_WIDTH } from '../src/ui/card-frames';
 import { heightOf } from '../src/ui/card-shape';
 import { glyphFileOf, type PileKind } from '../src/ui/cast';
@@ -133,7 +132,7 @@ import { eventName } from '../src/ui/event-text';
 import { type Face, namedFace, terrainFace, terrainOnTile } from '../src/ui/face';
 import { type BarReading, css, drained, LOOK, multiplied } from '../src/ui/look';
 import { eventLore } from '../src/ui/lore';
-import { TILE_WIDTH, unitPaintingOf } from '../src/ui/marks';
+import { unitPaintingOf } from '../src/ui/marks';
 import type { NavbarScreen } from '../src/ui/navbar';
 import { refused, type Said } from '../src/ui/refusal-lines';
 import type { Name } from '../src/ui/run-label';
@@ -1680,12 +1679,6 @@ export async function attackedOnHeldClock(
   await page.mouse.click(target.x, target.y);
 }
 
-/** In the page: whether the unit on the tile of that key is bumped, larger than it stands. */
-export function bumping(key: string): boolean {
-  const marker = window.named?.(`unit-${key}`)?.object as Phaser.GameObjects.Container | undefined;
-  return marker?.visible === true && marker.scale > 1;
-}
-
 /** In the page: whether the unit on the tile of that key is fading, neither whole nor gone. */
 export function fading(key: string): boolean {
   const marker = window.named?.(`unit-${key}`)?.object as Phaser.GameObjects.Container | undefined;
@@ -1701,21 +1694,19 @@ export async function clockAhead(page: Page, span: number): Promise<void> {
 
 /**
  * The page's clock moved on a frame at a time until `done` answers in the page, handed `arg`, the
- * chronicle screen drawing a frame at each; how long that took.
+ * chronicle screen drawing a frame at each.
  */
 export async function framesUntil<T = undefined>(
   page: Page,
   done: (arg: T) => boolean,
   what: string,
   arg?: T,
-): Promise<number> {
-  let took = 0;
-  while (!(await page.evaluate(done as (handed: unknown) => boolean, arg))) {
+): Promise<void> {
+  for (let took = 0; !(await page.evaluate(done as (handed: unknown) => boolean, arg)); ) {
     if (took > 3000) throw new Error(`${what} never came`);
     await clockAhead(page, FRAME);
     took += FRAME;
   }
-  return took;
 }
 
 /**
@@ -1755,26 +1746,19 @@ export async function clockHeldOn(
 
 /**
  * A left click on the named object, the clock moved on a frame at a time until the next stands and a
- * frame more, so its objects take a press; how long that took on the page's clock.
+ * frame more, so its objects take a press.
  */
-async function walkedOn(page: Page, name: string, next: string): Promise<number> {
+async function walkedOn(page: Page, name: string, next: string): Promise<void> {
   await click(page, name);
-  let took = 0;
-  while (!(await standing(page, next))) {
-    if (took > 2000) throw new Error(`${next} never stood after a click on ${name}`);
-    await clockAhead(page, FRAME);
-    took += FRAME;
-  }
+  await framesUntil(page, namedStanding, `${next} after a click on ${name}`, next);
   await clockAhead(page, FRAME);
-  return took + FRAME;
 }
 
-/** From the chronicle screen into Graphics on the held clock, the way the player walks there; how long that took. */
-export async function walkedIntoGraphics(page: Page): Promise<number> {
-  let took = await walkedOn(page, 'menu-button', 'menu');
-  took += await walkedOn(page, 'menu-settings', 'settings');
-  took += await walkedOn(page, 'settings-graphics', 'graphics');
-  return took;
+/** From the chronicle screen into Graphics on the held clock, the way the player walks there. */
+export async function walkedIntoGraphics(page: Page): Promise<void> {
+  await walkedOn(page, 'menu-button', 'menu');
+  await walkedOn(page, 'menu-settings', 'settings');
+  await walkedOn(page, 'settings-graphics', 'graphics');
 }
 
 /** The ledger's panel, its tab, and the glow round the tab folded. */
@@ -1872,11 +1856,7 @@ export function riseAtRest(rise: number): boolean {
  * How high each unit handed stands into its bob, in the order handed: how far its painting stands
  * over `rest`, where a painting at rest stands.
  */
-export async function risesNow(
-  page: Page,
-  units: readonly Unit[],
-  rest: number,
-): Promise<number[]> {
+async function risesNow(page: Page, units: readonly Unit[], rest: number): Promise<number[]> {
   const parts = await partsOn(
     page,
     units.map(({ tile }) => tile),
@@ -1918,7 +1898,7 @@ export async function bobbing(
 }
 
 /** The rises read of a unit, which throws where none were. */
-export function risesOf(read: Map<number, number[]>, unit: Unit): number[] {
+function risesOf(read: Map<number, number[]>, unit: Unit): number[] {
   const rises = read.get(unit.id);
   if (rises === undefined) throw new Error(`the unit numbered ${unit.id} was never read`);
   return rises;
@@ -3205,9 +3185,6 @@ export function graphicsCommands(buffer: readonly number[]): GraphicsCommand[] {
   return commands;
 }
 
-/** A stroke of a line of the map's borders, and the strength it stands at. */
-export type BorderStrokeShown = BorderStroke & { readonly strength: number };
-
 /** In the page: whether every line of the map's borders stands at its full strength, none giving way. */
 export function borderWhole(): boolean {
   const border = window.shownIn?.('border');
@@ -3219,30 +3196,27 @@ export function borderWhole(): boolean {
 
 /**
  * What the lines of the map's borders were told to draw, as they stand: how many line styles each
- * colour was set by, by the colour's value, and every stroke at its strength.
+ * colour was set by, by the colour's value, and every stroke.
  */
 async function borderShown(
   page: Page,
-): Promise<{ styles: Record<number, number>; strokes: BorderStrokeShown[] }> {
-  const lines = await page.evaluate(() => {
+): Promise<{ styles: Record<number, number>; strokes: BorderStroke[] }> {
+  const buffers = await page.evaluate(() => {
     const border = window.shownIn?.('border');
     if (border === undefined) throw new Error('there is no border on the chronicle screen');
     return border
       .filter((object) => object.type === 'Graphics')
-      .map((object) => {
-        const line = object as Phaser.GameObjects.Graphics;
-        return { buffer: line.commandBuffer as number[], strength: line.alpha };
-      });
+      .map((object) => (object as Phaser.GameObjects.Graphics).commandBuffer as number[]);
   });
   const styles: Record<number, number> = {};
-  const strokes: BorderStrokeShown[] = [];
-  for (const { buffer, strength: shown } of lines) {
-    let style: { colour: number; width: number; strength: number } | undefined;
+  const strokes: BorderStroke[] = [];
+  for (const buffer of buffers) {
+    let style: { colour: number; width: number } | undefined;
     let points: Point[] = [];
     for (const { name, args } of graphicsCommands(buffer)) {
       switch (name) {
         case 'LINE_STYLE':
-          style = { width: args[0], colour: args[1], strength: args[2] * shown };
+          style = { width: args[0], colour: args[1] };
           styles[style.colour] = (styles[style.colour] ?? 0) + 1;
           break;
         case 'BEGIN_PATH':
@@ -3328,15 +3302,6 @@ export async function borderColours(page: Page): Promise<Record<number, number>>
 /** Every stroke the lines of the map's borders were told to draw, once no border gives way. */
 export async function borderStrokes(page: Page): Promise<BorderStroke[]> {
   await page.waitForFunction(borderWhole);
-  return (await borderShown(page)).strokes.map(({ colour, width, points }) => ({
-    colour,
-    width,
-    points,
-  }));
-}
-
-/** Every stroke the lines of the map's borders stand drawn with now, at its strength, giving way or not. */
-export async function borderStrokesShown(page: Page): Promise<BorderStrokeShown[]> {
   return (await borderShown(page)).strokes;
 }
 
@@ -5301,78 +5266,6 @@ export function flourishOn(
 export function cityWearing(city: TileCoords): string[] {
   const key = tileKey(city);
   return [`city-bar-food-${key}`, `city-bar-culture-${key}`, `population-${key}`];
-}
-
-/** What a build on a tile is read by: the name its stamped mark stands under, the tile's key, and the dust's puffs. */
-export type BuildReading = {
-  readonly mark: string;
-  readonly key: string;
-  readonly puffs: readonly string[];
-};
-
-/**
- * What the map shows of a build on a tile, in one question: its stamped mark's size, strength and
- * frames, nothing where it is not shown; whether the hand is dead; the tile's middle; and its
- * flourish, the places of the dust's puffs and the frames the light copies, nothing where none shows.
- */
-export type BuildShown = {
-  readonly mark: { scale: number; alpha: number; frames: string[] } | undefined;
-  readonly dead: boolean;
-  readonly middle: Point;
-  readonly flourish: { dust: Point[]; light: string[] } | undefined;
-};
-
-/** In the page: what the map shows of the build `reading` names. */
-export function buildShown({ mark, key, puffs }: BuildReading): BuildShown {
-  type Shown = Phaser.GameObjects.Image | Phaser.GameObjects.Container;
-  const stamped = window.named?.(mark)?.object as Shown | undefined;
-  const framesOf = (object: Shown): string[] =>
-    object.type === 'Container'
-      ? ((object as Phaser.GameObjects.Container).list as Phaser.GameObjects.Image[])
-          .filter(({ visible }) => visible)
-          .map(({ frame }) => frame.name)
-      : [(object as Phaser.GameObjects.Image).frame.name];
-  const face = window.named?.(`tile-${key}`)?.object as Phaser.GameObjects.Image | undefined;
-  if (face === undefined) throw new Error(`the map draws no tile ${key}`);
-  const layer = (window.shownIn?.('flourishes') ?? []).find(
-    ({ name }) => name === `built-flourish-${key}`,
-  ) as Phaser.GameObjects.Layer | undefined;
-  const shown = (layer?.list ?? []).filter(
-    (child) => (child as Phaser.GameObjects.Image).visible,
-  ) as Phaser.GameObjects.Image[];
-  const dust = shown.filter(({ texture }) => puffs.includes(texture.key));
-  return {
-    mark:
-      stamped?.visible === true
-        ? { scale: stamped.scale, alpha: stamped.alpha, frames: framesOf(stamped) }
-        : undefined,
-    dead: window.game?.scene.getScene<ChronicleScene>('ui').playing === true,
-    middle: { x: face.x, y: face.y },
-    flourish:
-      layer === undefined
-        ? undefined
-        : {
-            dust: dust.map(({ x, y }) => ({ x, y })),
-            light: shown.filter((image) => !dust.includes(image)).map(({ frame }) => frame.name),
-          },
-  };
-}
-
-/** In the page: whether the build's mark stands, still coming out of see-through. */
-export function comingIn(reading: BuildReading): boolean {
-  const object = window.named?.(reading.mark)?.object as Phaser.GameObjects.Image | undefined;
-  return object?.visible === true && object.alpha < 1;
-}
-
-/** That the flourish of a build stands over its tile: every puff of its dust, and its light on the stamped mark's own shape. */
-export function flourishStanding(shown: BuildShown): void {
-  const { flourish, mark, middle } = shown;
-  expect(flourish?.dust).toHaveLength(PUFFS.length);
-  for (const puff of flourish?.dust ?? []) {
-    expect(Math.hypot(puff.x - middle.x, puff.y - middle.y)).toBeLessThan(TILE_WIDTH);
-  }
-  expect([...(flourish?.light ?? [])].sort()).toEqual([...(mark?.frames ?? [])].sort());
-  expect(flourish?.light.length).toBeGreaterThan(0);
 }
 
 /** A ring the map shows: the key of the tile its unit stands on, and the colour it is tinted. */

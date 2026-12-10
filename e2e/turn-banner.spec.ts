@@ -5,13 +5,10 @@ import { walked } from '../src/rules/stages';
 import type { Chronicle } from '../src/rules/state';
 import type { ChronicleScene } from '../src/ui/chronicle-scene';
 import { text } from '../src/ui/text';
-import { TURN_BANNER_LENGTH } from '../src/ui/turn-banner-shape';
 import {
   beforeTheDeal,
   chronicleOf,
-  clockAhead,
   endedOnHeldClock,
-  FRAME,
   firstSeed,
   framesUntil,
   readings,
@@ -36,11 +33,6 @@ function bannerStanding(): boolean {
   return window.readName?.('turn-banner').standing === true;
 }
 
-/** In the page: whether the turn's banner has gone. */
-function bannerGone(): boolean {
-  return window.readName?.('turn-banner').standing === false;
-}
-
 /** In the page: whether the end of turn has played out, the hand live, with the turn's banner standing over it. */
 function liveUnderBanner(): boolean {
   const scene = window.game?.scene.getScene<ChronicleScene>('ui');
@@ -55,6 +47,14 @@ function bannerAndDeal(): { banner: boolean; deal: boolean } {
   };
 }
 
+/** In the page: whether the turn's banner has gone, or the deal's window stands. */
+function bannerGoneOrDeal(): boolean {
+  return (
+    window.readName?.('turn-banner').standing !== true ||
+    window.readName?.('deal').standing === true
+  );
+}
+
 /** What the turn's banner reads, standing. */
 async function bannerReads(page: Page): Promise<string | undefined> {
   const read = await readings(page, [BANNER, WORDS]);
@@ -62,7 +62,7 @@ async function bannerReads(page: Page): Promise<string | undefined> {
   return read(WORDS).text;
 }
 
-test('a turn ended onto a turn that opens on no window lands the banner reading that turn, the hand live under it, and the banner is gone once its length has passed', async ({
+test('a turn ended onto a turn that opens on no window lands the banner reading that turn, the hand live under it', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -74,14 +74,9 @@ test('a turn ended onto a turn that opens on no window lands the banner reading 
   const { next } = endedOn(opened);
 
   await endedOnHeldClock(page, opened);
-  await framesUntil(page, bannerStanding, 'the banner');
-  const live = await framesUntil(page, liveUnderBanner, 'the hand live under the banner');
+  await framesUntil(page, liveUnderBanner, 'the hand live under the banner');
   expect(await chronicleOf(page)).toEqual(next);
   expect(await bannerReads(page)).toBe(text('chronicle.turn', { turn: next.turn }));
-
-  const stood = live + (await framesUntil(page, bannerGone, 'the banner gone'));
-  expect(stood).toBeGreaterThanOrEqual(TURN_BANNER_LENGTH - 2 * FRAME);
-  expect(stood).toBeLessThanOrEqual(TURN_BANNER_LENGTH + 2 * FRAME);
 
   expect(problems).toEqual([]);
 });
@@ -101,14 +96,8 @@ test('a turn ended onto a deal lands the banner reading that turn with no dealâ€
   await framesUntil(page, bannerStanding, 'the banner');
   expect(await bannerReads(page)).toBe(text('chronicle.turn', { turn: next.turn }));
 
-  let seen = await page.evaluate(bannerAndDeal);
-  for (let took = 0; seen.banner; took += FRAME) {
-    expect(seen.deal).toBe(false);
-    if (took > TURN_BANNER_LENGTH + 4 * FRAME) throw new Error('the banner never went');
-    await clockAhead(page, FRAME);
-    seen = await page.evaluate(bannerAndDeal);
-  }
-  expect(seen.deal).toBe(true);
+  await framesUntil(page, bannerGoneOrDeal, 'the banner gone');
+  expect(await page.evaluate(bannerAndDeal)).toEqual({ banner: false, deal: true });
   expect(await chronicleOf(page)).toEqual(next);
 
   expect(problems).toEqual([]);

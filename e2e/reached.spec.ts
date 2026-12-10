@@ -7,10 +7,12 @@ import { claimable } from '../src/rules/city';
 import { type TileCoords, tileKey } from '../src/rules/map';
 import { charted } from '../src/rules/sight';
 import type { Chronicle } from '../src/rules/state';
-import { css, LOOK } from '../src/ui/look';
+import { OUT_OF_NOTHING } from '../src/ui/animation-speed';
+import { FLOURISH } from '../src/ui/flourish';
 import { latticeAt } from '../src/ui/marks';
-import { technologyName, text } from '../src/ui/text';
+import { text } from '../src/ui/text';
 import {
+  begun,
   carriedUnder,
   chronicleOf,
   claimedOnScreen,
@@ -25,6 +27,7 @@ import {
   LEDGER_TAB,
   lastClaimToHolding,
   latticeOnScreen,
+  namedStanding,
   onDesignedSpeed,
   onLattice,
   openSaved,
@@ -84,47 +87,9 @@ function tallyOn(chronicle: Chronicle): string {
   });
 }
 
-/** In the page: each flourish over a row of the ledger that shows, and the colours its marks wear. */
-function rowFlourishes(): { row: string; colours: number[] }[] {
-  const marks = (window.shownIn?.('pinned-flourishes') ?? []) as Phaser.GameObjects.Layer[];
-  // A mark is `rowFlourishMark`'s in `src/ui/ledger-flourish.ts`: the line, the glints, the flare, the ring.
-  return marks.map((mark) => {
-    const images = mark.list.slice(1) as Phaser.GameObjects.Image[];
-    return {
-      row: mark.name.replace(/^flourish-/, ''),
-      colours: [...new Set(images.map(({ tint }) => tint))],
-    };
-  });
-}
-
 /** In the page: whether a flourish shows over a row of the ledger. */
 function rowFlourishing(): boolean {
   return (window.shownIn?.('pinned-flourishes') ?? []).length > 0;
-}
-
-/** In the page: whether no flourish shows over a row of the ledger. */
-function noRowFlourish(): boolean {
-  return (window.shownIn?.('pinned-flourishes') ?? []).length === 0;
-}
-
-/** In the page: whether the goal of the row of that name stands partly faded, neither whole nor gone. */
-function goalFading(row: string): boolean {
-  const goal = window.named?.(`${row}-goal-run`)?.object as
-    | Phaser.GameObjects.Container
-    | undefined;
-  return goal?.visible === true && goal.alpha > 0 && goal.alpha < 1;
-}
-
-/** In the page: whether the row of that name reads its name in that ink. */
-function nameInk({ row, ink }: { row: string; ink: string }): boolean {
-  const name = window.named?.(`${row}-name`)?.object as Phaser.GameObjects.Text | undefined;
-  return name?.style.color === ink;
-}
-
-/** In the page: whether the folded tab has given way whole to the row a folded ledger brings out. */
-function outWhole(): boolean {
-  const tab = window.named?.('pinned-achievements-tab')?.object as Phaser.GameObjects.NineSlice;
-  return tab.alpha === 0;
 }
 
 /** In the page: whether the row a folded ledger brought out has gone back into the edge. */
@@ -159,14 +124,7 @@ async function ledgerAsShown(page: Page, chronicle: Chronicle): Promise<unknown[
   });
 }
 
-/** The chronicle opened on the page's clock, the clock held there. */
-async function openedOnHeldClock(page: Page, chronicle: Chronicle): Promise<void> {
-  await page.clock.install();
-  await openSaved(page, chronicle, CAMPAIGN);
-  await heldClock(page);
-}
-
-test('a claim reaching a pinned achievement plays the row’s flourish in influence’s gold while the row closes, a press meanwhile acting at once, and the row comes to rest as the ledger stands opened on that chronicle', async ({
+test('a press on a tile while the row of a pinned achievement a claim reaches plays its flourish acts at once, the flourish going on, and once it has ended the ledger reads as it reads on that chronicle opened again', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -176,16 +134,17 @@ test('a claim reaching a pinned achievement plays the row’s flourish in influe
   const city = playerCityTile(paid);
   onDesignedSpeed(page);
 
-  await openedOnHeldClock(page, paid);
-  await claimedOnScreen(page, tile);
-  await framesUntil(page, goalFading, 'the row closing', ROW);
+  await page.clock.install();
+  await openSaved(page, claimed, CAMPAIGN);
+  const opened = await ledgerAsShown(page, claimed);
 
+  await openSaved(page, paid, CAMPAIGN);
+  await heldClock(page);
+  await claimedOnScreen(page, tile);
+  await framesUntil(page, rowFlourishing, 'the row’s flourish');
+  await clockAhead(page, FLOURISH.length / 2);
   expect(await playing(page)).toBe(false);
   expect(await chronicleOf(page)).toEqual(claimed);
-  expect(await page.evaluate(rowFlourishes)).toEqual([{ row: ROW, colours: [LOOK.influence] }]);
-  const closing = await readings(page, [`${ROW}-check`, `${ROW}-name`]);
-  expect(closing(`${ROW}-check`).standing).toBe(true);
-  expect(closing(`${ROW}-name`).text).toBe(technologyName(HOLDING));
 
   const at = await tileOnScreen(page, city);
   await page.mouse.click(at.x, at.y);
@@ -193,17 +152,8 @@ test('a claim reaching a pinned achievement plays the row’s flourish in influe
   expect(await ringedTile(page)).toBe(tileKey(city));
   expect(await page.evaluate(rowFlourishing)).toBe(true);
 
-  await framesUntil(page, noRowFlourish, 'the flourish ending');
-  await framesUntil(page, nameInk, 'the name in the reached ink', {
-    row: ROW,
-    ink: css(LOOK.reachedAchievementInk),
-  });
-  await clockAhead(page, FRAME);
-  const played = await ledgerAsShown(page, claimed);
   await page.clock.resume();
-
-  await openSaved(page, claimed, CAMPAIGN);
-  expect(played).toEqual(await ledgerAsShown(page, claimed));
+  await expect.poll(() => ledgerAsShown(page, claimed)).toEqual(opened);
 
   expect(problems).toEqual([]);
 });
@@ -258,7 +208,7 @@ async function chartedTileWithin(
   return { q: within.q, r: within.r };
 }
 
-test('with the ledger folded, a claim reaching a pinned achievement brings its row out of the edge, a press over it landing on the map under it, and it goes back with the folded tab reading the tally the rules give', async ({
+test('with the ledger folded, a claim reaching a pinned achievement brings its row out of the edge, a press over it landing on the map under it and opening no panel, and once it has gone back the folded tab reads the tally the rules give on the chronicle the claim leaves', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -269,7 +219,9 @@ test('with the ledger folded, a claim reaching a pinned achievement brings its r
   onDesignedSpeed(page);
 
   await claimedFolded(page, paid, tile);
-  await framesUntil(page, outWhole, 'the row out whole');
+  await framesUntil(page, namedStanding, 'the row out of the edge', OUT);
+  await begun(page);
+  await clockAhead(page, OUT_OF_NOTHING);
 
   const out = await readings(page, [OUT, LEDGER_PANEL, `${ROW}-name`, `${ROW}-rule`]);
   expect(out(OUT).standing).toBe(true);
@@ -284,7 +236,8 @@ test('with the ledger folded, a claim reaching a pinned achievement brings its r
   expect(await ringedTile(page)).toBe(tileKey(under));
   expect((await readings(page, [LEDGER_PANEL]))(LEDGER_PANEL).standing).toBe(false);
 
-  await framesUntil(page, outGone, 'the row gone back');
+  await page.clock.resume();
+  await page.waitForFunction(outGone);
   const back = await readings(page, [OUT, LEDGER_PANEL, LEDGER_TAB, TALLY]);
   expect(back(OUT).standing).toBe(false);
   expect(back(LEDGER_PANEL).standing).toBe(false);

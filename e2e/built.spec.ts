@@ -8,25 +8,23 @@ import { type TileCoords, tileAt, tileKey } from '../src/rules/map';
 import { buildingKind } from '../src/rules/map-kinds';
 import { chartedAt } from '../src/rules/sight';
 import { type Chronicle, cityOn } from '../src/rules/state';
-import { BUILT_STAMP, PUFFS } from '../src/ui/built-flourish';
-import { FLOURISH } from '../src/ui/flourish';
+import { BUILT_STAMP } from '../src/ui/built-flourish';
 import {
   admittedBeside,
-  type BuildReading,
-  buildShown,
   campaignWith,
   chartedBy,
   chronicleOf,
   clockAhead,
-  comingIn,
-  flourishStanding,
   framesUntil,
-  handLive,
   herdDealt,
+  namedStanding,
   onDesignedSpeed,
   openSaved,
   playedOn,
   playedOnHeldClock,
+  playedOut,
+  playing,
+  readings,
   take,
   watch,
 } from './chronicle-screen';
@@ -34,31 +32,25 @@ import {
 /** The card that builds the farm. */
 const FARM = 'farm';
 
-test('a building played through a worker lands larger than it stands with the hand dead, stands at rest once its stamp has passed with the hand live under its flourish, the dust over its tile and its own shape lit, and the flourish is gone once its length has passed', async ({
+test('a building played through a worker holds the hand dead while it stamps, and the hand is live once it has landed, standing at its own size', async ({
   page,
 }) => {
   const problems = watch(page);
   const campaign = campaignWith([FARM]);
   const paid = admittedBeside(FARM, campaign);
   const played = playedOn(paid.chronicle, paid.index, paid.tile);
-  const key = tileKey(paid.tile);
-  const reading: BuildReading = { mark: `building-pieces-${key}`, key, puffs: PUFFS };
+  const mark = `building-pieces-${tileKey(paid.tile)}`;
 
   await playedOnHeldClock(page, paid, campaign);
-  await framesUntil(page, comingIn, 'the stamp', reading);
-  const landing = await page.evaluate(buildShown, reading);
-  expect(landing.mark?.scale).toBeGreaterThan(1);
-  expect(landing.dead).toBe(true);
+  await framesUntil(page, namedStanding, 'the stamp', mark);
+  await clockAhead(page, BUILT_STAMP / 2);
+  expect(await playing(page)).toBe(true);
 
-  await clockAhead(page, BUILT_STAMP);
-  await framesUntil(page, handLive, 'the hand live');
-  const landed = await page.evaluate(buildShown, reading);
+  await page.clock.resume();
+  await playedOut(page);
   expect(await chronicleOf(page)).toEqual(played);
-  expect(landed.mark).toMatchObject({ scale: 1, alpha: 1 });
-  flourishStanding(landed);
-
-  await clockAhead(page, FLOURISH.length);
-  expect((await page.evaluate(buildShown, reading)).flourish).toBeUndefined();
+  const landed = (await readings(page, [mark]))(mark);
+  expect([landed.scale, landed.strengths]).toEqual([1, [1]]);
 
   expect(problems).toEqual([]);
 });

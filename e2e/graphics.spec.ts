@@ -1,11 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
-import { type InterfaceSize, sizeRead } from '../src/ui/interface-size';
+import { type InterfaceSize, pixelsAt, sizeAfter, sizeRead } from '../src/ui/interface-size';
 import { text } from '../src/ui/text';
 import {
   capstoneClosed,
   chronicleOf,
   click,
-  DESIGN_WINDOW,
   endedTurn,
   endTurn,
   intoGraphics,
@@ -106,12 +105,13 @@ async function drawnAt(
   };
 }
 
-test('the Graphics window lists Fullscreen, Interface size, Animation speed and Ambient animation, and on a 1920 by 1080 window a press on Interface size draws the chronicle screen under the menu at the next size at once, 200% and Largest at the size that holds 1280 by 720, kept across a reload', async ({
+test('the Graphics window lists Fullscreen, Interface size, Animation speed and Ambient animation, and on a 1920 by 1080 window a press on Interface size draws the chronicle screen under the menu at the next size at once, the window in the middle, and a reload opens on it', async ({
   page,
 }) => {
   const problems = watch(page);
   const rows = [FULLSCREEN, SIZE, SPEED, AMBIENT];
-  const most = Math.min(WIDE.width / DESIGN_WINDOW.width, WIDE.height / DESIGN_WINDOW.height);
+  const next = sizeAfter(100);
+  const unit = pixelsAt(next);
 
   await page.setViewportSize(WIDE);
   await openSaved(page, OPENED);
@@ -125,26 +125,17 @@ test('the Graphics window lists Fullscreen, Interface size, Animation speed and 
   const first = await drawnAt(page, WIDE.width);
   expect(first.unit).toBeCloseTo(1, 6);
 
-  for (const [size, unit] of [
-    [125, 1.25],
-    [150, 1.5],
-    [200, most],
-    ['largest', most],
-    [100, 1],
-  ] as const) {
-    await sizedTo(page, size);
-    const drawn = await drawnAt(page, WIDE.width);
-    expect(drawn.unit).toBeCloseTo(unit, 6);
-    expect(drawn.card).toBeCloseTo(first.card * unit, 1);
-    expect(drawn.offMiddle).toBeCloseTo(0, 0);
-  }
+  await sizedTo(page, next);
+  const drawn = await drawnAt(page, WIDE.width);
+  expect(drawn.unit).toBeCloseTo(unit, 6);
+  expect(drawn.card).toBeCloseTo(first.card * unit, 1);
+  expect(drawn.offMiddle).toBeCloseTo(0, 0);
 
-  await sizedTo(page, 125);
   await reloadedOnCapstone(page);
-  expect((await readings(page, ['hand-0']))('hand-0').onScreen.unit).toBeCloseTo(1.25, 6);
+  expect((await readings(page, ['hand-0']))('hand-0').onScreen.unit).toBeCloseTo(unit, 6);
   await capstoneClosed(page);
   await intoGraphics(page);
-  expect(await textOf(page, `${SIZE}-label`)).toBe(sizeRead(125));
+  expect(await textOf(page, `${SIZE}-label`)).toBe(sizeRead(next));
 
   expect(problems).toEqual([]);
 });

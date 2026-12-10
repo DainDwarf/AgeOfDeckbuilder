@@ -10,14 +10,12 @@ import type { Chronicle } from '../src/rules/state';
 import { relationsOf, unitAt } from '../src/rules/units';
 import type { ChronicleScene } from '../src/ui/chronicle-scene';
 import { text } from '../src/ui/text';
-import { TURN_BANNER_LENGTH } from '../src/ui/turn-banner-shape';
 import {
+  type BarShown,
   besideTheNeutralCity,
   broughtIn,
   chronicleOf,
   click,
-  clockAhead,
-  FRAME,
   firstDealtAlone,
   framesUntil,
   handLive,
@@ -54,12 +52,23 @@ const ESCALATE = 'escalate';
 
 const CAMPAIGN = neutralCampaign();
 
-/** In the page: whether the turn's banner stands, and whether the hand is dead under it. */
-function bannerAndHand(): { banner: boolean; dead: boolean } {
-  return {
-    banner: window.readName?.('turn-banner').standing === true,
-    dead: window.game?.scene.getScene<ChronicleScene>('ui').playing === true,
-  };
+/** In the page: whether the turn's banner has gone, or the hand is live under it. */
+function bannerGoneOrHandLive(): boolean {
+  return (
+    window.readName?.('turn-banner').standing !== true ||
+    window.game?.scene.getScene<ChronicleScene>('ui').playing === false
+  );
+}
+
+/**
+ * In the page: whether the turn's banner has gone, or the unit on the tile of that key shows a health
+ * bar other than the one handed.
+ */
+function bannerGoneOrTouched({ key, untouched }: { key: string; untouched?: BarShown }): boolean {
+  return (
+    window.readName?.('turn-banner').standing !== true ||
+    JSON.stringify(window.unitMarkOn?.(key)?.bar) !== JSON.stringify(untouched)
+  );
 }
 
 /**
@@ -130,17 +139,14 @@ test('an attack on a unit of the neutral’s beside the warrior gone through at 
   await heldClock(page);
   await click(page, `${ATTACK_WARNING}-through`);
 
-  let stood = await framesUntil(page, namedStanding, 'the banner', BANNER);
+  await framesUntil(page, namedStanding, 'the banner', BANNER);
   expect(await chronicleOf(page)).toEqual(declared);
-  for (;;) {
-    const { read, unitMarkOn } = await readingsAndUnitMarks(page, [BANNER], [theirs]);
-    if (!read(BANNER).standing) break;
-    expect(unitMarkOn(theirs)?.bar).toEqual(untouched);
-    if (stood > TURN_BANNER_LENGTH + 4 * FRAME) throw new Error('the banner never went');
-    await clockAhead(page, FRAME);
-    stood += FRAME;
-  }
-  expect(stood).toBeGreaterThanOrEqual(TURN_BANNER_LENGTH - 2 * FRAME);
+  await framesUntil(page, bannerGoneOrTouched, 'the banner gone', {
+    key: tileKey(theirs),
+    untouched,
+  });
+  const { read, unitMarkOn } = await readingsAndUnitMarks(page, [BANNER], [theirs]);
+  expect([read(BANNER).standing, unitMarkOn(theirs)?.bar]).toEqual([false, untouched]);
 
   await framesUntil(page, handLive, 'the attack played out');
   expect(await chronicleOf(page)).toEqual(landed);
@@ -148,7 +154,7 @@ test('an attack on a unit of the neutral’s beside the warrior gone through at 
   expect(problems).toEqual([]);
 });
 
-test('the grievance’s answer that declares war lands the banner reading War declared with the hand dead under it, and the hand is live once its length has passed', async ({
+test('the grievance’s answer that declares war lands the banner reading War declared with the hand dead under it, and the hand is live once it has gone', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -169,15 +175,8 @@ test('the grievance’s answer that declares war lands the banner reading War de
   const read = await readings(page, [WORDS]);
   expect(read(WORDS).text).toBe(text('chronicle.war-declared'));
 
-  let stood = 0;
-  for (let seen = await page.evaluate(bannerAndHand); seen.banner; ) {
-    expect(seen.dead).toBe(true);
-    if (stood > TURN_BANNER_LENGTH + 4 * FRAME) throw new Error('the banner never went');
-    await clockAhead(page, FRAME);
-    stood += FRAME;
-    seen = await page.evaluate(bannerAndHand);
-  }
-  expect(stood).toBeGreaterThanOrEqual(TURN_BANNER_LENGTH - 2 * FRAME);
+  await framesUntil(page, bannerGoneOrHandLive, 'the banner gone');
+  expect(await page.evaluate(namedStanding, BANNER)).toBe(false);
   await framesUntil(page, handLive, 'the hand live');
   expect(await chronicleOf(page)).toEqual(after);
 

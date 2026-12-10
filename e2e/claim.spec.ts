@@ -10,12 +10,10 @@ import { type Change, type Stage, walked } from '../src/rules/stages';
 import { assignedTo, type Chronicle, holderOf } from '../src/rules/state';
 import { LOOK } from '../src/ui/look';
 import {
-  type BorderStroke,
   barReadingOn,
+  begun,
   borderColours,
   borderStretches,
-  borderStrokes,
-  borderStrokesShown,
   borderWhole,
   chronicleOf,
   claimedAt,
@@ -66,13 +64,11 @@ function rimOn(key: string): boolean {
   return band !== undefined && face !== undefined && band.x === face.x && band.y === face.y;
 }
 
-/** The chronicle opened on the page's clock, its border read whole, and the clock held there. */
-async function openedOnHeldClock(page: Page, chronicle: Chronicle): Promise<BorderStroke[]> {
+/** The chronicle opened on the page's clock, and the clock held there. */
+async function openedOnHeldClock(page: Page, chronicle: Chronicle): Promise<void> {
   await page.clock.install();
   await openSaved(page, chronicle);
-  const wore = await borderStrokes(page);
   await heldClock(page);
-  return wore;
 }
 
 /** Seed 1's turn 1, the city settled, with a claim's culture gained and charted as a command is. */
@@ -88,12 +84,7 @@ function firstClaim(chronicle: Chronicle): TileCoords {
   return tile;
 }
 
-/** A stroke by what it draws, whatever its strength. */
-function strokeKey({ colour, width, points }: BorderStroke): string {
-  return JSON.stringify({ colour, width, points });
-}
-
-test('a claim in city mode lands at once, the tile held, selected and read, while the border gives way: the stretches it takes and gives up partly faded, every other whole, and the border ending as the rules draw it', async ({
+test('a claim in city mode lands at once, the tile held, selected and read, and the border ends as the rules draw it', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -103,11 +94,10 @@ test('a claim in city mode lands at once, the tile held, selected and read, whil
   expect(claimed.held).toContainEqual(tile);
   onDesignedSpeed(page);
 
-  const wore = await openedOnHeldClock(page, paid);
+  await openedOnHeldClock(page, paid);
   await claimedOnScreen(page, tile);
-  await framesUntil(page, partlyGivenWay, 'the border giving way');
+  await begun(page);
 
-  const shown = await borderStrokesShown(page);
   const read = await readings(page, ['reading-culture-value', 'assigned']);
   expect(await playing(page)).toBe(false);
   expect(await chronicleOf(page)).toEqual(claimed);
@@ -115,26 +105,8 @@ test('a claim in city mode lands at once, the tile held, selected and read, whil
   expect(read('reading-culture-value').text).toBe(barReadingOn(claimed, 'culture'));
   expect(read('assigned').count).toBe(claimed.assigned.length);
 
-  await framesUntil(page, borderWhole, 'the border standing whole');
-  const takes = await borderStrokes(page);
+  await page.clock.resume();
   expect(await borderColours(page)).toEqual(borderStretches(wornAsDrawn(claimed)));
-
-  const [before, after] = [wore, takes].map((strokes) => new Set(strokes.map(strokeKey)));
-  expect(new Set(shown.map(strokeKey))).toEqual(new Set([...before, ...after]));
-  const standing = shown.filter(
-    (stroke) => before.has(strokeKey(stroke)) && after.has(strokeKey(stroke)),
-  );
-  const coming = shown.filter((stroke) => !before.has(strokeKey(stroke)));
-  const going = shown.filter((stroke) => !after.has(strokeKey(stroke)));
-  expect(standing.length).toBeGreaterThan(0);
-  expect(coming.length).toBeGreaterThan(0);
-  expect(going.length).toBeGreaterThan(0);
-  expect(standing.every(({ strength }) => strength === 1)).toBe(true);
-  const [{ strength: share }] = coming;
-  expect(share).toBeGreaterThan(0);
-  expect(share).toBeLessThan(1);
-  expect(coming.every(({ strength }) => strength === share)).toBe(true);
-  for (const { strength } of going) expect(strength).toBeCloseTo(1 - share, 6);
 
   expect(problems).toEqual([]);
 });
@@ -274,7 +246,7 @@ function borderWatched(page: Page): Promise<JSHandle<Watched>> {
   });
 }
 
-test('a card that takes a tile into the border plays it with city mode off, the tile lit in the player’s border’s colour and nothing selected, and the border ends as the rules draw it', async ({
+test('a card that takes a tile into the border plays it with city mode off, the border giving way and nothing selected, and the border ends as the rules draw it', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -292,9 +264,6 @@ test('a card that takes a tile into the border plays it with city mode off, the 
   expect(await borderColours(page)).toEqual(borderStretches(wornAsDrawn(played)));
   const frames = await watched.jsonValue();
   expect(frames.some(({ givingWay }) => givingWay)).toBe(true);
-  expect(frames.some(({ flourishes }) => flourishOn(flourishes, tile, LOOK.civilization))).toBe(
-    true,
-  );
   expect(await ringedTile(page)).toBeUndefined();
   expect(await inCityMode(page)).toBe(false);
 

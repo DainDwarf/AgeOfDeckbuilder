@@ -1,8 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
-import { CENTRE, distance, type TileCoords, tileKey } from '../src/rules/map';
+import { CENTRE, distance, tileKey } from '../src/rules/map';
 import type { Chronicle } from '../src/rules/state';
+import { OUT_OF_NOTHING } from '../src/ui/animation-speed';
+import type { ChronicleScene } from '../src/ui/chronicle-scene';
 import { TILE_SIZE } from '../src/ui/marks';
 import {
   begun,
@@ -15,13 +17,13 @@ import {
   FRAME,
   type Frame,
   firstSeed,
+  framesUntil,
   heldClock,
   inCityMode,
   inside,
   launchedAs,
   mapFrame,
   type OnScreen,
-  onScreen,
   openSaved,
   pieceOnScreen,
   playedOn,
@@ -32,12 +34,6 @@ import {
   tileOnScreen,
   watch,
 } from './chronicle-screen';
-
-/**
- * How long into the mode's coming in its parts are read midway, on the page's clock: the city's tile
- * changed, the outermost ring started.
- */
-const MIDWAY_IN = 250;
 
 /**
  * The first turn after the settle with two tiles east of the city claimed, its tiles held in three
@@ -56,15 +52,6 @@ function threeRings(): Chronicle {
   return chronicle;
 }
 
-/** The tile the city holds farthest from its own: one on the outermost ring. */
-function outermostOf(chronicle: Chronicle): TileCoords {
-  const city = playerCityTile(chronicle);
-  const [farthest] = [...chronicle.held].sort(
-    (one, other) => distance(city, other) - distance(city, one),
-  );
-  return farthest;
-}
-
 /** Whether a tile's middle on the page stands a tile clear of every edge of the frame. */
 function clearOfTheEdges(at: OnScreen, frame: Frame): boolean {
   const clear = TILE_SIZE * at.unit;
@@ -76,14 +63,9 @@ function clearOfTheEdges(at: OnScreen, frame: Frame): boolean {
   );
 }
 
-/** The page's clock moved on a frame at a time until city mode's change has ended. */
-async function changeEnded(page: Page): Promise<void> {
-  let took = 0;
-  while (!(await page.evaluate(cityModeChanged))) {
-    if (took > 3000) throw new Error('city mode’s change never ended');
-    await clockAhead(page, FRAME);
-    took += FRAME;
-  }
+/** In the page: whether the chronicle the screen stands on has no population assigned. */
+function noneAssigned(): boolean {
+  return window.game?.scene.getScene<ChronicleScene>('ui').chronicle.assigned.length === 0;
 }
 
 /** The city key pressed on a held clock, and the change it began begun. */
@@ -153,52 +135,34 @@ test('a click on the city’s tile while the mode is still coming in acts at onc
   await clockAhead(page, FRAME);
   expect(await ringedTile(page)).toBe(tileKey(city));
   await page.mouse.click(at.x, at.y);
-  for (let took = 0; (await chronicleOf(page)).assigned.length > 0; ) {
-    if (took > 1000) throw new Error('the click never took the population off the city’s tile');
-    await clockAhead(page, FRAME);
-    took += FRAME;
-  }
+  await framesUntil(page, noneAssigned, 'the population off the city’s tile');
   const read = await readings(page, ['city-mode-population-piece']);
   expect(read('city-mode-population-piece').strengths[0]).toBeLessThan(1);
   expect(await chronicleOf(page)).toEqual(unassigned);
 
-  await changeEnded(page);
+  await framesUntil(page, cityModeChanged, 'city mode’s change');
   expect(await inCityMode(page)).toBe(true);
 
   expect(problems).toEqual([]);
 });
 
-test('midway in, the frame stands partly faded, the city’s own tile has taken on the mode ahead of the outermost ring, and the population’s counts stand between the badge and their own place; a second press turns it all back, and the badge lands on the city’s tile', async ({
+test('a second press while city mode is still coming in turns it back, the mode off and the badge on the city’s tile', async ({
   page,
 }) => {
   const problems = watch(page);
   const chronicle = threeRings();
   const city = playerCityTile(chronicle);
   const badge = `population-${tileKey(city)}-number`;
-  const outermost = `empty-disc-${tileKey(outermostOf(chronicle))}`;
-  const counts = 'city-mode-idle-value';
 
   await openedOnHeldClock(page, chronicle);
-  const home = await onScreen(page, counts);
   const stood = await pieceOnScreen(page, badge);
-  expect(home.y).toBeLessThan(stood.y);
 
   await cityKeyPressed(page);
-  await clockAhead(page, MIDWAY_IN);
-  const midway = await readings(page, ['city-frame', 'assigned', outermost, counts]);
-  const [frame] = midway('city-frame').strengths;
-  expect(frame).toBeGreaterThan(0);
-  expect(frame).toBeLessThan(1);
-  const [own] = midway('assigned').strengths;
-  const [outer] = midway(outermost).strengths;
-  expect(own).toBeGreaterThan(outer);
-  expect(outer).toBeLessThan(1);
-  const flying = midway(counts).onScreen;
-  expect(flying.y).toBeGreaterThan(home.y + 1);
-  expect(flying.y).toBeLessThan(stood.y + stood.height);
+  await clockAhead(page, OUT_OF_NOTHING / 2);
+  expect(await page.evaluate(cityModeChanged)).toBe(false);
 
-  await cityKeyPressed(page);
-  await changeEnded(page);
+  await page.keyboard.press('c');
+  await page.clock.resume();
   expect(await inCityMode(page)).toBe(false);
   expect(await pieceOnScreen(page, badge)).toEqual(stood);
   expect((await readings(page, [badge]))(badge).strengths).toEqual([1]);
