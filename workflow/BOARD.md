@@ -8,9 +8,13 @@ Before intake: `- **Title** — what it is about.` After intake: `- **Title** �
 
 The look's pool — the ideas each rung takes, the fits and colour readings accepted until this version, the cursor finding — is [`LOOK.md`](LOOK.md), read at each rung's cut and deleted at the close.
 
-- **Life at rest** — idle motion where nothing is happening: the player's unspent units swaying until they dim, herds wandering in their tiles and the pool's other candidates, each loop at its own pace whatever the Animation speed.
 - **The Nomadic tutorial** — a tutorial teaching the Nomadic Age, city mode among what it explains, its first chronicle's goal being to capture a site.
 - **Sound and music** — last, so a version closed early still looks whole.
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
+
+- **The units to act sway** — a unit of the player's that can still act sways where it stands until it dims, an embarked unit and its canoe as one mark, and an option of the Graphics window holds all of life at rest still.
+- **The herds wander** — each animal of a herd drifts inside its tile while nothing happens to it.
+- **Smoke off a hearth** — as a try, smoke rising off the fires the map draws, from Kenney's puffs; taken or dropped on its page.
+- **The main menu's picture drifts** — the main menu's picture moving slowly behind its block, held still by the same option.
