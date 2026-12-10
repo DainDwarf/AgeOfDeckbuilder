@@ -28,6 +28,9 @@ import {
   fromMainMenu,
   HOLDING,
   HUNT,
+  LEDGER_PANEL,
+  LEDGER_TAB,
+  LEDGER_TAB_GLOW,
   mainMenuThenContinue,
   mapFrame,
   medallion,
@@ -61,12 +64,9 @@ import {
 /** The technology whose achievement counts the hunts played. */
 const HUNTING = 'trapping';
 
-/** The ledger's panel, its tab, the tab's sign and the tally it reads folded. */
-const PANEL = 'pinned-achievements';
-const TAB = 'pinned-achievements-tab';
-const SIGN = 'pinned-achievements-tab-sign';
-const TALLY = 'pinned-achievements-tally';
-const TAB_GLOW = 'pinned-achievements-tab-glow';
+/** The ledger's tab's sign and the tally it reads folded. */
+const SIGN = `${LEDGER_TAB}-sign`;
+const TALLY = `${LEDGER_PANEL}-tally`;
 
 /**
  * The frame the ledger's rows stand in, which stops a press over the map; the capstone's row at the
@@ -197,7 +197,7 @@ test('a chronicle of the second age stands the pinned achievements it reads in o
     ...stack.map(pinnedAchievement),
     ...each('name'),
     ...each('rule'),
-    PANEL,
+    LEDGER_PANEL,
     ROWS_FRAME,
     CAPSTONE,
   ]);
@@ -217,7 +217,7 @@ test('a chronicle of the second age stands the pinned achievements it reads in o
 
   // A row stands from its rule down to the next row's, the last down to the ledger's foot less the
   // panel's reach under it, the capstone's from the ledger's top down to the first rule.
-  const ledger = pieceOnScreenOf(seen(PANEL));
+  const ledger = pieceOnScreenOf(seen(LEDGER_PANEL));
   const { unit } = seen(each('rule')[0]).onScreen;
   const tops = each('rule').map((rule) => seen(rule).boundsOnScreen.y);
   const bottoms = [...tops.slice(1), ledger.y + ledger.height - LEDGER.foot * unit];
@@ -264,19 +264,19 @@ test('a ledger holding the capstone’s row alone stands as far under its tab as
   expect(stackedIn(chronicle, campaign.pins)).toEqual([]);
 
   await openSaved(page, chronicle, campaign);
-  const seen = await readings(page, [ROWS_FRAME, PANEL, TAB]);
-  const ledger = pieceOnScreenOf(seen(PANEL));
-  const tab = pieceOnScreenOf(seen(TAB));
+  const seen = await readings(page, [ROWS_FRAME, LEDGER_PANEL, LEDGER_TAB]);
+  const ledger = pieceOnScreenOf(seen(LEDGER_PANEL));
+  const tab = pieceOnScreenOf(seen(LEDGER_TAB));
   const frame = seen(ROWS_FRAME).boundsOnScreen;
   expect(ledger.y + ledger.height - (tab.y + tab.height)).toBeCloseTo(tab.y - ledger.y);
   expect(frame.y).toBeCloseTo(ledger.y);
   expect(frame.y + frame.height).toBeCloseTo(ledger.y + ledger.height);
 
-  await click(page, TAB);
-  await expect.poll(() => standing(page, PANEL)).toBe(false);
+  await click(page, LEDGER_TAB);
+  await expect.poll(() => standing(page, LEDGER_PANEL)).toBe(false);
   await rested(page);
-  const folded = await readings(page, [TAB, SIGN, TALLY]);
-  const closed = pieceOnScreenOf(folded(TAB));
+  const folded = await readings(page, [LEDGER_TAB, SIGN, TALLY]);
+  const closed = pieceOnScreenOf(folded(LEDGER_TAB));
   expect([folded(SIGN).standing, folded(TALLY).standing]).toEqual([true, false]);
   expect(folded(SIGN).onScreen.y).toBeCloseTo(closed.y + closed.height / 2, 0);
 
@@ -292,12 +292,12 @@ test('the pinned achievements’ ledger stands against the screen’s left edge 
 
   /** Where the rows' frame, the ledger, its tab, the resource bar and the map's frame stand on the page. */
   const laidOut = async () => {
-    const seen = await readings(page, [ROWS_FRAME, PANEL, TAB, 'resource-bar']);
+    const seen = await readings(page, [ROWS_FRAME, LEDGER_PANEL, LEDGER_TAB, 'resource-bar']);
     return {
       row: seen(ROWS_FRAME).boundsOnScreen,
       unit: seen(ROWS_FRAME).onScreen.unit,
-      ledger: pieceOnScreenOf(seen(PANEL)),
-      tab: pieceOnScreenOf(seen(TAB)),
+      ledger: pieceOnScreenOf(seen(LEDGER_PANEL)),
+      tab: pieceOnScreenOf(seen(LEDGER_TAB)),
       bar: seen('resource-bar').boundsOnScreen,
       frame: await mapFrame(page),
     };
@@ -347,11 +347,18 @@ test('a left click on the tab folds the ledger into the screen’s edge and lets
 
   /** What the ledger and its tab show, in one question to the page. */
   const laidOut = async () => {
-    const seen = await readings(page, [...names, ROWS_FRAME, PANEL, TAB, SIGN, TALLY]);
+    const seen = await readings(page, [
+      ...names,
+      ROWS_FRAME,
+      LEDGER_PANEL,
+      LEDGER_TAB,
+      SIGN,
+      TALLY,
+    ]);
     return {
       rows: names.map((name) => seen(name).standing),
-      ledger: seen(PANEL).standing,
-      tab: pieceOnScreenOf(seen(TAB)),
+      ledger: seen(LEDGER_PANEL).standing,
+      tab: pieceOnScreenOf(seen(LEDGER_TAB)),
       turn: seen(SIGN).axes.x.x,
       tally: seen(TALLY).standing ? seen(TALLY).text : undefined,
       edge: seen(ROWS_FRAME).boundsOnScreen.x,
@@ -366,7 +373,7 @@ test('a left click on the tab folds the ledger into the screen’s edge and lets
 
   await click(page, `hand-${paid.index}`);
   await aimed(page);
-  await click(page, TAB);
+  await click(page, LEDGER_TAB);
   await expect.poll(() => standing(page, 'aim')).toBe(false);
   await rested(page);
   const folded = await laidOut();
@@ -377,7 +384,7 @@ test('a left click on the tab folds the ledger into the screen’s edge and lets
   expect(folded.turn).toBeLessThan(0);
   expect(await chronicleOf(page)).toEqual(paid.chronicle);
 
-  const at = await onScreen(page, TAB);
+  const at = await onScreen(page, LEDGER_TAB);
   await page.mouse.move(at.x, at.y);
   await expect.poll(() => tooltipUp(page, 'tooltip-ui')).toBe(true);
   expect(await tooltipLines(page, 'tooltip-ui')).toEqual([
@@ -386,13 +393,13 @@ test('a left click on the tab folds the ledger into the screen’s edge and lets
   const bubble = (await readings(page, ['tooltip-ui']))('tooltip-ui').boundsOnScreen;
   expect(bubble.y).toBeGreaterThan(folded.tab.y + folded.tab.height);
 
-  await click(page, TAB);
+  await click(page, LEDGER_TAB);
   await expect.poll(async () => (await laidOut()).ledger).toBe(true);
   const back = await laidOut();
   expect(back).toMatchObject(unfolded);
   expect(back.turn).toBeGreaterThan(0);
 
-  await click(page, TAB);
+  await click(page, LEDGER_TAB);
   await expect.poll(async () => (await laidOut()).ledger).toBe(false);
   await click(page, 'menu-button');
   await expect.poll(() => standing(page, 'menu')).toBe(true);
@@ -429,8 +436,8 @@ test('a chronicle whose capstone has not landed stands the capstone’s row on i
     CAPSTONE_GOAL,
     CAPSTONE_LAYS,
     CAPSTONE_GLOW,
-    TAB_GLOW,
-    PANEL,
+    LEDGER_TAB_GLOW,
+    LEDGER_PANEL,
     first,
   ];
   expect([capstoneLanded(before), capstoneLanded(landed)]).toEqual([false, true]);
@@ -439,22 +446,32 @@ test('a chronicle whose capstone has not landed stands the capstone’s row on i
   await openSaved(page, before, campaign);
   const open = await readings(page, parts);
   expect(
-    [CAPSTONE_WORD, CAPSTONE_COUNT, CAPSTONE_GOAL, CAPSTONE_LAYS, CAPSTONE_GLOW, TAB_GLOW].map(
-      (part) => open(part).standing,
-    ),
+    [
+      CAPSTONE_WORD,
+      CAPSTONE_COUNT,
+      CAPSTONE_GOAL,
+      CAPSTONE_LAYS,
+      CAPSTONE_GLOW,
+      LEDGER_TAB_GLOW,
+    ].map((part) => open(part).standing),
   ).toEqual([true, false, false, false, false, false]);
   expect(open(CAPSTONE_WORD).text).toBe(text('capstone.word'));
-  await click(page, TAB);
-  await expect.poll(() => standing(page, PANEL)).toBe(false);
+  await click(page, LEDGER_TAB);
+  await expect.poll(() => standing(page, LEDGER_PANEL)).toBe(false);
   await rested(page);
-  expect(await standing(page, TAB_GLOW)).toBe(false);
+  expect(await standing(page, LEDGER_TAB_GLOW)).toBe(false);
 
   await openSaved(page, landed, campaign);
   const seen = await readings(page, parts);
   expect(
-    [CAPSTONE_WORD, CAPSTONE_COUNT, CAPSTONE_GOAL, CAPSTONE_LAYS, CAPSTONE_GLOW, TAB_GLOW].map(
-      (part) => seen(part).standing,
-    ),
+    [
+      CAPSTONE_WORD,
+      CAPSTONE_COUNT,
+      CAPSTONE_GOAL,
+      CAPSTONE_LAYS,
+      CAPSTONE_GLOW,
+      LEDGER_TAB_GLOW,
+    ].map((part) => seen(part).standing),
   ).toEqual([false, need > 1, true, true, true, false]);
   expect([seen(CAPSTONE_COUNT).text, seen(CAPSTONE_GOAL).text, seen(CAPSTONE_LAYS).text]).toEqual([
     text('achievement.count', { count: capstoneCountOn(CATALOGUE, landed), need }),
@@ -478,11 +495,11 @@ test('a chronicle whose capstone has not landed stands the capstone’s row on i
   await capstoneClosed(page);
   expect(await chronicleOf(page)).toEqual(landed);
 
-  await click(page, TAB);
-  await expect.poll(() => standing(page, PANEL)).toBe(false);
+  await click(page, LEDGER_TAB);
+  await expect.poll(() => standing(page, LEDGER_PANEL)).toBe(false);
   await rested(page);
-  const folded = await readings(page, [CAPSTONE_GLOW, TAB_GLOW]);
-  expect([folded(CAPSTONE_GLOW).standing, folded(TAB_GLOW).standing]).toEqual([false, true]);
+  const folded = await readings(page, [CAPSTONE_GLOW, LEDGER_TAB_GLOW]);
+  expect([folded(CAPSTONE_GLOW).standing, folded(LEDGER_TAB_GLOW).standing]).toEqual([false, true]);
 
   expect(problems).toEqual([]);
 });
@@ -502,7 +519,7 @@ test('a chronicle of the first age beside a campaign pinning a technology of the
   expect(campaign.pins).toContain(HUNTING);
 
   await openSaved(page, chronicle, campaign, choices);
-  const shown = [pinnedAchievement(HUNTING), PANEL, TAB, CAPSTONE_NAME];
+  const shown = [pinnedAchievement(HUNTING), LEDGER_PANEL, LEDGER_TAB, CAPSTONE_NAME];
   const seen = await readings(page, shown);
   expect(shown.map((name) => seen(name).standing)).toEqual([false, true, true, true]);
 

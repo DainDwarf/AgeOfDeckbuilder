@@ -10,15 +10,12 @@ import { TURN_BANNER_LENGTH } from '../src/ui/turn-banner-shape';
 import {
   beforeTheDeal,
   chronicleOf,
-  click,
   clockAhead,
+  endedOnHeldClock,
   FRAME,
   firstSeed,
   framesUntil,
-  heldClock,
   launchedAs,
-  onDesignedSpeed,
-  openSaved,
   playedOn,
   readings,
   settledOn,
@@ -59,15 +56,6 @@ function bannerAndDeal(): { banner: boolean; deal: boolean } {
     banner: window.readName?.('turn-banner').standing === true,
     deal: window.readName?.('deal').standing === true,
   };
-}
-
-/** The chronicle opened on the designed speed and on the page's clock, the clock held there, and the turn ended. */
-async function endedOnHeldClock(page: Page, chronicle: Chronicle): Promise<void> {
-  onDesignedSpeed(page);
-  await page.clock.install();
-  await openSaved(page, chronicle);
-  await heldClock(page);
-  await click(page, 'end-turn');
 }
 
 /** What the turn's banner reads, standing. */

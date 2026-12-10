@@ -87,6 +87,7 @@ import {
   type Chronicle,
   type ChronicleAchievement,
   type ChronicleCard,
+  capstoneLanded,
   type Deal,
   holderOf,
   idle,
@@ -109,6 +110,8 @@ import {
   serialiseAnimationSpeed,
 } from '../src/ui/animation-speed';
 import { type Bindings, DEFAULTS, STORED, serialiseControls, UPRIGHT } from '../src/ui/bindings';
+import { bobShare } from '../src/ui/bob';
+import { UNIT_BOB } from '../src/ui/breath';
 import { PUFFS } from '../src/ui/built-flourish';
 import { CARD_WIDTH } from '../src/ui/card-frames';
 import { heightOf } from '../src/ui/card-shape';
@@ -1734,6 +1737,219 @@ export async function claimedOnScreen(page: Page, tile: TileCoords): Promise<voi
 export async function begun(page: Page): Promise<void> {
   await clockAhead(page, FRAME);
   await clockAhead(page, FRAME);
+}
+
+/** The clock opened on the chronicle as its save holds it, and held there; where the tile stands on the page. */
+export async function clockHeldOn(
+  page: Page,
+  tile: TileCoords,
+  chronicle: Chronicle,
+  campaign?: Campaign,
+): Promise<{ x: number; y: number }> {
+  await page.clock.install();
+  await openSaved(page, chronicle, campaign);
+  const at = await tileOnScreen(page, tile);
+  await heldClock(page);
+  return at;
+}
+
+/**
+ * A left click on the named object, the clock moved on a frame at a time until the next stands and a
+ * frame more, so its objects take a press; how long that took on the page's clock.
+ */
+async function walkedOn(page: Page, name: string, next: string): Promise<number> {
+  await click(page, name);
+  let took = 0;
+  while (!(await standing(page, next))) {
+    if (took > 2000) throw new Error(`${next} never stood after a click on ${name}`);
+    await clockAhead(page, FRAME);
+    took += FRAME;
+  }
+  await clockAhead(page, FRAME);
+  return took + FRAME;
+}
+
+/** From the chronicle screen into Graphics on the held clock, the way the player walks there; how long that took. */
+export async function walkedIntoGraphics(page: Page): Promise<number> {
+  let took = await walkedOn(page, 'menu-button', 'menu');
+  took += await walkedOn(page, 'menu-settings', 'settings');
+  took += await walkedOn(page, 'settings-graphics', 'graphics');
+  return took;
+}
+
+/** The ledger's panel, its tab, and the glow round the tab folded. */
+export const LEDGER_PANEL = 'pinned-achievements';
+export const LEDGER_TAB = `${LEDGER_PANEL}-tab`;
+export const LEDGER_TAB_GLOW = `${LEDGER_TAB}-glow`;
+
+/**
+ * The chronicle opened on the designed speed and on the page's clock, the ledger folded where
+ * `folded`, the clock held, and the turn ended by a press on End turn.
+ */
+export async function endedOnHeldClock(
+  page: Page,
+  chronicle: Chronicle,
+  folded = false,
+): Promise<void> {
+  onDesignedSpeed(page);
+  await page.clock.install();
+  await openSaved(page, chronicle);
+  if (folded) {
+    await click(page, LEDGER_TAB);
+    await expect.poll(() => standing(page, LEDGER_PANEL)).toBe(false);
+  }
+  await heldClock(page);
+  await click(page, 'end-turn');
+}
+
+/**
+ * The window the capstone's landing raises risen whole on the held clock, over the chronicle it has
+ * landed on, a left click on the capstone as it rises closing nothing.
+ */
+export async function landingWhole(page: Page): Promise<void> {
+  await framesUntil(page, namedStanding, 'the capstone’s window', 'capstone');
+  expect(capstoneLanded(await chronicleOf(page))).toBe(true);
+  await click(page, 'capstone-card-0');
+  await begun(page);
+  expect(await page.evaluate(windowWhole, 'capstone')).toBe(false);
+  await framesUntil(page, windowWhole, 'the capstone’s window whole', 'capstone');
+}
+
+/** How far the page's clock moves between two readings of the units' bobs, a frame drawn at each. */
+export const RISE_STEP = 100;
+
+/** How near its rest a part stands at rest: the hair a motion's end can leave (docs/PHASER.md). */
+const HAIR = 1e-5;
+
+/**
+ * Where a unit's mark stands its painting, its halo and his canoe about the mark's own point, where it
+ * stands every other part, and whether his canoe, its health bar and its faction sign show.
+ */
+export type PartsShown = {
+  painting: number;
+  halo: number;
+  canoe: number;
+  others: number[];
+  canoeShown: boolean;
+  barShown: boolean;
+  signShown: boolean;
+};
+
+/** What the marks of the units on these tiles stand, in one question to the page. */
+export function partsOn(page: Page, tiles: readonly TileCoords[]): Promise<PartsShown[]> {
+  return page.evaluate(
+    (keys) =>
+      keys.map((key) => {
+        const mark = window.named?.(`unit-${key}`)?.object as
+          | Phaser.GameObjects.Container
+          | undefined;
+        if (mark === undefined) throw new Error(`no unit’s mark stands on ${key}`);
+        // `unitMarker` in `src/ui/map-marks.ts`: his canoe, the halo, the painting, then its faction
+        // sign's disc and glyph, its badge's, and its health bar.
+        const [canoe, halo, painting, ...others] = mark.list as Phaser.GameObjects.Image[];
+        const [sign] = others;
+        const bar = others[others.length - 1];
+        return {
+          painting: painting.y,
+          halo: halo.y,
+          canoe: canoe.y,
+          others: others.map(({ y }) => y),
+          canoeShown: canoe.visible,
+          barShown: bar.visible,
+          signShown: sign.visible,
+        };
+      }),
+    tiles.map(tileKey),
+  );
+}
+
+/** Whether a part risen that far stands at rest. */
+export function riseAtRest(rise: number): boolean {
+  return Math.abs(rise) < HAIR;
+}
+
+/**
+ * How high each unit handed stands into its bob, in the order handed: how far its painting stands
+ * over `rest`, where a painting at rest stands.
+ */
+export async function risesNow(
+  page: Page,
+  units: readonly Unit[],
+  rest: number,
+): Promise<number[]> {
+  const parts = await partsOn(
+    page,
+    units.map(({ tile }) => tile),
+  );
+  return parts.map(({ painting }) => rest - painting);
+}
+
+/** How high each unit handed stands into its bob at each step of the clock for that long, by its number. */
+export async function risesOver(
+  page: Page,
+  units: readonly Unit[],
+  rest: number,
+  span: number,
+): Promise<Map<number, number[]>> {
+  const rises = new Map<number, number[]>(units.map(({ id }) => [id, []]));
+  for (let gone = 0; gone < span; gone += RISE_STEP) {
+    await clockAhead(page, RISE_STEP);
+    const now = await risesNow(page, units, rest);
+    units.forEach(({ id }, at) => {
+      rises.get(id)?.push(now[at]);
+    });
+  }
+  return rises;
+}
+
+/**
+ * Each unit in `bob` risen at some step of a whole bob on the clock, and each in `still` at rest at
+ * every step of it.
+ */
+export async function bobbing(
+  page: Page,
+  bob: readonly Unit[],
+  still: readonly Unit[],
+  rest: number,
+): Promise<void> {
+  const read = await risesOver(page, [...bob, ...still], rest, UNIT_BOB);
+  for (const unit of bob) expect(risesOf(read, unit).every(riseAtRest)).toBe(false);
+  for (const unit of still) restsFrom(read, unit, 0);
+}
+
+/** The rises read of a unit, which throws where none were. */
+export function risesOf(read: Map<number, number[]>, unit: Unit): number[] {
+  const rises = read.get(unit.id);
+  if (rises === undefined) throw new Error(`the unit numbered ${unit.id} was never read`);
+  return rises;
+}
+
+/**
+ * A unit at rest at every step read once `from` has passed after the first, whose frame moves
+ * nothing a motion added in it (docs/PHASER.md).
+ */
+export function restsFrom(read: Map<number, number[]>, unit: Unit, from: number): void {
+  const later = risesOf(read, unit).slice(Math.ceil(from / RISE_STEP));
+  expect(later.length).toBeGreaterThan(0);
+  expect(later.every(riseAtRest)).toBe(true);
+}
+
+/**
+ * A unit at rest from the reading's start until its share of one bob has passed, then risen within a
+ * few steps: its first step risen comes after its share and no more than those steps after it.
+ */
+export function startsOnItsBeat(read: Map<number, number[]>, unit: Unit): void {
+  const first = risesOf(read, unit).findIndex((rise) => !riseAtRest(rise));
+  expect(first).toBeGreaterThanOrEqual(0);
+  const wait = bobShare(unit.id) * UNIT_BOB;
+  expect((first + 1) * RISE_STEP).toBeGreaterThanOrEqual(wait);
+  expect((first + 1) * RISE_STEP).toBeLessThanOrEqual(wait + 4 * RISE_STEP);
+}
+
+/** Where a painting at rest stands: the enemy's, which never bobs. */
+export async function restOf(page: Page, enemy: Unit): Promise<number> {
+  const [parts] = await partsOn(page, [enemy.tile]);
+  return parts.painting;
 }
 
 /** Waits for a drawn frame, so a camera moved since answers for where it now stands. */
@@ -5164,6 +5380,60 @@ export type RingShown = { tile: string; colour: number };
 
 /** A unit's ring the map shows, and its size against its own. */
 export type UnitRingShown = RingShown & { size: number };
+
+/**
+ * A rim the map shows: its tile's key, the painting its band is, and how strong the band and the
+ * line stand, to the hundredth.
+ */
+export type RimShown = { tile: string; band: string; strength: number; line: number };
+
+/**
+ * The selected tile's rim while it shows, an aimed card's rims and every ring, those in tile key
+ * order, a ring's size to the hundredth.
+ */
+type MarksShown = {
+  selected: RimShown | undefined;
+  aimed: RimShown[];
+  rings: UnitRingShown[];
+};
+
+/** What the map shows of the selection and the aim, in one question to the page. */
+export function marksShown(page: Page): Promise<MarksShown> {
+  return page.evaluate(() => {
+    const hundredth = (value: number): number => Math.round(value * 100) / 100;
+    const rimOf = (tile: string, [band, line]: Phaser.GameObjects.GameObject[]): RimShown => {
+      const image = band as Phaser.GameObjects.Image;
+      const edge = line as Phaser.GameObjects.Polygon;
+      return {
+        tile,
+        band: image.texture.key,
+        strength: hundredth(image.alpha),
+        line: hundredth(edge.alpha * edge.strokeAlpha),
+      };
+    };
+    const selected = window.named?.('selected')?.object;
+    const rim = window.shownIn?.('selected');
+    const aimed = window.shownIn?.('aim-lit') as Phaser.GameObjects.Container[] | undefined;
+    const rings = window.ringsShown?.();
+    if (selected === undefined || rim === undefined || aimed === undefined || rings === undefined) {
+      throw new Error('the map is not on the chronicle screen');
+    }
+    const byTile = (one: { tile: string }, other: { tile: string }): number =>
+      one.tile.localeCompare(other.tile);
+    return {
+      selected: rim.length === 0 ? undefined : rimOf(selected.getData('tile') as string, rim),
+      aimed: aimed.map((mark) => rimOf(mark.getData('tile') as string, mark.list)).sort(byTile),
+      rings: rings.map((ring) => ({ ...ring, size: hundredth(ring.size) })).sort(byTile),
+    };
+  });
+}
+
+/** The selected tile's rim, which throws where none shows. */
+export async function selectedRim(page: Page): Promise<RimShown> {
+  const { selected } = await marksShown(page);
+  if (selected === undefined) throw new Error('no selected tile shows its rim');
+  return selected;
+}
 
 /**
  * The tiles of the rings in the selection's white and of those in the attack's colour, each list by

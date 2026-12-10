@@ -1,12 +1,9 @@
-import { expect, type Page, test } from '@playwright/test';
-import type Phaser from 'phaser';
+import { expect, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
-import type { Campaign } from '../src/rules/campaign';
 import { aimOf } from '../src/rules/cards';
 import { cardOf } from '../src/rules/catalogue';
 import { admitted } from '../src/rules/chronicle';
-import { type TileCoords, tileKey } from '../src/rules/map';
-import type { Chronicle } from '../src/rules/state';
+import { tileKey } from '../src/rules/map';
 import { ANIMATION_SPEEDS, speedAfter } from '../src/ui/animation-speed';
 import { AIM_BREATH, SELECTION_BREATH } from '../src/ui/breath';
 import { LOOK } from '../src/ui/look';
@@ -16,105 +13,26 @@ import {
   campaignWith,
   click,
   clockAhead,
-  FRAME,
+  clockHeldOn,
   HEAL,
-  heldClock,
   hurtBesideAnEnemy,
   launchedAs,
+  marksShown,
   onScreen,
-  openSaved,
+  type RimShown,
+  selectedRim,
   standing,
   textOf,
-  tileOnScreen,
   type UnitRingShown,
+  walkedIntoGraphics,
   watch,
 } from './chronicle-screen';
 
 const CAMPAIGN = campaignWith([HEAL]);
 
-/**
- * A rim the map shows: its tile's key, the painting its band is, and how strong the band and the
- * line stand, to the hundredth.
- */
-type RimShown = { tile: string; band: string; strength: number; line: number };
-
-/**
- * The selected tile's rim while it shows, an aimed card's rims and every ring, those in tile key
- * order, a ring's size to the hundredth.
- */
-type MarksShown = { selected: RimShown | undefined; aimed: RimShown[]; rings: UnitRingShown[] };
-
-/** What the map shows of the selection and the aim, in one question to the page. */
-function marksShown(page: Page): Promise<MarksShown> {
-  return page.evaluate(() => {
-    const hundredth = (value: number): number => Math.round(value * 100) / 100;
-    const rimOf = (tile: string, [band, line]: Phaser.GameObjects.GameObject[]): RimShown => {
-      const image = band as Phaser.GameObjects.Image;
-      const edge = line as Phaser.GameObjects.Polygon;
-      return {
-        tile,
-        band: image.texture.key,
-        strength: hundredth(image.alpha),
-        line: hundredth(edge.alpha * edge.strokeAlpha),
-      };
-    };
-    const selected = window.named?.('selected')?.object;
-    const rim = window.shownIn?.('selected');
-    const aimed = window.shownIn?.('aim-lit') as Phaser.GameObjects.Container[] | undefined;
-    const rings = window.ringsShown?.();
-    if (selected === undefined || rim === undefined || aimed === undefined || rings === undefined) {
-      throw new Error('the map is not on the chronicle screen');
-    }
-    const byTile = (one: { tile: string }, other: { tile: string }): number =>
-      one.tile.localeCompare(other.tile);
-    return {
-      selected: rim.length === 0 ? undefined : rimOf(selected.getData('tile') as string, rim),
-      aimed: aimed.map((mark) => rimOf(mark.getData('tile') as string, mark.list)).sort(byTile),
-      rings: rings.map((ring) => ({ ...ring, size: hundredth(ring.size) })).sort(byTile),
-    };
-  });
-}
-
-/** The selected tile's rim, which throws where none shows. */
-async function selectedRim(page: Page): Promise<RimShown> {
-  const { selected } = await marksShown(page);
-  if (selected === undefined) throw new Error('no selected tile shows its rim');
-  return selected;
-}
-
 /** A rim as it stands, whatever tile it is on. */
 function asWorn({ band, strength, line }: RimShown): Omit<RimShown, 'tile'> {
   return { band, strength, line };
-}
-
-/** The clock opened on the chronicle as its save holds it, and held there; where the tile stands on the page. */
-async function heldOn(
-  page: Page,
-  tile: TileCoords,
-  chronicle: Chronicle,
-  campaign?: Campaign,
-): Promise<{ x: number; y: number }> {
-  await page.clock.install();
-  await openSaved(page, chronicle, campaign);
-  const at = await tileOnScreen(page, tile);
-  await heldClock(page);
-  return at;
-}
-
-/**
- * A left click on the named object, the clock moved on a frame at a time until the next stands and a
- * frame more, so its objects take a press; how long that took on the page's clock.
- */
-async function walkedOn(page: Page, name: string, next: string): Promise<number> {
-  await click(page, name);
-  let took = 0;
-  while (!(await standing(page, next))) {
-    if (took > 2000) throw new Error(`${next} never stood after a click on ${name}`);
-    await clockAhead(page, FRAME);
-    took += FRAME;
-  }
-  await clockAhead(page, FRAME);
-  return took + FRAME;
 }
 
 test('a selected tile’s rim falls from its strength at rest, its band deepening, to its deepest half a breath on, and is back at rest at the breath’s end', async ({
@@ -123,7 +41,7 @@ test('a selected tile’s rim falls from its strength at rest, its band deepenin
   const problems = watch(page);
   const { chronicle, bare } = hurtBesideAnEnemy(CAMPAIGN);
 
-  const at = await heldOn(page, bare, chronicle, CAMPAIGN);
+  const at = await clockHeldOn(page, bare, chronicle, CAMPAIGN);
   await page.mouse.click(at.x, at.y);
   const rest = await selectedRim(page);
   expect(rest.tile).toBe(tileKey(bare));
@@ -156,7 +74,7 @@ test('an aimed card’s rims breathe as one from rest, at its deepest when a sel
   const lit = admitted(CATALOGUE, opened, settle);
   expect(lit.length).toBeGreaterThan(1);
 
-  const at = await heldOn(page, lit[0], opened);
+  const at = await clockHeldOn(page, lit[0], opened);
   const card = await onScreen(page, 'hand-0');
 
   await page.mouse.click(at.x, at.y);
@@ -194,7 +112,7 @@ test('a selected unit’s ring grows to its largest half a breath on and back, t
   expect(healed.length).toBeGreaterThan(1);
   const [cityKey, enemyKey] = [city, enemy].map(tileKey);
 
-  const at = await heldOn(page, city, chronicle, CAMPAIGN);
+  const at = await clockHeldOn(page, city, chronicle, CAMPAIGN);
   const card = await onScreen(page, `hand-${index}`);
 
   /** The rings shown in the selection's white at that size. */
@@ -247,7 +165,7 @@ test('a press on Animation speed while the selected tile’s rim breathes leaves
   const { chronicle, bare } = hurtBesideAnEnemy(CAMPAIGN);
   const fastest = ANIMATION_SPEEDS[ANIMATION_SPEEDS.length - 1];
 
-  const at = await heldOn(page, bare, chronicle, CAMPAIGN);
+  const at = await clockHeldOn(page, bare, chronicle, CAMPAIGN);
   await page.mouse.click(at.x, at.y);
   const rest = await selectedRim(page);
   await begun(page);
@@ -255,10 +173,7 @@ test('a press on Animation speed while the selected tile’s rim breathes leaves
   const deepest = await selectedRim(page);
   expect(deepest).not.toEqual(rest);
 
-  let breathed = SELECTION_BREATH / 2;
-  breathed += await walkedOn(page, 'menu-button', 'menu');
-  breathed += await walkedOn(page, 'menu-settings', 'settings');
-  breathed += await walkedOn(page, 'settings-graphics', 'graphics');
+  const breathed = SELECTION_BREATH / 2 + (await walkedIntoGraphics(page));
   await click(page, 'graphics-animation-speed');
   expect(await textOf(page, 'graphics-animation-speed-label')).toBe(
     text('graphics.speed', { speed: speedAfter(fastest) }),
@@ -281,7 +196,7 @@ test('a render that keeps the selection leaves the selected tile’s rim where i
   const { chronicle, bare, city } = hurtBesideAnEnemy(CAMPAIGN);
   const sign = `faction-sign-${tileKey(city)}`;
 
-  const at = await heldOn(page, bare, chronicle, CAMPAIGN);
+  const at = await clockHeldOn(page, bare, chronicle, CAMPAIGN);
   const button = await onScreen(page, 'faction-signs-button');
   await page.mouse.click(at.x, at.y);
   const rest = await selectedRim(page);

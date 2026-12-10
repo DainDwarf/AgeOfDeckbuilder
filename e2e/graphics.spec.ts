@@ -25,9 +25,10 @@ import {
 
 const OPENED = settledOn(1);
 
-const ROW = 'graphics-animation-speed';
+const SPEED = 'graphics-animation-speed';
 const FULLSCREEN = 'graphics-fullscreen';
 const SIZE = 'graphics-interface-size';
+const AMBIENT = 'graphics-ambient-animation';
 
 /** What the Animation speed row's button reads at that speed. */
 function speedRead(speed: number): string {
@@ -36,8 +37,8 @@ function speedRead(speed: number): string {
 
 /** A press on the row, waited for until it reads that speed. */
 async function pressedTo(page: Page, speed: number): Promise<void> {
-  await click(page, ROW);
-  await expect.poll(() => textOf(page, `${ROW}-label`)).toBe(speedRead(speed));
+  await click(page, SPEED);
+  await expect.poll(() => textOf(page, `${SPEED}-label`)).toBe(speedRead(speed));
 }
 
 /** Back onto the bare chronicle screen, on the back key. */
@@ -105,11 +106,11 @@ async function drawnAt(
   };
 }
 
-test('the Graphics window lists Fullscreen, Interface size and Animation speed, and on a 1920 by 1080 window a press on Interface size draws the chronicle screen under the menu at the next size at once, 200% and Largest at the size that holds 1280 by 720, kept across a reload', async ({
+test('the Graphics window lists Fullscreen, Interface size, Animation speed and Ambient animation, and on a 1920 by 1080 window a press on Interface size draws the chronicle screen under the menu at the next size at once, 200% and Largest at the size that holds 1280 by 720, kept across a reload', async ({
   page,
 }) => {
   const problems = watch(page);
-  const rows = [FULLSCREEN, SIZE, ROW];
+  const rows = [FULLSCREEN, SIZE, SPEED, AMBIENT];
   const most = Math.min(WIDE.width / DESIGN_WINDOW.width, WIDE.height / DESIGN_WINDOW.height);
 
   await page.setViewportSize(WIDE);
@@ -176,7 +177,7 @@ test('a press on the row moves the speed on, kept across a reload, and ×4 goes 
 
   await openSaved(page, OPENED);
   await intoGraphics(page);
-  expect(await textOf(page, `${ROW}-label`)).toBe(speedRead(1));
+  expect(await textOf(page, `${SPEED}-label`)).toBe(speedRead(1));
   expect(await scenesPlayAt(page)).toEqual([1, 1, 1]);
 
   await pressedTo(page, 2);
@@ -188,7 +189,7 @@ test('a press on the row moves the speed on, kept across a reload, and ×4 goes 
   await capstoneClosed(page);
 
   await intoGraphics(page);
-  expect(await textOf(page, `${ROW}-label`)).toBe(speedRead(4));
+  expect(await textOf(page, `${SPEED}-label`)).toBe(speedRead(4));
 
   await pressedTo(page, 1);
   expect(await scenesPlayAt(page)).toEqual([1, 1, 1]);
@@ -279,7 +280,7 @@ test('a spec opens at ×4: the three scenes play at it and the row reads it', as
   expect(await scenesPlayAt(page)).toEqual([4, 4, 4]);
 
   await intoGraphics(page);
-  expect(await textOf(page, `${ROW}-label`)).toBe(speedRead(4));
+  expect(await textOf(page, `${SPEED}-label`)).toBe(speedRead(4));
 
   expect(problems).toEqual([]);
 });

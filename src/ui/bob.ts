@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
+import { ambientAnimation } from './ambient-animation';
 import { atWallClock } from './animation-speed';
-import { BOB_TO_REST, type Breath, breathe, UNIT_BOB } from './breath';
+import { BOB_TO_REST, type Breath, breatheUnheld, UNIT_BOB } from './breath';
 
 /** The share of one bob the unit of that number waits before each start of its bob, under one and its own. */
 export function bobShare(unit: number): number {
@@ -10,8 +11,8 @@ export function bobShare(unit: number): number {
 /** A unit's bob, handing how high it stands, from 0 at rest to 1 at its top. */
 export type Bob = {
   /**
-   * Whether the unit may bob: it starts from rest its share of one bob after it may and stands at
-   * rest, and comes to rest where it may not.
+   * Whether the unit may bob, Ambient animation on: it starts from rest its share of one bob after it
+   * may and stands at rest, and comes to rest where it may not. Asked again every frame.
    */
   may(on: boolean): void;
   /** How high it stands handed again, whatever took the unit's parts since. */
@@ -42,7 +43,7 @@ export function unitBob(scene: Phaser.Scene, unit: number, lifted: (height: numb
         onComplete: () => {
           waiting = undefined;
           at.left = 1;
-          bobbing = breathe(scene, UNIT_BOB, (deep) => {
+          bobbing = breatheUnheld(scene, UNIT_BOB, (deep) => {
             at.deep = deep;
             lift();
           });
@@ -73,7 +74,8 @@ export function unitBob(scene: Phaser.Scene, unit: number, lifted: (height: numb
   };
 
   return {
-    may(on: boolean): void {
+    may(asked: boolean): void {
+      const on = asked && ambientAnimation();
       if (on === mayBob) return;
       mayBob = on;
       if (on) {

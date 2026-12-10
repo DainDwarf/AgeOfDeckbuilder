@@ -1,16 +1,16 @@
 import { expect, type Page, test } from '@playwright/test';
-import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { aimOf } from '../src/rules/cards';
 import { cardOf } from '../src/rules/catalogue';
 import { admitted, unitsToAct } from '../src/rules/chronicle';
-import { type TileCoords, tileKey } from '../src/rules/map';
+import { tileKey } from '../src/rules/map';
 import { unitDamaged } from '../src/rules/schedule';
 import type { Unit } from '../src/rules/units';
 import { bobShare } from '../src/ui/bob';
 import { BOB_TO_REST, UNIT_BOB } from '../src/ui/breath';
 import {
   begun,
+  bobbing,
   campaignWith,
   carriedBetween,
   chronicleOf,
@@ -28,109 +28,21 @@ import {
   idsOf,
   onScreen,
   openSaved,
+  type PartsShown,
+  partsOn,
   playersOf,
   RAFT,
+  RISE_STEP,
+  restOf,
+  restsFrom,
+  riseAtRest,
+  risesNow,
+  risesOf,
+  risesOver,
+  startsOnItsBeat,
   tileOnScreen,
   watch,
 } from './chronicle-screen';
-
-/** How far the page's clock moves between two readings of the units' bobs, a frame drawn at each. */
-const STEP = 100;
-
-/** How near its rest a part stands at rest: the hair a motion's end can leave (docs/PHASER.md). */
-const HAIR = 1e-5;
-
-/**
- * Where a unit's mark stands its painting, its halo and his canoe about the mark's own point, where it
- * stands every other part, and whether his canoe, its health bar and its faction sign show.
- */
-type PartsShown = {
-  painting: number;
-  halo: number;
-  canoe: number;
-  others: number[];
-  canoeShown: boolean;
-  barShown: boolean;
-  signShown: boolean;
-};
-
-/** What the marks of the units on these tiles stand, in one question to the page. */
-function partsOn(page: Page, tiles: readonly TileCoords[]): Promise<PartsShown[]> {
-  return page.evaluate(
-    (keys) =>
-      keys.map((key) => {
-        const mark = window.named?.(`unit-${key}`)?.object as
-          | Phaser.GameObjects.Container
-          | undefined;
-        if (mark === undefined) throw new Error(`no unit’s mark stands on ${key}`);
-        // `unitMarker` in `src/ui/map-marks.ts`: his canoe, the halo, the painting, then its faction
-        // sign's disc and glyph, its badge's, and its health bar.
-        const [canoe, halo, painting, ...others] = mark.list as Phaser.GameObjects.Image[];
-        const [sign] = others;
-        const bar = others[others.length - 1];
-        return {
-          painting: painting.y,
-          halo: halo.y,
-          canoe: canoe.y,
-          others: others.map(({ y }) => y),
-          canoeShown: canoe.visible,
-          barShown: bar.visible,
-          signShown: sign.visible,
-        };
-      }),
-    tiles.map(tileKey),
-  );
-}
-
-/** Whether a part risen that far stands at rest. */
-function atRest(rise: number): boolean {
-  return Math.abs(rise) < HAIR;
-}
-
-/**
- * How high each unit handed stands into its bob, in the order handed: how far its painting stands
- * over `rest`, where a painting at rest stands.
- */
-async function risesNow(page: Page, units: readonly Unit[], rest: number): Promise<number[]> {
-  const parts = await partsOn(
-    page,
-    units.map(({ tile }) => tile),
-  );
-  return parts.map(({ painting }) => rest - painting);
-}
-
-/** How high each unit handed stands into its bob at each step of the clock for that long, by its number. */
-async function risesOver(
-  page: Page,
-  units: readonly Unit[],
-  rest: number,
-  span: number,
-): Promise<Map<number, number[]>> {
-  const rises = new Map<number, number[]>(units.map(({ id }) => [id, []]));
-  for (let gone = 0; gone < span; gone += STEP) {
-    await clockAhead(page, STEP);
-    const now = await risesNow(page, units, rest);
-    units.forEach(({ id }, at) => {
-      rises.get(id)?.push(now[at]);
-    });
-  }
-  return rises;
-}
-
-/**
- * Each unit in `bob` risen at some step of a whole bob on the clock, and each in `still` at rest at
- * every step of it.
- */
-async function bobbing(
-  page: Page,
-  bob: readonly Unit[],
-  still: readonly Unit[],
-  rest: number,
-): Promise<void> {
-  const read = await risesOver(page, [...bob, ...still], rest, UNIT_BOB);
-  for (const unit of bob) expect(risesOf(read, unit).every(atRest)).toBe(false);
-  for (const unit of still) restsFrom(read, unit, 0);
-}
 
 /**
  * The clock moved on a step at a time until `done` answers in the page, each unit handed at rest at
@@ -146,51 +58,16 @@ async function stillUntil(
   let took = 0;
   do {
     if (took > 20_000) throw new Error('what holds the units still never ended');
-    await clockAhead(page, STEP);
-    took += STEP;
-    if (took >= from) expect((await risesNow(page, units, rest)).every(atRest)).toBe(true);
+    await clockAhead(page, RISE_STEP);
+    took += RISE_STEP;
+    if (took >= from) expect((await risesNow(page, units, rest)).every(riseAtRest)).toBe(true);
   } while (!(await page.evaluate(done)));
-}
-
-/** The rises read of a unit, which throws where none were. */
-function risesOf(read: Map<number, number[]>, unit: Unit): number[] {
-  const rises = read.get(unit.id);
-  if (rises === undefined) throw new Error(`the unit numbered ${unit.id} was never read`);
-  return rises;
-}
-
-/**
- * A unit at rest at every step read once `from` has passed after the first, whose frame moves
- * nothing a motion added in it (docs/PHASER.md).
- */
-function restsFrom(read: Map<number, number[]>, unit: Unit, from: number): void {
-  const later = risesOf(read, unit).slice(Math.ceil(from / STEP));
-  expect(later.length).toBeGreaterThan(0);
-  expect(later.every(atRest)).toBe(true);
-}
-
-/**
- * A unit at rest from the reading's start until its share of one bob has passed, then risen within a
- * few steps: its first step risen comes after its share and no more than those steps after it.
- */
-function startsOnItsBeat(read: Map<number, number[]>, unit: Unit): void {
-  const first = risesOf(read, unit).findIndex((rise) => !atRest(rise));
-  expect(first).toBeGreaterThanOrEqual(0);
-  const wait = bobShare(unit.id) * UNIT_BOB;
-  expect((first + 1) * STEP).toBeGreaterThanOrEqual(wait);
-  expect((first + 1) * STEP).toBeLessThanOrEqual(wait + 4 * STEP);
 }
 
 /** In the page: whether the mark of the unit on that tile has ended every motion of its own. */
 function homeSlid(key: string): boolean {
   const mark = window.named?.(`unit-${key}`)?.object;
   return mark !== undefined && window.game?.scene.getScene('map').tweens.isTweening(mark) === false;
-}
-
-/** Where a painting at rest stands: the enemy's, which never bobs. */
-async function restOf(page: Page, enemy: Unit): Promise<number> {
-  const [parts] = await partsOn(page, [enemy.tile]);
-  return parts.painting;
 }
 
 /** How far a unit's painting, its halo and his canoe stand over the places they stood at rest. */
@@ -232,7 +109,7 @@ test('a unit of the player’s still to act, embarked and hurt, bobs from rest i
   expect(await partsOn(page, [water])).toEqual([rest]);
   let frames = 0;
   let now = rest;
-  while (atRest(liftOf(rest, now).painting)) {
+  while (riseAtRest(liftOf(rest, now).painting)) {
     if (frames === 3) throw new Error('the unit never rose after its share of one bob');
     await clockAhead(page, FRAME);
     frames += 1;
@@ -262,7 +139,7 @@ test('a unit of the player’s still to act, embarked and hurt, bobs from rest i
   await clockAhead(page, UNIT_BOB / 2);
   const [ended] = await partsOn(page, [water]);
   expect(ended.others).toEqual(rest.others);
-  for (const rise of Object.values(liftOf(rest, ended))) expect(atRest(rise)).toBe(true);
+  for (const rise of Object.values(liftOf(rest, ended))) expect(riseAtRest(rise)).toBe(true);
 
   expect(problems).toEqual([]);
 });
@@ -298,15 +175,15 @@ test('a dimmed unit of the player’s and an enemy never bob, and the unit selec
   await page.mouse.click(at.x, at.y);
   const selected = await risesOver(page, watched, rest, BOB_TO_REST + UNIT_BOB / 2);
   restsFrom(selected, stepper, BOB_TO_REST);
-  for (const unit of healed) expect(risesOf(selected, unit).every(atRest)).toBe(false);
+  for (const unit of healed) expect(risesOf(selected, unit).every(riseAtRest)).toBe(false);
 
   await page.mouse.click(card.x, card.y);
-  const aimed = await risesOver(page, watched, rest, UNIT_BOB + 4 * STEP);
+  const aimed = await risesOver(page, watched, rest, UNIT_BOB + 4 * RISE_STEP);
   for (const unit of healed) restsFrom(aimed, unit, BOB_TO_REST);
   startsOnItsBeat(aimed, stepper);
 
   await page.keyboard.press('Escape');
-  const letGo = await risesOver(page, watched, rest, UNIT_BOB + 4 * STEP);
+  const letGo = await risesOver(page, watched, rest, UNIT_BOB + 4 * RISE_STEP);
   for (const unit of healed) startsOnItsBeat(letGo, unit);
 
   for (const read of [selected, aimed, letGo]) {
@@ -348,9 +225,9 @@ test('a unit of the player’s that bobbed, spent by its step, stands still dimm
   expect(await chronicleOf(page)).toEqual(stepped);
 
   await page.mouse.click(elsewhere.x, elsewhere.y);
-  const after = await risesOver(page, [spentNow, ...others], rest, UNIT_BOB + 4 * STEP);
+  const after = await risesOver(page, [spentNow, ...others], rest, UNIT_BOB + 4 * RISE_STEP);
   restsFrom(after, spentNow, BOB_TO_REST);
-  for (const unit of others) expect(risesOf(after, unit).every(atRest)).toBe(false);
+  for (const unit of others) expect(risesOf(after, unit).every(riseAtRest)).toBe(false);
 
   expect(problems).toEqual([]);
 });
@@ -378,12 +255,12 @@ test('a unit of the player’s a held press carries comes to rest within the com
   await carriedBetween(page, home, away);
   const carried = await risesOver(page, lit, rest, BOB_TO_REST + UNIT_BOB);
   restsFrom(carried, stepper, BOB_TO_REST);
-  for (const unit of others) expect(risesOf(carried, unit).every(atRest)).toBe(false);
+  for (const unit of others) expect(risesOf(carried, unit).every(riseAtRest)).toBe(false);
 
   await page.mouse.move(home.x, home.y, { steps: 5 });
   await page.mouse.up();
   await framesUntil(page, homeSlid, 'the slide home’s end', tileKey(stepper.tile));
-  const letGo = await risesOver(page, [stepper], rest, UNIT_BOB + 4 * STEP);
+  const letGo = await risesOver(page, [stepper], rest, UNIT_BOB + 4 * RISE_STEP);
   startsOnItsBeat(letGo, stepper);
   expect(await chronicleOf(page)).toEqual(chronicle);
 
@@ -414,7 +291,7 @@ test('every unit of the player’s comes to rest as city mode comes in and stand
   await page.keyboard.press('c');
   await stillUntil(page, players, rest, cityModeChanged, 0);
 
-  const after = await risesOver(page, players, rest, UNIT_BOB + 4 * STEP);
+  const after = await risesOver(page, players, rest, UNIT_BOB + 4 * RISE_STEP);
   for (const unit of lit) startsOnItsBeat(after, unit);
 
   expect(problems).toEqual([]);
@@ -439,12 +316,12 @@ test('every unit of the player’s comes to rest as End turn is pressed and stan
   await bobbing(page, lit, [enemy], rest);
 
   await page.mouse.click(button.x, button.y);
-  await stillUntil(page, players, rest, handLive, BOB_TO_REST + STEP);
+  await stillUntil(page, players, rest, handLive, BOB_TO_REST + RISE_STEP);
 
   const next = await chronicleOf(page);
   const acting = playersOf(next).filter(({ id }) => unitsToAct(CATALOGUE, next).has(id));
   expect(acting.length).toBeGreaterThan(1);
-  const after = await risesOver(page, acting, rest, UNIT_BOB + 4 * STEP);
+  const after = await risesOver(page, acting, rest, UNIT_BOB + 4 * RISE_STEP);
   for (const unit of acting) startsOnItsBeat(after, unit);
 
   expect(problems).toEqual([]);

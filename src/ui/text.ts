@@ -351,6 +351,7 @@ const TEXT = {
   'graphics.interface-size': 'Interface size',
   'graphics.size': '{size}%',
   'graphics.largest': 'Largest',
+  'graphics.ambient-animation': 'Ambient animation',
   'graphics.on': 'On',
   'graphics.off': 'Off',
   'key.arrow-up': '↑',

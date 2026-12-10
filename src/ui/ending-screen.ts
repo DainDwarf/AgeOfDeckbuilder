@@ -98,9 +98,9 @@ type Drawn = {
   readonly victory: VictoryDress | undefined;
 };
 
-/** A victory's dress playing: its light and its first glints, then the glints that stay. */
+/** A victory's dress playing: its light and its first glints, then the glints that stay while Ambient animation is on. */
 type VictoryPlaying = {
-  /** The light and the first glints taken down unplayed, the glints that stay sparking from here. */
+  /** The light and the first glints taken down unplayed, the glints that stay standing from here. */
   stand(): void;
   stop(): void;
 };
@@ -222,15 +222,22 @@ export function standEnding(
 
 /**
  * A victory's dress playing from the rise: its light and its first glints from a while into it, at
- * the speed set, then the glints that stay, at the wall clock's pace.
+ * the speed set, then the glints that stay, at the wall clock's pace, none while Ambient animation is off.
  */
 function playVictory(scene: Phaser.Scene, dress: VictoryDress): VictoryPlaying {
   const { glints, middle, ribbon } = dress;
   let staying: Breath | undefined;
   const stay = (): void => {
-    staying ??= cycle(scene, STANDING_GLINT.cycle, (cycles) => {
-      drawParticles(glints, middle, standingGlintsAt(ribbon, cycles));
-    });
+    staying ??= cycle(
+      scene,
+      STANDING_GLINT.cycle,
+      (cycles) => {
+        drawParticles(glints, middle, standingGlintsAt(ribbon, cycles));
+      },
+      () => {
+        for (const glint of glints) glint.setVisible(false);
+      },
+    );
   };
   const light = playRingedLight(scene, dress.flash, LOOK.influence, VICTORY_LIGHT_FROM);
   const sparking = scene.tweens.addCounter({

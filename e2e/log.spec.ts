@@ -30,6 +30,8 @@ import {
   enemyEnteredOn,
   firstSeed,
   inHand,
+  LEDGER_PANEL,
+  LEDGER_TAB,
   type LogEntry,
   logLineNamed,
   logPointed,
@@ -65,11 +67,9 @@ const LOG_FRAME = 'log-lines-frame';
 const TAB = 'log-tab';
 const SIGN = 'log-tab-sign';
 
-/** The ledger's panel, its rows' panel and the frame they scroll in, and its tab. */
-const LEDGER = 'pinned-achievements';
-const LEDGER_ROWS = 'pinned-achievements-rows';
-const LEDGER_FRAME = 'pinned-achievements-rows-frame';
-const LEDGER_TAB = 'pinned-achievements-tab';
+/** The ledger's rows' panel and the frame they scroll in. */
+const LEDGER_ROWS = `${LEDGER_PANEL}-rows`;
+const LEDGER_FRAME = `${LEDGER_PANEL}-rows-frame`;
 
 type Attack = Extract<Group, { readonly name: 'attack' }>;
 
@@ -379,8 +379,8 @@ test('a campaign pinning the most goals a second-age chronicle reads stands a le
   expect(await pieceOnScreen(page, LEDGER_TAB)).toEqual(tab);
 
   await endTurn(page);
-  const laid = await readings(page, [LEDGER, LOG]);
-  const ledger = pieceOnScreenOf(laid(LEDGER));
+  const laid = await readings(page, [LEDGER_PANEL, LOG]);
+  const ledger = pieceOnScreenOf(laid(LEDGER_PANEL));
   const log = pieceOnScreenOf(laid(LOG));
   expect(laid(LOG).standing).toBe(true);
   expect(ledger.y + ledger.height).toBeLessThan(log.y);

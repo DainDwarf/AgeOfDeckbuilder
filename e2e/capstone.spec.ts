@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import type { Campaign } from '../src/rules/campaign';
 import { capstoneReading } from '../src/rules/schedule';
-import { type Chronicle, capstoneLanded, cardsInPiles } from '../src/rules/state';
+import { type Chronicle, cardsInPiles } from '../src/rules/state';
 import { OUT_OF_NOTHING } from '../src/ui/animation-speed';
 import { PANEL_FLIGHT } from '../src/ui/capstone-landing-shape';
 import { capstoneName, capstoneText } from '../src/ui/event-text';
@@ -12,24 +12,25 @@ import { text } from '../src/ui/text';
 import type { Reference } from '../src/ui/text-run';
 import {
   beforeTheLanding,
-  begun,
   capstoneClosed,
   cardOnFace,
   chronicleOf,
   cleared,
   click,
   clockAhead,
+  endedOnHeldClock,
   FRAME,
   framesUntil,
   handLive,
-  heldClock,
   idsOf,
+  LEDGER_PANEL,
+  LEDGER_TAB_GLOW,
+  landingWhole,
   loreOf,
   namedIn,
   namedOnceIn,
   namedStanding,
   nameOnScreen,
-  onDesignedSpeed,
   onScreen,
   openSaved,
   pieceOnScreenOf,
@@ -124,40 +125,6 @@ function goneFrom(name: string): boolean {
   return window.readName?.(name).standing !== true;
 }
 
-/** The ledger's panel, its tab, and the glow round the tab folded. */
-const LEDGER = 'pinned-achievements';
-const TAB = `${LEDGER}-tab`;
-const TAB_GLOW = `${TAB}-glow`;
-
-/**
- * The chronicle opened on the designed speed and on the page's clock, the ledger folded where
- * `folded`, the clock held, and the turn that lands the capstone ended by a press on End turn.
- */
-async function endedOnHeldClock(page: Page, before: Chronicle, folded: boolean): Promise<void> {
-  onDesignedSpeed(page);
-  await page.clock.install();
-  await openSaved(page, before);
-  if (folded) {
-    await click(page, TAB);
-    await expect.poll(() => standing(page, LEDGER)).toBe(false);
-  }
-  await heldClock(page);
-  await click(page, 'end-turn');
-}
-
-/**
- * The window the capstone's landing raises risen whole on the held clock, over the chronicle it has
- * landed on, a left click on the capstone as it rises closing nothing.
- */
-async function landingWhole(page: Page): Promise<void> {
-  await framesUntil(page, namedStanding, 'the capstone’s window', 'capstone');
-  expect(capstoneLanded(await chronicleOf(page))).toBe(true);
-  await click(page, 'capstone-card-0');
-  await begun(page);
-  expect(await page.evaluate(windowWhole, 'capstone')).toBe(false);
-  await framesUntil(page, windowWhole, 'the capstone’s window whole', 'capstone');
-}
-
 test('a capstone landing on an End turn press keeps its row on its first reading under the turn’s banner and under the window the landing raises, which takes no press until it stands whole; closed, the window goes and the row reads its landing under its glow only once the panel has flown to it, and the hand takes a press once the row stands open', async ({
   page,
 }) => {
@@ -201,12 +168,12 @@ test('with the ledger folded, the glow round its tab comes in only as the panel 
 
   await endedOnHeldClock(page, before, true);
   await landingWhole(page);
-  expect(await standing(page, TAB_GLOW)).toBe(false);
+  expect(await standing(page, LEDGER_TAB_GLOW)).toBe(false);
   await click(page, 'capstone-card-0');
-  const flown = await framesUntil(page, namedStanding, 'the tab’s glow', TAB_GLOW);
+  const flown = await framesUntil(page, namedStanding, 'the tab’s glow', LEDGER_TAB_GLOW);
   expect(flown).toBeGreaterThanOrEqual(PANEL_FLIGHT);
   expect(flown).toBeLessThanOrEqual(PANEL_FLIGHT + 4 * FRAME);
-  expect(await standing(page, LEDGER)).toBe(false);
+  expect(await standing(page, LEDGER_PANEL)).toBe(false);
 
   await framesUntil(page, handLive, 'the hand live');
   expect(await chronicleOf(page)).toEqual(landed);

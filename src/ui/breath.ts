@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { ambientAnimation, onAmbientAnimation } from './ambient-animation';
 import { atWallClock } from './animation-speed';
 
 /**
@@ -21,14 +22,40 @@ export type Breath = {
 };
 
 /**
- * Cycles that long played one after another at the wall clock's pace, for ever: `moved` is handed how
- * many have passed, from 0 as they begin and at every step.
+ * The loop `play` starts, playing while Ambient animation is on and standing as `rest` leaves it
+ * while it is off, turned as the setting turns, from its start again each time it is turned on.
  */
-export function cycle(
-  scene: Phaser.Scene,
-  length: number,
-  moved: (cycles: number) => void,
-): Breath {
+function held(scene: Phaser.Scene, play: () => Breath, rest: () => void): Breath {
+  let playing: Breath | undefined;
+  const heard = (on: boolean): void => {
+    if (on) {
+      playing ??= play();
+      return;
+    }
+    playing?.stop();
+    playing = undefined;
+    rest();
+  };
+  heard(ambientAnimation());
+  const unheard = onAmbientAnimation(heard);
+  // `Phaser.Scenes.Events.SHUTDOWN`: the specs import this module, and Phaser cannot be imported there.
+  scene.events.once('shutdown', unheard);
+  return {
+    again(): void {
+      if (playing === undefined) rest();
+      else playing.again();
+    },
+    stop(): void {
+      playing?.stop();
+      playing = undefined;
+      unheard();
+      scene.events.off('shutdown', unheard);
+    },
+  };
+}
+
+/** Cycles played one after another, as `cycle` plays them, held by nothing. */
+function cycling(scene: Phaser.Scene, length: number, moved: (cycles: number) => void): Breath {
   let passed = 0;
   let at = 0;
   let tween: Phaser.Tweens.Tween;
@@ -65,11 +92,24 @@ export function cycle(
 }
 
 /**
- * A breath begun at rest and played at the wall clock's pace, out to its deepest and back, easing in
- * and out at both ends, for ever: `moved` is handed how deep it stands, from 0 at rest to 1 at its
- * deepest, as it begins and at every step.
+ * Cycles that long played one after another at the wall clock's pace, for ever, while Ambient
+ * animation is on: `moved` is handed how many have passed, from 0 as they begin and at every step;
+ * `still` stands them as they stand while it is off.
  */
-export function breathe(
+export function cycle(
+  scene: Phaser.Scene,
+  length: number,
+  moved: (cycles: number) => void,
+  still: () => void,
+): Breath {
+  return held(scene, () => cycling(scene, length, moved), still);
+}
+
+/**
+ * A breath as `breathe` plays it, held by nothing: what plays it holds it still under Ambient
+ * animation itself.
+ */
+export function breatheUnheld(
   scene: Phaser.Scene,
   length: number,
   moved: (deep: number) => void,
@@ -96,4 +136,23 @@ export function breathe(
       tween.stop();
     },
   };
+}
+
+/**
+ * A breath begun at rest at the wall clock's pace, out to its deepest and back, eased at both ends,
+ * for ever while Ambient animation is on and at rest while it is off: `moved` is handed how deep it
+ * stands, from 0 at rest to 1 at its deepest, as it begins and at every step.
+ */
+export function breathe(
+  scene: Phaser.Scene,
+  length: number,
+  moved: (deep: number) => void,
+): Breath {
+  return held(
+    scene,
+    () => breatheUnheld(scene, length, moved),
+    () => {
+      moved(0);
+    },
+  );
 }

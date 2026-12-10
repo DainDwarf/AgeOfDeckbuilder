@@ -1,5 +1,6 @@
 import RECORD from 'virtual:licence-record';
 import Phaser from 'phaser';
+import { ambientAnimation, onAmbientAnimation, pressAmbientAnimation } from './ambient-animation';
 import { animationSpeed, pressAnimationSpeed } from './animation-speed';
 import { balancedLines, balancedWrap } from './balanced-wrap';
 import {
@@ -659,7 +660,10 @@ function layControls(
   };
 }
 
-/** A row of a setting the game keeps, reading it, a press turning it and the row reading it again. */
+/**
+ * A row of a setting the game keeps, reading it, a press turning it and the row reading it again, and
+ * again at every change `follows` hears until the row goes, where one is handed.
+ */
 function keptRow(
   scene: Phaser.Scene,
   y: number,
@@ -667,13 +671,32 @@ function keptRow(
   row: string,
   reads: () => string,
   press: () => void,
+  follows?: (heard: () => void) => () => void,
 ): Phaser.GameObjects.GameObject[] {
   const { parts, label } = turningRow(scene, y, name, row, () => {
     press();
-    label.setText(reads());
+    read();
   });
-  label.setText(reads());
+  const read = (): void => {
+    label.setText(reads());
+  };
+  read();
+  // The menu's scene never shuts down: the row going is what has to take this off.
+  if (follows !== undefined) label.once('destroy', follows(read));
   return parts;
+}
+
+/** The Ambient animation row, reading whether what loops by itself moves, a press turning it. */
+function ambientRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameObject[] {
+  return keptRow(
+    scene,
+    y,
+    'graphics-ambient-animation',
+    text('graphics.ambient-animation'),
+    () => text(ambientAnimation() ? 'graphics.on' : 'graphics.off'),
+    pressAmbientAnimation,
+    onAmbientAnimation,
+  );
 }
 
 /** The Animation speed row, reading the speed, a press moving it to the next. */
@@ -730,7 +753,7 @@ function fullscreenRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameO
 }
 
 /** The Graphics window's rows, top down. */
-const GRAPHICS_ROWS = [fullscreenRow, sizeRow, speedRow];
+const GRAPHICS_ROWS = [fullscreenRow, sizeRow, speedRow, ambientRow];
 
 function layGraphics(scene: Phaser.Scene, root: Phaser.GameObjects.Container, top: number): void {
   GRAPHICS_ROWS.forEach((row, index) => {

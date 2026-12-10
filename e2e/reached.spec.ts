@@ -24,6 +24,8 @@ import {
   framesUntil,
   HOLDING,
   heldClock,
+  LEDGER_PANEL,
+  LEDGER_TAB,
   lastClaimToHolding,
   latticeOnScreen,
   onDesignedSpeed,
@@ -41,11 +43,9 @@ import {
   wonCampaign,
 } from './chronicle-screen';
 
-/** The ledger's panel, the folded tab, the tally it reads, and the row a folded ledger brings out. */
-const PANEL = 'pinned-achievements';
-const TAB = 'pinned-achievements-tab';
-const TALLY = 'pinned-achievements-tally';
-const OUT = 'pinned-achievements-out';
+/** The tally the folded ledger's tab reads, and the row a folded ledger brings out. */
+const TALLY = `${LEDGER_PANEL}-tally`;
+const OUT = `${LEDGER_PANEL}-out`;
 
 const CAMPAIGN = wonCampaign();
 
@@ -145,7 +145,7 @@ function outGone(): boolean {
 /** The parts of the ledger read in one question: what each reads, its ink, its strength and where it stands. */
 async function ledgerAsShown(page: Page, chronicle: Chronicle): Promise<unknown[]> {
   const parts = [
-    PANEL,
+    LEDGER_PANEL,
     'pinned-achievements-rows-frame',
     'pinned-capstone',
     ...stackedIn(chronicle).flatMap((technology) =>
@@ -233,9 +233,9 @@ function rightmost(tiles: readonly TileCoords[]): TileCoords {
 async function claimedFolded(page: Page, paid: Chronicle, tile: TileCoords): Promise<void> {
   await page.clock.install();
   await openSaved(page, paid, CAMPAIGN);
-  await click(page, TAB);
+  await click(page, LEDGER_TAB);
   await rested(page);
-  await carriedUnder(page, playerCityTile(paid), TAB);
+  await carriedUnder(page, playerCityTile(paid), LEDGER_TAB);
   await heldClock(page);
   await claimedOnScreen(page, tile);
 }
@@ -280,9 +280,9 @@ test('with the ledger folded, a claim reaching a pinned achievement brings its r
   await claimedFolded(page, paid, tile);
   await framesUntil(page, outWhole, 'the row out whole');
 
-  const out = await readings(page, [OUT, PANEL, `${ROW}-name`, `${ROW}-rule`]);
+  const out = await readings(page, [OUT, LEDGER_PANEL, `${ROW}-name`, `${ROW}-rule`]);
   expect(out(OUT).standing).toBe(true);
-  expect(out(PANEL).standing).toBe(false);
+  expect(out(LEDGER_PANEL).standing).toBe(false);
   expect(out(`${ROW}-name`).standing).toBe(true);
   expect(out(`${ROW}-rule`).standing).toBe(false);
 
@@ -291,13 +291,13 @@ test('with the ledger folded, a claim reaching a pinned achievement brings its r
   await page.mouse.click(at.x, at.y);
   await clockAhead(page, FRAME);
   expect(await ringedTile(page)).toBe(tileKey(under));
-  expect((await readings(page, [PANEL]))(PANEL).standing).toBe(false);
+  expect((await readings(page, [LEDGER_PANEL]))(LEDGER_PANEL).standing).toBe(false);
 
   await framesUntil(page, outGone, 'the row gone back');
-  const back = await readings(page, [OUT, PANEL, TAB, TALLY]);
+  const back = await readings(page, [OUT, LEDGER_PANEL, LEDGER_TAB, TALLY]);
   expect(back(OUT).standing).toBe(false);
-  expect(back(PANEL).standing).toBe(false);
-  expect(back(TAB).strengths).toEqual([1]);
+  expect(back(LEDGER_PANEL).standing).toBe(false);
+  expect(back(LEDGER_TAB).strengths).toEqual([1]);
   expect(back(TALLY).text).toBe(tallyOn(claimed));
   expect(await chronicleOf(page)).toEqual(claimed);
 
