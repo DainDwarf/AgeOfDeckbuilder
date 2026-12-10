@@ -14,7 +14,8 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The units to act sway** — a unit of the player's that can still act sways where it stands until it dims, an embarked unit and its canoe as one mark, and an option of the Graphics window holds all of life at rest still.
+- **The units to act sway** — a unit of the player's that can still act sways where it stands until it dims, an embarked unit and its canoe as one mark.
+- **Life at rest held still** — an option of the Graphics window that holds all of life at rest still, moving by default.
 - **The herds wander** — each animal of a herd drifts inside its tile while nothing happens to it.
 - **Smoke off a hearth** — as a try, smoke rising off the fires the map draws, from Kenney's puffs; taken or dropped on its page.
 - **The main menu's picture drifts** — the main menu's picture moving slowly behind its block, held still by the same option.
