@@ -69,10 +69,12 @@ import {
   onScreen,
   openSaved,
   type PieceWorn,
+  placedAt,
   playedOut,
   playerCityTile,
   type Reading,
   reacted,
+  reading,
   readings,
   readingsAndUnitMarks,
   refusalLines,
@@ -81,7 +83,6 @@ import {
   settledOn,
   shownCard,
   standing,
-  stillAt,
   stoppedTurn,
   thresholdShown,
   tileOnScreen,
@@ -963,23 +964,23 @@ test('a unit held by a press stays under the still pointer as the city key turns
   const marker = `unit-${tileKey(warrior.tile)}`;
 
   await openSaved(page, chronicle);
-  const home = await onScreen(page, marker);
+  const home = (await reading(page, marker)).placeOnScreen;
   await carriedBetween(
     page,
     await tileOnScreen(page, warrior.tile),
     await tileOnScreen(page, playerCityTile(chronicle)),
   );
   await rested(page);
-  expect(await stillAt(page, marker, home)).toBe(false);
-  const carried = await onScreen(page, marker);
+  expect(await placedAt(page, marker, home)).toBe(false);
+  const carried = (await reading(page, marker)).placeOnScreen;
 
   await page.keyboard.press('c');
   await expect.poll(() => inCityMode(page)).toBe(true);
-  expect(await stillAt(page, marker, carried)).toBe(true);
+  expect(await placedAt(page, marker, carried)).toBe(true);
 
   await page.keyboard.press('c');
   await expect.poll(() => inCityMode(page)).toBe(false);
-  expect(await stillAt(page, marker, carried)).toBe(true);
+  expect(await placedAt(page, marker, carried)).toBe(true);
 
   await page.mouse.up();
   expect(problems).toEqual([]);

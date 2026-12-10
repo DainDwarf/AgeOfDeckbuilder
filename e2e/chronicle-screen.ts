@@ -1844,7 +1844,19 @@ export async function onScreen(page: Page, name: string): Promise<OnScreen> {
 
 /** Whether a named object stands where it was measured, to the page pixel. */
 export async function stillAt(page: Page, name: string, was: OnScreen): Promise<boolean> {
-  const now = await onScreen(page, name);
+  return samePixel(await onScreen(page, name), was);
+}
+
+/**
+ * Whether a named object's own point stands where it was measured, to the page pixel: where a unit's
+ * mark stands, which its bob never moves.
+ */
+export async function placedAt(page: Page, name: string, was: OnScreen): Promise<boolean> {
+  return samePixel((await reading(page, name)).placeOnScreen, was);
+}
+
+/** Whether two points of the page stand on the same pixel. */
+function samePixel(now: OnScreen, was: OnScreen): boolean {
   return Math.round(now.x - was.x) === 0 && Math.round(now.y - was.y) === 0;
 }
 

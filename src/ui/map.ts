@@ -778,6 +778,8 @@ export function createMapView(
   const bobs = new Map<number, Bob>();
   /** Whether the end of turn is playing out. */
   let endingTurn = false;
+  /** The unit a held press carries; nothing while it carries none. */
+  let carriedUnit: number | undefined;
   /** The mark drawn on each tile the population stands on while city mode is on, by its tile's key. */
   let assignedMarks = new Map<string, Phaser.GameObjects.Container>();
 
@@ -2098,11 +2100,7 @@ export function createMapView(
     for (const unit of current.units) paintUnit(current, { drawn, live, charted }, unit);
   };
 
-  /**
-   * Each unit of the player's the map draws bobbing while it stands undimmed and is neither selected,
-   * ringed by an aim, moved by a motion, nor standing through the end of turn or city mode, from the
-   * press entering it until its look has left the map; each other coming to rest.
-   */
+  /** Each unit of the player's that may bob bobbing, by `docs/CHRONICLE-SCREEN.md`; each other coming to rest. */
   const bobUnits = (): void => {
     const current = shown;
     const free = new Set<number>();
@@ -2120,6 +2118,7 @@ export function createMapView(
         const marker = unitMarkers.get(unit.id);
         if (
           unit.faction === 'player' &&
+          unit.id !== carriedUnit &&
           marker?.visible === true &&
           shadeOf(current, unit) === 'clear' &&
           !stillOn.has(tileKey(unit.tile)) &&
@@ -2482,6 +2481,7 @@ export function createMapView(
     lightUnit,
     markerOf,
     carry: (unit) => {
+      carriedUnit = unit;
       for (const [id, marker] of unitMarkers) {
         marker.setDepth(id === unit ? CARRIED_DEPTH : UNIT_DEPTH);
       }

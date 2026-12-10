@@ -94,6 +94,7 @@ import {
   openSaved,
   pieceOnScreen,
   pinnedAchievement,
+  placedAt,
   playedOn,
   playedOut,
   playerCityTile,
@@ -1211,7 +1212,7 @@ test('a unit carried onto a lit tile the infopanel stands over and let go there 
   const mark = `unit-${tileKey(city)}`;
   const seen = await readings(page, [`tile-${tileKey(city)}`, mark]);
   const home = seen(`tile-${tileKey(city)}`).onScreen;
-  const stood = seen(mark).onScreen;
+  const stood = seen(mark).placeOnScreen;
   await page.mouse.click(home.x, home.y);
   await expect.poll(() => ringedTile(page)).toBe(tileKey(city));
   await page.mouse.click(home.x, home.y, { button: 'right' });
@@ -1220,7 +1221,7 @@ test('a unit carried onto a lit tile the infopanel stands over and let go there 
   expect(await standsOver(page, 'infopanel', step.tile, city)).toEqual([true, false]);
 
   await dragTiles(page, city, step.tile);
-  await expect.poll(() => stillAt(page, mark, stood)).toBe(true);
+  await expect.poll(() => placedAt(page, mark, stood)).toBe(true);
   expect(await chronicleOf(page)).toEqual(step.entered);
   expect(await ringedTile(page)).toBe(tileKey(city));
 
@@ -1279,10 +1280,10 @@ test('a unit carried onto a lit tile a pinned achievement stands over and let go
   const mark = `unit-${tileKey(city)}`;
   const dragged = await readings(page, [`tile-${tileKey(city)}`, mark]);
   expect(inside(dragged(`tile-${tileKey(city)}`).onScreen, await mapFrame(page))).toBe(true);
-  const stood = dragged(mark).onScreen;
+  const stood = dragged(mark).placeOnScreen;
 
   await dragTiles(page, city, step.tile);
-  await expect.poll(() => stillAt(page, mark, stood)).toBe(true);
+  await expect.poll(() => placedAt(page, mark, stood)).toBe(true);
   expect(await chronicleOf(page)).toEqual(step.entered);
 
   expect(problems).toEqual([]);

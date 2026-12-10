@@ -12,6 +12,7 @@ import { BOB_TO_REST, UNIT_BOB } from '../src/ui/breath';
 import {
   begun,
   campaignWith,
+  carriedBetween,
   chronicleOf,
   cityModeChanged,
   click,
@@ -180,6 +181,12 @@ function startsOnItsBeat(read: Map<number, number[]>, unit: Unit): void {
   expect((first + 1) * STEP).toBeLessThanOrEqual(wait + 4 * STEP);
 }
 
+/** In the page: whether the mark of the unit on that tile has ended every motion of its own. */
+function homeSlid(key: string): boolean {
+  const mark = window.named?.(`unit-${key}`)?.object;
+  return mark !== undefined && window.game?.scene.getScene('map').tweens.isTweening(mark) === false;
+}
+
 /** Where a painting at rest stands: the enemy's, which never bobs. */
 async function restOf(page: Page, enemy: Unit): Promise<number> {
   const [parts] = await partsOn(page, [enemy.tile]);
@@ -344,6 +351,41 @@ test('a unit of the player’s that bobbed, spent by its step, stands still dimm
   const after = await risesOver(page, [spentNow, ...others], rest, UNIT_BOB + 4 * STEP);
   restsFrom(after, spentNow, BOB_TO_REST);
   for (const unit of others) expect(risesOf(after, unit).every(atRest)).toBe(false);
+
+  expect(problems).toEqual([]);
+});
+
+test('a unit of the player’s a held press carries comes to rest within the coming to rest and stands still while it is carried, the units still to act bobbing on, and bobs again from rest on its beat once it is let go on its own tile', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = campaignWith([HEAL]);
+  const { chronicle, stepper, to } = fiveUnits(campaign);
+  const [enemy] = enemiesOf(chronicle);
+  const lit = playersOf(chronicle).filter(({ id }) => unitsToAct(CATALOGUE, chronicle).has(id));
+  const others = lit.filter(({ id }) => id !== stepper.id);
+  expect(others.length).toBeGreaterThan(0);
+
+  await page.clock.install();
+  await openSaved(page, chronicle, campaign);
+  const home = await tileOnScreen(page, stepper.tile);
+  const away = await tileOnScreen(page, to);
+  await heldClock(page);
+  const rest = await restOf(page, enemy);
+
+  await bobbing(page, lit, [enemy], rest);
+
+  await carriedBetween(page, home, away);
+  const carried = await risesOver(page, lit, rest, BOB_TO_REST + UNIT_BOB);
+  restsFrom(carried, stepper, BOB_TO_REST);
+  for (const unit of others) expect(risesOf(carried, unit).every(atRest)).toBe(false);
+
+  await page.mouse.move(home.x, home.y, { steps: 5 });
+  await page.mouse.up();
+  await framesUntil(page, homeSlid, 'the slide home’s end', tileKey(stepper.tile));
+  const letGo = await risesOver(page, [stepper], rest, UNIT_BOB + 4 * STEP);
+  startsOnItsBeat(letGo, stepper);
+  expect(await chronicleOf(page)).toEqual(chronicle);
 
   expect(problems).toEqual([]);
 });
