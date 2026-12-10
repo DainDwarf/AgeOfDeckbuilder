@@ -57,11 +57,11 @@ async function playTheWin(
 }
 
 /**
- * The ending screen at a frame: how strong it stands, which of its rows stand and how strong, its
- * total, and whether End chronicle reacts.
+ * The ending screen at a frame: whether its rise has ended, which of its rows stand and how strong,
+ * its total, and whether End chronicle reacts.
  */
 type PayoutFrame = {
-  readonly risen: number;
+  readonly risen: boolean;
   readonly rows: readonly { readonly standing: boolean; readonly strength: number }[];
   readonly total: string | undefined;
   readonly live: boolean;
@@ -71,9 +71,8 @@ type PayoutFrame = {
 function payoutFrame({ outcome, rows }: { outcome: string; rows: number }): PayoutFrame {
   const read = window.readName;
   if (read === undefined) throw new Error('the page reads no name');
-  const screen = window.named?.(outcome)?.object as Phaser.GameObjects.Container | undefined;
   return {
-    risen: screen?.visible === true ? screen.alpha : 0,
+    risen: window.riseEnded?.(outcome) === true,
     rows: Array.from({ length: rows }, (_, at) => {
       const row = read(`ending-row-${at}`);
       return { standing: row.standing, strength: row.strengths[0] ?? 0 };
@@ -104,7 +103,7 @@ async function payoutPlayedOut(
 
 /** The payout as it played, row by row after the rise, against the influence the chronicle paid. */
 function expectPaidOutInOrder(frames: readonly PayoutFrame[], influence: number): void {
-  const risen = frames.findIndex(({ risen }) => risen === 1);
+  const risen = frames.findIndex(({ risen }) => risen);
   const rows = frames[risen].rows.length;
   expect(rows).toBeGreaterThan(1);
   expect(frames[risen]).toMatchObject({ total: '0', live: false });
@@ -390,10 +389,10 @@ test('a defeat that paid nothing holds no row, its total reading 0 and End chron
 
   expect(paid.achievements).toEqual([]);
   expect(paid.cards.filter(({ influence }) => influence > 0)).toEqual([]);
-  const risen = frames.findIndex(({ risen }) => risen === 1);
+  const risen = frames.findIndex(({ risen }) => risen);
   expect(risen).toBe(frames.length - 1);
   expect(frames[risen]).toEqual({
-    risen: 1,
+    risen: true,
     rows: [{ standing: false, strength: 0 }],
     total: '0',
     live: true,

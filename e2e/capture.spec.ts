@@ -19,6 +19,7 @@ import {
   openSaved,
   WARRIOR,
   watch,
+  windowWhole,
 } from './chronicle-screen';
 
 /**
@@ -76,12 +77,6 @@ function dealStanding(): boolean {
   return window.readName?.('deal').standing === true;
 }
 
-/** In the page: whether the deal's window has risen whole, its rise ended on the scrim's stratum at full strength. */
-function dealRisen(): boolean {
-  const stratum = window.named?.('scrim')?.object as Phaser.GameObjects.Layer | undefined;
-  return window.readName?.('deal').standing === true && stratum?.alpha === 1;
-}
-
 /** The strengths the enemies' border stands drawn at, one to each stroke of its line. */
 async function enemyBorder(page: Page): Promise<number[]> {
   return (await borderStrokesShown(page))
@@ -129,7 +124,7 @@ test('a camp the player captures as the turn ends stands whole with no flourish,
 
   await framesUntil(page, dealStanding, 'the deal');
   expect(await page.evaluate(noFlourish)).toBe(true);
-  await framesUntil(page, dealRisen, 'the deal risen');
+  await framesUntil(page, windowWhole, 'the deal risen', 'deal');
   shown = await captureShown(page, key);
   expect(shown).toMatchObject({ flourish: false, deal: true, dead: false });
   expect(await enemyBorder(page)).toEqual([]);

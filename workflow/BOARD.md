@@ -14,5 +14,3 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
-
-- **The ending's risen frame on CI** — the specs read a rise as ended once its tween no longer plays, never off the strength it has reached, through one reading the ending's payout frames, the chronicle screen's window whole and the capture's deal risen share; `docs/PHASER.md` carries the fact; `e2e/ending.spec.ts` passes. Doc-impact: `docs/PHASER.md`. [board/ending-risen-frame.md](board/ending-risen-frame.md)

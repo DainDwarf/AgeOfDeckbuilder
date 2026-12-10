@@ -213,6 +213,11 @@ declare global {
     readPanelFace?: () => PageReading;
     /** The named Layer's or container's own objects that are shown. */
     shownIn?: (name: string) => Phaser.GameObjects.GameObject[] | undefined;
+    /**
+     * Whether the named object's rise has ended: it stands at full strength and no tween plays on it.
+     * A tween can write its end value a frame before it completes (`docs/PHASER.md`).
+     */
+    riseEnded?: (name: string) => boolean;
     /** The keys of the tiles the map lights for a unit: the reach's landings and steps. */
     litKeys?: () => string[];
     /** Each ring the map shows: the key of the tile its unit stands on, its colour and its size. */
@@ -590,6 +595,16 @@ export async function readNames(page: Page): Promise<void> {
     window.shownIn = (name) => {
       const parent = window.named?.(name)?.object as Phaser.GameObjects.Container | undefined;
       return parent?.list.filter((child) => isShown(child as Parented));
+    };
+
+    window.riseEnded = (name) => {
+      const object = window.named?.(name)?.object;
+      return (
+        object !== undefined &&
+        isShown(object as Parented) &&
+        (object as Phaser.GameObjects.Layer).alpha === 1 &&
+        !object.scene.tweens.isTweening(object)
+      );
     };
 
     // The reach is one layer carrying the keys of the tiles it lights.
@@ -1746,8 +1761,8 @@ export async function restedOnDeal(page: Page): Promise<void> {
 }
 
 /**
- * Waits for the window of that name to stand whole, its rise ended on the scrim's stratum drawn at
- * full strength, then for a drawn frame.
+ * Waits for the window of that name to stand whole, its rise ended on the scrim's stratum, then for a
+ * drawn frame.
  */
 async function restedWhole(page: Page, name: 'deal' | 'capstone'): Promise<void> {
   await page.waitForFunction(windowWhole, name);
@@ -1761,8 +1776,7 @@ export function namedStanding(name: string): boolean {
 
 /** In the page: whether the window of that name stands whole, its rise ended on the scrim's stratum. */
 export function windowWhole(name: string): boolean {
-  const stratum = window.named?.('scrim')?.object as Phaser.GameObjects.Layer | undefined;
-  return window.readName?.(name).standing === true && stratum?.alpha === 1;
+  return window.readName?.(name).standing === true && window.riseEnded?.('scrim') === true;
 }
 
 /** The deal window, standing whole, minimized by a left click on its button. */
