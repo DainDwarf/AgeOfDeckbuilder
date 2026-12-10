@@ -14,7 +14,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **Life at rest held still** — an option of the Graphics window that holds still everything that loops by itself, life at rest, the folded tab's glow under a landed capstone and the glints on a victory's ribbon among it, moving by default; whether the selection's and the aim's breaths are held too is settled at its intake.
+- **Life at rest held still** — Ambient animation, a fourth Graphics row reading On or Off, holds still when Off the units' bob, the selection's, the aim's and the attack's breaths and the folded tab's glow, and a victory's standing glints go; it follows the system's reduced-motion setting until first pressed, then is kept in the browser; `e2e/ambient-animation.spec.ts` proves it. Doc-impact: `docs/INTERFACE.md`, `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`. [board/life-at-rest-held-still.md](board/life-at-rest-held-still.md)
 - **The herds wander** — each animal of a herd drifts inside its tile while nothing happens to it.
 - **Smoke off a hearth** — as a try, smoke rising off the fires the map draws, from Kenney's puffs; taken or dropped on its page.
 - **The main menu's picture drifts** — the main menu's picture moving slowly behind its block, held still by the same option.
