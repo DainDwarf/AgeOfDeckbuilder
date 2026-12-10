@@ -2332,13 +2332,12 @@ export function besideTheDeal(page: Page): Promise<{ x: number; y: number }> {
 }
 
 /**
- * In the page: whether the ending screen of that outcome stands whole over the chronicle screen, risen
- * to full alpha and its payout whole, which End chronicle reacting says.
+ * In the page: whether the ending screen of that outcome stands whole over the chronicle screen, its
+ * rise ended and its payout whole, which End chronicle reacting says.
  */
 function endingWhole(outcome: string): boolean {
-  const screen = window.named?.(outcome)?.object as Phaser.GameObjects.Container | undefined;
   const button = window.named?.('end-chronicle')?.object;
-  return screen?.visible === true && screen.alpha === 1 && button?.input?.enabled === true;
+  return window.riseEnded?.(outcome) === true && button?.input?.enabled === true;
 }
 
 /** Whether the victory screen stands whole over the chronicle screen, its payout whole. */
