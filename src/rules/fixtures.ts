@@ -87,7 +87,7 @@ import {
 } from './map';
 import type { MapRegion } from './map-kinds';
 import { RESOURCES, type Resources, withNone } from './resources';
-import { seedRng } from './rng';
+import { nextRng, type Rng, seedRng } from './rng';
 import type { ChronicleSave } from './save';
 import {
   addedToDrawPileTop,
@@ -127,6 +127,16 @@ import {
   type Unit,
   type UnitStats,
 } from './units';
+
+/** Draws in [0, 1) from the seed, as `Math.random` would hand them. */
+export function drawsFrom(seed: number): () => number {
+  let rng: Rng = seedRng(seed);
+  return () => {
+    const next = nextRng(rng);
+    rng = next.rng;
+    return next.value;
+  };
+}
 
 /** The one unit kind the fixture camp enters. */
 export const CAMP_KIND = 'PH_Warrior';

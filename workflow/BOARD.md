@@ -14,5 +14,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **Smoke off a hearth** — done when the building of each city in sight and each camp in sight smokes from its roof as `docs/CHRONICLE-SCREEN.md` _Smoke rises off the cities and the camps_ and `docs/LOOK.md` _Smoke over a roof_ say, gives no smoke once its tile is in fog, and lets its smoke rise away with Ambient animation off; `e2e/sway.spec.ts` proves it; CI is green. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`, `docs/INTERFACE.md`. [board/smoke-off-a-hearth.md](board/smoke-off-a-hearth.md)
 - **The main menu's picture drifts** — the main menu's picture moving slowly behind its block, held still by the same option.

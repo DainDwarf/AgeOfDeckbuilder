@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { nextRng, type Rng, seedRng } from '../rules/rng';
+import { drawsFrom } from '../rules/fixtures';
 import {
   atSpot,
   HERD_PATCH,
@@ -11,16 +11,6 @@ import {
   poseOf,
 } from './herd-walk';
 import type { HerdCopy } from './marks';
-
-/** Draws in [0, 1) from the seed, as `Math.random` would hand them. */
-function drawsFrom(seed: number): () => number {
-  let rng: Rng = seedRng(seed);
-  return () => {
-    const next = nextRng(rng);
-    rng = next.rng;
-    return next.value;
-  };
-}
 
 /** Spots at the middle and in the corners of the patch, facing either way. */
 const SPOTS: readonly HerdCopy[] = [

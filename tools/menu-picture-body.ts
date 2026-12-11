@@ -236,10 +236,11 @@ type Shooting = {
 };
 
 /**
- * The chronicle opened on the running game, its map zoomed in to the closest about its middle tile and
- * shot with both veils off and nothing of the interface drawn, cut to its box, and the shot written as
- * the picture. A map standing at any other zoom, a box reaching past the map's last tile and a shot of
- * another size than the picture's are refused before anything is written.
+ * The chronicle opened on the running game, Ambient animation off, its map zoomed in to the closest
+ * about its middle tile and shot with both veils off and nothing of the interface drawn, cut to its
+ * box, and the shot written as the picture. A map standing at any other zoom, a box reaching past the
+ * map's last tile and a shot of another size than the picture's are refused before anything is
+ * written.
  */
 async function shotWritten({
   chronicle,
@@ -259,6 +260,7 @@ async function shotWritten({
       baseURL: game.address,
       viewport: windowFor(cut),
       deviceScaleFactor: density / CLOSEST_ZOOM,
+      reducedMotion: 'reduce',
     });
     await openSaved(page, chronicle, campaign, choices);
     // A deal standing keeps the map from zooming, and minimized it lets it zoom unanswered.

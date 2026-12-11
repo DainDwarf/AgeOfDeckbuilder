@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { type FeatureId, type TileCoords, tileKey } from '../rules/map';
 import { atWallClock } from './animation-speed';
-import { BOB_TO_REST, cycle } from './breath';
+import { BOB_TO_REST, countSeconds } from './breath';
 import { EASE } from './card-motion';
 import {
   atSpot,
@@ -15,11 +15,6 @@ import {
 } from './herd-walk';
 import { asPosed } from './map-own-marks';
 import { featureDressOf, herdOn } from './marks';
-
-// Long: a cycle's tween moves nothing on its first frame (`BaseTween.js:561`, `TweenData.js:264`),
-// so each new cycle loses the clock a frame.
-/** How long one cycle of the wander's clock runs, in milliseconds. */
-const CLOCK_CYCLE = 60_000;
 
 /**
  * A herd the map draws: its tile, each animal's spot and name by its copy, the images the map last
@@ -151,7 +146,7 @@ export function herdWander(
     );
   };
 
-  cycle(scene, CLOCK_CYCLE, (cycles) => wandered((cycles * CLOCK_CYCLE) / 1000), stood);
+  countSeconds(scene, wandered, stood);
 
   return {
     laid(feature, tile, images): void {

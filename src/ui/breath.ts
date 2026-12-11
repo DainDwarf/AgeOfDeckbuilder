@@ -105,6 +105,31 @@ export function cycle(
   return held(scene, () => cycling(scene, length, moved), still);
 }
 
+// Long: a cycle's tween moves nothing on its first frame (`BaseTween.js:561`, `TweenData.js:264`),
+// so each new cycle loses the clock a frame.
+/** How long one cycle of a clock counting seconds runs, in milliseconds. */
+const CLOCK_CYCLE = 60_000;
+
+/**
+ * Seconds counted at the wall clock's pace, for ever, held by nothing: `moved` is handed how many
+ * have passed, from 0 as they begin and at every step.
+ */
+export function countSecondsUnheld(scene: Phaser.Scene, moved: (seconds: number) => void): Breath {
+  return cycling(scene, CLOCK_CYCLE, (cycles) => moved((cycles * CLOCK_CYCLE) / 1000));
+}
+
+/**
+ * Seconds counted as `countSecondsUnheld` counts them while Ambient animation is on, from 0 each time
+ * it is turned on; `still` stands what they move as it stands while it is off.
+ */
+export function countSeconds(
+  scene: Phaser.Scene,
+  moved: (seconds: number) => void,
+  still: () => void,
+): Breath {
+  return held(scene, () => countSecondsUnheld(scene, moved), still);
+}
+
 /**
  * A breath as `breathe` plays it, held by nothing: what plays it holds it still under Ambient
  * animation itself.

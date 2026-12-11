@@ -127,6 +127,7 @@ import {
   fogDark,
   paintedBoxOf,
   positionOf,
+  roofOf,
   type TileDark,
   tileFace,
   type UnitShade,
@@ -215,6 +216,7 @@ import {
 } from './marks';
 import { type Commanded, NO_REACTION, type Pointing, reactsTo, thingUnder } from './pointer';
 import { asPainted, poolOf, rootedPoolOf } from './pool';
+import { smokeOverRoofs } from './smoke-over-roofs';
 import { VEILS_ON, type Veils } from './veils';
 import { createWarStamps } from './war-stamps';
 
@@ -634,6 +636,7 @@ export function createMapView(
   const features = group(strata.buildings, 'features');
   const improvements = group(strata.buildings, 'improvements');
   const sitePointers = group(strata.buildings, 'site-pointers');
+  const roofPuffs = group(strata.buildings, 'roof-smoke');
   // On the three layers and never on their marks: every render and every motion writes the marks' own.
   const showDiscs = (on: boolean): void => {
     for (const layer of [features, improvements, sitePointers]) layer.setVisible(on);
@@ -934,6 +937,7 @@ export function createMapView(
   /** What the map draws of that chronicle. */
   let { drawn, live, charted }: Drawing = { drawn: new Set(), live: new Set(), charted: new Map() };
   const herds = herdWander(scene, lying, (tile) => live.has(tileKey(tile)));
+  const roofsSmoking = smokeOverRoofs(scene, roofPuffs, (tile) => live.has(tileKey(tile)));
   /** The veils the map draws under; both stand until the console takes one off. */
   let veils: Veils = VEILS_ON;
   /** Whether every unit, every city and every camp wears its faction's sign. */
@@ -1607,6 +1611,19 @@ export function createMapView(
     herds.relaid(() => {
       for (const tile of current.tiles) paintTile(current, seen, faces, tile);
     });
+    // On a whole paint alone: a build's stamp moves the pieces it brings through a counter, which
+    // `isTweening` cannot see (`stamp` in map-motion.ts).
+    roofsSmoking.stood(
+      current.tiles.flatMap((tile) => {
+        const building = drawnOf(tile)?.tile.building;
+        if (building === undefined) return [];
+        const pieces = shownNamed(built, buildingStandsAs(tileKey(tile))) as
+          | Phaser.GameObjects.Container
+          | undefined;
+        const at = pieces && roofOf(pieces, buildingPaintingsOf(building));
+        return pieces === undefined || at === undefined ? [] : [{ tile, at, pieces }];
+      }),
+    );
   };
 
   /** The piece each corner of a river wears on a chronicle, by the corner's key, read off what the map draws of it. */

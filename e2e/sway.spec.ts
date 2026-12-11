@@ -12,11 +12,13 @@ import { BOB_TO_REST, UNIT_BOB } from '../src/ui/breath';
 import type { Point } from '../src/ui/design-space';
 import { FIRST_STEP_TAKEN, HERD_PATCH } from '../src/ui/herd-walk';
 import { HERD_COPIES, herdOn } from '../src/ui/marks';
+import { PUFF_LIFE } from '../src/ui/roof-puff';
 import {
   AMBIENT_ANIMATION_ROW,
   begun,
   bobWaitedOut,
   campaignWith,
+  campsOf,
   carriedBetween,
   chronicleOf,
   click,
@@ -40,6 +42,7 @@ import {
   playersOf,
   playing,
   scoutRoundTrip,
+  settledOn,
   swayed,
   TRAPPING,
   tileOnScreen,
@@ -71,6 +74,23 @@ function herdsStanding(page: Page, tiles: readonly TileCoords[]): Promise<Point[
       }),
     { keys: tiles.map(tileKey), copies: HERD_COPIES },
   );
+}
+
+/** Whether each tile's building stands, and how many puffs of smoke the map shows over it, in one question. */
+function smokeOver(
+  page: Page,
+  tiles: readonly TileCoords[],
+): Promise<{ building: boolean; puffs: number }[]> {
+  return page.evaluate((keys) => {
+    const smoke = window.named?.('roof-smoke')?.object as Phaser.GameObjects.Layer | undefined;
+    if (smoke === undefined) throw new Error('the map draws no smoke');
+    return keys.map((key) => ({
+      building: window.readName?.(`building-${key}`).standing === true,
+      puffs: smoke.list.filter(
+        (puff) => puff.name === `roof-smoke-${key}` && (puff as Phaser.GameObjects.Image).visible,
+      ).length,
+    }));
+  }, tiles.map(tileKey));
 }
 
 /** Whether an animal stands on that spot, within what the page's arithmetic strays by. */
@@ -252,6 +272,40 @@ ownBoot(
     expect(atSpots(await herdsStanding(page, [seen, fog]))).toEqual(
       spots.map((animals) => animals.map(() => true)),
     );
+
+    expect(problems).toEqual([]);
+  },
+);
+
+ownBoot(
+  'smoke rises over the city in sight and none over a camp in fog; with Ambient animation off the puffs already risen rise away and none stands once a puff’s life has passed',
+  async ({ page }) => {
+    const problems = watch(page);
+    const opened = settledOn(1);
+    const [camp] = campsOf(opened);
+    if (camp === undefined) throw new Error('seed 1 deals no camp');
+    const chronicle = chartedAt(CATALOGUE, opened, camp);
+    const city = playerCityTile(chronicle);
+    const seen = inSight(CATALOGUE, chronicle);
+    expect([city, camp].map((tile) => seen.has(tileKey(tile)))).toEqual([true, false]);
+
+    await clockInstalled(page);
+    await openSaved(page, chronicle);
+    await heldClock(page);
+    await begun(page);
+
+    const [overCity, overCamp] = await smokeOver(page, [city, camp]);
+    expect([overCity.building, overCamp.building]).toEqual([true, true]);
+    expect(overCity.puffs).toBeGreaterThan(0);
+    expect(overCamp.puffs).toBe(0);
+
+    await walkedIntoGraphics(page);
+    await click(page, AMBIENT_ANIMATION_ROW);
+    await begun(page);
+    const [risingAway] = await smokeOver(page, [city]);
+    expect(risingAway.puffs).toBeGreaterThan(0);
+    await clockAhead(page, PUFF_LIFE * 1000);
+    expect((await smokeOver(page, [city, camp])).map(({ puffs }) => puffs)).toEqual([0, 0]);
 
     expect(problems).toEqual([]);
   },

@@ -154,6 +154,14 @@ test('every building of the catalogue has a name and paintings on the screen', (
   }
 });
 
+test('every piece of a building’s paintings that smokes has a roof in each of its files and in no other', () => {
+  for (const id of Object.keys(CATALOGUE.buildings)) {
+    for (const { files, roofs } of buildingPaintingsOf(id).pieces) {
+      if (roofs !== undefined) expect(Object.keys(roofs).sort()).toEqual([...files].sort());
+    }
+  }
+});
+
 test('every feature of the catalogue has a name and an icon on the screen', () => {
   for (const id of Object.keys(CATALOGUE.features)) {
     expect(() => featureName(id)).not.toThrow();

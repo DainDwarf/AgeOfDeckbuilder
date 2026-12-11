@@ -229,13 +229,15 @@ export const FACE_SHEET: Sheet = {
 
 /**
  * One painting a building is drawn with: his files, one picked by the tile's place; its size against
- * the size he painted it at beside his tile, or his whole tile; and its middle about the tile's.
+ * the size he painted it at beside his tile, or his whole tile; its middle about the tile's; and on
+ * the piece a building smokes from, the roof the smoke rises out of in each file, in his pixels.
  */
 export type BuildingPiece = {
   readonly files: readonly string[];
   readonly size: number | 'tile';
   readonly x: number;
   readonly y: number;
+  readonly roofs?: Readonly<Record<string, Point>>;
 };
 
 /**
@@ -269,6 +271,17 @@ function piece(file: string, size: number | 'tile', x: number, y: number): Build
   return { files: [file], size, x, y };
 }
 
+/** One piece of one file the building smokes from, out of that roof. */
+function smokingPiece(
+  file: string,
+  size: number | 'tile',
+  x: number,
+  y: number,
+  roof: Point,
+): BuildingPiece {
+  return { ...piece(file, size, x, y), roofs: { [file]: roof } };
+}
+
 const YURT = `${LOCATIONS}/houseYurt00.png`;
 const FURS = `${GOODS_ICONS}/furs.png`;
 const IVORY = `${GOODS_ICONS}/ivory.png`;
@@ -281,15 +294,23 @@ const ROCKS = numberedFiles('hex-basic-terrain-set/Decor', 'rocks', 4);
 
 const STANDING_STONES = piece(`${LOCATIONS}/standingStones.png`, 'tile', 0, 0);
 
-/** His thatched village, one of his four picked by the tile's place. */
+const VILLAGES = numberedFiles('hex-medieval-fantasy-locations/Decor', 'villageThatched', 4);
+
+/** His thatched village, one of his four picked by the tile's place, smoking from its back hut. */
 const VILLAGE: BuildingPaintings = {
   patch: false,
   pieces: [
     {
-      files: numberedFiles('hex-medieval-fantasy-locations/Decor', 'villageThatched', 4),
+      files: VILLAGES,
       size: 'tile',
       x: 0,
       y: 0,
+      roofs: {
+        [VILLAGES[0]]: { x: 150, y: 136 },
+        [VILLAGES[1]]: { x: 110, y: 128 },
+        [VILLAGES[2]]: { x: 128, y: 130 },
+        [VILLAGES[3]]: { x: 150, y: 138 },
+      },
     },
   ],
 };
@@ -307,7 +328,11 @@ const BEAST_BONES: BuildingPaintings = { patch: false, pieces: [piece(IVORY, 0.9
 const BUILDING_PAINTINGS: Readonly<Record<string, BuildingPaintings>> = {
   hearth: {
     patch: false,
-    pieces: [piece(YURT, 1.05, 0.5, -6.7), piece(YURT, 0.95, -8.3, 3.2), piece(YURT, 1, 8.3, 4.4)],
+    pieces: [
+      smokingPiece(YURT, 1.05, 0.5, -6.7, { x: 50, y: 7 }),
+      piece(YURT, 0.95, -8.3, 3.2),
+      piece(YURT, 1, 8.3, 4.4),
+    ],
   },
   village: VILLAGE,
   'neutral-village': VILLAGE,
@@ -351,10 +376,15 @@ const BUILDING_PAINTINGS: Readonly<Record<string, BuildingPaintings>> = {
     patch: true,
     pieces: [STANDING_STONES, piece(`${LOCATIONS}/obelisk00.png`, 1.53, 0.3, -14.7)],
   },
-  camp: { patch: false, pieces: [piece(`${LOCATIONS}/banditCamp00.png`, 1.15, 0, -1.9)] },
+  camp: {
+    patch: false,
+    pieces: [smokingPiece(`${LOCATIONS}/banditCamp00.png`, 1.15, 0, -1.9, { x: 104, y: 14 })],
+  },
   'stone-camp': {
     patch: false,
-    pieces: [piece(`${LOCATIONS}/strongholdThatched00.png`, 'tile', 0, 0)],
+    pieces: [
+      smokingPiece(`${LOCATIONS}/strongholdThatched00.png`, 'tile', 0, 0, { x: 146, y: 142 }),
+    ],
   },
   'painted-cave': PAINTED_CAVE,
   'stone-painted-cave': PAINTED_CAVE,

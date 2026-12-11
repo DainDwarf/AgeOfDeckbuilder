@@ -250,6 +250,26 @@ export function asPieces(
 }
 
 /**
+ * Where the roof a container read as a building's pieces, no patch under them, smokes from stands
+ * about the container's parent, read off the file its piece wears; nothing for one giving no smoke.
+ */
+export function roofOf(
+  on: Phaser.GameObjects.Container,
+  { pieces }: BuildingPaintings,
+): Point | undefined {
+  for (const [at, { roofs }] of pieces.entries()) {
+    const image = on.list[at] as Phaser.GameObjects.Image;
+    const roof = roofs?.[image.frame.name];
+    if (roof === undefined) continue;
+    return {
+      x: on.x + image.x + (roof.x - image.displayOriginX) * image.scaleX,
+      y: on.y + image.y + (roof.y - image.displayOriginY) * image.scaleY,
+    };
+  }
+  return undefined;
+}
+
+/**
  * The box an image's paint fills about its container's own point, whatever the container stands in:
  * by the pixels he painted and not by its file.
  */
