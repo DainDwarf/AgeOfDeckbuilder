@@ -20,6 +20,7 @@ import type { CastSymbol } from './cast';
 import type { CityBar, CityBarStock } from './city-bar';
 import { addText, type Box, corners, cutTexts, ownBoxOf, UI_FONT } from './design-space';
 import { asGlyph, glyphMark, glyphOf, outlinedAsGlyphs } from './glyphs';
+import { atSpot, type HerdPose } from './herd-walk';
 import { css, LOOK, type Tone } from './look';
 import {
   asDarkened,
@@ -56,6 +57,7 @@ import {
   featureDressOf,
   featureIconOf,
   GLYPH_SHEET,
+  HERD_FOOT,
   HERD_WIDTH,
   herdOn,
   leavesRoom,
@@ -255,6 +257,8 @@ export function asRowDisc(
     .setStrokeStyle(DISC_RIM, darkened(rim.colour, dark), rim.strength);
 }
 
+// The map paints every lying mark on images of one pool, each over another's last use: a paint sets
+// every property any of them sets, the origin and the turn a herd's animal stands at included.
 /**
  * One mark a feature or an improvement lays on its tile's ground: its name, and the way to paint it
  * on what it is drawn on, an image of the features sheet unless said, darkened by its tile's dark.
@@ -264,7 +268,26 @@ type Lying<T extends Mark = Phaser.GameObjects.Image> = {
   paint(mark: T, dark: TileDark): T;
 };
 
-/** What a feature lays on its tile's ground: copies of its animal, or his pond, or nothing. */
+/** How far below its middle an animal of a herd stands on its feet, in the map's units. */
+const HERD_FOOT_DROP = (HERD_FOOT - 0.5) * HERD_WIDTH;
+
+/**
+ * An image a herd's animal is painted on, held at its feet, set where the animal stands on the tile
+ * at that place, mirrored and turned as it is.
+ */
+export function asPosed(
+  image: Phaser.GameObjects.Image,
+  coord: TileCoords,
+  { x, y, flipped, turn }: HerdPose,
+): Phaser.GameObjects.Image {
+  const middle = positionOf(coord);
+  return image
+    .setPosition(middle.x + x, middle.y + y + HERD_FOOT_DROP)
+    .setFlipX(flipped)
+    .setRotation(turn);
+}
+
+/** What a feature lays on its tile's ground: copies of its animal at their spots, or his pond, or nothing. */
 export function lyingOf(feature: FeatureId, coord: TileCoords): Lying[] {
   const key = tileKey(coord);
   const { x, y } = positionOf(coord);
@@ -276,12 +299,14 @@ export function lyingOf(feature: FeatureId, coord: TileCoords): Lying[] {
         return {
           name,
           paint: (image, dark) =>
-            asDarkened(image, dark)
-              .setTexture(FEATURE_SHEET_KEY, featureIconOf(feature))
-              .setDisplaySize(HERD_WIDTH, HERD_WIDTH)
-              .setFlipX(laid.flipped)
-              .setPosition(x + laid.x, y + laid.y)
-              .setName(name),
+            asPosed(
+              asDarkened(image, dark)
+                .setTexture(FEATURE_SHEET_KEY, featureIconOf(feature))
+                .setDisplaySize(HERD_WIDTH, HERD_WIDTH)
+                .setOrigin(0.5, HERD_FOOT),
+              coord,
+              atSpot(laid),
+            ).setName(name),
         };
       });
     case 'pond': {
@@ -292,8 +317,10 @@ export function lyingOf(feature: FeatureId, coord: TileCoords): Lying[] {
           paint: (image, dark) =>
             asDarkened(image, dark)
               .setTexture(FEATURE_SHEET_KEY, pondOn(coord))
+              .setOrigin(0.5)
               .setScale(FACE_SCALE)
               .setFlipX(false)
+              .setRotation(0)
               .setPosition(x, y)
               .setName(name),
         },
@@ -360,6 +387,7 @@ export function improvementLyingOf(
             .setOrigin(0.5, down)
             .setScale(scale)
             .setFlipX(false)
+            .setRotation(0)
             .setPosition(x + at.x, y + at.y)
             .setName(name),
       },

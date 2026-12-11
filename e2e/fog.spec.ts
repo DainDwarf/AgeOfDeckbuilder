@@ -22,9 +22,11 @@ import {
   dragUnit,
   drawnFaces,
   enter,
+  FIRST_SCOUT,
   faceCounts,
   fading,
   firstSeed,
+  firstUnitStepped,
   framesUntil,
   freeFor,
   glyphs,
@@ -42,6 +44,7 @@ import {
   ringedTile,
   riverRuns,
   SCOUT,
+  scoutRoundTrip,
   settledOn,
   shownCard,
   standing,
@@ -51,53 +54,6 @@ import {
   watch,
 } from './chronicle-screen';
 import { ownBoot, test } from './shared-page';
-
-/** The settle card that enters the scout. */
-const FIRST_SCOUT = 'first-scout';
-
-/** The chronicle the step leaves, or none where the rules refuse the move. */
-function stepped(chronicle: Chronicle, to: TileCoords): Chronicle | undefined {
-  const [unit] = playersOf(chronicle);
-  const moved = outcome(apply(CATALOGUE, chronicle, { type: 'move', unit: unit.id, tile: to }));
-  return moved === chronicle ? undefined : moved;
-}
-
-/**
- * Seed 1's turn 1 with the first scout on the city, and the first neighbour whose round trip leaves
- * the map showing all three states at once: the tile it stepped onto in sight, a tile it charted from
- * there and no longer sees in fog, and a tile nobody has seen uncharted.
- */
-function roundTrip(): {
-  scouted: Chronicle;
-  out: TileCoords;
-  back: Chronicle;
-  fog: TileCoords;
-  uncharted: TileCoords;
-} {
-  const scouted = settledOn(1, [FIRST_SCOUT]);
-  const city = playerCityTile(scouted);
-  const before = new Set(scouted.snapshots.map(tileKey));
-  for (const out of neighbours(city)) {
-    const there = stepped(scouted, out);
-    const back = there && stepped(there, city);
-    if (back === undefined) continue;
-    const seen = inSight(CATALOGUE, back);
-    const chartedTiles = new Set(back.snapshots.map(tileKey));
-    const fog = back.snapshots.find(
-      (snapshot) => !seen.has(tileKey(snapshot)) && !before.has(tileKey(snapshot)),
-    );
-    const uncharted = back.tiles.find((tile) => !chartedTiles.has(tileKey(tile)));
-    if (fog === undefined || uncharted === undefined) continue;
-    return {
-      scouted,
-      out,
-      back,
-      fog: { q: fog.q, r: fog.r },
-      uncharted: { q: uncharted.q, r: uncharted.r },
-    };
-  }
-  throw new Error('no round trip of the scout off the city leaves a tile in fog');
-}
 
 /**
  * The first seed whose turn 1, the first scout on the city, runs rivers along no charted tile, and
@@ -110,7 +66,7 @@ function riverUncharted(): { scouted: Chronicle; landing: TileCoords; stepped: C
     if (scouted.rivers.length === 0 || riverRuns(scouted) > 0) return undefined;
     const [scout] = playersOf(scouted);
     for (const { tile } of reachable(CATALOGUE, scouted, scout)) {
-      const moved = stepped(scouted, tile);
+      const moved = firstUnitStepped(scouted, tile);
       if (moved !== undefined && riverRuns(moved) > 0)
         return { scouted, landing: tile, stepped: moved };
     }
@@ -162,7 +118,7 @@ test('the map draws a tile in sight live, a tile in fog darkened by the fog’s 
   page,
 }) => {
   const problems = watch(page);
-  const run = roundTrip();
+  const run = scoutRoundTrip();
   const city = playerCityTile(run.scouted);
   const [out, fog, uncharted] = [run.out, run.fog, run.uncharted].map(tileKey);
 

@@ -87,6 +87,7 @@ import {
 } from './design-space';
 import { glyphMark } from './glyphs';
 import { type HealthBar, healthBarOf } from './health-bar';
+import { herdWander } from './herd-wander';
 import { boxRound } from './launch-layout';
 import { createLogRings, type Ringed } from './log-rings';
 import { LOOK } from './look';
@@ -932,6 +933,7 @@ export function createMapView(
   let shown: Chronicle | undefined;
   /** What the map draws of that chronicle. */
   let { drawn, live, charted }: Drawing = { drawn: new Set(), live: new Set(), charted: new Map() };
+  const herds = herdWander(scene, lying, (tile) => live.has(tileKey(tile)));
   /** The veils the map draws under; both stand until the console takes one off. */
   let veils: Veils = VEILS_ON;
   /** Whether every unit, every city and every camp wears its faction's sign. */
@@ -1387,7 +1389,11 @@ export function createMapView(
           on: lying,
           names: laid.map(({ name }) => name),
           x,
-          paint: (dark) => laid.map(({ paint }) => paint(lyingPool.take(), dark)),
+          paint: (dark) => {
+            const painted = laid.map(({ paint }) => paint(lyingPool.take(), dark));
+            herds.laid(told, tile, painted);
+            return painted;
+          },
           darken: tinted,
         },
         {
@@ -1597,7 +1603,10 @@ export function createMapView(
     if (shown === undefined) return;
     const seen = { drawn, live, charted };
     const faces = facesIn(seen, shown.tiles);
-    for (const tile of shown.tiles) paintTile(shown, seen, faces, tile);
+    const current = shown;
+    herds.relaid(() => {
+      for (const tile of current.tiles) paintTile(current, seen, faces, tile);
+    });
   };
 
   /** The piece each corner of a river wears on a chronicle, by the corner's key, read off what the map draws of it. */

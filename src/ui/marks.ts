@@ -44,6 +44,9 @@ export const HERD_COPIES = 3;
 export const HERD_WIDTH = 8;
 const HERD_SPREAD = { x: 16, y: 5 };
 
+/** How far down his painting of a herd's animal its feet stand, as a share of its height: the point it grazes about. */
+export const HERD_FOOT = 0.92;
+
 /** A copy of a herd's animal on its tile: its middle about the tile's, and whether it is flipped. */
 export type HerdCopy = { readonly x: number; readonly y: number; readonly flipped: boolean };
 

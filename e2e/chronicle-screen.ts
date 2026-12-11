@@ -2008,6 +2008,9 @@ async function walkedOn(page: Page, name: string, next: string): Promise<void> {
   await clockAhead(page, FRAME);
 }
 
+/** The Graphics window's Ambient animation row, which a press on turns it. */
+export const AMBIENT_ANIMATION_ROW = 'graphics-ambient-animation';
+
 /** From the chronicle screen into Graphics on the held clock, the way the player walks there. */
 export async function walkedIntoGraphics(page: Page): Promise<void> {
   await walkedOn(page, 'menu-button', 'menu');
@@ -4569,6 +4572,20 @@ export function aimableAtHand(): {
   });
 }
 
+/** The chronicle with the tile made the terrain the feature lies on, and that feature placed on it. */
+export function featurePlacedOn(
+  chronicle: Chronicle,
+  tile: TileCoords,
+  feature: string,
+): Chronicle {
+  const { terrain } = featureKind(CATALOGUE, feature);
+  const ground =
+    tileAt(chronicle.tiles, tile)?.terrain === terrain
+      ? unchanged(chronicle)
+      : terraformed(CATALOGUE, chronicle, tile, terrain);
+  return followed(ground, (left) => featurePlaced(CATALOGUE, left, tile, feature)).chronicle;
+}
+
 /**
  * The chronicle with the tile made the terrain the feature lies on, that feature, the improvements
  * named and the building, where one is named, placed on it, and a worker entered there.
@@ -4580,12 +4597,7 @@ export function onFeature(
   improvements: readonly string[],
   building?: string,
 ): Chronicle {
-  const { terrain } = featureKind(CATALOGUE, feature);
-  let ground =
-    tileAt(chronicle.tiles, tile)?.terrain === terrain
-      ? unchanged(chronicle)
-      : terraformed(CATALOGUE, chronicle, tile, terrain);
-  ground = followed(ground, (left) => featurePlaced(CATALOGUE, left, tile, feature));
+  let ground = unchanged(featurePlacedOn(chronicle, tile, feature));
   for (const improvement of improvements) {
     ground = followed(ground, (left) => improvementPlaced(CATALOGUE, left, tile, improvement));
   }
@@ -4964,6 +4976,55 @@ export function fiveUnits(campaign: Campaign): FiveUnits {
     };
   }
   throw new Error('no ground off the city takes three warriors each spent by one step');
+}
+
+/** The settle card that enters the scout. */
+export const FIRST_SCOUT = 'first-scout';
+
+/** The chronicle the first unit of the player's step there leaves, or none where the rules refuse the move. */
+export function firstUnitStepped(chronicle: Chronicle, to: TileCoords): Chronicle | undefined {
+  const [unit] = playersOf(chronicle);
+  const moved = outcome(apply(CATALOGUE, chronicle, { type: 'move', unit: unit.id, tile: to }));
+  return moved === chronicle ? undefined : moved;
+}
+
+/**
+ * Seed 1's turn 1 with the first scout on the city, and the first neighbour whose round trip, out
+ * `there` and `back`, leaves the tile it stepped onto in sight, a tile it charted from there in fog,
+ * and a tile nobody has seen uncharted.
+ */
+export function scoutRoundTrip(): {
+  scouted: Chronicle;
+  out: TileCoords;
+  there: Chronicle;
+  back: Chronicle;
+  fog: TileCoords;
+  uncharted: TileCoords;
+} {
+  const scouted = settledOn(1, [FIRST_SCOUT]);
+  const city = playerCityTile(scouted);
+  const before = new Set(scouted.snapshots.map(tileKey));
+  for (const out of neighbours(city)) {
+    const there = firstUnitStepped(scouted, out);
+    const back = there && firstUnitStepped(there, city);
+    if (there === undefined || back === undefined) continue;
+    const seen = inSight(CATALOGUE, back);
+    const chartedTiles = new Set(back.snapshots.map(tileKey));
+    const fog = back.snapshots.find(
+      (snapshot) => !seen.has(tileKey(snapshot)) && !before.has(tileKey(snapshot)),
+    );
+    const uncharted = back.tiles.find((tile) => !chartedTiles.has(tileKey(tile)));
+    if (fog === undefined || uncharted === undefined) continue;
+    return {
+      scouted,
+      out,
+      there,
+      back,
+      fog: { q: fog.q, r: fog.r },
+      uncharted: { q: uncharted.q, r: uncharted.r },
+    };
+  }
+  throw new Error('no round trip of the scout off the city leaves a tile in fog');
 }
 
 /** The tile nearest the city that has never been in sight: the closest dark ground to press on. */

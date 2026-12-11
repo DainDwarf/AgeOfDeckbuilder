@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { type InterfaceSize, pixelsAt, sizeAfter, sizeRead } from '../src/ui/interface-size';
 import { text } from '../src/ui/text';
 import {
+  AMBIENT_ANIMATION_ROW,
   capstoneClosed,
   chronicleOf,
   click,
@@ -28,7 +29,6 @@ const OPENED = settledOn(1);
 const SPEED = 'graphics-animation-speed';
 const FULLSCREEN = 'graphics-fullscreen';
 const SIZE = 'graphics-interface-size';
-const AMBIENT = 'graphics-ambient-animation';
 
 /** What the Animation speed row's button reads at that speed. */
 function speedRead(speed: number): string {
@@ -110,7 +110,7 @@ ownBoot(
   'the Graphics window lists Fullscreen, Interface size, Animation speed and Ambient animation, and on a 1920 by 1080 window a press on Interface size draws the chronicle screen under the menu at the next size at once, the window in the middle, and a reload opens on it',
   async ({ page }) => {
     const problems = watch(page);
-    const rows = [FULLSCREEN, SIZE, SPEED, AMBIENT];
+    const rows = [FULLSCREEN, SIZE, SPEED, AMBIENT_ANIMATION_ROW];
     const next = sizeAfter(100);
     const unit = pixelsAt(next);
 

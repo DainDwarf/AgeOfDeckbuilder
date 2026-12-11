@@ -6,6 +6,7 @@ import { BOB_TO_REST, CAPSTONE_BREATH, SELECTION_BREATH, UNIT_BOB } from '../src
 import { STANDING_GLINT } from '../src/ui/ending-shape';
 import { text } from '../src/ui/text';
 import {
+  AMBIENT_ANIMATION_ROW,
   beforeTheLanding,
   bobWaitedOut,
   campaignWith,
@@ -41,7 +42,7 @@ import {
 } from './chronicle-screen';
 import { ownBoot } from './shared-page';
 
-const ROW = 'graphics-ambient-animation';
+const ROW = AMBIENT_ANIMATION_ROW;
 const LABEL = `${ROW}-label`;
 
 /** The pages this one loads from now on opening with Ambient animation off, kept as a press keeps it. */

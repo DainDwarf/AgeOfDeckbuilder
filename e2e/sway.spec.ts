@@ -1,36 +1,82 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { aimOf } from '../src/rules/cards';
 import { cardOf } from '../src/rules/catalogue';
 import { admitted, unitsToAct } from '../src/rules/chronicle';
-import { tileKey } from '../src/rules/map';
+import { type TileCoords, tileAt, tileKey } from '../src/rules/map';
+import { improvementKind } from '../src/rules/map-kinds';
+import { chartedAt, inSight } from '../src/rules/sight';
 import type { Unit } from '../src/rules/units';
 import { BOB_TO_REST, UNIT_BOB } from '../src/ui/breath';
+import type { Point } from '../src/ui/design-space';
+import { FIRST_STEP_TAKEN, HERD_PATCH } from '../src/ui/herd-walk';
+import { HERD_COPIES, herdOn } from '../src/ui/marks';
 import {
+  AMBIENT_ANIMATION_ROW,
   begun,
   bobWaitedOut,
   campaignWith,
   carriedBetween,
   chronicleOf,
+  click,
   clockAhead,
   clockInstalled,
+  dragUnit,
   enemiesOf,
   FRAME,
+  featurePlacedOn,
+  firstUnitStepped,
   fiveUnits,
   HEAL,
   heldClock,
   idsOf,
+  nearestUncharted,
   onDesignedSpeed,
   onScreen,
   openSaved,
   playedOut,
+  playerCityTile,
   playersOf,
   playing,
+  scoutRoundTrip,
   swayed,
+  TRAPPING,
   tileOnScreen,
+  walkedIntoGraphics,
   watch,
 } from './chronicle-screen';
 import { ownBoot } from './shared-page';
+
+/**
+ * Where each animal of the herd on each tile stands about the tile's middle, by its copy, in one
+ * question: the middle of its painting, which is held at its feet.
+ */
+function herdsStanding(page: Page, tiles: readonly TileCoords[]): Promise<Point[][]> {
+  return page.evaluate(
+    ({ keys, copies }) =>
+      keys.map((key) => {
+        const face = window.named?.(`tile-${key}`)?.object as Phaser.GameObjects.Image | undefined;
+        if (face === undefined) throw new Error(`the map draws no tile at ${key}`);
+        return Array.from({ length: copies }, (_, copy) => {
+          const animal = window.named?.(`herd-${key}-${copy}`)?.object as
+            | Phaser.GameObjects.Image
+            | undefined;
+          if (animal === undefined) throw new Error(`no animal ${copy} of a herd stands on ${key}`);
+          return {
+            x: animal.x - face.x,
+            y: animal.y - (animal.originY - 0.5) * animal.displayHeight - face.y,
+          };
+        });
+      }),
+    { keys: tiles.map(tileKey), copies: HERD_COPIES },
+  );
+}
+
+/** Whether an animal stands on that spot, within what the page's arithmetic strays by. */
+function onSpot(animal: Point, spot: Point): boolean {
+  return Math.abs(animal.x - spot.x) < 1e-6 && Math.abs(animal.y - spot.y) < 1e-6;
+}
 
 /** The units handed but those of the numbers of `but`. */
 function besides(units: readonly Unit[], but: readonly Unit[]): Unit[] {
@@ -142,6 +188,70 @@ ownBoot(
     expect(acting.length).toBeGreaterThan(1);
     await clockAhead(page, UNIT_BOB);
     await swayed(page, [], acting);
+
+    expect(problems).toEqual([]);
+  },
+);
+
+ownBoot(
+  'each animal of a herd in sight walks off its own spot and stays on its tile while a herd in fog stands at its spots; a herd whose tile leaves sight holds where each animal stood; and with Ambient animation off every animal walks back to its own spot',
+  async ({ page }) => {
+    const problems = watch(page);
+    const { scouted, there, out, fog: seen } = scoutRoundTrip();
+    const city = playerCityTile(scouted);
+    const [feature] = improvementKind(CATALOGUE, TRAPPING).features ?? [];
+    if (feature === undefined) throw new Error(`${TRAPPING} names no feature`);
+    const herded = chartedAt(CATALOGUE, featurePlacedOn(there, seen, feature), seen);
+    const fog = nearestUncharted(herded);
+    const chronicle = chartedAt(CATALOGUE, featurePlacedOn(herded, fog, feature), fog);
+    const left = firstUnitStepped(chronicle, city);
+    if (left === undefined) throw new Error('the scout cannot step back onto the city');
+    expect([seen, fog].map((tile) => tileAt(chronicle.tiles, tile)?.feature)).toEqual([
+      feature,
+      feature,
+    ]);
+    expect([chronicle, left].map((on) => inSight(CATALOGUE, on).has(tileKey(seen)))).toEqual([
+      true,
+      false,
+    ]);
+    expect(inSight(CATALOGUE, chronicle).has(tileKey(fog))).toBe(false);
+    const spots = [seen, fog].map((tile) => herdOn(tile).map(({ x, y }) => ({ x, y })));
+    const atSpots = (herds: readonly Point[][]): boolean[][] =>
+      herds.map((animals, herd) =>
+        animals.map((animal, copy) => onSpot(animal, spots[herd][copy])),
+      );
+    const offSpots = spots[0].map(() => false);
+
+    await clockInstalled(page);
+    await openSaved(page, chronicle);
+    await heldClock(page);
+    await clockAhead(page, (FIRST_STEP_TAKEN + 1) * 1000);
+
+    const [walked, held] = await herdsStanding(page, [seen, fog]);
+    expect(atSpots([walked, held])).toEqual([offSpots, held.map(() => true)]);
+    for (const { x, y } of walked) {
+      expect(Math.abs(x)).toBeLessThanOrEqual(HERD_PATCH.x);
+      expect(Math.abs(y)).toBeLessThanOrEqual(HERD_PATCH.y);
+    }
+
+    await page.clock.resume();
+    await dragUnit(page, out, city);
+    await playedOut(page);
+    await heldClock(page);
+    expect(await chronicleOf(page)).toEqual(left);
+    const [stood] = await herdsStanding(page, [seen]);
+    expect(atSpots([stood])).toEqual([offSpots]);
+    await clockAhead(page, (FIRST_STEP_TAKEN + 1) * 1000);
+    const [still] = await herdsStanding(page, [seen]);
+    expect(still.map((animal, copy) => onSpot(animal, stood[copy]))).toEqual(stood.map(() => true));
+
+    await walkedIntoGraphics(page);
+    await click(page, AMBIENT_ANIMATION_ROW);
+    await begun(page);
+    await clockAhead(page, BOB_TO_REST);
+    expect(atSpots(await herdsStanding(page, [seen, fog]))).toEqual(
+      spots.map((animals) => animals.map(() => true)),
+    );
 
     expect(problems).toEqual([]);
   },
