@@ -38,3 +38,4 @@ The unordered pool of features that may or may not happen. Nothing here is promi
 - **A technology unlocking a civilization**: `docs/META.md` decides that a technology may unlock a civilization, authored with its city section and the deck it opens with, but no technology can yet (the user, 2026-12-04, at the docs lint).
 - **The lifetime of improvement and unit cards revisited**: whether a played improvement card or unit card should go to the discard pile or be exhausted (the user, 2026-12-04, at the upkeep).
 - **The Iron Age's painting**: J. M. W. Turner's _Dido building Carthage_, beside his _Ulysses deriding Polyphemus_ for the Bronze Age.
+- **A main menu picture per age**: with more ages, the main menu holds several pictures, one per age, fading from one age's to the next after several slides (the user, 2026-12-11, at the main menu picture's drift intake).
