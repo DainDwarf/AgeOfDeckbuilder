@@ -14,6 +14,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The herds wander** — each animal of a herd drifts inside its tile while nothing happens to it.
+- **The herds wander** — done when each animal of a herd in sight walks and grazes about its own spot on its tile as `docs/CHRONICLE-SCREEN.md` _The herds wander_ and `docs/LOOK.md` _A herd at rest_ say, holds still where it was last seen once its tile is in fog, and walks back to its spot with Ambient animation off; `e2e/sway.spec.ts` proves it; CI is green. Doc-impact: `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`. [board/the-herds-wander.md](board/the-herds-wander.md)
 - **Smoke off a hearth** — as a try, smoke rising off the fires the map draws, from Kenney's puffs; taken or dropped on its page.
 - **The main menu's picture drifts** — the main menu's picture moving slowly behind its block, held still by the same option.
