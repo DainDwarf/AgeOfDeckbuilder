@@ -67,7 +67,7 @@ Lean season is food against a raid, a rival band is military now against a camp 
 
 ## The achievement ✅
 
-The age's one achievement is its victory. Its technology is **Settlement**, which unlocks the Stone Age and the **village**, the player's city's building in place of the hearth, and it pays influence. The age's trophies gain no influence, so a chronicle replayed pays nothing beyond that one achievement, once: the Nomadic Age is the tutorial.
+The age's one achievement is its victory. Its technology is **Settlement**, which unlocks the Stone Age and the **village**, the player's city's building in place of the hearth, and it pays influence. The age's trophies gain no influence, so a chronicle replayed pays nothing beyond that one achievement, once: the Nomadic Age is where the game is learned.
 
 ## The camps ✅
 

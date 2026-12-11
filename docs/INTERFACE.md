@@ -1,6 +1,6 @@
 # Interface
 
-> How any screen is worked: the menu and what it lists, the keys and how they are rebound, the address, a failed boot, a refused save, the debug console, the window, a change of screen, and what stands over what. A design page, under [`DESIGN.md`](DESIGN.md)'s legend. How any screen is pressed is [`PRESSES.md`](PRESSES.md)'s; what a press does to a thing only a chronicle has is [`CHRONICLE-SCREEN.md`](CHRONICLE-SCREEN.md)'s and [`MAP-SCREEN.md`](MAP-SCREEN.md)'s, and to one only the meta has, [`META-SCREENS.md`](META-SCREENS.md)'s.
+> How any screen is worked: the menu and what it lists, the keys and how they are rebound, the address, a failed boot, a refused save, the tutorials, the debug console, the window, a change of screen, and what stands over what. A design page, under [`DESIGN.md`](DESIGN.md)'s legend. How any screen is pressed is [`PRESSES.md`](PRESSES.md)'s; what a press does to a thing only a chronicle has is [`CHRONICLE-SCREEN.md`](CHRONICLE-SCREEN.md)'s and [`MAP-SCREEN.md`](MAP-SCREEN.md)'s, and to one only the meta has, [`META-SCREENS.md`](META-SCREENS.md)'s.
 
 ## The menu ✅
 
@@ -33,6 +33,10 @@ When the game cannot start, the page says so in place of the blank screen: that 
 ## A refused save ✅
 
 When the browser refuses to keep what the game writes — the save, or the keys the player binds — the game says so once, in a window on a scrim of its own: that the game cannot save, and that what is played from then on is lost when the page closes. Back, the back key or a press on the scrim takes it down and play goes on, and the window is not raised again until the page is loaded again; a browser that refuses its storage from the start raises it at the boot, and the game starts on a new campaign and the keys as they began.
+
+## The tutorials ✅
+
+A **tutorial** says what a thing of the game is, in a few sentences, the first time the player meets it. It says what the thing does, never what to do with it, and it refuses no press.
 
 ## The debug console ✅
 

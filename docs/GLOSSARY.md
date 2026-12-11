@@ -42,6 +42,7 @@ Each row lists the forbidden near-synonyms so the review and the lint hook can c
 | **city mode** | The chronicle screen's second mode, in which the player acts on the player's city: assigns, unassigns, claims. | build mode, manage mode, edit mode, planning mode |
 | **select** | To make one thing the selection: the one held, among those offered with it. | pick, highlight, focus, arm, target (for a tile or a card) |
 | **inspect** | To show a tile's cards in the infopanel, one at a time, to show a card large, or to open a pile's browse. | read (a tile), examine, view, look at, zoom (for a card) |
+| **tutorial** | A few sentences saying what a thing of the game is, shown the first time the player meets it. | lesson, tip, hint, popup |
 | **tile** | One hexagon of the map, of one terrain. | hex, cell, square, territory |
 | **region** | The launch choice that deals the map and the schedule; the difficulty dial. | location, start |
 | **unit** | A mobile piece on the map, the player's or not. | army, troop, piece, token |

@@ -8,8 +8,16 @@ Before intake: `- **Title** — what it is about.` After intake: `- **Title** �
 
 The look's pool — the ideas each rung takes, the fits and colour readings accepted until this version, the cursor finding — is [`LOOK.md`](LOOK.md), read at each rung's cut and deleted at the close.
 
-- **The Nomadic tutorial** — a tutorial teaching the Nomadic Age, city mode among what it explains, its first chronicle's goal being to capture a site.
 - **Sound and music** — last, so a version closed early still looks whole.
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
+
+- **A tutorial** — what a tutorial is and how it looks, on the chronicle screen and on a screen of the meta: raised the first time its thing is met, closed by the player and not raised again, read again and switched off where the player asks, the settle phase's the first one written.
+- **Settlement's subgoals** — Settlement's goal reads its subgoals on the pinned achievements' ledger, capture a site, claim a tile, stock the production and build the Shelter, each checked off as it is done.
+- **The city's tutorials** — population and city mode, culture and the claim, a stock left short taking one population.
+- **The units' tutorials** — a unit with its move and its action, a unit card, a worker action card.
+- **The map's tutorials** — a tile and what it yields, fog and sight.
+- **The others' tutorials** — a site and its capture, the enemies with their camps and the attack, a trophy.
+- **The schedule's tutorials** — an event and its answers, a hazard, the capstone.
+- **The meta's tutorials** — the ending and each chronicle being a new colony, the technology tree with its goals and its pins, the launch screen, the collection and the deck.
