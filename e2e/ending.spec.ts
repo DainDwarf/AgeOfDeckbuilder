@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { paidInto } from '../src/rules/campaign';
@@ -36,6 +36,7 @@ import {
   watch,
   withOnTop,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The chronicle opened and the play that wins it made: the ending screen rises from here. */
 async function playTheWin(

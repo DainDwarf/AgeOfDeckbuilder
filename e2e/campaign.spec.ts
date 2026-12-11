@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { freshCampaign } from '../src/rules/save';
@@ -14,13 +14,12 @@ import {
   fromNavbar,
   mainMenuShown,
   onScreen,
+  openCampaign,
   openSaved,
   type PieceWorn,
   pieceWornOf,
-  plantCampaign,
   pressContinue,
   readings,
-  readNames,
   rested,
   settledOn,
   standing,
@@ -30,6 +29,7 @@ import {
   watch,
   wonCampaign,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** What the navbar's influence reads. */
 function influenceReads(page: Page): Promise<string | undefined> {
@@ -73,14 +73,12 @@ function navbarReads(page: Page, screen: NavbarScreen): Promise<string[]> {
   }, screen);
 }
 
-test('Campaign on the main menu of a bare address with no save opens the campaign screen, the navbar reading the three screens’ words and a new campaign’s influence with no word, Campaign sunk in its well under the arrow and Chronicle standing as a button', async ({
+test('Campaign on the main menu on a new campaign opens the campaign screen, the navbar reading the three screens’ words and a new campaign’s influence with no word, Campaign sunk in its well under the arrow and Chronicle standing as a button', async ({
   page,
 }) => {
   const problems = watch(page);
-  await readNames(page);
 
-  await page.goto('/');
-  await fromMainMenu(page, 'campaign');
+  await openCampaign(page);
 
   expect(await page.evaluate(() => window.game?.scene.isActive('ui'))).toBe(false);
   expect(await navbarReads(page, 'campaign')).toEqual([
@@ -115,10 +113,7 @@ test('on a campaign a won chronicle paid into, the navbar reads its influence, a
   const campaign = wonCampaign();
   expect(campaign.influence).not.toBe(freshCampaign(CATALOGUE).influence);
 
-  await readNames(page);
-  await plantCampaign(page, campaign);
-  await page.goto('/');
-  await fromMainMenu(page, 'campaign');
+  await openCampaign(page, campaign);
   expect(await influenceReads(page)).toBe(String(campaign.influence));
 
   const reading = await onScreen(page, 'reading-influence');
@@ -137,10 +132,8 @@ test('Chronicle opens the launch screen, Chronicle sunk there, the back key leav
   page,
 }) => {
   const problems = watch(page);
-  await readNames(page);
 
-  await page.goto('/');
-  await fromMainMenu(page, 'campaign');
+  await openCampaign(page);
   await fromNavbar(page, 'launch');
 
   expect(await buttonOf(page, 'launch')).toEqual(IN_ITS_WELL);
@@ -188,10 +181,8 @@ test('on the campaign screen the menu lists Main menu, the back key takes the me
   page,
 }) => {
   const problems = watch(page);
-  await readNames(page);
 
-  await page.goto('/');
-  await fromMainMenu(page, 'campaign');
+  await openCampaign(page);
 
   await click(page, 'menu-button');
   await expect.poll(() => standing(page, 'menu')).toBe(true);

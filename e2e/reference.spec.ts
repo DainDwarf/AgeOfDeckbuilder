@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import type { Campaign } from '../src/rules/campaign';
 import { earningOf, technologyOf } from '../src/rules/catalogue';
@@ -62,6 +62,7 @@ import {
   watch,
   windowOnScreen,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The event the first spec opens on. */
 const LEAN_SEASON = 'lean-season';

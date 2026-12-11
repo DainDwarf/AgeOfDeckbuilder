@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { tileKey } from '../src/rules/map';
 import { text } from '../src/ui/text';
 import {
@@ -19,6 +19,7 @@ import {
   textOf,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The card that builds the farm. */
 const FARM = 'farm';

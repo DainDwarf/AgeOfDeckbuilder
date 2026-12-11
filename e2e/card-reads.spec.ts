@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { STONE } from '../src/content/stone';
 import type { Campaign } from '../src/rules/campaign';
@@ -38,6 +38,7 @@ import {
   WORKER,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The card the spec reads: one that builds a building on several terrains, giving and taking. */
 const MEGALITH = 'megalith';

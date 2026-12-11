@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { achievementOf } from '../src/rules/catalogue';
 import { apply, byHand, outcome } from '../src/rules/chronicle';
@@ -69,6 +69,7 @@ import {
   wonCampaign,
   workerStepped,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** How far up a card comes before the release plays it, in design units, and then some. */
 const LIFTED = 140;

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { type Campaign, type Choices, openingChoices, paidAbandoned } from '../src/rules/campaign';
 import { firstAge } from '../src/rules/catalogue';
@@ -31,6 +31,7 @@ import {
   windowRowsOf,
   wonCampaign,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 const WARNING = 'launch-warning';
 

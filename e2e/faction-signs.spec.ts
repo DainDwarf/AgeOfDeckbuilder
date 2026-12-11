@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { type Campaign, openingChoices } from '../src/rules/campaign';
 import { built } from '../src/rules/cards';
@@ -44,6 +44,7 @@ import {
   WARRIOR,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 const CAMPAIGN = neutralCampaign();
 

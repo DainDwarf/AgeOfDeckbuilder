@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { damageOf } from '../src/rules/catalogue';
 import { apply, broughtInRange, byHand, declaresWar, outcome } from '../src/rules/chronicle';
@@ -33,6 +33,7 @@ import {
   warriorBesideAnEnemy,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /**
  * As `warriorBesideAnEnemy`, the enemy two tiles from the city where a step brings it in the warrior's

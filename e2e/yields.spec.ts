@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { claimable } from '../src/rules/city';
 import { type Tile, tileKey } from '../src/rules/map';
@@ -23,6 +23,7 @@ import {
   yieldOwed,
   yieldShown,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** What the map shows of the yield with nothing on the overlay: no glyph, and no patch. */
 const NOTHING: YieldShown = { glyphs: noGlyphs(), patched: [] };

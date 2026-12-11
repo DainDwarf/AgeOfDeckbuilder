@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { ageOf } from '../src/rules/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
@@ -23,6 +23,7 @@ import {
   WARRIOR,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 test('the map draws the camps it was dealt once the uncharted veil is off', async ({ page }) => {
   const problems = watch(page);

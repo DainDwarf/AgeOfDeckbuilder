@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { aimOf, refuses } from '../src/rules/cards';
 import { cardOf } from '../src/rules/catalogue';
@@ -30,6 +30,7 @@ import {
   waitGameClock,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** Longer than any motion on the chronicle screen takes to play out, so nothing is still on its way. */
 const A_WHILE = 2000;

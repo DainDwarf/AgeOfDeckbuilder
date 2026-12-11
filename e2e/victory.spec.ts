@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { tileAt, tileKey } from '../src/rules/map';
 import {
   aimed,
@@ -12,6 +12,7 @@ import {
   victoryShown,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 test('the play whose building passes the capstone wins on the play, and the victory screen rises', async ({
   page,

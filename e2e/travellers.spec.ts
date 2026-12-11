@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { RESOURCES } from '../src/rules/resources';
@@ -16,6 +16,7 @@ import {
   watch,
   wonCampaign,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The event the spec opens on. */
 const TRAVELLERS = 'travellers';

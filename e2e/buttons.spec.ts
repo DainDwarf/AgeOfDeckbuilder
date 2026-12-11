@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import type { Chronicle } from '../src/rules/state';
@@ -27,6 +27,7 @@ import {
   WIDE,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** A turn of the first seed whose end deals nothing, so the next turn stands on the screen alone. */
 function dealingNothing(): Chronicle {

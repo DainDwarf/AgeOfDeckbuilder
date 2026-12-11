@@ -1,4 +1,4 @@
-import { expect, type JSHandle, type Page, test } from '@playwright/test';
+import { expect, type JSHandle, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { built } from '../src/rules/cards';
@@ -28,32 +28,34 @@ import {
   take,
   watch,
 } from './chronicle-screen';
+import { ownBoot, test } from './shared-page';
 
 /** The card that builds the farm. */
 const FARM = 'farm';
 
-test('a building played through a worker holds the hand dead while it stamps, and the hand is live once it has landed, standing at its own size', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const campaign = campaignWith([FARM]);
-  const paid = admittedBeside(FARM, campaign);
-  const played = playedOn(paid.chronicle, paid.index, paid.tile);
-  const mark = `building-pieces-${tileKey(paid.tile)}`;
+ownBoot(
+  'a building played through a worker holds the hand dead while it stamps, and the hand is live once it has landed, standing at its own size',
+  async ({ page }) => {
+    const problems = watch(page);
+    const campaign = campaignWith([FARM]);
+    const paid = admittedBeside(FARM, campaign);
+    const played = playedOn(paid.chronicle, paid.index, paid.tile);
+    const mark = `building-pieces-${tileKey(paid.tile)}`;
 
-  await playedOnHeldClock(page, paid, campaign);
-  await framesUntil(page, namedStanding, 'the stamp', mark);
-  await clockAhead(page, BUILT_STAMP / 2);
-  expect(await playing(page)).toBe(true);
+    await playedOnHeldClock(page, paid, campaign);
+    await framesUntil(page, namedStanding, 'the stamp', mark);
+    await clockAhead(page, BUILT_STAMP / 2);
+    expect(await playing(page)).toBe(true);
 
-  await page.clock.resume();
-  await playedOut(page);
-  expect(await chronicleOf(page)).toEqual(played);
-  const landed = (await readings(page, [mark]))(mark);
-  expect([landed.scale, landed.strengths]).toEqual([1, [1]]);
+    await page.clock.resume();
+    await playedOut(page);
+    expect(await chronicleOf(page)).toEqual(played);
+    const landed = (await readings(page, [mark]))(mark);
+    expect([landed.scale, landed.strengths]).toEqual([1, [1]]);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
 /** Each frame the map draws from here: whether a build's flourish shows, and how large the building on the tile of that key stands, where it is shown. */
 type Watched = { flourish: boolean; scale: number | undefined }[];
@@ -62,9 +64,8 @@ type Watched = { flourish: boolean; scale: number | undefined }[];
 function buildsWatched(page: Page, key: string): Promise<JSHandle<Watched>> {
   return page.evaluateHandle((watched) => {
     const seen: Watched = [];
-    const map = window.game?.scene.getScene('map');
-    if (map === undefined) throw new Error('no chronicle screen stands');
-    map.events.on('postupdate', () => {
+    if (window.onMapFrame === undefined) throw new Error('the page watches no frame');
+    window.onMapFrame(() => {
       const flourish = (window.shownIn?.('flourishes') ?? []).some(({ name }) =>
         name.startsWith('built-flourish-'),
       );

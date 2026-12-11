@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { reckoned } from '../src/rules/chronicle';
 import { claimable, cultureThreshold, growthThreshold } from '../src/rules/city';
@@ -28,6 +28,7 @@ import {
   textOf,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /**
  * The names a city's badge stands under on the map, by its city's tile key, its number's, and the

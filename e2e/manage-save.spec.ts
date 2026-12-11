@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { openingChoices } from '../src/rules/campaign';
 import { catalogued } from '../src/rules/catalogue';
@@ -29,6 +29,7 @@ import {
   watch,
   wonCampaign,
 } from './chronicle-screen';
+import { ownBoot, test } from './shared-page';
 
 /** The save a spec opens on: a new campaign, and the first seed's chronicle settled beside it. */
 function opening(): Save {
@@ -139,48 +140,49 @@ test('the menu lists Manage Save first, whose window reads its line over its fou
   expect(problems).toEqual([]);
 });
 
-test('Clear save warns in its sentence, Back and the back key take the warning down with nothing changed, and the clear gone through stands the main menu on a new campaign, the keys as they were', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  await plantControls(page, bound(DEFAULTS, 'inspect', 1, { code: 'KeyJ' }));
-  await openedOn(page, opening());
-  const keys = await storedUnder(page, STORED);
-  expect(keys).not.toBeNull();
-  const kept = await storedUnder(page, SAVE_ENTRY);
+ownBoot(
+  'Clear save warns in its sentence, Back and the back key take the warning down with nothing changed, and the clear gone through stands the main menu on a new campaign, the keys as they were',
+  async ({ page }) => {
+    const problems = watch(page);
+    await plantControls(page, bound(DEFAULTS, 'inspect', 1, { code: 'KeyJ' }));
+    await openedOn(page, opening());
+    const keys = await storedUnder(page, STORED);
+    expect(keys).not.toBeNull();
+    const kept = await storedUnder(page, SAVE_ENTRY);
 
-  await manageSave(page);
-  await click(page, 'manage-save-clear');
-  await expect.poll(() => standing(page, 'clear-warning')).toBe(true);
-  expect(await titleOf(page, 'clear-warning')).toBe(text('menu.manage-save'));
-  expect(await textOf(page, 'manage-save.clear-warning')).toBe(text('manage-save.clear-warning'));
-  expect(await textOf(page, 'clear-warning-through-label')).toBe(text('manage-save.clear'));
-  expect(await textOf(page, 'clear-warning-back-label')).toBe(text('control.back'));
-  expect(await standing(page, 'manage-save-export')).toBe(false);
-  await rested(page);
+    await manageSave(page);
+    await click(page, 'manage-save-clear');
+    await expect.poll(() => standing(page, 'clear-warning')).toBe(true);
+    expect(await titleOf(page, 'clear-warning')).toBe(text('menu.manage-save'));
+    expect(await textOf(page, 'manage-save.clear-warning')).toBe(text('manage-save.clear-warning'));
+    expect(await textOf(page, 'clear-warning-through-label')).toBe(text('manage-save.clear'));
+    expect(await textOf(page, 'clear-warning-back-label')).toBe(text('control.back'));
+    expect(await standing(page, 'manage-save-export')).toBe(false);
+    await rested(page);
 
-  await click(page, 'clear-warning-back');
-  await expect.poll(() => standing(page, 'manage-save')).toBe(true);
-  expect(await standing(page, 'clear-warning')).toBe(false);
-  expect(await storedUnder(page, SAVE_ENTRY)).toBe(kept);
-  await rested(page);
+    await click(page, 'clear-warning-back');
+    await expect.poll(() => standing(page, 'manage-save')).toBe(true);
+    expect(await standing(page, 'clear-warning')).toBe(false);
+    expect(await storedUnder(page, SAVE_ENTRY)).toBe(kept);
+    await rested(page);
 
-  await click(page, 'manage-save-clear');
-  await expect.poll(() => standing(page, 'clear-warning')).toBe(true);
-  await page.keyboard.press('Escape');
-  await expect.poll(() => standing(page, 'manage-save')).toBe(true);
-  expect(await storedUnder(page, SAVE_ENTRY)).toBe(kept);
-  await rested(page);
+    await click(page, 'manage-save-clear');
+    await expect.poll(() => standing(page, 'clear-warning')).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect.poll(() => standing(page, 'manage-save')).toBe(true);
+    expect(await storedUnder(page, SAVE_ENTRY)).toBe(kept);
+    await rested(page);
 
-  await click(page, 'manage-save-clear');
-  await expect.poll(() => standing(page, 'clear-warning')).toBe(true);
-  await rested(page);
-  await goneThrough(page, 'clear-warning');
-  expect(await heldSave(page)).toEqual(keptAs({ campaign: freshCampaign(CATALOGUE) }));
-  expect(await storedUnder(page, STORED)).toBe(keys);
+    await click(page, 'manage-save-clear');
+    await expect.poll(() => standing(page, 'clear-warning')).toBe(true);
+    await rested(page);
+    await goneThrough(page, 'clear-warning');
+    expect(await heldSave(page)).toEqual(keptAs({ campaign: freshCampaign(CATALOGUE) }));
+    expect(await storedUnder(page, STORED)).toBe(keys);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
 test('Import save on a save file exported warns with no second sentence, and the import gone through stands the main menu on the save the file holds, Continue reading its chronicle', async ({
   page,
@@ -275,52 +277,54 @@ test('Import save on a file that is no save raises the refused line and no warni
   expect(problems).toEqual([]);
 });
 
-test('over the campaign screen, the import gone through stands the main menu on the save the file holds, which the campaign screen then reads', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const opened = freshCampaign(CATALOGUE);
-  const campaign = wonCampaign();
-  expect(campaign.influence).not.toBe(opened.influence);
-  await readNames(page);
-  await page.goto('/');
-  await fromMainMenu(page, 'campaign');
-  expect(await textOf(page, 'reading-influence-value')).toBe(String(opened.influence));
+ownBoot(
+  'over the campaign screen, the import gone through stands the main menu on the save the file holds, which the campaign screen then reads',
+  async ({ page }) => {
+    const problems = watch(page);
+    const opened = freshCampaign(CATALOGUE);
+    const campaign = wonCampaign();
+    expect(campaign.influence).not.toBe(opened.influence);
+    await readNames(page);
+    await page.goto('/');
+    await fromMainMenu(page, 'campaign');
+    expect(await textOf(page, 'reading-influence-value')).toBe(String(opened.influence));
 
-  await manageSave(page);
-  await imported(page, writeSaveFile(CATALOGUE, campaign));
-  await expect.poll(() => standing(page, 'import-warning')).toBe(true);
-  await rested(page);
-  await goneThrough(page, 'import-warning');
-  expect(await page.evaluate(() => window.game?.scene.isActive('campaign'))).toBe(false);
-  expect(await heldSave(page)).toEqual(keptAs({ campaign }));
-  await fromMainMenu(page, 'campaign');
-  expect(await textOf(page, 'reading-influence-value')).toBe(String(campaign.influence));
+    await manageSave(page);
+    await imported(page, writeSaveFile(CATALOGUE, campaign));
+    await expect.poll(() => standing(page, 'import-warning')).toBe(true);
+    await rested(page);
+    await goneThrough(page, 'import-warning');
+    expect(await page.evaluate(() => window.game?.scene.isActive('campaign'))).toBe(false);
+    expect(await heldSave(page)).toEqual(keptAs({ campaign }));
+    await fromMainMenu(page, 'campaign');
+    expect(await textOf(page, 'reading-influence-value')).toBe(String(campaign.influence));
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
-test('over the launch screen, the clear gone through stands the main menu on a new campaign', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const opened = freshCampaign(CATALOGUE);
-  const campaign = wonCampaign();
-  expect(campaign.influence).not.toBe(opened.influence);
-  await readNames(page);
-  await plantCampaign(page, campaign);
-  await page.goto('/');
-  await fromMainMenu(page, 'launch');
+ownBoot(
+  'over the launch screen, the clear gone through stands the main menu on a new campaign',
+  async ({ page }) => {
+    const problems = watch(page);
+    const opened = freshCampaign(CATALOGUE);
+    const campaign = wonCampaign();
+    expect(campaign.influence).not.toBe(opened.influence);
+    await readNames(page);
+    await plantCampaign(page, campaign);
+    await page.goto('/');
+    await fromMainMenu(page, 'launch');
 
-  await manageSave(page);
-  await click(page, 'manage-save-clear');
-  await expect.poll(() => standing(page, 'clear-warning')).toBe(true);
-  await rested(page);
-  await goneThrough(page, 'clear-warning');
-  expect(await page.evaluate(() => window.game?.scene.isActive('launch'))).toBe(false);
-  expect(await heldSave(page)).toEqual(keptAs({ campaign: opened }));
-  await fromMainMenu(page, 'campaign');
-  expect(await textOf(page, 'reading-influence-value')).toBe(String(opened.influence));
+    await manageSave(page);
+    await click(page, 'manage-save-clear');
+    await expect.poll(() => standing(page, 'clear-warning')).toBe(true);
+    await rested(page);
+    await goneThrough(page, 'clear-warning');
+    expect(await page.evaluate(() => window.game?.scene.isActive('launch'))).toBe(false);
+    expect(await heldSave(page)).toEqual(keptAs({ campaign: opened }));
+    await fromMainMenu(page, 'campaign');
+    expect(await textOf(page, 'reading-influence-value')).toBe(String(opened.influence));
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);

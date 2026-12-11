@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { tileKey } from '../src/rules/map';
 import { RESOURCES } from '../src/rules/resources';
 import {
@@ -19,6 +19,7 @@ import {
   ringedTile,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 const CAMPAIGN = campaignWith([HEAL]);
 

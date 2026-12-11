@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type { Chronicle } from '../src/rules/state';
 import type { PileKind } from '../src/ui/cast';
 import { text } from '../src/ui/text';
@@ -22,6 +22,7 @@ import {
   WIDE,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 const PILES: readonly PileKind[] = ['draw-pile', 'discard-pile', 'exhaust-pile'];
 

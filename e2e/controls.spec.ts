@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type { Wheeled } from '../src/ui/bindings';
 import { ZOOM_PER_NOTCH } from '../src/ui/map-zoom';
 import {
@@ -37,6 +37,7 @@ import {
   watch,
   wheel,
 } from './chronicle-screen';
+import { ownBoot, test } from './shared-page';
 
 const OPENED = settledOn(1);
 
@@ -185,7 +186,7 @@ function wheelReads(page: Page, wheeled: Wheeled): Promise<string | undefined> {
   return textOf(page, `controls-wheel-${wheeled}-label`);
 }
 
-test('a slot takes the next key pressed, and keeps it across a reload', async ({ page }) => {
+ownBoot('a slot takes the next key pressed, and keeps it across a reload', async ({ page }) => {
   const problems = watch(page);
 
   await openSaved(page, OPENED);
@@ -546,54 +547,55 @@ test('under a browse the map hears no pan, no zoom and no notch, and a pan key h
   expect(problems).toEqual([]);
 });
 
-test('a press on a row of the wheel turns the map or what scrolls the other way, kept across a reload, and Default turns both back', async ({
-  page,
-}) => {
-  const problems = watch(page);
+ownBoot(
+  'a press on a row of the wheel turns the map or what scrolls the other way, kept across a reload, and Default turns both back',
+  async ({ page }) => {
+    const problems = watch(page);
 
-  await openSaved(page, overflowingPiles());
-  await intoControls(page);
-  expect(await wheelReads(page, 'zoom')).toBe('Up zooms in');
-  expect(await wheelReads(page, 'scroll')).toBe('Up scrolls up');
+    await openSaved(page, overflowingPiles());
+    await intoControls(page);
+    expect(await wheelReads(page, 'zoom')).toBe('Up zooms in');
+    expect(await wheelReads(page, 'scroll')).toBe('Up scrolls up');
 
-  await click(page, 'controls-pan-up-0');
-  await expect.poll(() => slotReads(page, 'pan-up', 0)).toBe('Press a key');
-  await click(page, 'controls-wheel-zoom');
-  await expect.poll(() => wheelReads(page, 'zoom')).toBe('Up zooms out');
-  expect(await slotReads(page, 'pan-up', 0)).toBe('W');
-  await scrolledInto(page, 'controls', 'controls-wheel-scroll');
-  await click(page, 'controls-wheel-scroll');
-  await expect.poll(() => wheelReads(page, 'scroll')).toBe('Up scrolls down');
+    await click(page, 'controls-pan-up-0');
+    await expect.poll(() => slotReads(page, 'pan-up', 0)).toBe('Press a key');
+    await click(page, 'controls-wheel-zoom');
+    await expect.poll(() => wheelReads(page, 'zoom')).toBe('Up zooms out');
+    expect(await slotReads(page, 'pan-up', 0)).toBe('W');
+    await scrolledInto(page, 'controls', 'controls-wheel-scroll');
+    await click(page, 'controls-wheel-scroll');
+    await expect.poll(() => wheelReads(page, 'scroll')).toBe('Up scrolls down');
 
-  await reloadedOnCapstone(page);
-  await capstoneClosed(page);
+    await reloadedOnCapstone(page);
+    await capstoneClosed(page);
 
-  expect(await grewBy(page, () => page.mouse.wheel(0, -100))).toBeCloseTo(1 / ZOOM_PER_NOTCH, 2);
+    expect(await grewBy(page, () => page.mouse.wheel(0, -100))).toBeCloseTo(1 / ZOOM_PER_NOTCH, 2);
 
-  await browse(page, 'draw-pile');
-  const { overflow } = await scrolled(page);
-  await wheel(page, -4000);
-  await expect.poll(() => offsetOf(page)).toBe(overflow);
-  await wheel(page, 120);
-  await expect.poll(() => offsetOf(page)).toBeLessThan(overflow);
-  await page.keyboard.press('Escape');
-  await expect.poll(() => standing(page, 'browse')).toBe(false);
+    await browse(page, 'draw-pile');
+    const { overflow } = await scrolled(page);
+    await wheel(page, -4000);
+    await expect.poll(() => offsetOf(page)).toBe(overflow);
+    await wheel(page, 120);
+    await expect.poll(() => offsetOf(page)).toBeLessThan(overflow);
+    await page.keyboard.press('Escape');
+    await expect.poll(() => standing(page, 'browse')).toBe(false);
 
-  await intoControls(page);
-  expect(await wheelReads(page, 'zoom')).toBe('Up zooms out');
-  expect(await wheelReads(page, 'scroll')).toBe('Up scrolls down');
-  await click(page, 'controls-default');
-  await expect.poll(() => wheelReads(page, 'zoom')).toBe('Up zooms in');
-  expect(await wheelReads(page, 'scroll')).toBe('Up scrolls up');
-  await outOfControls(page);
+    await intoControls(page);
+    expect(await wheelReads(page, 'zoom')).toBe('Up zooms out');
+    expect(await wheelReads(page, 'scroll')).toBe('Up scrolls down');
+    await click(page, 'controls-default');
+    await expect.poll(() => wheelReads(page, 'zoom')).toBe('Up zooms in');
+    expect(await wheelReads(page, 'scroll')).toBe('Up scrolls up');
+    await outOfControls(page);
 
-  expect(await grewBy(page, () => page.mouse.wheel(0, -100))).toBeCloseTo(ZOOM_PER_NOTCH, 2);
-  await browse(page, 'draw-pile');
-  await wheel(page, 120);
-  await expect.poll(() => offsetOf(page)).toBeGreaterThan(0);
+    expect(await grewBy(page, () => page.mouse.wheel(0, -100))).toBeCloseTo(ZOOM_PER_NOTCH, 2);
+    await browse(page, 'draw-pile');
+    await wheel(page, 120);
+    await expect.poll(() => offsetOf(page)).toBeGreaterThan(0);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
 test('a right click leaves a window standing, and the back key still steps out of it', async ({
   page,

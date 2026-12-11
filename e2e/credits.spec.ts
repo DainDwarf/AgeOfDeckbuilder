@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { freshCampaign } from '../src/rules/save';
 import { SHADOW_MARGIN } from '../src/ui/chrome-kit';
@@ -28,6 +28,7 @@ import {
   watch,
   wheel,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 const LICENCE = readFileSync(new URL('../LICENSE', import.meta.url), 'utf-8');
 const RECORD = readFileSync(new URL('../public/assets/LICENSES.md', import.meta.url), 'utf-8');

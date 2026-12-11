@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { type TileCoords, tileKey } from '../src/rules/map';
 import { chartedAt, inSight } from '../src/rules/sight';
@@ -19,6 +19,7 @@ import {
   WARRIOR,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** A site's pointer with its sign, both darkened by the tint where one is handed. */
 function pointerOf(tint?: number): PointerShown {

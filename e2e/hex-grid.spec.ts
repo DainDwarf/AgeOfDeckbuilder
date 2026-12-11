@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { neighbours, type TileCoords, tileAt, tileKey } from '../src/rules/map';
 import { inSight } from '../src/rules/sight';
@@ -27,6 +27,7 @@ import {
   tooltipUp,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 const BUTTON = 'hex-grid-button';
 

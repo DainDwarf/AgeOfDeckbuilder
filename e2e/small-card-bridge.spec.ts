@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { addedToDrawPileTop } from '../src/rules/schedule';
 import type { Chronicle } from '../src/rules/state';
@@ -20,6 +20,7 @@ import {
   waitGameClock,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** Where a name sits on the page, as a face's `namesOnScreen` reads it. */
 type NameSpot = Reading['namesOnScreen'][number];

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { aimOf, built, type GivenTo, terraformed, triedAt } from '../src/rules/cards';
@@ -43,6 +43,7 @@ import {
   TRAPPING,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /**
  * A plate of the yield an aimed card would give, as the map draws it: its tile's key, its sign, the

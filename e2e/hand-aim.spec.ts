@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { LOOK } from '../src/ui/look';
 import { cardName, text } from '../src/ui/text';
 import {
@@ -15,6 +15,7 @@ import {
   selected,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /**
  * How the card at this place in the hand stands, in one question: how much larger than its own size,

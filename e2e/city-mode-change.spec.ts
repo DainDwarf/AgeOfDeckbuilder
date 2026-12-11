@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { CENTRE, distance, tileKey } from '../src/rules/map';
@@ -12,6 +12,7 @@ import {
   cityModeChanged,
   claimedAt,
   clockAhead,
+  clockInstalled,
   dragOutOfFrame,
   eastOf,
   FRAME,
@@ -34,6 +35,7 @@ import {
   tileOnScreen,
   watch,
 } from './chronicle-screen';
+import { ownBoot, test } from './shared-page';
 
 /**
  * The first turn after the settle with two tiles east of the city claimed, its tiles held in three
@@ -76,7 +78,7 @@ async function cityKeyPressed(page: Page): Promise<void> {
 
 /** The chronicle opened on the page's clock, held there once it stands. */
 async function openedOnHeldClock(page: Page, chronicle: Chronicle): Promise<void> {
-  await page.clock.install();
+  await clockInstalled(page);
   await openSaved(page, chronicle);
   await heldClock(page);
 }
@@ -118,57 +120,59 @@ test('the city key pans the map, its zoom standing, until every tile the city ho
   expect(problems).toEqual([]);
 });
 
-test('a click on the city’s tile while the mode is still coming in acts at once: the first selects it, the second takes its population off it', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const chronicle = threeRings();
-  const city = playerCityTile(chronicle);
-  const unassigned = outcome(apply(CATALOGUE, chronicle, { type: 'assign', tile: city }));
-  expect(unassigned.assigned).toEqual([]);
+ownBoot(
+  'a click on the city’s tile while the mode is still coming in acts at once: the first selects it, the second takes its population off it',
+  async ({ page }) => {
+    const problems = watch(page);
+    const chronicle = threeRings();
+    const city = playerCityTile(chronicle);
+    const unassigned = outcome(apply(CATALOGUE, chronicle, { type: 'assign', tile: city }));
+    expect(unassigned.assigned).toEqual([]);
 
-  await openedOnHeldClock(page, chronicle);
-  await cityKeyPressed(page);
+    await openedOnHeldClock(page, chronicle);
+    await cityKeyPressed(page);
 
-  const at = await tileOnScreen(page, city);
-  await page.mouse.click(at.x, at.y);
-  await clockAhead(page, FRAME);
-  expect(await ringedTile(page)).toBe(tileKey(city));
-  await page.mouse.click(at.x, at.y);
-  await framesUntil(page, noneAssigned, 'the population off the city’s tile');
-  const read = await readings(page, ['city-mode-population-piece']);
-  expect(read('city-mode-population-piece').strengths[0]).toBeLessThan(1);
-  expect(await chronicleOf(page)).toEqual(unassigned);
+    const at = await tileOnScreen(page, city);
+    await page.mouse.click(at.x, at.y);
+    await clockAhead(page, FRAME);
+    expect(await ringedTile(page)).toBe(tileKey(city));
+    await page.mouse.click(at.x, at.y);
+    await framesUntil(page, noneAssigned, 'the population off the city’s tile');
+    const read = await readings(page, ['city-mode-population-piece']);
+    expect(read('city-mode-population-piece').strengths[0]).toBeLessThan(1);
+    expect(await chronicleOf(page)).toEqual(unassigned);
 
-  await framesUntil(page, cityModeChanged, 'city mode’s change');
-  expect(await inCityMode(page)).toBe(true);
+    await framesUntil(page, cityModeChanged, 'city mode’s change');
+    expect(await inCityMode(page)).toBe(true);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
-test('a second press while city mode is still coming in turns it back, the mode off and the badge on the city’s tile', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const chronicle = threeRings();
-  const city = playerCityTile(chronicle);
-  const badge = `population-${tileKey(city)}-number`;
+ownBoot(
+  'a second press while city mode is still coming in turns it back, the mode off and the badge on the city’s tile',
+  async ({ page }) => {
+    const problems = watch(page);
+    const chronicle = threeRings();
+    const city = playerCityTile(chronicle);
+    const badge = `population-${tileKey(city)}-number`;
 
-  await openedOnHeldClock(page, chronicle);
-  const stood = await pieceOnScreen(page, badge);
+    await openedOnHeldClock(page, chronicle);
+    const stood = await pieceOnScreen(page, badge);
 
-  await cityKeyPressed(page);
-  await clockAhead(page, OUT_OF_NOTHING / 2);
-  expect(await page.evaluate(cityModeChanged)).toBe(false);
+    await cityKeyPressed(page);
+    await clockAhead(page, OUT_OF_NOTHING / 2);
+    expect(await page.evaluate(cityModeChanged)).toBe(false);
 
-  await page.keyboard.press('c');
-  await page.clock.resume();
-  expect(await inCityMode(page)).toBe(false);
-  expect(await pieceOnScreen(page, badge)).toEqual(stood);
-  expect((await readings(page, [badge]))(badge).strengths).toEqual([1]);
+    await page.keyboard.press('c');
+    await page.clock.resume();
+    expect(await inCityMode(page)).toBe(false);
+    expect(await pieceOnScreen(page, badge)).toEqual(stood);
+    expect((await readings(page, [badge]))(badge).strengths).toEqual([1]);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
 test('on the settle phase, the phase’s frame and panel are gone once city mode has come in, and back where they stood once it has gone', async ({
   page,

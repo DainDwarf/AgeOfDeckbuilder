@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { type TileCoords, tileAt, tileKey, tilesBeside } from '../src/rules/map';
 import type { Chronicle } from '../src/rules/state';
@@ -28,6 +28,7 @@ import {
   terrainSeen,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 const CAMPAIGN = campaignWith([RAFT]);
 

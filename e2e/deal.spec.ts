@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { tileKey } from '../src/rules/map';
@@ -11,16 +11,15 @@ import {
   capstoneClosed,
   chronicleOf,
   click,
-  continued,
   cursorAt,
   enemiesOf,
   eventDealRead,
   type Frame,
   firstDealtAlone,
   offeredOn,
+  openedOnCapstone,
   openSaved,
   pieceOnScreenOf,
-  plantSaved,
   playerCityTile,
   readings,
   refusalLines,
@@ -33,6 +32,7 @@ import {
   unpaidDealt,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The event the first spec opens on. */
 const LEAN_SEASON = 'lean-season';
@@ -138,10 +138,7 @@ test('the capstone’s window and a deal’s each stand their title on the ribbo
 }) => {
   const problems = watch(page);
 
-  await plantSaved(page, firstDealtAlone(LEAN_SEASON));
-  await continued(page);
-  await expect.poll(() => standing(page, 'capstone')).toBe(true);
-  await rested(page);
+  await openedOnCapstone(page, firstDealtAlone(LEAN_SEASON));
   const capstone = await titledDownward(page, 'capstone');
 
   await capstoneClosed(page);

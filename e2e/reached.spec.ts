@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { achievementOf } from '../src/rules/catalogue';
@@ -18,6 +18,7 @@ import {
   claimedOnScreen,
   click,
   clockAhead,
+  clockInstalled,
   cultureGained,
   FRAME,
   framesUntil,
@@ -42,6 +43,7 @@ import {
   watch,
   wonCampaign,
 } from './chronicle-screen';
+import { ownBoot } from './shared-page';
 
 /** The tally the folded ledger's tab reads, and the row a folded ledger brings out. */
 const TALLY = `${LEDGER_PANEL}-tally`;
@@ -124,39 +126,40 @@ async function ledgerAsShown(page: Page, chronicle: Chronicle): Promise<unknown[
   });
 }
 
-test('a press on a tile while the row of a pinned achievement a claim reaches plays its flourish acts at once, the flourish going on, and once it has ended the ledger reads as it reads on that chronicle opened again', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const { paid, reaching } = oneClaimShort();
-  const tile = rightmost(reaching);
-  const claimed = claimedOn(paid, tile);
-  const city = playerCityTile(paid);
-  onDesignedSpeed(page);
+ownBoot(
+  'a press on a tile while the row of a pinned achievement a claim reaches plays its flourish acts at once, the flourish going on, and once it has ended the ledger reads as it reads on that chronicle opened again',
+  async ({ page }) => {
+    const problems = watch(page);
+    const { paid, reaching } = oneClaimShort();
+    const tile = rightmost(reaching);
+    const claimed = claimedOn(paid, tile);
+    const city = playerCityTile(paid);
+    onDesignedSpeed(page);
 
-  await page.clock.install();
-  await openSaved(page, claimed, CAMPAIGN);
-  const opened = await ledgerAsShown(page, claimed);
+    await clockInstalled(page);
+    await openSaved(page, claimed, CAMPAIGN);
+    const opened = await ledgerAsShown(page, claimed);
 
-  await openSaved(page, paid, CAMPAIGN);
-  await heldClock(page);
-  await claimedOnScreen(page, tile);
-  await framesUntil(page, rowFlourishing, 'the row’s flourish');
-  await clockAhead(page, FLOURISH.length / 2);
-  expect(await playing(page)).toBe(false);
-  expect(await chronicleOf(page)).toEqual(claimed);
+    await openSaved(page, paid, CAMPAIGN);
+    await heldClock(page);
+    await claimedOnScreen(page, tile);
+    await framesUntil(page, rowFlourishing, 'the row’s flourish');
+    await clockAhead(page, FLOURISH.length / 2);
+    expect(await playing(page)).toBe(false);
+    expect(await chronicleOf(page)).toEqual(claimed);
 
-  const at = await tileOnScreen(page, city);
-  await page.mouse.click(at.x, at.y);
-  await clockAhead(page, FRAME);
-  expect(await ringedTile(page)).toBe(tileKey(city));
-  expect(await page.evaluate(rowFlourishing)).toBe(true);
+    const at = await tileOnScreen(page, city);
+    await page.mouse.click(at.x, at.y);
+    await clockAhead(page, FRAME);
+    expect(await ringedTile(page)).toBe(tileKey(city));
+    expect(await page.evaluate(rowFlourishing)).toBe(true);
 
-  await page.clock.resume();
-  await expect.poll(() => ledgerAsShown(page, claimed)).toEqual(opened);
+    await page.clock.resume();
+    await expect.poll(() => ledgerAsShown(page, claimed)).toEqual(opened);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
 /**
  * Of the tiles whose claim reaches the achievement, the one standing farthest right on the map, so it
@@ -172,7 +175,7 @@ function rightmost(tiles: readonly TileCoords[]): TileCoords {
  * claimed on the page's held clock.
  */
 async function claimedFolded(page: Page, paid: Chronicle, tile: TileCoords): Promise<void> {
-  await page.clock.install();
+  await clockInstalled(page);
   await openSaved(page, paid, CAMPAIGN);
   await click(page, LEDGER_TAB);
   await rested(page);
@@ -208,42 +211,43 @@ async function chartedTileWithin(
   return { q: within.q, r: within.r };
 }
 
-test('with the ledger folded, a claim reaching a pinned achievement brings its row out of the edge, a press over it landing on the map under it and opening no panel, and once it has gone back the folded tab reads the tally the rules give on the chronicle the claim leaves', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const { paid, reaching } = oneClaimShort();
-  const tile = rightmost(reaching);
-  const claimed = claimedOn(paid, tile);
-  expect(tallyOn(claimed)).not.toBe(tallyOn(paid));
-  onDesignedSpeed(page);
+ownBoot(
+  'with the ledger folded, a claim reaching a pinned achievement brings its row out of the edge, a press over it landing on the map under it and opening no panel, and once it has gone back the folded tab reads the tally the rules give on the chronicle the claim leaves',
+  async ({ page }) => {
+    const problems = watch(page);
+    const { paid, reaching } = oneClaimShort();
+    const tile = rightmost(reaching);
+    const claimed = claimedOn(paid, tile);
+    expect(tallyOn(claimed)).not.toBe(tallyOn(paid));
+    onDesignedSpeed(page);
 
-  await claimedFolded(page, paid, tile);
-  await framesUntil(page, namedStanding, 'the row out of the edge', OUT);
-  await begun(page);
-  await clockAhead(page, OUT_OF_NOTHING);
+    await claimedFolded(page, paid, tile);
+    await framesUntil(page, namedStanding, 'the row out of the edge', OUT);
+    await begun(page);
+    await clockAhead(page, OUT_OF_NOTHING);
 
-  const out = await readings(page, [OUT, LEDGER_PANEL, `${ROW}-name`, `${ROW}-rule`]);
-  expect(out(OUT).standing).toBe(true);
-  expect(out(LEDGER_PANEL).standing).toBe(false);
-  expect(out(`${ROW}-name`).standing).toBe(true);
-  expect(out(`${ROW}-rule`).standing).toBe(false);
+    const out = await readings(page, [OUT, LEDGER_PANEL, `${ROW}-name`, `${ROW}-rule`]);
+    expect(out(OUT).standing).toBe(true);
+    expect(out(LEDGER_PANEL).standing).toBe(false);
+    expect(out(`${ROW}-name`).standing).toBe(true);
+    expect(out(`${ROW}-rule`).standing).toBe(false);
 
-  const under = await chartedTileWithin(page, claimed, out(OUT).boundsOnScreen, tile);
-  const at = await tileOnScreen(page, under);
-  await page.mouse.click(at.x, at.y);
-  await clockAhead(page, FRAME);
-  expect(await ringedTile(page)).toBe(tileKey(under));
-  expect((await readings(page, [LEDGER_PANEL]))(LEDGER_PANEL).standing).toBe(false);
+    const under = await chartedTileWithin(page, claimed, out(OUT).boundsOnScreen, tile);
+    const at = await tileOnScreen(page, under);
+    await page.mouse.click(at.x, at.y);
+    await clockAhead(page, FRAME);
+    expect(await ringedTile(page)).toBe(tileKey(under));
+    expect((await readings(page, [LEDGER_PANEL]))(LEDGER_PANEL).standing).toBe(false);
 
-  await page.clock.resume();
-  await page.waitForFunction(outGone);
-  const back = await readings(page, [OUT, LEDGER_PANEL, LEDGER_TAB, TALLY]);
-  expect(back(OUT).standing).toBe(false);
-  expect(back(LEDGER_PANEL).standing).toBe(false);
-  expect(back(LEDGER_TAB).strengths).toEqual([1]);
-  expect(back(TALLY).text).toBe(tallyOn(claimed));
-  expect(await chronicleOf(page)).toEqual(claimed);
+    await page.clock.resume();
+    await page.waitForFunction(outGone);
+    const back = await readings(page, [OUT, LEDGER_PANEL, LEDGER_TAB, TALLY]);
+    expect(back(OUT).standing).toBe(false);
+    expect(back(LEDGER_PANEL).standing).toBe(false);
+    expect(back(LEDGER_TAB).strengths).toEqual([1]);
+    expect(back(TALLY).text).toBe(tallyOn(claimed));
+    expect(await chronicleOf(page)).toEqual(claimed);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);

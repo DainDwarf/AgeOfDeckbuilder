@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { cardName, text } from '../src/ui/text';
@@ -16,6 +16,7 @@ import {
   take,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The card that deals the top of the draw pile. */
 const CALENDAR = 'calendar';

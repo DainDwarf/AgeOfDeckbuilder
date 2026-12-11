@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import type { Campaign } from '../src/rules/campaign';
 import {
@@ -114,6 +114,7 @@ import {
   westOf,
   workerStepped,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** A point on bare map, clear of the resource bar, the piles and the hand; no tile is read off it. */
 const BARE = { at: { q: 0, r: -3 }, key: '0,-3' };

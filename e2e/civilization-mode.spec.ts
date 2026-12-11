@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import {
   addedTo,
@@ -25,7 +25,6 @@ import {
   openCollection,
   pieceWornOf,
   pilePressed,
-  plantCampaign,
   pressed,
   readings,
   readOrder,
@@ -36,6 +35,7 @@ import {
   watch,
   wonCampaign,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** How many stacks a line holds in the civilization mode. */
 const ACROSS = 8;
@@ -104,8 +104,7 @@ async function civilizationPressed(page: Page): Promise<void> {
 
 /** The campaign's collection screen, in the civilization mode « Civilization opens on its first civilization. */
 async function openCivilization(page: Page, campaign: Campaign = PLANTED.campaign): Promise<void> {
-  await plantCampaign(page, campaign);
-  await openCollection(page);
+  await openCollection(page, campaign);
   await pilePressed(page, CIVILIZATION);
   await civilizationPressed(page);
 }

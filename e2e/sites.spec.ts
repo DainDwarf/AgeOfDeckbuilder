@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { tileAt, tileKey } from '../src/rules/map';
@@ -18,6 +18,7 @@ import {
   WARRIOR,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 test('a warrior standing on a site through the enemy phase captures it, and the capture’s window reads the site’s name and lore', async ({
   page,

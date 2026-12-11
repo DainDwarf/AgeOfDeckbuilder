@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import type { Campaign } from '../src/rules/campaign';
 import { gained } from '../src/rules/cards';
@@ -21,6 +21,7 @@ import {
   watch,
   wonCampaign,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The event the spec opens on: the Stone Age's wildfire. */
 const WILDFIRE = 'stone-wildfire';

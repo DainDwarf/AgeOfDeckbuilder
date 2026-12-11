@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { unitKind } from '../src/rules/catalogue';
 import { neighbours, type TileCoords, tileKey } from '../src/rules/map';
@@ -26,6 +26,7 @@ import {
   unitEntered,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /**
  * The first seed's turn 1 settled bare, a scout of the player's entered on the city's tile and one on

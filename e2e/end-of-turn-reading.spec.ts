@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { type Reckoning, reckoned } from '../src/rules/chronicle';
@@ -27,6 +27,7 @@ import {
   strikesInHand,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The readings of the bar, in the order it reads them. */
 const READINGS: readonly BarReading[] = [...RESOURCES, 'idle'];

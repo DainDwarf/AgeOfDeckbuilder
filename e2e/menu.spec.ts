@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { openingChoices } from '../src/rules/campaign';
 import { tileKey } from '../src/rules/map';
@@ -38,6 +38,7 @@ import {
   waitGameClock,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** Every card the chronicle holds, wherever it stands: the cards of the civilization it was begun on. */
 function cardsHeld(chronicle: Chronicle): string[] {

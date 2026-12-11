@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { sameTile, tileKey } from '../src/rules/map';
@@ -52,6 +52,7 @@ import {
   unitEntered,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The event the first test's window stands. */
 const LEAN_SEASON = 'lean-season';

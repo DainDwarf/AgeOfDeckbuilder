@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { playedByNothing } from '../src/rules/cards';
 import { cardOf } from '../src/rules/catalogue';
@@ -35,6 +35,7 @@ import {
   waitGameClock,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 test('a pointer that leaves the canvas over a resource raises no tooltip behind it', async ({
   page,

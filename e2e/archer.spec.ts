@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { terraformed } from '../src/rules/cards';
 import { unitKind } from '../src/rules/catalogue';
@@ -28,6 +28,7 @@ import {
   unitEntered,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The tile two steps off one, straight on through the tile beside it. */
 function beyond(from: TileCoords, beside: TileCoords): TileCoords {

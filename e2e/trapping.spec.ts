@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { type TileCoords, tileKey } from '../src/rules/map';
 import {
   aimed,
@@ -20,6 +20,7 @@ import {
   terrainSeen,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 const CAMPAIGN = campaignWith([TRAPPING]);
 

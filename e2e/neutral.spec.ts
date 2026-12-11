@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { ageOf, cardOf, neutralOf, neutralWorkerKind } from '../src/rules/catalogue';
 import { apply, byHand, declaresWar, outcome, type UnitCommand } from '../src/rules/chronicle';
@@ -66,6 +66,7 @@ import {
   watch,
   wornAsDrawn,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The warning a step onto a tile the neutral holds raises at peace. */
 const WARNING = 'move-warning';

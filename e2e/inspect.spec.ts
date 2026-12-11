@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import type { Campaign } from '../src/rules/campaign';
 import { ageOf, bonusOf, fullHealth, placingOf, unitKind } from '../src/rules/catalogue';
@@ -72,6 +72,7 @@ import {
   westOf,
   wonCampaign,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 declare global {
   interface Window {

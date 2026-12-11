@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { type InterfaceSize, pixelsAt, sizeAfter, sizeRead } from '../src/ui/interface-size';
 import { text } from '../src/ui/text';
 import {
@@ -21,6 +21,7 @@ import {
   WIDE,
   watch,
 } from './chronicle-screen';
+import { ownBoot, test } from './shared-page';
 
 const OPENED = settledOn(1);
 
@@ -105,75 +106,77 @@ async function drawnAt(
   };
 }
 
-test('the Graphics window lists Fullscreen, Interface size, Animation speed and Ambient animation, and on a 1920 by 1080 window a press on Interface size draws the chronicle screen under the menu at the next size at once, the window in the middle, and a reload opens on it', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const rows = [FULLSCREEN, SIZE, SPEED, AMBIENT];
-  const next = sizeAfter(100);
-  const unit = pixelsAt(next);
+ownBoot(
+  'the Graphics window lists Fullscreen, Interface size, Animation speed and Ambient animation, and on a 1920 by 1080 window a press on Interface size draws the chronicle screen under the menu at the next size at once, the window in the middle, and a reload opens on it',
+  async ({ page }) => {
+    const problems = watch(page);
+    const rows = [FULLSCREEN, SIZE, SPEED, AMBIENT];
+    const next = sizeAfter(100);
+    const unit = pixelsAt(next);
 
-  await page.setViewportSize(WIDE);
-  await openSaved(page, OPENED);
-  await intoGraphics(page);
-  const seen = await readings(page, [...rows, `${SIZE}-label`]);
-  const downs = rows.map((row) => seen(row).boundsOnScreen.y);
-  expect(downs).toEqual([...downs].sort((a, b) => a - b));
-  expect(new Set(downs).size).toBe(rows.length);
-  expect(seen(`${SIZE}-label`).text).toBe(sizeRead(100));
+    await page.setViewportSize(WIDE);
+    await openSaved(page, OPENED);
+    await intoGraphics(page);
+    const seen = await readings(page, [...rows, `${SIZE}-label`]);
+    const downs = rows.map((row) => seen(row).boundsOnScreen.y);
+    expect(downs).toEqual([...downs].sort((a, b) => a - b));
+    expect(new Set(downs).size).toBe(rows.length);
+    expect(seen(`${SIZE}-label`).text).toBe(sizeRead(100));
 
-  const first = await drawnAt(page, WIDE.width);
-  expect(first.unit).toBeCloseTo(1, 6);
+    const first = await drawnAt(page, WIDE.width);
+    expect(first.unit).toBeCloseTo(1, 6);
 
-  await sizedTo(page, next);
-  const drawn = await drawnAt(page, WIDE.width);
-  expect(drawn.unit).toBeCloseTo(unit, 6);
-  expect(drawn.card).toBeCloseTo(first.card * unit, 1);
-  expect(drawn.offMiddle).toBeCloseTo(0, 0);
+    await sizedTo(page, next);
+    const drawn = await drawnAt(page, WIDE.width);
+    expect(drawn.unit).toBeCloseTo(unit, 6);
+    expect(drawn.card).toBeCloseTo(first.card * unit, 1);
+    expect(drawn.offMiddle).toBeCloseTo(0, 0);
 
-  await reloadedOnCapstone(page);
-  expect((await readings(page, ['hand-0']))('hand-0').onScreen.unit).toBeCloseTo(unit, 6);
-  await capstoneClosed(page);
-  await intoGraphics(page);
-  expect(await textOf(page, `${SIZE}-label`)).toBe(sizeRead(next));
+    await reloadedOnCapstone(page);
+    expect((await readings(page, ['hand-0']))('hand-0').onScreen.unit).toBeCloseTo(unit, 6);
+    await capstoneClosed(page);
+    await intoGraphics(page);
+    expect(await textOf(page, `${SIZE}-label`)).toBe(sizeRead(next));
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
-test('a press on the row moves the speed on, kept across a reload, and ×4 goes back to ×1', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  onDesignedSpeed(page);
+ownBoot(
+  'a press on the row moves the speed on, kept across a reload, and ×4 goes back to ×1',
+  async ({ page }) => {
+    const problems = watch(page);
+    onDesignedSpeed(page);
 
-  await openSaved(page, OPENED);
-  await intoGraphics(page);
-  expect(await textOf(page, `${SPEED}-label`)).toBe(speedRead(1));
-  expect(await scenesPlayAt(page)).toEqual([1, 1, 1]);
+    await openSaved(page, OPENED);
+    await intoGraphics(page);
+    expect(await textOf(page, `${SPEED}-label`)).toBe(speedRead(1));
+    expect(await scenesPlayAt(page)).toEqual([1, 1, 1]);
 
-  await pressedTo(page, 2);
-  await pressedTo(page, 4);
-  expect(await scenesPlayAt(page)).toEqual([4, 4, 4]);
+    await pressedTo(page, 2);
+    await pressedTo(page, 4);
+    expect(await scenesPlayAt(page)).toEqual([4, 4, 4]);
 
-  await reloadedOnCapstone(page);
-  expect(await scenesPlayAt(page)).toEqual([4, 4, 4]);
-  await capstoneClosed(page);
+    await reloadedOnCapstone(page);
+    expect(await scenesPlayAt(page)).toEqual([4, 4, 4]);
+    await capstoneClosed(page);
 
-  await intoGraphics(page);
-  expect(await textOf(page, `${SPEED}-label`)).toBe(speedRead(4));
+    await intoGraphics(page);
+    expect(await textOf(page, `${SPEED}-label`)).toBe(speedRead(4));
 
-  await pressedTo(page, 1);
-  expect(await scenesPlayAt(page)).toEqual([1, 1, 1]);
+    await pressedTo(page, 1);
+    expect(await scenesPlayAt(page)).toEqual([1, 1, 1]);
 
-  await click(page, 'graphics-back');
-  await expect.poll(() => standing(page, 'settings')).toBe(true);
-  expect(await standing(page, 'graphics')).toBe(false);
-  await click(page, 'settings-graphics');
-  await expect.poll(() => standing(page, 'graphics')).toBe(true);
-  await outOfGraphics(page);
+    await click(page, 'graphics-back');
+    await expect.poll(() => standing(page, 'settings')).toBe(true);
+    expect(await standing(page, 'graphics')).toBe(false);
+    await click(page, 'settings-graphics');
+    await expect.poll(() => standing(page, 'graphics')).toBe(true);
+    await outOfGraphics(page);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
 test('an end of turn played out at ×4 finishes', async ({ page }) => {
   const problems = watch(page);

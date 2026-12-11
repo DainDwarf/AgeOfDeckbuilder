@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { ageOf, type Entering, entered, unitKind } from '../src/rules/catalogue';
@@ -22,16 +22,15 @@ import {
   enter,
   faceCounts,
   freeFor,
-  fromMainMenu,
   heldSave,
   launchedAs,
   marksIn,
   onDesignedSpeed,
+  openCampaign,
   openLaunch,
   openSaved,
   playerCityTile,
   playing,
-  readNames,
   rested,
   ringedTile,
   ringsAndRims,
@@ -43,6 +42,7 @@ import {
   waitGameClock,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** A tile on bare map, clear of the resource bar, the piles and the hand; the opening never sees it. */
 const BARE = { q: 0, r: -3 };
@@ -433,9 +433,7 @@ test('the campaign screen holds no entry: seed alone and with a number are answe
 }) => {
   const problems = watch(page);
 
-  await readNames(page);
-  await page.goto('/');
-  await fromMainMenu(page, 'campaign');
+  await openCampaign(page);
   await consoleKey(page);
   await enter(page, 'seed');
   await enter(page, 'seed 3');

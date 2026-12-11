@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import type { Campaign } from '../src/rules/campaign';
 import { capstoneReading } from '../src/rules/schedule';
@@ -38,6 +38,7 @@ import {
   windowWhole,
   wonCampaign,
 } from './chronicle-screen';
+import { ownBoot, test } from './shared-page';
 
 /** The capstone's row of the ledger, and its name, which a click on raises the capstone's window. */
 const ROW = 'pinned-capstone';
@@ -113,55 +114,57 @@ async function rowReads(page: Page): Promise<boolean[]> {
   return ROW_READS.map((name) => read(name).standing);
 }
 
-test('a capstone landing on an End turn press raises a window that takes no press until it stands whole, the row on its first reading under it; closed, the row reads its landing, and the hand takes a press once the row stands open', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const { before, landed } = beforeTheLanding(
-    'stands on an open turn the turn before the capstone lands',
-    (before, landed) => ({ before, landed }),
-  );
-  const passing = `${ROW}-goal-run`;
+ownBoot(
+  'a capstone landing on an End turn press raises a window that takes no press until it stands whole, the row on its first reading under it; closed, the row reads its landing, and the hand takes a press once the row stands open',
+  async ({ page }) => {
+    const problems = watch(page);
+    const { before, landed } = beforeTheLanding(
+      'stands on an open turn the turn before the capstone lands',
+      (before, landed) => ({ before, landed }),
+    );
+    const passing = `${ROW}-goal-run`;
 
-  await endedOnHeldClock(page, before, false);
-  await landingWhole(page);
-  expect(await rowReads(page)).toEqual(FIRST_READING);
+    await endedOnHeldClock(page, before, false);
+    await landingWhole(page);
+    expect(await rowReads(page)).toEqual(FIRST_READING);
 
-  await click(page, 'capstone-card-0');
-  await framesUntil(page, handLive, 'the hand live');
-  expect(await rowReads(page)).toEqual(LANDED_READING);
-  expect((await readings(page, [passing]))(passing).strengths).toEqual([1]);
-  expect(await chronicleOf(page)).toEqual(landed);
-  expect(problems).toEqual([]);
-});
+    await click(page, 'capstone-card-0');
+    await framesUntil(page, handLive, 'the hand live');
+    expect(await rowReads(page)).toEqual(LANDED_READING);
+    expect((await readings(page, [passing]))(passing).strengths).toEqual([1]);
+    expect(await chronicleOf(page)).toEqual(landed);
+    expect(problems).toEqual([]);
+  },
+);
 
-test('an end of turn landing the capstone let go of under the turn’s banner by a change of the window’s shape stands the capstone’s window whole, the row landed under its glow; closed, the window is gone', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const { before, landed } = beforeTheLanding(
-    'stands on an open turn the turn before the capstone lands',
-    (before, landed) => ({ before, landed }),
-  );
-  const landedRow = [...ROW_READS, `${ROW}-glow`];
+ownBoot(
+  'an end of turn landing the capstone let go of under the turn’s banner by a change of the window’s shape stands the capstone’s window whole, the row landed under its glow; closed, the window is gone',
+  async ({ page }) => {
+    const problems = watch(page);
+    const { before, landed } = beforeTheLanding(
+      'stands on an open turn the turn before the capstone lands',
+      (before, landed) => ({ before, landed }),
+    );
+    const landedRow = [...ROW_READS, `${ROW}-glow`];
 
-  await endedOnHeldClock(page, before, false);
-  await framesUntil(page, namedStanding, 'the turn’s banner', 'turn-banner');
-  expect(await standing(page, 'capstone')).toBe(false);
-  await page.setViewportSize(WIDE);
-  await page.clock.resume();
-  await playedOut(page);
-  expect(await chronicleOf(page)).toEqual(landed);
-  await page.waitForFunction(windowWhole, 'capstone');
-  const whole = await readings(page, landedRow);
-  expect(landedRow.map((name) => whole(name).standing)).toEqual([...LANDED_READING, true]);
+    await endedOnHeldClock(page, before, false);
+    await framesUntil(page, namedStanding, 'the turn’s banner', 'turn-banner');
+    expect(await standing(page, 'capstone')).toBe(false);
+    await page.setViewportSize(WIDE);
+    await page.clock.resume();
+    await playedOut(page);
+    expect(await chronicleOf(page)).toEqual(landed);
+    await page.waitForFunction(windowWhole, 'capstone');
+    const whole = await readings(page, landedRow);
+    expect(landedRow.map((name) => whole(name).standing)).toEqual([...LANDED_READING, true]);
 
-  await click(page, 'capstone-card-0');
-  await expect.poll(() => standing(page, 'capstone')).toBe(false);
-  const closed = await readings(page, landedRow);
-  expect(landedRow.map((name) => closed(name).standing)).toEqual([...LANDED_READING, true]);
-  expect(problems).toEqual([]);
-});
+    await click(page, 'capstone-card-0');
+    await expect.poll(() => standing(page, 'capstone')).toBe(false);
+    const closed = await readings(page, landedRow);
+    expect(landedRow.map((name) => closed(name).standing)).toEqual([...LANDED_READING, true]);
+    expect(problems).toEqual([]);
+  },
+);
 
 /** How many copies of the card the chronicle holds more than the one before it did. */
 function addedTo(before: Chronicle, after: Chronicle, card: string): number {

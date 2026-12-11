@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { addedTo, civilizationIn, removedFrom } from '../src/rules/campaign';
 import { cardOf } from '../src/rules/catalogue';
@@ -27,7 +27,6 @@ import {
   openSaved,
   panelFace,
   pilePressed,
-  plantCampaign,
   playerCityTile,
   type Reading,
   reading,
@@ -40,6 +39,7 @@ import {
   standing,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** Where the middle of the oval rim's rise over a card's top stands, in its own space at that width. */
 function rimOf(width: number): { x: number; y: number } {
@@ -185,8 +185,7 @@ test('in the deck editing mode a left click on the rim rising over a stack’s c
   if (first === undefined) throw new Error('the first deck holds no card of oval window');
   const campaign = removedFrom(CATALOGUE, fresh, civilization, first.id);
 
-  await plantCampaign(page, campaign);
-  await openCollection(page);
+  await openCollection(page, campaign);
   await pilePressed(page, civilization);
   const rim = onPageOf(await reading(page, `collection-card-${first.id}`), rimOf(CARD_WIDTH));
   await page.mouse.click(rim.x, rim.y);

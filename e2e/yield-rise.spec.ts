@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, type Command, outcome } from '../src/rules/chronicle';
@@ -20,6 +20,7 @@ import {
   watch,
   workerStepped,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The card the worker plays where it stands, which takes the tile's yield into the stock. */
 const GATHER = 'gather';

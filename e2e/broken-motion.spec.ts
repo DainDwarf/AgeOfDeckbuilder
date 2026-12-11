@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { RESOURCES } from '../src/rules/resources';
@@ -20,6 +20,7 @@ import {
   waitGameClock,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The first seed's turn 1, with no deal due on the two turns the spec ends. */
 function settled(): Chronicle {

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { openingChoices, pinned, unpinned } from '../src/rules/campaign';
 import { achievementOf, capstoneOf, firstAge } from '../src/rules/catalogue';
@@ -25,7 +25,6 @@ import {
   click,
   DESIGN_WINDOW,
   dragOut,
-  fromMainMenu,
   HOLDING,
   HUNT,
   LEDGER_PANEL,
@@ -37,17 +36,16 @@ import {
   namedIn,
   nameOnScreen,
   onScreen,
+  openCampaign,
   openSaved,
   paidOnDeer,
   pieceOnScreenOf,
   pinnedAchievement,
-  plantCampaign,
   playedOn,
   playedOut,
   pressed,
   reachedByClaims,
   readings,
-  readNames,
   rested,
   rowOf,
   settledOn,
@@ -60,6 +58,7 @@ import {
   watch,
   wonCampaign,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The technology whose achievement counts the hunts played. */
 const HUNTING = 'trapping';
@@ -115,10 +114,7 @@ test('on a campaign that has learned the first age’s technology, every availab
   const campaign = wonCampaign();
   const [first, second] = campaign.pins;
   expect(second).toBeDefined();
-  await readNames(page);
-  await plantCampaign(page, campaign);
-  await page.goto('/');
-  await fromMainMenu(page, 'campaign');
+  await openCampaign(page, campaign);
   expect(await pinsWorn(page, [first, second])).toEqual([PINNED, PINNED]);
 
   const offFirst = await pressed(page, `${medallion(first)}-round`, campaign, (held) =>

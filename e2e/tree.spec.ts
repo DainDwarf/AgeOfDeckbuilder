@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { available } from '../src/rules/campaign';
 import {
@@ -32,6 +32,7 @@ import {
   watch,
   wonCampaign,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The first age of the catalogue, the technology its achievement earns, and the age that one unlocks. */
 const AGE = firstAge(CATALOGUE);

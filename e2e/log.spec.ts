@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { type Campaign, learnedInto, openingChoices } from '../src/rules/campaign';
 import { aimOf, gained } from '../src/rules/cards';
@@ -60,6 +60,7 @@ import {
   watch,
   wheel,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The log's panel, the frame its lines scroll in, its tab and the tab's sign. */
 const LOG = 'log';

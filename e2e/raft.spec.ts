@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { aimOf, refuses, terraformed } from '../src/rules/cards';
 import { cardOf, standsOnEntering } from '../src/rules/catalogue';
@@ -34,6 +34,7 @@ import {
   unitMarksOn,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 const CAMPAIGN = campaignWith([RAFT]);
 

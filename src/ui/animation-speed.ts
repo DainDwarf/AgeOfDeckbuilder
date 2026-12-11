@@ -4,7 +4,7 @@ import { store, stored } from './storage';
 /** The speeds the chronicle screen's motions play at, each that many times the one they were designed at. */
 export const ANIMATION_SPEEDS = [1, 2, 4] as const;
 
-type AnimationSpeed = (typeof ANIMATION_SPEEDS)[number];
+export type AnimationSpeed = (typeof ANIMATION_SPEEDS)[number];
 
 /** Where the browser keeps the speed, apart from what the Controls window's Default puts back. */
 export const ANIMATION_SPEED_ENTRY = 'age-of-deckbuilder.animation-speed';

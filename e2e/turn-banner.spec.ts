@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { walked } from '../src/rules/stages';
@@ -15,6 +15,7 @@ import {
   settledOn,
   watch,
 } from './chronicle-screen';
+import { ownBoot } from './shared-page';
 
 const BANNER = 'turn-banner';
 const WORDS = 'turn-banner-title';
@@ -62,43 +63,45 @@ async function bannerReads(page: Page): Promise<string | undefined> {
   return read(WORDS).text;
 }
 
-test('a turn ended onto a turn that opens on no window lands the banner reading that turn, the hand live under it', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const opened = firstSeed('opens its next turn on no window', (seed) => {
-    const settled = settledOn(seed);
-    const { next, landing } = endedOn(settled);
-    return !landing && next.deals.length === 0 && next.ending === undefined ? settled : undefined;
-  });
-  const { next } = endedOn(opened);
+ownBoot(
+  'a turn ended onto a turn that opens on no window lands the banner reading that turn, the hand live under it',
+  async ({ page }) => {
+    const problems = watch(page);
+    const opened = firstSeed('opens its next turn on no window', (seed) => {
+      const settled = settledOn(seed);
+      const { next, landing } = endedOn(settled);
+      return !landing && next.deals.length === 0 && next.ending === undefined ? settled : undefined;
+    });
+    const { next } = endedOn(opened);
 
-  await endedOnHeldClock(page, opened);
-  await framesUntil(page, liveUnderBanner, 'the hand live under the banner');
-  expect(await chronicleOf(page)).toEqual(next);
-  expect(await bannerReads(page)).toBe(text('chronicle.turn', { turn: next.turn }));
+    await endedOnHeldClock(page, opened);
+    await framesUntil(page, liveUnderBanner, 'the hand live under the banner');
+    expect(await chronicleOf(page)).toEqual(next);
+    expect(await bannerReads(page)).toBe(text('chronicle.turn', { turn: next.turn }));
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
-test('a turn ended onto a deal lands the banner reading that turn with no deal’s window, and the deal’s window stands once the banner has gone', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const opened = firstSeed('ends a turn onto its first deal, landing no capstone', (seed) => {
-    const before = beforeTheDeal(settledOn(seed));
-    const { next, landing } = endedOn(before);
-    return !landing && next.deals.length > 0 && next.ending === undefined ? before : undefined;
-  });
-  const { next } = endedOn(opened);
+ownBoot(
+  'a turn ended onto a deal lands the banner reading that turn with no deal’s window, and the deal’s window stands once the banner has gone',
+  async ({ page }) => {
+    const problems = watch(page);
+    const opened = firstSeed('ends a turn onto its first deal, landing no capstone', (seed) => {
+      const before = beforeTheDeal(settledOn(seed));
+      const { next, landing } = endedOn(before);
+      return !landing && next.deals.length > 0 && next.ending === undefined ? before : undefined;
+    });
+    const { next } = endedOn(opened);
 
-  await endedOnHeldClock(page, opened);
-  await framesUntil(page, bannerStanding, 'the banner');
-  expect(await bannerReads(page)).toBe(text('chronicle.turn', { turn: next.turn }));
+    await endedOnHeldClock(page, opened);
+    await framesUntil(page, bannerStanding, 'the banner');
+    expect(await bannerReads(page)).toBe(text('chronicle.turn', { turn: next.turn }));
 
-  await framesUntil(page, bannerGoneOrDeal, 'the banner gone');
-  expect(await page.evaluate(bannerAndDeal)).toEqual({ banner: false, deal: true });
-  expect(await chronicleOf(page)).toEqual(next);
+    await framesUntil(page, bannerGoneOrDeal, 'the banner gone');
+    expect(await page.evaluate(bannerAndDeal)).toEqual({ banner: false, deal: true });
+    expect(await chronicleOf(page)).toEqual(next);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);

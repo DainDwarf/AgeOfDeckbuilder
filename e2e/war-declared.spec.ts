@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { neutralOf } from '../src/rules/catalogue';
 import { apply, declaresWar, outcome, type UnitCommand } from '../src/rules/chronicle';
@@ -16,6 +16,7 @@ import {
   broughtIn,
   chronicleOf,
   click,
+  clockInstalled,
   firstDealtAlone,
   framesUntil,
   handLive,
@@ -39,6 +40,7 @@ import {
   watch,
   wonCampaign,
 } from './chronicle-screen';
+import { ownBoot, test } from './shared-page';
 
 const BANNER = 'turn-banner';
 const WORDS = 'turn-banner-title';
@@ -115,73 +117,75 @@ function theirsBeside(): {
   );
 }
 
-test('an attack on a unit of the neutral’s beside the warrior gone through at the warning lands the banner with the screen standing on the neutral hostile, the unit attacked untouched, and the attack plays only once the banner has gone', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const { chronicle, attack, from, theirs, declared } = theirsBeside();
-  const landed = outcome(apply(CATALOGUE, chronicle, attack));
-  expect(relationsOf(declared)).toBe('hostile');
+ownBoot(
+  'an attack on a unit of the neutral’s beside the warrior gone through at the warning lands the banner with the screen standing on the neutral hostile, the unit attacked untouched, and the attack plays only once the banner has gone',
+  async ({ page }) => {
+    const problems = watch(page);
+    const { chronicle, attack, from, theirs, declared } = theirsBeside();
+    const landed = outcome(apply(CATALOGUE, chronicle, attack));
+    expect(relationsOf(declared)).toBe('hostile');
 
-  onDesignedSpeed(page);
-  await page.clock.install();
-  await openSaved(page, chronicle, CAMPAIGN);
-  await broughtIn(page, theirs);
-  const unit = await tileOnScreen(page, from);
-  await page.mouse.click(unit.x, unit.y);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(from));
-  await rested(page);
-  const untouched = (await readingsAndUnitMarks(page, [], [theirs])).unitMarkOn(theirs)?.bar;
-  const target = await tileOnScreen(page, theirs);
-  await page.mouse.click(target.x, target.y);
-  await expect.poll(() => standing(page, ATTACK_WARNING)).toBe(true);
-  await rested(page);
-  await heldClock(page);
-  await click(page, `${ATTACK_WARNING}-through`);
+    onDesignedSpeed(page);
+    await clockInstalled(page);
+    await openSaved(page, chronicle, CAMPAIGN);
+    await broughtIn(page, theirs);
+    const unit = await tileOnScreen(page, from);
+    await page.mouse.click(unit.x, unit.y);
+    await expect.poll(() => ringedTile(page)).toBe(tileKey(from));
+    await rested(page);
+    const untouched = (await readingsAndUnitMarks(page, [], [theirs])).unitMarkOn(theirs)?.bar;
+    const target = await tileOnScreen(page, theirs);
+    await page.mouse.click(target.x, target.y);
+    await expect.poll(() => standing(page, ATTACK_WARNING)).toBe(true);
+    await rested(page);
+    await heldClock(page);
+    await click(page, `${ATTACK_WARNING}-through`);
 
-  await framesUntil(page, namedStanding, 'the banner', BANNER);
-  expect(await chronicleOf(page)).toEqual(declared);
-  await framesUntil(page, bannerGoneOrTouched, 'the banner gone', {
-    key: tileKey(theirs),
-    untouched,
-  });
-  const { read, unitMarkOn } = await readingsAndUnitMarks(page, [BANNER], [theirs]);
-  expect([read(BANNER).standing, unitMarkOn(theirs)?.bar]).toEqual([false, untouched]);
+    await framesUntil(page, namedStanding, 'the banner', BANNER);
+    expect(await chronicleOf(page)).toEqual(declared);
+    await framesUntil(page, bannerGoneOrTouched, 'the banner gone', {
+      key: tileKey(theirs),
+      untouched,
+    });
+    const { read, unitMarkOn } = await readingsAndUnitMarks(page, [BANNER], [theirs]);
+    expect([read(BANNER).standing, unitMarkOn(theirs)?.bar]).toEqual([false, untouched]);
 
-  await framesUntil(page, handLive, 'the attack played out');
-  expect(await chronicleOf(page)).toEqual(landed);
+    await framesUntil(page, handLive, 'the attack played out');
+    expect(await chronicleOf(page)).toEqual(landed);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
-test('the grievance’s answer that declares war lands the banner reading War declared with the hand dead under it, and the hand is live once it has gone', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const campaign = wonCampaign();
-  const dealt = firstDealtAlone(GRIEVANCE, campaign);
-  const at = offeredOn(dealt).indexOf(ESCALATE);
-  const after = outcome(apply(CATALOGUE, dealt, { type: 'take', at }));
-  expect(answerCase(CATALOGUE, dealt, GRIEVANCE, ESCALATE)).toBe('war');
+ownBoot(
+  'the grievance’s answer that declares war lands the banner reading War declared with the hand dead under it, and the hand is live once it has gone',
+  async ({ page }) => {
+    const problems = watch(page);
+    const campaign = wonCampaign();
+    const dealt = firstDealtAlone(GRIEVANCE, campaign);
+    const at = offeredOn(dealt).indexOf(ESCALATE);
+    const after = outcome(apply(CATALOGUE, dealt, { type: 'take', at }));
+    expect(answerCase(CATALOGUE, dealt, GRIEVANCE, ESCALATE)).toBe('war');
 
-  onDesignedSpeed(page);
-  await page.clock.install();
-  await openSaved(page, dealt, campaign);
-  await restedOnDeal(page);
-  await heldClock(page);
-  await click(page, `deal-card-${at}`);
+    onDesignedSpeed(page);
+    await clockInstalled(page);
+    await openSaved(page, dealt, campaign);
+    await restedOnDeal(page);
+    await heldClock(page);
+    await click(page, `deal-card-${at}`);
 
-  await framesUntil(page, namedStanding, 'the banner', BANNER);
-  const read = await readings(page, [WORDS]);
-  expect(read(WORDS).text).toBe(text('chronicle.war-declared'));
+    await framesUntil(page, namedStanding, 'the banner', BANNER);
+    const read = await readings(page, [WORDS]);
+    expect(read(WORDS).text).toBe(text('chronicle.war-declared'));
 
-  await framesUntil(page, bannerGoneOrHandLive, 'the banner gone');
-  expect(await page.evaluate(namedStanding, BANNER)).toBe(false);
-  await framesUntil(page, handLive, 'the hand live');
-  expect(await chronicleOf(page)).toEqual(after);
+    await framesUntil(page, bannerGoneOrHandLive, 'the banner gone');
+    expect(await page.evaluate(namedStanding, BANNER)).toBe(false);
+    await framesUntil(page, handLive, 'the hand live');
+    expect(await chronicleOf(page)).toEqual(after);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
 test('a chronicle opened on a hostile neutral lands no banner', async ({ page }) => {
   const problems = watch(page);

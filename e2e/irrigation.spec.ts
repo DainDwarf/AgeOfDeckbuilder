@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { civilizationIn, openingChoices, removedFrom } from '../src/rules/campaign';
 import { gained, terraformed } from '../src/rules/cards';
@@ -31,6 +31,7 @@ import {
   WORKER,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** A new campaign with the card added to its deck and every other card of the deck removed. */
 const CAMPAIGN = (() => {

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, byHand, outcome, unitsToAct } from '../src/rules/chronicle';
 import { CENTRE } from '../src/rules/map';
@@ -40,6 +40,7 @@ import {
   WIDE,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 const CAMPAIGN = campaignWith([HEAL]);
 

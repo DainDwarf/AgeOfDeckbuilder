@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { neighbours, tileKey } from '../src/rules/map';
 import { buildingKind } from '../src/rules/map-kinds';
@@ -22,6 +22,7 @@ import {
   playerCityTile,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The card that builds the tannery, and the building it builds. */
 const TANNERY = 'tannery';

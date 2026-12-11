@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { damageOf, fullHealth } from '../src/rules/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
@@ -39,6 +39,7 @@ import {
   summaryRead,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The first seed's turn 1 with the first worker entered on the city, and a tile beside it the worker steps onto. */
 function workerStepping(): { chronicle: Chronicle; to: TileCoords } {

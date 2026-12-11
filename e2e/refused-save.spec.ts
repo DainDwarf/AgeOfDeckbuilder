@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import type { Chronicle } from '../src/rules/state';
@@ -21,6 +21,7 @@ import {
   titleOf,
   watch,
 } from './chronicle-screen';
+import { ownBoot } from './shared-page';
 
 /** The words the browser refuses its storage in, here. */
 const REFUSED = 'the storage is refused';
@@ -85,86 +86,89 @@ function twoBareTurns(): Chronicle {
   });
 }
 
-test('a browser refusing its storage from the start boots the main menu under the refused-save window, which Back takes down, and the game runs on', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const said = refusals(page);
-  await readNames(page);
-  await refuseStorage(page);
+ownBoot(
+  'a browser refusing its storage from the start boots the main menu under the refused-save window, which Back takes down, and the game runs on',
+  async ({ page }) => {
+    const problems = watch(page);
+    const said = refusals(page);
+    await readNames(page);
+    await refuseStorage(page);
 
-  await page.goto('/');
-  await mainMenuShown(page);
-  await refusedSaveShown(page);
-  await expect.poll(() => said.length).toBeGreaterThan(0);
+    await page.goto('/');
+    await mainMenuShown(page);
+    await refusedSaveShown(page);
+    await expect.poll(() => said.length).toBeGreaterThan(0);
 
-  await click(page, 'refused-save-back');
-  await expect.poll(() => standing(page, 'refused-save')).toBe(false);
-  await rested(page);
+    await click(page, 'refused-save-back');
+    await expect.poll(() => standing(page, 'refused-save')).toBe(false);
+    await rested(page);
 
-  await click(page, 'main-menu-settings');
-  await expect.poll(() => standing(page, 'settings')).toBe(true);
-  expect(await standing(page, 'refused-save')).toBe(false);
+    await click(page, 'main-menu-settings');
+    await expect.poll(() => standing(page, 'settings')).toBe(true);
+    expect(await standing(page, 'refused-save')).toBe(false);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
-test('a right click on its scrim takes the refused-save window down onto the main menu, and a window of the menu opens over it after', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  await readNames(page);
-  await refuseStorage(page);
+ownBoot(
+  'a right click on its scrim takes the refused-save window down onto the main menu, and a window of the menu opens over it after',
+  async ({ page }) => {
+    const problems = watch(page);
+    await readNames(page);
+    await refuseStorage(page);
 
-  await page.goto('/');
-  await mainMenuShown(page);
-  await refusedSaveShown(page);
+    await page.goto('/');
+    await mainMenuShown(page);
+    await refusedSaveShown(page);
 
-  // The canvas's top left corner stands under the scrim, clear of the window's box and the main menu's.
-  const canvas = await canvasOf(page);
-  await rested(page);
-  await page.mouse.click(canvas.left + 20, canvas.top + 20, { button: 'right' });
-  await expect.poll(() => standing(page, 'refused-save')).toBe(false);
-  expect(await standing(page, 'manage-save')).toBe(false);
-  await rested(page);
+    // The canvas's top left corner stands under the scrim, clear of the window's box and the main menu's.
+    const canvas = await canvasOf(page);
+    await rested(page);
+    await page.mouse.click(canvas.left + 20, canvas.top + 20, { button: 'right' });
+    await expect.poll(() => standing(page, 'refused-save')).toBe(false);
+    expect(await standing(page, 'manage-save')).toBe(false);
+    await rested(page);
 
-  await click(page, 'main-menu-manage-save');
-  await expect.poll(() => standing(page, 'manage-save')).toBe(true);
+    await click(page, 'main-menu-manage-save');
+    await expect.poll(() => standing(page, 'manage-save')).toBe(true);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
-test('a write refused mid-chronicle raises the refused-save window once over the chronicle screen, and a second refused write raises nothing', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const said = refusals(page);
-  await plantSaved(page, twoBareTurns());
-  await refuseWrites(page);
+ownBoot(
+  'a write refused mid-chronicle raises the refused-save window once over the chronicle screen, and a second refused write raises nothing',
+  async ({ page }) => {
+    const problems = watch(page);
+    const said = refusals(page);
+    await plantSaved(page, twoBareTurns());
+    await refuseWrites(page);
 
-  await continued(page);
-  await expect.poll(() => standing(page, 'capstone')).toBe(true);
-  await rested(page);
-  await capstoneClosed(page);
-  expect(await standing(page, 'refused-save')).toBe(false);
-  expect(said).toEqual([]);
+    await continued(page);
+    await expect.poll(() => standing(page, 'capstone')).toBe(true);
+    await rested(page);
+    await capstoneClosed(page);
+    expect(await standing(page, 'refused-save')).toBe(false);
+    expect(said).toEqual([]);
 
-  await stoppedTurn(page);
-  await playedOut(page);
-  await refusedSaveShown(page);
-  expect(await page.evaluate(() => window.game?.scene.isActive('ui'))).toBe(true);
-  await expect.poll(() => said.length).toBe(1);
+    await stoppedTurn(page);
+    await playedOut(page);
+    await refusedSaveShown(page);
+    expect(await page.evaluate(() => window.game?.scene.isActive('ui'))).toBe(true);
+    await expect.poll(() => said.length).toBe(1);
 
-  await page.keyboard.press('Escape');
-  await expect.poll(() => standing(page, 'refused-save')).toBe(false);
-  expect(await standing(page, 'menu')).toBe(false);
-  await rested(page);
+    await page.keyboard.press('Escape');
+    await expect.poll(() => standing(page, 'refused-save')).toBe(false);
+    expect(await standing(page, 'menu')).toBe(false);
+    await rested(page);
 
-  await stoppedTurn(page);
-  await playedOut(page);
-  await rested(page);
-  await expect.poll(() => said.length).toBe(2);
-  expect(await standing(page, 'refused-save')).toBe(false);
+    await stoppedTurn(page);
+    await playedOut(page);
+    await rested(page);
+    await expect.poll(() => said.length).toBe(2);
+    expect(await standing(page, 'refused-save')).toBe(false);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);

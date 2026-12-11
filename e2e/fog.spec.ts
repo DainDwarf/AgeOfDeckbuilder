@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { ageOf, fullHealth, unitKind } from '../src/rules/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
@@ -16,6 +16,7 @@ import {
   campKind,
   chronicleOf,
   click,
+  clockInstalled,
   consoleKey,
   counted,
   dragUnit,
@@ -49,6 +50,7 @@ import {
   unitEntered,
   watch,
 } from './chronicle-screen';
+import { ownBoot, test } from './shared-page';
 
 /** The settle card that enters the scout. */
 const FIRST_SCOUT = 'first-scout';
@@ -274,29 +276,30 @@ test('the map draws no river between two uncharted tiles, and draws one along a 
   expect(problems).toEqual([]);
 });
 
-test('an attack that kills the unit whose sight alone held its tiles plays before the fog covers them', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const { chronicle: stood, alone } = attackedUnseen();
-  const mark = `unit-${tileKey(alone)}`;
-  const face = `tile-${tileKey(alone)}`;
-  expect(playersOf(outcome(apply(CATALOGUE, stood, { type: 'end-turn' })))).toEqual([]);
-  onDesignedSpeed(page);
+ownBoot(
+  'an attack that kills the unit whose sight alone held its tiles plays before the fog covers them',
+  async ({ page }) => {
+    const problems = watch(page);
+    const { chronicle: stood, alone } = attackedUnseen();
+    const mark = `unit-${tileKey(alone)}`;
+    const face = `tile-${tileKey(alone)}`;
+    expect(playersOf(outcome(apply(CATALOGUE, stood, { type: 'end-turn' })))).toEqual([]);
+    onDesignedSpeed(page);
 
-  await page.clock.install();
-  await openSaved(page, stood);
-  await heldClock(page);
-  await click(page, 'end-turn');
+    await clockInstalled(page);
+    await openSaved(page, stood);
+    await heldClock(page);
+    await click(page, 'end-turn');
 
-  await framesUntil(page, fading, 'the fade', tileKey(alone));
-  expect((await readings(page, [face]))(face).tint).not.toBe(LOOK.fog);
+    await framesUntil(page, fading, 'the fade', tileKey(alone));
+    expect((await readings(page, [face]))(face).tint).not.toBe(LOOK.fog);
 
-  await page.clock.resume();
-  await turnStopped(page, stood.turn);
-  const after = await readings(page, [mark, face]);
-  expect(after(face).tint).toBe(LOOK.fog);
-  expect(after(mark).standing).toBe(false);
+    await page.clock.resume();
+    await turnStopped(page, stood.turn);
+    const after = await readings(page, [mark, face]);
+    expect(after(face).tint).toBe(LOOK.fog);
+    expect(after(mark).standing).toBe(false);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);

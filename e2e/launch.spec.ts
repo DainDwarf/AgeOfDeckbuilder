@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { openingChoices } from '../src/rules/campaign';
 import { ageOf, ageUnlockedBy, firstAge, victoryTechnologyOf } from '../src/rules/catalogue';
@@ -19,7 +19,6 @@ import {
   onScreen,
   openLaunch,
   optionsSelected,
-  plantCampaign,
   type Reading,
   reading,
   readings,
@@ -35,6 +34,7 @@ import {
   watch,
   wonCampaign,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** A new campaign, as the bare address with no save opens on. */
 const CAMPAIGN = freshCampaign(CATALOGUE);
@@ -247,8 +247,7 @@ test('on a campaign that has learned the first age’s technology the launch scr
     ];
   };
 
-  await plantCampaign(page, campaign);
-  await openLaunch(page);
+  await openLaunch(page, campaign);
   expect(await standsOn()).toEqual([
     [false, true, true],
     paintingOf(UNLOCKED).key,

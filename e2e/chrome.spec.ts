@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import {
@@ -11,6 +11,7 @@ import {
   settledOn,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 test('End turn wears its hover look under the pointer and its pressed look while a press landed on it is held, and the turn ends as the press is let go', async ({
   page,

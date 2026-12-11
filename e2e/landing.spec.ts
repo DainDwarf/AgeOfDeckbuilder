@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { type TileCoords, tileKey } from '../src/rules/map';
 import {
   herdDealt,
@@ -14,6 +14,7 @@ import {
   tileOnScreen,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /**
  * Holds the pan keys until the tile stands off the frame: sideways first, then up or down, each held

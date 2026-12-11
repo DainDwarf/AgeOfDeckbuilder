@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { aimOf } from '../src/rules/cards';
 import { cardOf } from '../src/rules/catalogue';
@@ -38,6 +38,7 @@ import {
   stoppedTurn,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /**
  * What the chronicle screen shows of the settle phase: whether its frame stands, its panel's two

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, byHand, declaresWar, outcome } from '../src/rules/chronicle';
 import { MOVE_POINT, type TileCoords, tileKey } from '../src/rules/map';
@@ -24,6 +24,7 @@ import {
   unitEntered,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /**
  * The first seed's turn 1 with a scout entered on the city's tile: a landing its path reaches in

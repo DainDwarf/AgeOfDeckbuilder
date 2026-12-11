@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import {
   cornerKey,
@@ -23,6 +23,7 @@ import {
   settledOn,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The first seed's turn 1, settled bare, whose opening charts a tile a river runs along. */
 function riverCharted(): Chronicle {

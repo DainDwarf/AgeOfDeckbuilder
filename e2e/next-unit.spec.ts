@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { unitsToAct } from '../src/rules/chronicle';
 import { tileKey } from '../src/rules/map';
@@ -30,6 +30,7 @@ import {
   tileOnScreen,
   watch,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 const CAMPAIGN = campaignWith([HEAL]);
 

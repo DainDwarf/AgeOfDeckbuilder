@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import type { Chronicle } from '../src/rules/state';
 import { DEFAULTS } from '../src/ui/bindings';
 import { CARD_WIDTH, DISC } from '../src/ui/card-frames';
@@ -37,6 +37,7 @@ import {
   watch,
   wheel,
 } from './chronicle-screen';
+import { test } from './shared-page';
 
 /** The face whose spot on the page stands nearest the height `y`, and that spot; a tie goes to the first. */
 function nearest<At extends { y: number }>(

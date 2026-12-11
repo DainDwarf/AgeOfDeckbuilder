@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { unitsToAct } from '../src/rules/chronicle';
 import { AMBIENT_ANIMATION_ENTRY, serialiseAmbientAnimation } from '../src/ui/ambient-animation';
@@ -39,6 +39,7 @@ import {
   walkedIntoGraphics,
   watch,
 } from './chronicle-screen';
+import { ownBoot } from './shared-page';
 
 const ROW = 'graphics-ambient-animation';
 const LABEL = `${ROW}-label`;
@@ -73,136 +74,140 @@ function glintsOff(): boolean {
   return (window.readName?.('ending-glint').strengths.length ?? 0) === 0;
 }
 
-test('Ambient animation reads Off where the system asks for less motion and On where it does not, following the system as it changes, until a press turns it: kept across a reload from then on, the system read no more', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const opened = settledOn(1);
+ownBoot(
+  'Ambient animation reads Off where the system asks for less motion and On where it does not, following the system as it changes, until a press turns it: kept across a reload from then on, the system read no more',
+  async ({ page }) => {
+    const problems = watch(page);
+    const opened = settledOn(1);
 
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openSaved(page, opened);
-  await intoGraphics(page);
-  expect(await textOf(page, LABEL)).toBe(reads(false));
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await expect.poll(() => textOf(page, LABEL)).toBe(reads(true));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openSaved(page, opened);
+    await intoGraphics(page);
+    expect(await textOf(page, LABEL)).toBe(reads(false));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect.poll(() => textOf(page, LABEL)).toBe(reads(true));
 
-  await click(page, ROW);
-  await expect.poll(() => textOf(page, LABEL)).toBe(reads(false));
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await rested(page);
-  expect(await textOf(page, LABEL)).toBe(reads(false));
+    await click(page, ROW);
+    await expect.poll(() => textOf(page, LABEL)).toBe(reads(false));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await rested(page);
+    expect(await textOf(page, LABEL)).toBe(reads(false));
 
-  await reloadedOnCapstone(page);
-  await capstoneClosed(page);
-  await intoGraphics(page);
-  expect(await textOf(page, LABEL)).toBe(reads(false));
+    await reloadedOnCapstone(page);
+    await capstoneClosed(page);
+    await intoGraphics(page);
+    expect(await textOf(page, LABEL)).toBe(reads(false));
 
-  await click(page, ROW);
-  await expect.poll(() => textOf(page, LABEL)).toBe(reads(true));
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await rested(page);
-  expect(await textOf(page, LABEL)).toBe(reads(true));
+    await click(page, ROW);
+    await expect.poll(() => textOf(page, LABEL)).toBe(reads(true));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await rested(page);
+    expect(await textOf(page, LABEL)).toBe(reads(true));
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
-test('turned Off under the menu while the units still to act bob and the selected tile’s rim breathes, the rim stands at rest at once and every unit stands still; turned On, the units still to act bob again and the rim breathes again', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const campaign = campaignWith([HEAL]);
-  const { chronicle, bare } = hurtBesideAnEnemy(campaign);
-  const [enemy] = enemiesOf(chronicle);
-  const lit = playersOf(chronicle).filter(({ id }) => unitsToAct(CATALOGUE, chronicle).has(id));
-  expect(lit.length).toBeGreaterThan(0);
+ownBoot(
+  'turned Off under the menu while the units still to act bob and the selected tile’s rim breathes, the rim stands at rest at once and every unit stands still; turned On, the units still to act bob again and the rim breathes again',
+  async ({ page }) => {
+    const problems = watch(page);
+    const campaign = campaignWith([HEAL]);
+    const { chronicle, bare } = hurtBesideAnEnemy(campaign);
+    const [enemy] = enemiesOf(chronicle);
+    const lit = playersOf(chronicle).filter(({ id }) => unitsToAct(CATALOGUE, chronicle).has(id));
+    expect(lit.length).toBeGreaterThan(0);
 
-  const at = await clockHeldOn(page, bare, chronicle, campaign);
-  await page.mouse.click(at.x, at.y);
-  const rim = await selectedRim(page);
-  await bobWaitedOut(page);
-  await swayed(page, [enemy], lit);
+    const at = await clockHeldOn(page, bare, chronicle, campaign);
+    await page.mouse.click(at.x, at.y);
+    const rim = await selectedRim(page);
+    await bobWaitedOut(page);
+    await swayed(page, [enemy], lit);
 
-  await walkedIntoGraphics(page);
-  expect(await textOf(page, LABEL)).toBe(reads(true));
-  await click(page, ROW);
-  expect(await textOf(page, LABEL)).toBe(reads(false));
-  expect(await selectedRim(page)).toEqual(rim);
-  await clockAhead(page, BOB_TO_REST + UNIT_BOB);
-  await swayed(page, [...lit, enemy], []);
-  expect(await selectedRim(page)).toEqual(rim);
-  await clockAhead(page, SELECTION_BREATH / 4);
-  expect(await selectedRim(page)).toEqual(rim);
+    await walkedIntoGraphics(page);
+    expect(await textOf(page, LABEL)).toBe(reads(true));
+    await click(page, ROW);
+    expect(await textOf(page, LABEL)).toBe(reads(false));
+    expect(await selectedRim(page)).toEqual(rim);
+    await clockAhead(page, BOB_TO_REST + UNIT_BOB);
+    await swayed(page, [...lit, enemy], []);
+    expect(await selectedRim(page)).toEqual(rim);
+    await clockAhead(page, SELECTION_BREATH / 4);
+    expect(await selectedRim(page)).toEqual(rim);
 
-  await click(page, ROW);
-  expect(await textOf(page, LABEL)).toBe(reads(true));
-  expect(await selectedRim(page)).toEqual(rim);
-  await clockAhead(page, SELECTION_BREATH / 4);
-  expect(await selectedRim(page)).not.toEqual(rim);
-  await bobWaitedOut(page);
-  await swayed(page, [enemy], lit);
+    await click(page, ROW);
+    expect(await textOf(page, LABEL)).toBe(reads(true));
+    expect(await selectedRim(page)).toEqual(rim);
+    await clockAhead(page, SELECTION_BREATH / 4);
+    expect(await selectedRim(page)).not.toEqual(rim);
+    await bobWaitedOut(page);
+    await swayed(page, [enemy], lit);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
-test('with Ambient animation off, a capstone landing with the ledger folded brings the glow in round the tab as it lands and leaves it standing steady, no breath following; turned On, it breathes from there', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const { before } = beforeTheLanding(
-    'stands on an open turn the turn before the capstone lands',
-    (before, landed) => ({ before, landed }),
-  );
+ownBoot(
+  'with Ambient animation off, a capstone landing with the ledger folded brings the glow in round the tab as it lands and leaves it standing steady, no breath following; turned On, it breathes from there',
+  async ({ page }) => {
+    const problems = watch(page);
+    const { before } = beforeTheLanding(
+      'stands on an open turn the turn before the capstone lands',
+      (before, landed) => ({ before, landed }),
+    );
 
-  await plantedOff(page);
-  await endedOnHeldClock(page, before, true);
-  await landingWhole(page);
-  await click(page, 'capstone-card-0');
-  await framesUntil(page, namedStanding, 'the tab’s glow', LEDGER_TAB_GLOW);
-  await framesUntil(page, handLive, 'the hand live');
-  await clockAhead(page, CAPSTONE_BREATH);
+    await plantedOff(page);
+    await endedOnHeldClock(page, before, true);
+    await landingWhole(page);
+    await click(page, 'capstone-card-0');
+    await framesUntil(page, namedStanding, 'the tab’s glow', LEDGER_TAB_GLOW);
+    await framesUntil(page, handLive, 'the hand live');
+    await clockAhead(page, CAPSTONE_BREATH);
 
-  const steady = await tabGlow(page);
-  expect(steady.length).toBeGreaterThan(0);
-  for (let quarter = 0; quarter < 4; quarter++) {
-    await clockAhead(page, CAPSTONE_BREATH / 4);
+    const steady = await tabGlow(page);
+    expect(steady.length).toBeGreaterThan(0);
+    for (let quarter = 0; quarter < 4; quarter++) {
+      await clockAhead(page, CAPSTONE_BREATH / 4);
+      expect(await tabGlow(page)).toEqual(steady);
+    }
+
+    await walkedIntoGraphics(page);
     expect(await tabGlow(page)).toEqual(steady);
-  }
+    await click(page, ROW);
+    expect(await textOf(page, LABEL)).toBe(reads(true));
+    expect(await tabGlow(page)).toEqual(steady);
+    await clockAhead(page, CAPSTONE_BREATH / 2);
+    const deepest = await tabGlow(page);
+    expect(deepest.length).toBe(steady.length);
+    deepest.forEach((strength, part) => {
+      expect(strength).toBeLessThan(steady[part]);
+    });
 
-  await walkedIntoGraphics(page);
-  expect(await tabGlow(page)).toEqual(steady);
-  await click(page, ROW);
-  expect(await textOf(page, LABEL)).toBe(reads(true));
-  expect(await tabGlow(page)).toEqual(steady);
-  await clockAhead(page, CAPSTONE_BREATH / 2);
-  const deepest = await tabGlow(page);
-  expect(deepest.length).toBe(steady.length);
-  deepest.forEach((strength, part) => {
-    expect(strength).toBeLessThan(steady[part]);
-  });
+    expect(problems).toEqual([]);
+  },
+);
 
-  expect(problems).toEqual([]);
-});
+ownBoot(
+  'with Ambient animation off, a victory plays its first glints along its ribbon and keeps none after them, the glow behind its ribbon standing',
+  async ({ page }) => {
+    const problems = watch(page);
 
-test('with Ambient animation off, a victory plays its first glints along its ribbon and keeps none after them, the glow behind its ribbon standing', async ({
-  page,
-}) => {
-  const problems = watch(page);
+    await plantedOff(page);
+    await playedOnHeldClock(page, landed());
+    for (let waited = 0; !(await page.evaluate(namedStanding, 'victory')); waited += RISE_STEP) {
+      if (waited > 20_000) throw new Error('the victory never rose');
+      await clockAhead(page, RISE_STEP);
+    }
+    await framesUntil(page, glintsOn, 'the first glints');
+    await framesUntil(page, glintsOff, 'the first glints gone');
+    // Two of the standing glints' cycles: a glint kept with Ambient animation off would show in them.
+    for (let gone = 0; gone < 2 * STANDING_GLINT.cycle; gone += RISE_STEP) {
+      await clockAhead(page, RISE_STEP);
+      expect(await page.evaluate(glintsShown)).toBe(0);
+    }
+    expect((await readings(page, ['ending-glow']))('ending-glow').standing).toBe(true);
 
-  await plantedOff(page);
-  await playedOnHeldClock(page, landed());
-  for (let waited = 0; !(await page.evaluate(namedStanding, 'victory')); waited += RISE_STEP) {
-    if (waited > 20_000) throw new Error('the victory never rose');
-    await clockAhead(page, RISE_STEP);
-  }
-  await framesUntil(page, glintsOn, 'the first glints');
-  await framesUntil(page, glintsOff, 'the first glints gone');
-  // Two of the standing glints' cycles: a glint kept with Ambient animation off would show in them.
-  for (let gone = 0; gone < 2 * STANDING_GLINT.cycle; gone += RISE_STEP) {
-    await clockAhead(page, RISE_STEP);
-    expect(await page.evaluate(glintsShown)).toBe(0);
-  }
-  expect((await readings(page, ['ending-glow']))('ending-glow').standing).toBe(true);
-
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);

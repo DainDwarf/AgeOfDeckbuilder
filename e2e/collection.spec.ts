@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { bought, type Campaign, priceOf, unaffordableIn } from '../src/rules/campaign';
 import { freshCampaign } from '../src/rules/save';
@@ -12,6 +12,7 @@ import {
   boughtPlayed,
   cardOnFace,
   clockAhead,
+  clockInstalled,
   cursorOverCanvas,
   dragBetween,
   FRAME,
@@ -25,7 +26,6 @@ import {
   pannedToEndsThenTapped,
   pieceWorn,
   pieceWornOf,
-  plantCampaign,
   pressed,
   reading,
   readings,
@@ -38,6 +38,7 @@ import {
   wheel,
   wonCampaign,
 } from './chronicle-screen';
+import { ownBoot, test } from './shared-page';
 
 /** The browse a right click on a pile raises. */
 const BROWSE = 'civilization-browse';
@@ -139,79 +140,79 @@ test('the navbar’s Collection opens the collection screen on a new campaign, C
   expect(problems).toEqual([]);
 });
 
-test('on a campaign a won chronicle paid into, the price of a card still affordable once a copy of it is bought is a button of the kit’s bright silver, its hover look under the pointer, and a press on it buys a copy of it at once: the save holds the campaign the buy makes, the stack one copy more and its price doubled, and a second press sent at once buys nothing, the price under the pointer holding still standing in its live look with no hover and the arrow over it; once the copy has played, with no move of the pointer, the price wears its hover look, the pointing hand over it, the navbar reads the influence left, and a press buys again; the price of an unaffordable card stands greyed on the kit’s steel darkened, the arrow over it, and a press on it buys nothing', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  const campaign = wonCampaign();
-  const firstLines = stacksOf(CATALOGUE, campaign.collection, cardName).slice(0, 2 * ACROSS);
-  const card = firstLines.find(
-    ({ id }) => !unaffordableIn(CATALOGUE, bought(CATALOGUE, campaign, id), id),
-  );
-  const greyed = firstLines.find(({ id }) => unaffordableIn(CATALOGUE, campaign, id));
-  if (card === undefined || greyed === undefined) {
-    throw new Error(
-      'the won campaign’s first lines hold no card affordable after a buy and no unaffordable card',
+ownBoot(
+  'on a campaign a won chronicle paid into, the price of a card still affordable once a copy of it is bought is a button of the kit’s bright silver, its hover look under the pointer, and a press on it buys a copy of it at once: the save holds the campaign the buy makes, the stack one copy more and its price doubled, and a second press sent at once buys nothing, the price under the pointer holding still standing in its live look with no hover and the arrow over it; once the copy has played, with no move of the pointer, the price wears its hover look, the pointing hand over it, the navbar reads the influence left, and a press buys again; the price of an unaffordable card stands greyed on the kit’s steel darkened, the arrow over it, and a press on it buys nothing',
+  async ({ page }) => {
+    const problems = watch(page);
+    const campaign = wonCampaign();
+    const firstLines = stacksOf(CATALOGUE, campaign.collection, cardName).slice(0, 2 * ACROSS);
+    const card = firstLines.find(
+      ({ id }) => !unaffordableIn(CATALOGUE, bought(CATALOGUE, campaign, id), id),
     );
-  }
-  const after = bought(CATALOGUE, campaign, card.id);
+    const greyed = firstLines.find(({ id }) => unaffordableIn(CATALOGUE, campaign, id));
+    if (card === undefined || greyed === undefined) {
+      throw new Error(
+        'the won campaign’s first lines hold no card affordable after a buy and no unaffordable card',
+      );
+    }
+    const after = bought(CATALOGUE, campaign, card.id);
 
-  await page.clock.install();
-  await plantCampaign(page, campaign);
-  await openCollection(page);
-  const buy = `collection-card-${card.id}-buy`;
-  const greyedBuy = `collection-card-${greyed.id}-buy`;
-  const opened = await readings(page, ['reading-influence-value', buy, greyedBuy]);
-  expect(opened('reading-influence-value').text).toBe(String(campaign.influence));
-  expect(pieceWornOf(opened(buy))).toEqual({ piece: 'silver', look: 'normal' });
-  expect(pieceWornOf(opened(greyedBuy))).toEqual({ piece: 'steel' });
-  expect(opened(greyedBuy).tint).toBe(darkeningOf(LOOK.greyedButton));
+    await clockInstalled(page);
+    await openCollection(page, campaign);
+    const buy = `collection-card-${card.id}-buy`;
+    const greyedBuy = `collection-card-${greyed.id}-buy`;
+    const opened = await readings(page, ['reading-influence-value', buy, greyedBuy]);
+    expect(opened('reading-influence-value').text).toBe(String(campaign.influence));
+    expect(pieceWornOf(opened(buy))).toEqual({ piece: 'silver', look: 'normal' });
+    expect(pieceWornOf(opened(greyedBuy))).toEqual({ piece: 'steel' });
+    expect(opened(greyedBuy).tint).toBe(darkeningOf(LOOK.greyedButton));
 
-  const button = opened(buy).onScreen;
-  await page.mouse.move(button.x, button.y);
-  await rested(page);
-  expect(await cursorOverCanvas(page)).toBe('pointing hand');
-  expect(await pieceWorn(page, buy)).toEqual({ piece: 'silver', look: 'hover' });
+    const button = opened(buy).onScreen;
+    await page.mouse.move(button.x, button.y);
+    await rested(page);
+    expect(await cursorOverCanvas(page)).toBe('pointing hand');
+    expect(await pieceWorn(page, buy)).toEqual({ piece: 'silver', look: 'hover' });
 
-  await heldClock(page);
-  await page.mouse.click(button.x, button.y);
-  await page.mouse.click(button.x, button.y);
-  await clockAhead(page, 2 * FRAME);
-  expect((await heldSave(page)).campaign).toEqual(after);
-  const pressedNow = await readings(page, [
-    `collection-card-${card.id}-copies`,
-    `collection-card-${card.id}-price`,
-    buy,
-  ]);
-  expect(pressedNow(`collection-card-${card.id}-copies`).text).toBe(
-    text('collection.copies', { copies: card.copies + 1 }),
-  );
-  expect(pressedNow(`collection-card-${card.id}-price`).text).toBe(
-    text('collection.price', { price: priceOf(CATALOGUE, after, card.id) }),
-  );
-  expect(pieceWornOf(pressedNow(buy))).toEqual({ piece: 'silver', look: 'normal' });
-  expect(await cursorOverCanvas(page)).toBe('arrow');
+    await heldClock(page);
+    await page.mouse.click(button.x, button.y);
+    await page.mouse.click(button.x, button.y);
+    await clockAhead(page, 2 * FRAME);
+    expect((await heldSave(page)).campaign).toEqual(after);
+    const pressedNow = await readings(page, [
+      `collection-card-${card.id}-copies`,
+      `collection-card-${card.id}-price`,
+      buy,
+    ]);
+    expect(pressedNow(`collection-card-${card.id}-copies`).text).toBe(
+      text('collection.copies', { copies: card.copies + 1 }),
+    );
+    expect(pressedNow(`collection-card-${card.id}-price`).text).toBe(
+      text('collection.price', { price: priceOf(CATALOGUE, after, card.id) }),
+    );
+    expect(pieceWornOf(pressedNow(buy))).toEqual({ piece: 'silver', look: 'normal' });
+    expect(await cursorOverCanvas(page)).toBe('arrow');
 
-  await page.clock.resume();
-  await boughtPlayed(page, card.id);
-  expect(await pieceWorn(page, buy)).toEqual({ piece: 'silver', look: 'hover' });
-  expect(await cursorOverCanvas(page)).toBe('pointing hand');
-  await expect.poll(() => textOf(page, 'reading-influence-value')).toBe(String(after.influence));
+    await page.clock.resume();
+    await boughtPlayed(page, card.id);
+    expect(await pieceWorn(page, buy)).toEqual({ piece: 'silver', look: 'hover' });
+    expect(await cursorOverCanvas(page)).toBe('pointing hand');
+    await expect.poll(() => textOf(page, 'reading-influence-value')).toBe(String(after.influence));
 
-  const again = await pressed(page, buy, after, (held) => bought(CATALOGUE, held, card.id));
+    const again = await pressed(page, buy, after, (held) => bought(CATALOGUE, held, card.id));
 
-  const unaffordable = await onScreen(page, greyedBuy);
-  await page.mouse.move(unaffordable.x, unaffordable.y);
-  await rested(page);
-  expect(await cursorOverCanvas(page)).toBe('arrow');
+    const unaffordable = await onScreen(page, greyedBuy);
+    await page.mouse.move(unaffordable.x, unaffordable.y);
+    await rested(page);
+    expect(await cursorOverCanvas(page)).toBe('arrow');
 
-  await page.mouse.click(unaffordable.x, unaffordable.y);
-  await rested(page);
-  expect((await heldSave(page)).campaign).toEqual(again);
-  await expect.poll(() => textOf(page, 'reading-influence-value')).toBe(String(again.influence));
+    await page.mouse.click(unaffordable.x, unaffordable.y);
+    await rested(page);
+    expect((await heldSave(page)).campaign).toEqual(again);
+    await expect.poll(() => textOf(page, 'reading-influence-value')).toBe(String(again.influence));
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
 test('in the collection mode a right click on a civilization’s pile, on its counts, raises its browse and opens no deck editing mode, and the back key closes the browse onto the collection mode and raises no menu', async ({
   page,
@@ -274,8 +275,7 @@ test('on a campaign holding the Stone Age’s technologies the collection panel 
   const offset = (): Promise<number> => offsetOf(page, COLLECTION_PANEL);
   const thumbTop = async (): Promise<number> => (await reading(page, COLLECTION_THUMB)).place.y;
 
-  await plantCampaign(page, stoneAgeLearned());
-  await openCollection(page);
+  await openCollection(page, stoneAgeLearned());
   const opened = await readings(page, [
     COLLECTION_PANEL,
     CIVILIZATIONS_PANEL,

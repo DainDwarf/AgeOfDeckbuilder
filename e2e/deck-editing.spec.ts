@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { addedTo, type Campaign, civilizationIn, removedFrom } from '../src/rules/campaign';
 import { freshCampaign } from '../src/rules/save';
@@ -27,6 +27,7 @@ import {
   standing,
   watch,
 } from './chronicle-screen';
+import { ownBoot, test } from './shared-page';
 
 /** A new campaign, as the bare address with no save opens on. */
 const CAMPAIGN = freshCampaign(CATALOGUE);
@@ -338,50 +339,51 @@ test('in the deck editing mode the pointer is the open hand over a row and the a
   expect(problems).toEqual([]);
 });
 
-test('in the deck editing mode a left click on a row removes a copy of its card and a left click on its stack adds one, a settle card in the settle section, each written to the save; a stack with a copy free is the open hand and one the add leaves wholly held the arrow under a pointer holding still, the last copy removed takes its row away, and a reload reads the edit', async ({
-  page,
-}) => {
-  const problems = watch(page);
-  await openDeck(page);
-  const many = rowsOf(DECK.cards).find(({ copies }) => copies > 1);
-  if (many === undefined) throw new Error('the first civilization holds no card twice');
-  const [settle] = rowsOf(DECK.settle);
-  let campaign = CAMPAIGN;
+ownBoot(
+  'in the deck editing mode a left click on a row removes a copy of its card and a left click on its stack adds one, a settle card in the settle section, each written to the save; a stack with a copy free is the open hand and one the add leaves wholly held the arrow under a pointer holding still, the last copy removed takes its row away, and a reload reads the edit',
+  async ({ page }) => {
+    const problems = watch(page);
+    await openDeck(page);
+    const many = rowsOf(DECK.cards).find(({ copies }) => copies > 1);
+    if (many === undefined) throw new Error('the first civilization holds no card twice');
+    const [settle] = rowsOf(DECK.settle);
+    let campaign = CAMPAIGN;
 
-  campaign = await pressed(page, `deck-row-${many.id}`, campaign, (held) =>
-    removedFrom(CATALOGUE, held, CIVILIZATION, many.id),
-  );
-  const removed = await readsAs(page, campaign, [`collection-card-${many.id}`]);
-  expect(await cursorAt(page, removed(`collection-card-${many.id}`).onScreen)).toBe('open hand');
-
-  campaign = await pressed(page, `collection-card-${many.id}`, campaign, (held) =>
-    addedTo(CATALOGUE, held, CIVILIZATION, many.id),
-  );
-  const added = await readsAs(page, campaign);
-  expect(added(stackOf(many.id)).dimmed).toBe(true);
-  expect(await cursorOverCanvas(page)).toBe('arrow');
-
-  let emptied: ((name: string) => Reading) | undefined;
-  for (let copy = 0; copy < settle.copies; copy++) {
-    campaign = await pressed(page, `deck-row-${settle.id}`, campaign, (held) =>
-      removedFrom(CATALOGUE, held, CIVILIZATION, settle.id),
+    campaign = await pressed(page, `deck-row-${many.id}`, campaign, (held) =>
+      removedFrom(CATALOGUE, held, CIVILIZATION, many.id),
     );
-    emptied = await readsAs(page, campaign);
-  }
-  expect(emptied?.(`deck-row-${settle.id}`).count).toBe(0);
+    const removed = await readsAs(page, campaign, [`collection-card-${many.id}`]);
+    expect(await cursorAt(page, removed(`collection-card-${many.id}`).onScreen)).toBe('open hand');
 
-  campaign = await pressed(page, `collection-card-${settle.id}`, campaign, (held) =>
-    addedTo(CATALOGUE, held, CIVILIZATION, settle.id),
-  );
-  await readsAs(page, campaign);
+    campaign = await pressed(page, `collection-card-${many.id}`, campaign, (held) =>
+      addedTo(CATALOGUE, held, CIVILIZATION, many.id),
+    );
+    const added = await readsAs(page, campaign);
+    expect(added(stackOf(many.id)).dimmed).toBe(true);
+    expect(await cursorOverCanvas(page)).toBe('arrow');
 
-  await page.reload();
-  await collectionOpened(page);
-  await pilePressed(page, CIVILIZATION);
-  await readsAs(page, campaign);
+    let emptied: ((name: string) => Reading) | undefined;
+    for (let copy = 0; copy < settle.copies; copy++) {
+      campaign = await pressed(page, `deck-row-${settle.id}`, campaign, (held) =>
+        removedFrom(CATALOGUE, held, CIVILIZATION, settle.id),
+      );
+      emptied = await readsAs(page, campaign);
+    }
+    expect(emptied?.(`deck-row-${settle.id}`).count).toBe(0);
 
-  expect(problems).toEqual([]);
-});
+    campaign = await pressed(page, `collection-card-${settle.id}`, campaign, (held) =>
+      addedTo(CATALOGUE, held, CIVILIZATION, settle.id),
+    );
+    await readsAs(page, campaign);
+
+    await page.reload();
+    await collectionOpened(page);
+    await pilePressed(page, CIVILIZATION);
+    await readsAs(page, campaign);
+
+    expect(problems).toEqual([]);
+  },
+);
 
 test('in the deck editing mode a stack with a copy free dragged onto the civilization’s side adds a copy and a row dragged onto the collection’s side removes one, each written to the save, a card let go on its own side slides back and changes nothing, and a stack whose copies the deck all holds carries nothing', async ({
   page,

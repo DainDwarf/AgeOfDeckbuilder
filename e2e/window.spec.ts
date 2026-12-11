@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { freshCampaign } from '../src/rules/save';
 import { offered } from '../src/rules/schedule';
@@ -28,6 +28,7 @@ import {
   WIDE,
   watch,
 } from './chronicle-screen';
+import { ownBoot, test } from './shared-page';
 
 /** The window moved to a monitor of that density: its CSS size stands and no resize fires. */
 async function hoppedTo(page: Page, ratio: number, colorScheme: 'dark' | 'light'): Promise<void> {
@@ -113,26 +114,27 @@ test('the design space follows a window that grows after boot, drawing a window 
   expect(problems).toEqual([]);
 });
 
-test('the design space follows a window moved to a monitor of another pixel density', async ({
-  page,
-}) => {
-  const problems = watch(page);
+ownBoot(
+  'the design space follows a window moved to a monitor of another pixel density',
+  async ({ page }) => {
+    const problems = watch(page);
 
-  await page.setViewportSize(DESIGN_WINDOW);
-  await openSaved(page, settledOn(1));
+    await page.setViewportSize(DESIGN_WINDOW);
+    await openSaved(page, settledOn(1));
 
-  await hoppedTo(page, 1.5, 'dark');
-  const first = await backingOf(page);
-  expect(first.width).toBe(first.onWidth);
-  expect(first.height).toBe(first.onHeight);
+    await hoppedTo(page, 1.5, 'dark');
+    const first = await backingOf(page);
+    expect(first.width).toBe(first.onWidth);
+    expect(first.height).toBe(first.onHeight);
 
-  await hoppedTo(page, 2, 'light');
-  const second = await backingOf(page);
-  expect(second.width).toBe(second.onWidth);
-  expect(second.height).toBe(second.onHeight);
+    await hoppedTo(page, 2, 'light');
+    const second = await backingOf(page);
+    expect(second.width).toBe(second.onWidth);
+    expect(second.height).toBe(second.onHeight);
 
-  expect(problems).toEqual([]);
-});
+    expect(problems).toEqual([]);
+  },
+);
 
 test('on a wider window the chronicle screen takes its shape: the bar centred along its top at its size, the band a tray centred along its bottom, the Menu button, the Icons button and the Faction signs button at its corner, the map across it, a card at its size', async ({
   page,
