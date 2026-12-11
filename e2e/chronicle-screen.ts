@@ -2576,15 +2576,15 @@ export function backingOf(page: Page): Promise<Backing> {
   });
 }
 
+/** In the page: whether the backing store has left the size it was measured at. */
+function backingLeft({ width, height }: { width: number; height: number }): boolean {
+  const canvas = document.querySelector('canvas');
+  return canvas?.width !== width || canvas.height !== height;
+}
+
 /** Waits for the backing store to leave the size it was measured at. */
 export async function backingLeaves(page: Page, was: Backing): Promise<void> {
-  await page.waitForFunction(
-    ({ width, height }) => {
-      const canvas = document.querySelector('canvas');
-      return canvas?.width !== width || canvas.height !== height;
-    },
-    { width: was.width, height: was.height },
-  );
+  await page.waitForFunction(backingLeft, { width: was.width, height: was.height });
 }
 
 /** The window set to that size, and the screen laid out for it and drawn. */
@@ -2596,6 +2596,23 @@ export async function resizedTo(
   await page.setViewportSize(size);
   await backingLeaves(page, was);
   await rested(page);
+}
+
+/**
+ * The window set to that size on the page's held clock, the clock moved on a frame at a time until
+ * the backing store has taken it, and the screen laid out for it and drawn.
+ */
+export async function resizedOnHeldClock(
+  page: Page,
+  size: { width: number; height: number },
+): Promise<void> {
+  const { width, height } = await backingOf(page);
+  await page.setViewportSize(size);
+  await framesUntil(page, backingLeft, 'the backing store of the window resized', {
+    width,
+    height,
+  });
+  await begun(page);
 }
 
 /** Where each running scene's camera is cut on the page, by the scene's key. */

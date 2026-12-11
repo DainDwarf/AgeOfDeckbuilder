@@ -1,26 +1,36 @@
 import { expect, type Page } from '@playwright/test';
+import { AMBIENT_ANIMATION_ENTRY, serialiseAmbientAnimation } from '../src/ui/ambient-animation';
 import { css, darkeningOf, LOOK } from '../src/ui/look';
+import { MAIN_MENU_PICTURE, MAIN_MENU_SLIDE, slideTimeAt } from '../src/ui/main-menu-picture';
 import type { NavbarScreen } from '../src/ui/navbar';
 import { text } from '../src/ui/text';
 import { buildVersion } from '../tools/version';
 import {
+  AMBIENT_ANIMATION_ROW,
   cameraCuts,
   canvasOf,
   chronicleOf,
   click,
+  clockAhead,
+  clockInstalled,
   consoleKey,
   consoleLines,
   DESIGN_WINDOW,
   enter,
   expectCovering,
+  type Frame,
   fromMainMenu,
+  heldClock,
   heldSave,
   mainMenuShown,
   openSaved,
   pieceWornOf,
+  plantEntry,
   plantSaved,
+  reacted,
   readings,
   readNames,
+  resizedOnHeldClock,
   resizedTo,
   rested,
   scrimOnPage,
@@ -33,6 +43,8 @@ import { ownBoot, test } from './shared-page';
 
 /** Every screen the main menu lists beside Continue, top down. */
 const ENTRIES: readonly NavbarScreen[] = ['campaign', 'launch', 'collection'];
+
+const PICTURE = 'main-menu-picture';
 
 /** Whether each scene of these keys runs, in one question to the page. */
 function running(page: Page, keys: readonly string[]): Promise<boolean[]> {
@@ -107,36 +119,103 @@ ownBoot(
   },
 );
 
+/** Where the main menu's picture stands on the page. */
+async function pictureOnPage(page: Page): Promise<Frame> {
+  return (await readings(page, [PICTURE]))(PICTURE).boundsOnScreen;
+}
+
 ownBoot(
-  'the main menu stands over its picture, its middle on the design’s; on a window wider or taller than the design the picture and its wash reach the window’s edges, the block keeping the design’s place, and the scrim Manage Save rises on covers the whole window',
+  'the main menu opens on its picture standing where its slide starts, its middle right of the design’s; with Ambient animation turned on in Settings over the main menu the picture slides east, turned off it stands where it stood, and turned on again it slides on from there',
   async ({ page }) => {
     const problems = watch(page);
+    await plantEntry(page, AMBIENT_ANIMATION_ENTRY, serialiseAmbientAnimation(false));
     await readNames(page);
-    const parts = ['main-menu-picture', 'main-menu-wash', 'main-menu-panel'];
-    const wider = { width: 1720, height: DESIGN_WINDOW.height };
+
+    await page.setViewportSize(DESIGN_WINDOW);
+    await page.goto('/');
+    await mainMenuShown(page);
+    const start = await pictureOnPage(page);
+    expect(start.x + start.width / 2).toBeCloseTo(
+      DESIGN_WINDOW.width / 2 + MAIN_MENU_PICTURE.startsRight,
+      3,
+    );
+    expect(start.y + start.height / 2).toBeCloseTo(DESIGN_WINDOW.height / 2, 3);
+
+    await click(page, 'main-menu-settings');
+    await expect.poll(() => standing(page, 'settings')).toBe(true);
+    await rested(page);
+    await click(page, 'settings-graphics');
+    await expect.poll(() => standing(page, 'graphics')).toBe(true);
+    await rested(page);
+    await click(page, AMBIENT_ANIMATION_ROW);
+    await expect.poll(async () => (await pictureOnPage(page)).x).toBeLessThan(start.x - 1);
+
+    await click(page, AMBIENT_ANIMATION_ROW);
+    await rested(page);
+    const stood = (await pictureOnPage(page)).x;
+    await reacted(page);
+    expect((await pictureOnPage(page)).x).toBe(stood);
+
+    await click(page, AMBIENT_ANIMATION_ROW);
+    const slidOn: number[] = [];
+    await expect
+      .poll(async () => {
+        const { x } = await pictureOnPage(page);
+        slidOn.push(x);
+        return x;
+      })
+      .toBeLessThan(stood);
+    expect(Math.max(...slidOn)).toBeLessThanOrEqual(stood);
+
+    expect(problems).toEqual([]);
+  },
+);
+
+ownBoot(
+  'on a window wider or taller than the design the picture and its wash reach the window’s edges, on the wider window at both ends of the picture’s way, the block keeping the design’s place, and the scrim Manage Save rises on covers the whole window',
+  async ({ page }) => {
+    const problems = watch(page);
+    await clockInstalled(page);
+    await readNames(page);
+    const parts = [PICTURE, 'main-menu-wash', 'main-menu-panel'];
+    const wider = { width: 1920, height: DESIGN_WINDOW.height };
     const taller = { width: DESIGN_WINDOW.width, height: 800 };
 
     await page.setViewportSize(DESIGN_WINDOW);
     await page.goto('/');
     await mainMenuShown(page);
-    const designed = await readings(page, parts);
-    const picture = designed('main-menu-picture').boundsOnScreen;
-    expect(picture.x + picture.width / 2).toBeCloseTo(DESIGN_WINDOW.width / 2, 3);
-    expect(picture.y + picture.height / 2).toBeCloseTo(DESIGN_WINDOW.height / 2, 3);
+    const was = (await readings(page, parts))('main-menu-panel').boundsOnScreen;
+    await heldClock(page);
 
-    for (const window of [wider, taller]) {
-      await resizedTo(page, window);
+    /** Where the picture stands, once it, its wash and the main menu reach the window's edges and the block keeps the design's place. */
+    const covering = async (window: { width: number; height: number }): Promise<Frame> => {
       const seen = await readings(page, parts);
-      expectCovering(seen('main-menu-picture').boundsOnScreen, window);
+      expectCovering(seen(PICTURE).boundsOnScreen, window);
       expectCovering(seen('main-menu-wash').boundsOnScreen, window);
       expectCovering((await cameraCuts(page))['main-menu'], window);
       const panel = seen('main-menu-panel').boundsOnScreen;
-      const was = designed('main-menu-panel').boundsOnScreen;
       expect(panel.x - was.x).toBeCloseTo((window.width - DESIGN_WINDOW.width) / 2, 3);
       expect(panel.y - was.y).toBeCloseTo((window.height - DESIGN_WINDOW.height) / 2, 3);
       expect(panel.width).toBeCloseTo(was.width, 3);
-    }
+      return seen(PICTURE).boundsOnScreen;
+    };
 
+    await resizedOnHeldClock(page, wider);
+    const west = await covering(wider);
+    expect(west.x).toBeCloseTo(0, 3);
+    const unit = west.width / (MAIN_MENU_PICTURE.width * MAIN_MENU_PICTURE.unitsPerPixel);
+    const length = (west.width - wider.width) / unit;
+    await clockAhead(
+      page,
+      1000 * slideTimeAt(MAIN_MENU_SLIDE, length, { along: length, east: true }),
+    );
+    const east = await covering(wider);
+    expect(east.x + east.width).toBeCloseTo(wider.width, 1);
+
+    await resizedOnHeldClock(page, taller);
+    await covering(taller);
+
+    await page.clock.resume();
     await resizedTo(page, wider);
     await click(page, 'main-menu-manage-save');
     await expect.poll(() => standing(page, 'manage-save')).toBe(true);

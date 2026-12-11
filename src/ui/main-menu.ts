@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { boundTo, keyPressed } from './bindings';
+import { countSeconds } from './breath';
 import {
   createChromeButton,
   createChromePanel,
@@ -17,14 +18,16 @@ import {
   DESIGN_HEIGHT,
   DESIGN_WIDTH,
   groundWash,
+  heldByCamera,
   holdDesignSpace,
+  onResize,
   type SizedStyle,
   stratumOf,
   UI_FONT,
 } from './design-space';
 import { readsKeys, takesMouseKeys } from './keys';
 import { css, darkeningOf, LOOK } from './look';
-import { MAIN_MENU_PICTURE } from './main-menu-picture';
+import { MAIN_MENU_PICTURE, MAIN_MENU_SLIDE, slidAt, slideTimeAt } from './main-menu-picture';
 import {
   BUTTON_GAP,
   BUTTON_HEIGHT,
@@ -203,19 +206,6 @@ function layMainMenu(scene: Phaser.Scene): void {
   scene.children.bringToTop(bubbles.layer);
 }
 
-/** The box the main menu's picture stands on: its middle on the design's. */
-function mainMenuPictureBox(): Box {
-  const { width, height, unitsPerPixel } = MAIN_MENU_PICTURE;
-  const across = width * unitsPerPixel;
-  const tall = height * unitsPerPixel;
-  return {
-    x: (DESIGN_WIDTH - across) / 2,
-    y: (DESIGN_HEIGHT - tall) / 2,
-    width: across,
-    height: tall,
-  };
-}
-
 /** A picture a screen stands on, under its wash, laid on a box by `lay`. */
 export type GroundPicture = {
   readonly picture: Phaser.GameObjects.Image;
@@ -247,10 +237,61 @@ export function createGroundPicture(
   };
 }
 
-/** The picture behind the main menu, under its wash, its middle on the design's. */
-function layPicture(scene: Phaser.Scene): void {
-  const { key } = MAIN_MENU_PICTURE;
-  createGroundPicture(scene, key, LOOK.mainMenuWash, 'main-menu').lay(key, mainMenuPictureBox());
+/**
+ * The picture behind the main menu, under its wash, sliding back and forth between the window's sides
+ * at the wall clock's pace while Ambient animation is on, from where it starts, east first.
+ */
+function slidePicture(scene: Phaser.Scene): void {
+  const { key, width, height, unitsPerPixel, startsRight } = MAIN_MENU_PICTURE;
+  const across = width * unitsPerPixel;
+  const tall = height * unitsPerPixel;
+  const ground = createGroundPicture(scene, key, LOOK.mainMenuWash, 'main-menu');
+  /** Where the picture's left edge stands, and where it goes. */
+  let left = DESIGN_WIDTH / 2 + startsRight - across / 2;
+  let east = true;
+  /** The window's left side and how far the picture slides between the window's sides. */
+  let west = 0;
+  let length = 0;
+  /** The seconds the picture has slid for, and what its way's time is ahead of them. */
+  let clock = 0;
+  let ahead = 0;
+
+  const laid = (along: number): void => {
+    left = west - along;
+    ground.lay(key, { x: left, y: (DESIGN_HEIGHT - tall) / 2, width: across, height: tall });
+  };
+  onResize(scene, () => {
+    const { shown } = heldByCamera(scene.game);
+    west = shown.x;
+    length = across - shown.width;
+    if (length <= 0) {
+      laid(length / 2);
+      return;
+    }
+    const along = Math.min(Math.max(west - left, 0), length);
+    ahead = slideTimeAt(MAIN_MENU_SLIDE, length, { along, east }) - clock;
+    laid(along);
+  });
+
+  // `countSeconds` counts from 0 again each time Ambient animation is turned on, so the seconds
+  // counted before it went off are kept here, and the picture slides on from where it stood.
+  let stood = 0;
+  let counted = 0;
+  countSeconds(
+    scene,
+    (seconds) => {
+      counted = seconds;
+      clock = stood + seconds;
+      if (length <= 0) return;
+      const at = slidAt(MAIN_MENU_SLIDE, length, clock + ahead);
+      east = at.east;
+      laid(at.along);
+    },
+    () => {
+      stood += counted;
+      counted = 0;
+    },
+  );
 }
 
 /** The main menu: the screen the game boots on, which hears no key. */
@@ -266,7 +307,7 @@ export class MainMenu extends Phaser.Scene {
       away('menu', under);
     });
     offerEntries(this, { seed: undefined, veiled: undefined, unit: undefined });
-    layPicture(this);
+    slidePicture(this);
     layMainMenu(this);
   }
 }

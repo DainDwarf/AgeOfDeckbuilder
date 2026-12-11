@@ -3,10 +3,10 @@ import { plains } from '../src/rules/fixtures';
 import { CENTRE, cornersOf, tileMiddle } from '../src/rules/map';
 import type { Point } from '../src/ui/design-space';
 import {
+  cutAboutMiddle,
   cutOnPage,
   type Lattice,
   type PageBox,
-  regionPictureCut,
   sidesOffTheMap,
 } from './menu-picture-cut';
 
@@ -56,8 +56,8 @@ test("a picture cut inside the map is admitted, and one reaching past the map's 
   ).toEqual(['left', 'top', 'bottom']);
 });
 
-test("a region's picture is cut about the map's middle tile in whole map units, and stands on the page in whole pixels of it wherever that tile stands and however large", () => {
-  const cut = regionPictureCut();
+test("a picture is cut about the map's middle tile in whole map units, and stands on the page in whole pixels of it wherever that tile stands and however large", () => {
+  const cut = cutAboutMiddle({ width: 1331, height: 667 }, 0.5);
   expect(Object.values(cut).every(Number.isInteger)).toBe(true);
   expect(Math.abs(cut.x + cut.width / 2)).toBeLessThanOrEqual(0.5);
   expect(Math.abs(cut.y + cut.height / 2)).toBeLessThanOrEqual(0.5);

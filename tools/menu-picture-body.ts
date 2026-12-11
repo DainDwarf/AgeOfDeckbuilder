@@ -32,10 +32,10 @@ import { ranked, tileOrder } from './builder';
 import { civilizationHandedIn, type FlagValues, readFlags, stringFlag, wholeFlag } from './flags';
 import { learnedWithNeeds, technologiesReaching, technologyUnlocking } from './learned-with-needs';
 import {
+  cutAboutMiddle,
   cutOnPage,
   type Lattice,
   type MapCut,
-  regionPictureCut,
   sidesOffTheMap,
 } from './menu-picture-cut';
 import { PERSONAS } from './personas';
@@ -59,14 +59,11 @@ const FLAGS = {
 /** The age the main menu's picture's map is dealt in. */
 const AGE = 'stone';
 
-/** How many units of the design a map unit is drawn across in the main menu's picture. */
-const UNITS_PER_MAP_UNIT = 2.5;
+/** The density the main menu's picture is shot at: its pixels to a map unit, 2.5 units of the design. */
+const DENSITY = 2.5 / MAIN_MENU_PICTURE.unitsPerPixel;
 
-/** How far right of the main menu's picture's middle the map's middle tile stands, in units of the design. */
-const MIDDLE_TILE_RIGHT = 170;
-
-/** The density the main menu's picture is shot at: its pixels to a map unit. */
-const DENSITY = UNITS_PER_MAP_UNIT / MAIN_MENU_PICTURE.unitsPerPixel;
+/** How many pixels of the page the shooting window stands clear of the cut on each side. */
+const CLEAR = 20;
 
 /** The scenes standing over the map, hidden for the shot. */
 const OVER_THE_MAP = ['ui', 'overlay', 'menu', 'console'];
@@ -153,7 +150,7 @@ async function mainMenuPicture(values: FlagValues): Promise<void> {
     picture: MAIN_MENU_PICTURE,
     density: DENSITY,
     quality: 80,
-    cut: mainMenuCut(),
+    cut: cutAboutMiddle(MAIN_MENU_PICTURE, 1 / DENSITY),
     out,
     told: async (page, { middle }) =>
       `seed ${seed} on turn ${chronicle.turn}, ${await cityRead(page, middle, chronicle.city)}`,
@@ -196,7 +193,7 @@ async function regionPicture(values: FlagValues, region: string): Promise<void> 
     picture: REGION_PICTURE,
     density: 1 / REGION_PICTURE.mapUnitsPerPixel,
     quality: 86,
-    cut: regionPictureCut(),
+    cut: cutAboutMiddle(REGION_PICTURE, REGION_PICTURE.mapUnitsPerPixel),
     out,
     told: async () => `the region ${region} of the age ${age} dealt bare from seed ${seed}`,
   });
@@ -330,28 +327,14 @@ async function cityRead(page: Page, middle: Point, city: TileCoords | undefined)
   return `the city ${east} map units east and ${north} north of the map's middle tile`;
 }
 
-/**
- * The main menu's picture's cut: as many map units as the picture holds at its density, the map's
- * middle tile standing right of its middle as far as the picture says, at its height.
- */
-function mainMenuCut(): MapCut {
-  const width = Math.round(MAIN_MENU_PICTURE.width / DENSITY);
-  const height = Math.round(MAIN_MENU_PICTURE.height / DENSITY);
-  return {
-    x: Math.round(-MIDDLE_TILE_RIGHT / UNITS_PER_MAP_UNIT - width / 2),
-    y: Math.round(-height / 2),
-    width,
-    height,
-  };
-}
-
+// Chromium shaves a pixel off a shot whose clip reaches the window's edge.
 /**
  * The window the chronicle screen is shot on: one holding the cut whole about the middle of the frame
- * the map opens centred in, at the closest zoom.
+ * the map opens centred in, at the closest zoom, clear of the window's edges.
  */
 function windowFor(cut: MapCut): { width: number; height: number } {
-  const across = Math.max(-cut.x, cut.x + cut.width) * CLOSEST_ZOOM;
-  const down = Math.max(-cut.y, cut.y + cut.height) * CLOSEST_ZOOM;
+  const across = Math.max(-cut.x, cut.x + cut.width) * CLOSEST_ZOOM + CLEAR;
+  const down = Math.max(-cut.y, cut.y + cut.height) * CLOSEST_ZOOM + CLEAR;
   const width = 2 * across;
   // The frame stands as tall as the window less what the tray takes, whatever the window's height.
   const tray = -mapFrameOf({ width, height: 0 }, heightOf(CARD_WIDTH)).height;

@@ -13,5 +13,3 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
-
-- **The main menu's picture drifts** — the main menu's picture, shot wider about the map's middle, slides sideways back and forth behind the block, held still by Ambient animation; `e2e/main-menu.spec.ts` proves it. Doc-impact: `docs/META-SCREENS.md`, `docs/LOOK.md`, `docs/INTERFACE.md`. [board/main-menu-picture-drifts.md](board/main-menu-picture-drifts.md)

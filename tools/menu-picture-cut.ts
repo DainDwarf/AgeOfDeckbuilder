@@ -1,6 +1,5 @@
 import { CENTRE, type TileCoords } from '../src/rules/map';
 import type { Point } from '../src/ui/design-space';
-import { REGION_PICTURE } from '../src/ui/region-pictures';
 
 /** Where the map's lattice stands: the middles of its middle tile and of the tiles one step from it along q and along r. */
 export type Lattice = { readonly middle: Point; readonly alongQ: Point; readonly alongR: Point };
@@ -67,10 +66,16 @@ export type MapCut = {
   readonly height: number;
 };
 
-/** A region's picture's cut: as many map units as the picture shows, about the map's middle tile. */
-export function regionPictureCut(): MapCut {
-  const width = Math.round(REGION_PICTURE.width * REGION_PICTURE.mapUnitsPerPixel);
-  const height = Math.round(REGION_PICTURE.height * REGION_PICTURE.mapUnitsPerPixel);
+/**
+ * A picture's cut about the map's middle tile: as many map units as the picture shows, `mapUnitsPerPixel`
+ * of them to each of its pixels.
+ */
+export function cutAboutMiddle(
+  picture: { readonly width: number; readonly height: number },
+  mapUnitsPerPixel: number,
+): MapCut {
+  const width = Math.round(picture.width * mapUnitsPerPixel);
+  const height = Math.round(picture.height * mapUnitsPerPixel);
   return { x: Math.round(-width / 2), y: Math.round(-height / 2), width, height };
 }
 
