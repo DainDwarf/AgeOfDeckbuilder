@@ -1,17 +1,35 @@
 import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
-import { everyTutorialSeen, tutorialSeen, tutorialsForgotten } from '../src/rules/campaign';
+import {
+  type Campaign,
+  everyTutorialSeen,
+  tutorialSeen,
+  tutorialsForgotten,
+} from '../src/rules/campaign';
+import { ageOf } from '../src/rules/catalogue';
 import { reckoned } from '../src/rules/chronicle';
 import { claimable, claimWaiting } from '../src/rules/city';
-import { distance, tileAt, tileKey } from '../src/rules/map';
+import { enemyEntering, preparedAs } from '../src/rules/enemies';
+import { distance, type TileCoords, tileAt, tileKey } from '../src/rules/map';
 import { CORE_RESOURCES, RESOURCES } from '../src/rules/resources';
 import { freshCampaign } from '../src/rules/save';
-import { tilesInFog } from '../src/rules/sight';
+import { chartedAt, inSight, tilesInFog } from '../src/rules/sight';
 import { type Chronicle, dealWaiting, onSettlePhase } from '../src/rules/state';
+import { unitAt } from '../src/rules/units';
+import { glyphFileOf } from '../src/ui/cast';
 import { css, darkeningOf, LOOK } from '../src/ui/look';
 import { buildingName, text, unitName } from '../src/ui/text';
-import { firstInHand, type TutoredKind } from '../src/ui/tutorials-met';
 import {
+  chartedAs,
+  enemiesInSight,
+  firstInHand,
+  nearestFirst,
+  nearestPrepared,
+  type TutoredKind,
+} from '../src/ui/tutorials-met';
+import {
+  campBuiltBeside,
+  campKind,
   canvasOf,
   capstoneClosed,
   claimMarked,
@@ -19,6 +37,7 @@ import {
   cultureGained,
   dealMinimized,
   dragOutOfFrame,
+  endedTurn,
   type Frame,
   firstDealtAlone,
   firstSeed,
@@ -48,6 +67,7 @@ import {
   ringedTile,
   settledOn,
   settlingOn,
+  sitesOf,
   standing,
   summaryRead,
   tileOnScreen,
@@ -890,6 +910,107 @@ test('a chronicle opened on turn 1, the centre part fallen into fog where the ci
     .poll(async () => (await tutorialBeside(page, [])).read.name)
     .toBe(text('tutorial.unit-card.name'));
   expect((await heldSave(page)).campaign).toEqual(tutorialSeen(campaign, 'fog'));
+
+  expect(problems).toEqual([]);
+});
+
+/**
+ * The first seed's turn 2 whose turn 1, settled bare, ended with a raider on the city prepared to
+ * capture it; the camp built beside the city holding a guard, the site nearest the city charted.
+ */
+function preparedBesideACamp(campaign: Campaign): {
+  chronicle: Chronicle;
+  camp: TileCoords;
+  site: TileCoords;
+} {
+  return firstSeed(
+    'ends turn 1 with an enemy on its city prepared to capture it, a tile beside the city taking a camp',
+    (seed) => {
+      const settled = settledOn(seed, [], campaign);
+      const city = playerCityTile(settled);
+      const kind = campKind(settled);
+      const { raider, guard } = ageOf(CATALOGUE, settled.age).camp.scripts;
+      const prepared = endedTurn(unitEntered(settled, enemyEntering(kind, raider, city)));
+      const onCity = unitAt(prepared.units, city);
+      if (onCity === undefined || preparedAs(prepared, onCity) !== 'capture') return undefined;
+      const camped = campBuiltBeside(prepared, (camp) => ({
+        ...enemyEntering(kind, guard, camp),
+        camp,
+      }));
+      const [nearest] = nearestFirst(prepared, sitesOf(prepared));
+      if (camped === undefined || nearest === undefined) return undefined;
+      const site = { q: nearest.q, r: nearest.r };
+      const chronicle = chartedAt(CATALOGUE, camped.chronicle, site);
+      return { chronicle, camp: camped.camp, site };
+    },
+  );
+}
+
+test('a chronicle opened with a camp holding its guard in sight beside the city, a site in fog and an enemy prepared on the city’s tile raises the camp’s, the enemy’s, the site’s and the prepare’s tutorials in turn, each beside its tile and wearing its sign, the prepare’s the capture’s flag; each kept seen in the save', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const others = ['camp', 'enemy', 'site', 'prepare'] as const;
+  const campaign = tutoredCampaign(others);
+  const { chronicle, camp, site } = preparedBesideACamp(campaign);
+  const city = playerCityTile(chronicle);
+  const enemies = enemiesInSight(CATALOGUE, chronicle);
+  expect(chartedAs(CATALOGUE, chronicle, 'camp')).toEqual([camp]);
+  expect(chartedAs(CATALOGUE, chronicle, 'site')).toEqual([site]);
+  expect(inSight(CATALOGUE, chronicle).has(tileKey(site))).toBe(false);
+  expect(nearestFirst(chronicle, enemies)[0]).toMatchObject(city);
+  expect(nearestPrepared(chronicle, enemies)).toEqual({ ...city, prepares: 'capture' });
+
+  await openSaved(page, chronicle, campaign);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+
+  const raised = [
+    {
+      name: text('tutorial.camp.name'),
+      paragraph: text('tutorial.camp.camp'),
+      sign: glyphFileOf('enemy'),
+      tile: camp,
+    },
+    {
+      name: text('tutorial.enemy.name'),
+      paragraph: text('tutorial.enemy.enemy'),
+      sign: glyphFileOf('enemy'),
+      tile: city,
+    },
+    {
+      name: text('tutorial.site.name'),
+      paragraph: text('tutorial.site.site'),
+      sign: glyphFileOf('site'),
+      tile: site,
+    },
+    {
+      name: text('tutorial.prepare.name'),
+      paragraph: text('tutorial.prepare.enemy'),
+      sign: glyphFileOf('capture'),
+      tile: city,
+    },
+  ];
+  for (const { name, paragraph, sign, tile } of raised) {
+    const thing = `tile-${tileKey(tile)}`;
+    const shown = await tutorialReading(
+      page,
+      {
+        name,
+        place: text('tutorial.place', { at: 1, of: 1 }),
+        paragraph,
+        button: text('tutorial.got-it'),
+      },
+      [thing, 'tutorial-arrow', 'tutorial-sign'],
+    );
+    expect(inside(shown.thing(thing).onScreen, shown.panel)).toBe(false);
+    expect(shown.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+    expect(shown.thing('tutorial-sign').glyphsDrawn).toEqual([sign]);
+    await click(page, 'tutorial-button');
+  }
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  await expect
+    .poll(async () => (await heldSave(page)).campaign)
+    .toEqual(others.reduce(tutorialSeen, campaign));
 
   expect(problems).toEqual([]);
 });

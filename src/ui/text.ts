@@ -152,6 +152,18 @@ const TEXT = {
     "A worker action is played through a worker, and spends the worker's action.",
   'tutorial.worker-action.worker':
     'A worker cannot attack: its action goes only to the cards played through it.',
+  'tutorial.camp.name': 'Camp',
+  'tutorial.camp.camp':
+    'Enemies enter the map from camps. If your units kill them and capture the camp, it leaves the map and you choose one reward.',
+  'tutorial.enemy.name': 'Enemy',
+  'tutorial.enemy.enemy':
+    'Enemies attack your units, and may pillage your buildings or even capture your city.',
+  'tutorial.site.name': 'Site',
+  'tutorial.site.site':
+    'A site pays once. A unit of yours standing on it through the end of turn captures it, and the site leaves the map.', // glossary exception: standing
+  'tutorial.prepare.name': 'Prepare',
+  'tutorial.prepare.enemy':
+    "This enemy prepares on its tile. Unless it is killed before the next end of turn, it pillages everything built there, or, on your city's tile, captures your city and the chronicle ends in defeat.",
   'kind.settle': 'Settle',
   'kind.unit': 'Unit',
   'kind.building': 'Building',

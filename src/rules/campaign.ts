@@ -52,6 +52,10 @@ export const TUTORIALS = [
   'fog',
   'unit-card',
   'worker-action',
+  'camp',
+  'enemy',
+  'site',
+  'prepare',
 ] as const;
 
 export type Tutorial = (typeof TUTORIALS)[number];

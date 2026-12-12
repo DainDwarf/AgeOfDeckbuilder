@@ -4262,9 +4262,21 @@ export function campBeside(
   planted: (camp: TileCoords) => Entering,
   campaign?: Campaign,
 ): { chronicle: Chronicle; camp: TileCoords } {
-  const opened = settledOn(1, [], campaign);
-  const { city } = opened;
-  if (city === undefined) throw new Error('seed 1 settles no city');
+  const camped = campBuiltBeside(settledOn(1, [], campaign), planted);
+  if (camped === undefined) throw new Error('seed 1 has no tile beside its city a camp stands on');
+  return camped;
+}
+
+/**
+ * The chronicle with the age's camp built on the first tile beside the city outside its border that
+ * the camp stands on, its slot empty and nobody on it, and the unit `planted` names entered on it,
+ * charted; and the camp. Nothing where no such tile is.
+ */
+export function campBuiltBeside(
+  opened: Chronicle,
+  planted: (camp: TileCoords) => Entering,
+): { chronicle: Chronicle; camp: TileCoords } | undefined {
+  const city = playerCityTile(opened);
   const { building } = ageOf(CATALOGUE, opened.age).camp;
   const { terrains } = buildingKind(CATALOGUE, building);
   const camp = neighbours(city).find((at) => {
@@ -4276,7 +4288,7 @@ export function campBeside(
       unitAt(opened.units, tile) === undefined
     );
   });
-  if (camp === undefined) throw new Error('seed 1 has no tile beside its city a camp stands on');
+  if (camp === undefined) return undefined;
   const placed = charted(CATALOGUE, built(CATALOGUE, opened, camp, building).chronicle);
   return { chronicle: unitEntered(placed, planted(camp)), camp };
 }

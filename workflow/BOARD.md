@@ -13,7 +13,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The others' tutorials** — the chronicle screen raises the camp's tutorial the first time a camp stands charted, the enemy's the first time an enemy stands in sight, the site's the first time a site stands charted, and the prepare's the first time an enemy in sight stands prepared, each beside its thing on the map, raised in that order where met at one moment; each kept seen in the save; `e2e/tutorial.spec.ts` passes. Doc-impact: `docs/CHRONICLE-SCREEN.md`. [board/the-others-tutorials.md](board/the-others-tutorials.md)
 - **The trophy's tutorial** — a tutorial standing over a capture's window, pointing at its rewards and then its first trophy; the mechanism the schedule's event tutorial reuses.
 - **The schedule's tutorials** — an event and its answers, a hazard, the capstone.
 - **The meta's tutorials** — the ending and each chronicle being a new colony, the technology tree with its goals and its pins, the launch screen, the collection and the deck; the first of them brings the tutorial to the meta screens, drawn and pressed as the chronicle screen's.

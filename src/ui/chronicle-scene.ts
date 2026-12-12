@@ -15,14 +15,7 @@ import {
   type UnitCommand,
 } from '../rules/chronicle';
 import { cityCommand, claimable, type ReassignCommand, tileCost, tileRefusal } from '../rules/city';
-import {
-  distance,
-  sameTile,
-  type TileCoords,
-  type TilesBeside,
-  tileAt,
-  tileKey,
-} from '../rules/map';
+import { sameTile, type TileCoords, type TilesBeside, tileAt, tileKey } from '../rules/map';
 import { CORE_RESOURCES, RESOURCES, type Resource } from '../rules/resources';
 import { tilesInFog } from '../rules/sight';
 import { type Change, leaf, runtimeErrors, type Stage, walked } from '../rules/stages';
@@ -105,7 +98,15 @@ import { createTooltip } from './tooltip';
 import { createTurnBanner } from './turn-banner';
 import { type TutorialThings, tutorialShown } from './tutorial';
 import { shownAbout } from './tutorial-layout';
-import { createTutorialsMet, firstInHand, thingStands } from './tutorials-met';
+import {
+  chartedAs,
+  createTutorialsMet,
+  enemiesInSight,
+  firstInHand,
+  nearestFirst,
+  nearestPrepared,
+  thingsStanding,
+} from './tutorials-met';
 import { createUnitsToAct } from './units-to-act';
 
 type Part = {
@@ -841,8 +842,8 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     view.onCentred(() => overlay.tutor());
 
     const tutorialsMet = createTutorialsMet(
-      (tutorial) =>
-        thingStands(CATALOGUE, tutorial, this.current, {
+      () =>
+        thingsStanding(CATALOGUE, this.current, {
           cityMode,
           stockOnPill: bar.stockOnPill(),
           selection: selectionRead(),
@@ -856,6 +857,12 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     /** A tile carried onto the UI as far as the screen shows it, and nothing where it shows none of it. */
     const tileShown = (tile: TileCoords): Box | undefined =>
       shownAbout([onUi(view.tileOnCanvas(tile))], screenSize());
+
+    /** The tile nearest the player's city among those the screen shows, as far as it shows it. */
+    const nearestShown = (tiles: readonly TileCoords[]): Box | undefined =>
+      nearestFirst(this.current, tiles)
+        .map(tileShown)
+        .find((box) => box !== undefined);
 
     const tutorialThings: TutorialThings = {
       settlePanel: () => settlePanel.box(),
@@ -888,18 +895,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       },
       summary: () => summary.box(),
       onSummary: (stat) => summary.readingBox(stat),
-      nearestInFog: () => {
-        const { city } = this.current;
-        if (city === undefined) return undefined;
-        let nearest: { readonly away: number; readonly box: Box } | undefined;
-        for (const tile of tilesInFog(CATALOGUE, this.current)) {
-          const away = distance(city, tile);
-          if (nearest !== undefined && away >= nearest.away) continue;
-          const box = tileShown(tile);
-          if (box !== undefined) nearest = { away, box };
-        }
-        return nearest?.box;
-      },
+      nearestInFog: () => nearestShown(tilesInFog(CATALOGUE, this.current)),
       cardLifted: (kind) =>
         hand.standLifted(
           kind === undefined ? undefined : firstInHand(CATALOGUE, this.current, kind)?.key,
@@ -910,6 +906,14 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
           .sort((one, other) => one.id - other.id)
           .map((unit) => tileShown(unit.tile))
           .find((box) => box !== undefined),
+      nearestCamp: () => nearestShown(chartedAs(CATALOGUE, this.current, 'camp')),
+      nearestEnemy: () => nearestShown(enemiesInSight(CATALOGUE, this.current)),
+      nearestSite: () => nearestShown(chartedAs(CATALOGUE, this.current, 'site')),
+      nearestPrepared: () => {
+        const prepared = nearestPrepared(this.current, enemiesInSight(CATALOGUE, this.current));
+        if (prepared === undefined) throw new Error('no enemy in sight stands prepared');
+        return { prepares: prepared.prepares, tile: () => tileShown(prepared) };
+      },
     };
 
     const endTurn = createEndTurnButton(this, ui.endTurn, tooltip.ui, {

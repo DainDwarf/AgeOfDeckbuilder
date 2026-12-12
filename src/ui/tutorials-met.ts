@@ -1,9 +1,11 @@
 import { TUTORIALS, type Tutorial } from '../rules/campaign';
 import type { CardKind } from '../rules/cards';
-import { type Catalogue, cardOf } from '../rules/catalogue';
+import { type Captured, type Catalogue, captureOf, cardOf } from '../rules/catalogue';
 import { claimWaiting } from '../rules/city';
+import { type PreparedAs, preparedAs } from '../rules/enemies';
+import { CENTRE, distance, type TileCoords, tileKey } from '../rules/map';
 import type { Resource } from '../rules/resources';
-import { tilesInFog } from '../rules/sight';
+import { inSight, tilesInFog } from '../rules/sight';
 import { type Chronicle, type ChronicleCard, onSettlePhase } from '../rules/state';
 import { unitAt } from '../rules/units';
 import type { MapSelection } from './map';
@@ -30,12 +32,74 @@ export function firstInHand(
   return chronicle.hand.find(({ id }) => cardOf(catalogue, id).kind === kind);
 }
 
-/** Whether the tutorial's thing stands on the chronicle screen standing on the chronicle. */
-export function thingStands(
+/** The tiles of the camps, or of the sites, charted, as their snapshots last saw them. */
+export function chartedAs(
+  catalogue: Catalogue,
+  chronicle: Chronicle,
+  takes: Extract<Captured, 'camp' | 'site'>,
+): TileCoords[] {
+  return chronicle.snapshots.flatMap(({ q, r, tile: { building } }) =>
+    building !== undefined && captureOf(catalogue, chronicle.age, building)?.takes === takes
+      ? [{ q, r }]
+      : [],
+  );
+}
+
+/** An enemy in sight: its tile, and what its prepare lands as, nothing where it prepared nothing. */
+type EnemySeen = TileCoords & { readonly prepares: PreparedAs | undefined };
+
+/** The enemies in sight on the chronicle. */
+export function enemiesInSight(catalogue: Catalogue, chronicle: Chronicle): EnemySeen[] {
+  const seen = inSight(catalogue, chronicle);
+  return chronicle.units.flatMap((unit) =>
+    unit.faction === 'enemy' && seen.has(tileKey(unit.tile))
+      ? [{ q: unit.tile.q, r: unit.tile.r, prepares: preparedAs(chronicle, unit) }]
+      : [],
+  );
+}
+
+/**
+ * The tiles nearest the player's city's own first, nearest the disc's centre before the city stands,
+ * those as near kept in their order.
+ */
+export function nearestFirst<T extends TileCoords>(chronicle: Chronicle, tiles: readonly T[]): T[] {
+  const from = chronicle.city ?? CENTRE;
+  return [...tiles].sort((one, other) => distance(from, one) - distance(from, other));
+}
+
+/** The prepared enemy among those in sight nearest the player's city, and nothing where none stands. */
+export function nearestPrepared(
+  chronicle: Chronicle,
+  enemies: readonly EnemySeen[],
+): (TileCoords & { readonly prepares: PreparedAs }) | undefined {
+  const prepared = enemies.flatMap(({ prepares, ...tile }) =>
+    prepares === undefined ? [] : [{ ...tile, prepares }],
+  );
+  return nearestFirst(chronicle, prepared)[0];
+}
+
+/** Every tutorial whose thing stands on the chronicle screen standing on the chronicle. */
+export function thingsStanding(
+  catalogue: Catalogue,
+  chronicle: Chronicle,
+  screen: ScreenStanding,
+): ReadonlySet<Tutorial> {
+  const enemies = enemiesInSight(catalogue, chronicle);
+  return new Set(
+    TUTORIALS.filter((tutorial) => thingStands(catalogue, tutorial, chronicle, screen, enemies)),
+  );
+}
+
+/**
+ * Whether the tutorial's thing stands on the chronicle screen standing on the chronicle, the enemies
+ * in sight read.
+ */
+function thingStands(
   catalogue: Catalogue,
   tutorial: Tutorial,
   chronicle: Chronicle,
   screen: ScreenStanding,
+  enemies: readonly EnemySeen[],
 ): boolean {
   switch (tutorial) {
     case 'settle-phase':
@@ -62,6 +126,14 @@ export function thingStands(
       return firstInHand(catalogue, chronicle, 'unit') !== undefined;
     case 'worker-action':
       return firstInHand(catalogue, chronicle, 'action') !== undefined;
+    case 'camp':
+      return chartedAs(catalogue, chronicle, 'camp').length > 0;
+    case 'enemy':
+      return enemies.length > 0;
+    case 'site':
+      return chartedAs(catalogue, chronicle, 'site').length > 0;
+    case 'prepare':
+      return enemies.some(({ prepares }) => prepares !== undefined);
   }
 }
 
@@ -79,28 +151,33 @@ export type TutorialsMet = {
   next(): Tutorial | undefined;
 };
 
-/** The tutorials met, whose things `stands` reads as the screen stands and which the campaign `raises`. */
+/**
+ * The tutorials met, those whose things stand read by `standing` as the screen stands, and which the
+ * campaign `raises`.
+ */
 export function createTutorialsMet(
-  stands: (tutorial: Tutorial) => boolean,
+  standing: () => ReadonlySet<Tutorial>,
   raises: (tutorial: Tutorial) => boolean,
 ): TutorialsMet {
   let stood: ReadonlySet<Tutorial> = new Set();
   let waiting: readonly Tutorial[] = [];
   return {
     read() {
-      const standing = new Set(TUTORIALS.filter(stands));
+      const now = standing();
       const met = TUTORIALS.filter(
         (tutorial) =>
-          standing.has(tutorial) &&
+          now.has(tutorial) &&
           !stood.has(tutorial) &&
           raises(tutorial) &&
           !waiting.includes(tutorial),
       );
       waiting = [...waiting, ...met];
-      stood = standing;
+      stood = now;
     },
     next() {
-      const at = waiting.findIndex((tutorial) => stands(tutorial) && raises(tutorial));
+      if (waiting.length === 0) return undefined;
+      const now = standing();
+      const at = waiting.findIndex((tutorial) => now.has(tutorial) && raises(tutorial));
       if (at === -1) {
         waiting = [];
         return undefined;

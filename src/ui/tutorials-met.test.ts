@@ -2,19 +2,38 @@ import { describe, expect, it } from 'vitest';
 import { TUTORIALS, type Tutorial } from '../rules/campaign';
 import { apply, outcome } from '../rules/chronicle';
 import {
+  builtOn,
+  CAMP,
   CATALOGUE,
   CITY,
+  camped,
   cityOf,
+  field,
+  neutralStanding,
   opening,
   plains,
+  preparing,
+  SITE,
+  type Standing,
   settledOn,
   standing,
+  withTile,
   worker,
 } from '../rules/fixtures';
+import { type Tile, type TileCoords, tileAt } from '../rules/map';
+import { chartedAt } from '../rules/sight';
 import type { Chronicle } from '../rules/state';
 import type { Unit } from '../rules/units';
 import type { MapSelection } from './map';
-import { createTutorialsMet, firstInHand, type TutorialsMet, thingStands } from './tutorials-met';
+import {
+  createTutorialsMet,
+  enemiesInSight,
+  firstInHand,
+  nearestFirst,
+  nearestPrepared,
+  type TutorialsMet,
+  thingsStanding,
+} from './tutorials-met';
 
 /** The tutorials met over the things `standing` holds, the campaign raising those `raised` holds. */
 function metOver(
@@ -22,7 +41,7 @@ function metOver(
   raised: ReadonlySet<Tutorial> = new Set(TUTORIALS),
 ): TutorialsMet {
   return createTutorialsMet(
-    (tutorial) => standing.has(tutorial),
+    () => new Set(standing),
     (tutorial) => raised.has(tutorial),
   );
 }
@@ -91,11 +110,11 @@ describe('the tutorials met on the chronicle screen', () => {
 
 /** Whether the tutorial's thing stands on the chronicle, the map's selection that one, out of city mode and no stock on its pill. */
 function standsOver(tutorial: Tutorial, chronicle: Chronicle, selection?: MapSelection): boolean {
-  return thingStands(CATALOGUE, tutorial, chronicle, {
+  return thingsStanding(CATALOGUE, chronicle, {
     cityMode: false,
     stockOnPill: undefined,
     selection,
-  });
+  }).has(tutorial);
 }
 
 /** The map's selection the unit is. */
@@ -154,5 +173,79 @@ describe('the things the map’s tutorials talk about', () => {
     expect(ticked.turn).toBe(1);
     expect(standsOver('fog', settling)).toBe(false);
     expect(standsOver('fog', ticked)).toBe(true);
+  });
+});
+
+/** A city on the middle of a disc of plain out to six, these units standing on it, charted as far as it sees. */
+function cityAmid(units: readonly Standing[], tiles: Tile[] = field(6)): Chronicle {
+  return cityOf(['urban'], { tiles, units });
+}
+
+/** The chronicle with the tile at those coordinates carrying that building, or none. */
+function builtAt(chronicle: Chronicle, at: TileCoords, building: string | undefined): Chronicle {
+  const tile = tileAt(chronicle.tiles, at);
+  if (tile === undefined) throw new Error('the map holds no such tile');
+  return withTile(chronicle, { ...tile, building });
+}
+
+describe('the things the others’ tutorials talk about', () => {
+  it('a camp or a site charted, in sight or in fog, is the camp’s or the site’s thing as its tile was last seen: one never charted is not, one captured in fog still is, one placed in fog is not', () => {
+    const near = { q: 2, r: 0 };
+    const far = { q: 5, r: 0 };
+    const sited = cityAmid([], builtOn(camped(field(6), [far]), SITE, [near]));
+    const inFog = chartedAt(CATALOGUE, sited, far);
+    const charted = chartedAt(CATALOGUE, cityAmid([]), far);
+
+    expect(standsOver('site', sited)).toBe(true);
+    expect(standsOver('camp', sited)).toBe(false);
+    expect(standsOver('camp', inFog)).toBe(true);
+    expect(standsOver('site', inFog)).toBe(true);
+    expect(standsOver('camp', builtAt(inFog, far, undefined))).toBe(true);
+    expect(standsOver('camp', builtAt(charted, far, CAMP.building))).toBe(false);
+  });
+
+  it('an enemy in sight is the enemy’s thing; one a tile in fog keeps as last seen and a unit of the neutral’s in sight are not', () => {
+    const away = { q: 4, r: 0 };
+    const kept = chartedAt(CATALOGUE, cityAmid([standing('enemy', away)]), away);
+
+    expect(standsOver('enemy', cityAmid([standing('enemy', { q: 1, r: 0 })]))).toBe(true);
+    expect(standsOver('enemy', cityAmid([neutralStanding({ q: 1, r: 0 })]))).toBe(false);
+    expect(kept.snapshots.some(({ unit }) => unit?.faction === 'enemy')).toBe(true);
+    expect(standsOver('enemy', kept)).toBe(false);
+  });
+
+  it('an enemy in sight that has prepared is the prepare’s thing whatever it prepared, the nearest the player’s city talked about with what its prepare lands as; one unprepared and one out of sight are not', () => {
+    const pillaging = cityAmid([
+      preparing(standing('enemy', { q: 2, r: 0 })),
+      preparing(standing('enemy', { q: 1, r: 0 })),
+    ]);
+    const capturing = cityAmid([
+      preparing(standing('enemy', { q: 1, r: 0 })),
+      preparing(standing('enemy', CITY)),
+    ]);
+    const nearest = (chronicle: Chronicle) =>
+      nearestPrepared(chronicle, enemiesInSight(CATALOGUE, chronicle));
+
+    expect(standsOver('prepare', pillaging)).toBe(true);
+    expect(nearest(pillaging)).toEqual({ q: 1, r: 0, prepares: 'pillage' });
+    expect(nearest(capturing)).toEqual({ ...CITY, prepares: 'capture' });
+    expect(standsOver('prepare', cityAmid([standing('enemy', { q: 1, r: 0 })]))).toBe(false);
+    expect(standsOver('prepare', cityAmid([preparing(standing('enemy', { q: 4, r: 0 }))]))).toBe(
+      false,
+    );
+  });
+
+  it('the nearest is the nearest the player’s city, and the nearest the disc’s centre before the city stands; those as near keep their order', () => {
+    const unsettled = opening(plains(8), { reach: 3 });
+    const settling = settledOn(unsettled, { q: 3, r: 0 });
+    const tiles = [
+      { q: 2, r: 0 },
+      { q: -1, r: 0 },
+      { q: 3, r: -1 },
+      { q: 1, r: 0 },
+    ];
+
+    expect(nearestFirst(unsettled, tiles)).toEqual([tiles[1], tiles[3], tiles[0], tiles[2]]);
+    expect(nearestFirst(settling, tiles)).toEqual([tiles[0], tiles[2], tiles[3], tiles[1]]);
   });
 });

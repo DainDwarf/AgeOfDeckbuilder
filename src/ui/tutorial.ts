@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { Tutorial } from '../rules/campaign';
+import type { PreparedAs } from '../rules/enemies';
 import { balancedWrap } from './balanced-wrap';
 import type { Browser } from './browse';
 import type { CastSymbol } from './cast';
@@ -86,6 +87,23 @@ export type TutorialThings = {
    * map, as far as the screen shows it; nothing where it shows none.
    */
   readonly firstWorker: () => Box | undefined;
+  /**
+   * The camp charted nearest the player's city among those the screen shows, as far as it shows it;
+   * nothing where it shows none.
+   */
+  readonly nearestCamp: () => Box | undefined;
+  /** The enemy in sight nearest the player's city among those the screen shows, as `nearestCamp` reads a camp. */
+  readonly nearestEnemy: () => Box | undefined;
+  /** The site charted nearest the player's city among those the screen shows, as `nearestCamp` reads a camp. */
+  readonly nearestSite: () => Box | undefined;
+  /**
+   * The prepared enemy in sight nearest the player's city: what its prepare lands as, and its tile as
+   * far as the screen shows it, nothing where it shows none of it.
+   */
+  readonly nearestPrepared: () => {
+    readonly prepares: PreparedAs;
+    readonly tile: () => Box | undefined;
+  };
 };
 
 /**
@@ -199,6 +217,32 @@ function told(
           { says: text('tutorial.worker-action.worker'), about: things.firstWorker },
         ],
       };
+    case 'camp':
+      return {
+        sign: 'enemy',
+        name: text('tutorial.camp.name'),
+        paragraphs: [{ says: text('tutorial.camp.camp'), about: things.nearestCamp }],
+      };
+    case 'enemy':
+      return {
+        sign: 'enemy',
+        name: text('tutorial.enemy.name'),
+        paragraphs: [{ says: text('tutorial.enemy.enemy'), about: things.nearestEnemy }],
+      };
+    case 'site':
+      return {
+        sign: 'site',
+        name: text('tutorial.site.name'),
+        paragraphs: [{ says: text('tutorial.site.site'), about: things.nearestSite }],
+      };
+    case 'prepare': {
+      const { prepares, tile } = things.nearestPrepared();
+      return {
+        sign: prepares,
+        name: text('tutorial.prepare.name'),
+        paragraphs: [{ says: text('tutorial.prepare.enemy'), about: tile }],
+      };
+    }
   }
 }
 
