@@ -26,16 +26,19 @@ export function blockLength(cards: number): number {
 const waitedOn = new WeakSet<Phaser.Tweens.Tween>();
 
 /**
- * A tween as a promise of whether it ran its course, settling at its completion or at the stop that
- * takes it off early, the only two ends a tween announces: one destroyed (`dropWaitedMotion`,
- * Phaser's `killTweensOf`) leaves whoever waits here waiting for ever.
+ * `then` handed whether the tween ran its course, at its completion or at the stop that takes it off
+ * early, the only two ends a tween announces: one destroyed (`dropWaitedMotion`, Phaser's
+ * `killTweensOf`) never calls it. The tween is not made one someone waits on.
  */
+export function whenEnded(tween: Phaser.Tweens.Tween, then: (ran: boolean) => void): void {
+  tween.once(Phaser.Tweens.Events.TWEEN_COMPLETE, () => then(true));
+  tween.once(Phaser.Tweens.Events.TWEEN_STOP, () => then(false));
+}
+
+/** A tween as a promise of whether it ran its course, settling where `whenEnded` calls back. */
 function completed(tween: Phaser.Tweens.Tween): Promise<boolean> {
   waitedOn.add(tween);
-  return new Promise((done) => {
-    tween.once(Phaser.Tweens.Events.TWEEN_COMPLETE, () => done(true));
-    tween.once(Phaser.Tweens.Events.TWEEN_STOP, () => done(false));
-  });
+  return new Promise((done) => whenEnded(tween, done));
 }
 
 /** A tween as a promise, settling at either end `completed` hears. */

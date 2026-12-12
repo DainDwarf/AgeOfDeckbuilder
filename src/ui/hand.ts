@@ -117,6 +117,12 @@ export type Hand = {
   pressCarries(): boolean;
   /** The box the resting cards of the hand stand in, cut at the screen's foot; nothing while it holds none. */
   restingBox(): Box | undefined;
+  /**
+   * The card of that key standing lifted out of the lane as a selected card stands, whatever the
+   * pointer does, until another key or none is handed, and the box it stands lifted in; nothing
+   * lifted so and nothing answered with no key.
+   */
+  standLifted(key: number | undefined): Box | undefined;
 };
 
 /**
@@ -180,6 +186,8 @@ export function createHand(
   let letGo: CardRecord | undefined;
   /** How much of the pointer the hand takes; a play-out puts it dead for as long as it runs. */
   let taking: HandLive = 'live';
+  /** The key of the card `standLifted` keeps lifted, and nothing while it keeps none. */
+  let keptLifted: number | undefined;
 
   /** Whether the hand lifts the card under the pointer and raises what a rest on it raises. */
   const reads = (): boolean => {
@@ -213,9 +221,12 @@ export function createHand(
     }
   };
 
-  /** Whether a card stands out of the lane: the one under the pointer, one held, the selected one. */
+  /**
+   * Whether a card stands out of the lane: the one under the pointer, one held, the selected one, the
+   * one kept lifted.
+   */
   const raised = (record: CardRecord): boolean =>
-    record.hovered || record.held || selected?.record === record;
+    record.hovered || record.held || selected?.record === record || record.card.key === keptLifted;
 
   const restingY = (record: CardRecord): number =>
     raised(record) ? trayNow().liftedBottom : record.home.y;
@@ -777,6 +788,21 @@ export function createHand(
       const top = Math.min(...homes.map(({ y }) => y)) - CARD_HEIGHT;
       const foot = Math.min(Math.max(...homes.map(({ y }) => y)), screenSize().height);
       return { x: left, y: top, width: right - left, height: foot - top };
+    },
+    standLifted(key: number | undefined): Box | undefined {
+      const was = keptLifted;
+      keptLifted = key;
+      if (key !== was) {
+        for (const record of laidOut.filter(({ card }) => card.key === was || card.key === key)) {
+          settle(record, 120);
+        }
+      }
+      const record = laidOut.find(({ card }) => card.key === key);
+      if (record === undefined) return undefined;
+      const width = CARD_WIDTH * LOOK.liftedCard;
+      const height = CARD_HEIGHT * LOOK.liftedCard;
+      const bottom = trayNow().liftedBottom;
+      return { x: record.home.x - width / 2, y: bottom - height, width, height };
     },
     play(stage: Stage): Promise<void> | undefined {
       switch (stage.kind) {

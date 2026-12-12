@@ -417,6 +417,10 @@ export type MapView = {
   ringLogged(rings: readonly Ringed[]): void;
   /** The map panned, its zoom standing, to centre these tiles in its frame, where the hand moves it. */
   centreOn(tiles: readonly TileCoords[]): void;
+  /** Whether a pan `centreOn` started is running. */
+  centring(): boolean;
+  /** `then` called each time a pan `centreOn` started ends with no other taking over. Called once. */
+  onCentred(then: () => void): void;
   /**
    * The map panned at the wall clock's pace, its zoom standing, until it holds these tiles as the
    * end of turn holds a change's, the pan handed back; nothing where it holds them already.
@@ -2542,6 +2546,10 @@ export function createMapView(
     ringLogged: logRings,
 
     centreOn: frame.centreOn,
+
+    centring: frame.centring,
+
+    onCentred: frame.onCentred,
 
     holdAtWallClock: frame.holdAtWallClock,
 

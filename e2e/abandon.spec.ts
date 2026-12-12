@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { type Campaign, paidAbandoned } from '../src/rules/campaign';
-import { CENTRE } from '../src/rules/map';
 import { type Chronicle, onSettlePhase } from '../src/rules/state';
 import { SAVE_ENTRY } from '../src/ui/save-entry';
 import { text } from '../src/ui/text';
@@ -13,16 +12,15 @@ import {
   firstDealt,
   heldSave,
   holdingEverything,
-  launchedAs,
   mainMenuThenChronicle,
   onScreen,
   openSaved,
   pieceWornOf,
-  playedOn,
   readings,
   rested,
   restedOnDeal,
   settledOn,
+  settlingOn,
   standing,
   storedUnder,
   textOf,
@@ -163,7 +161,7 @@ test('Abandon chronicle over a chronicle on the settle phase, its city standing,
 }) => {
   const problems = watch(page);
   const campaign = tutoredCampaign();
-  const saved = playedOn(launchedAs(1, campaign), 0, CENTRE);
+  const saved = settlingOn(1, [], campaign);
   expect(onSettlePhase(saved)).toBe(true);
   expect(saved.city).toBeDefined();
   expect(windowRowsOf(paidAbandoned(CATALOGUE, campaign, saved), saved.age)).toEqual([]);

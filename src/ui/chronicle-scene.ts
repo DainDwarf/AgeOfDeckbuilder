@@ -26,7 +26,7 @@ import {
   onSettlePhase,
   playable,
 } from '../rules/state';
-import { unitAt, unitOf } from '../rules/units';
+import { type Unit, unitAt, unitOf } from '../rules/units';
 import { tileYield } from '../rules/yields';
 import { chronicleScreenAtSpeed } from './animation-speed';
 import { createBand, trayNow } from './band';
@@ -96,7 +96,7 @@ import { createTooltip } from './tooltip';
 import { createTurnBanner } from './turn-banner';
 import { type TutorialThings, tutorialShown } from './tutorial';
 import { shownAbout } from './tutorial-layout';
-import { createTutorialsMet, thingStands } from './tutorials-met';
+import { createTutorialsMet, firstInHand, thingStands } from './tutorials-met';
 import { createUnitsToAct } from './units-to-act';
 
 type Part = {
@@ -597,12 +597,21 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
 
     /**
      * The selection standing marked on the map, the unit on its tile where `unit`, its rim held until
-     * the tile's flourish ends where `rim` says so, and summarised.
+     * the tile's flourish ends where `rim` says so, summarised, and the tutorials read for what it
+     * met, the next due raised.
      */
     const markSelection = (unit: boolean, rim: RimDrawing = 'drawn'): void => {
       view.markSelected(selection?.tile, unit, rim);
       summarise();
+      tutorialsMet.read();
+      overlay.tutor();
     };
+
+    /** The unit the map's selection is, of whatever faction, and nothing while it is a tile or nothing. */
+    const unitOfSelection = (): Unit | undefined =>
+      selection !== undefined && view.unitSelected()
+        ? unitAt(this.current.units, selection.tile)
+        : undefined;
 
     /**
      * The one place the screen's selection changes: the unit on the tile, or the tile where `unit` is
@@ -804,23 +813,26 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       minimizing: { on: ui.minimized, tooltip: tooltip.ui, switched: liven },
       capstoneLanding: () => ledger.landing,
       tutorialDue: () => {
-        if (this.playing || cityModeChange.playing()) return undefined;
+        if (this.playing || cityModeChange.playing() || view.centring()) return undefined;
         const tutorial = tutorialsMet.next();
         if (tutorial === undefined) return undefined;
         return {
           ...tutorialShown(tutorial, tutorialThings),
           seen: () => {
+            tutorialThings.cardLifted(undefined);
             keepCampaign(tutorialSeen(campaignHeld(), tutorial));
           },
         };
       },
     });
+    view.onCentred(() => overlay.tutor());
 
     const tutorialsMet = createTutorialsMet(
       (tutorial) =>
         thingStands(CATALOGUE, tutorial, this.current, {
           cityMode,
           stockOnPill: bar.stockOnPill(),
+          unitOfSelection: unitOfSelection(),
         }),
       (tutorial) => !campaignHeld().tutorialsSeen.includes(tutorial),
     );
@@ -848,6 +860,21 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
           claimable(CATALOGUE, this.current, 'player').map((tile) => onUi(view.tileOnCanvas(tile))),
           screenSize(),
         ),
+      unitTile: () => {
+        const unit = unitOfSelection();
+        return unit === undefined ? undefined : onUi(view.tileOnCanvas(unit.tile));
+      },
+      onSummary: (stat) => summary.readingBox(stat),
+      cardLifted: (kind) =>
+        hand.standLifted(
+          kind === undefined ? undefined : firstInHand(CATALOGUE, this.current, kind)?.key,
+        ),
+      firstWorker: () =>
+        this.current.units
+          .filter((unit) => unit.faction === 'player' && unit.stats.worker)
+          .sort((one, other) => one.id - other.id)
+          .map((unit) => shownAbout([onUi(view.tileOnCanvas(unit.tile))], screenSize()))
+          .find((box) => box !== undefined),
     };
 
     const endTurn = createEndTurnButton(this, ui.endTurn, tooltip.ui, {
@@ -868,15 +895,13 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     const selectNextToAct = (): void => {
       if (this.playing || view.pressCarries() || hand.pressCarries()) return;
       // Read before the aim is let go, which drops a unit being aimed from the selection.
-      const selected =
-        selection !== undefined && view.unitSelected()
-          ? unitAt(this.current.units, selection.tile)
-          : undefined;
+      const selected = unitOfSelection();
       const next = toAct.next(selected?.faction === 'player' ? selected.id : undefined);
       if (next === undefined) return;
       unaimAll();
-      select(view.pressedOn(next.tile), true, 'kept');
+      // Ahead of the selection: a tutorial it raises stops the map taking a pan.
       view.centreOn([next.tile]);
+      select(view.pressedOn(next.tile), true, 'kept');
     };
 
     const toAct = createUnitsToAct(this, ui.endTurn, CATALOGUE, tooltip.ui, selectNextToAct);

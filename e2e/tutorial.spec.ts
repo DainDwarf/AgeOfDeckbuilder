@@ -6,9 +6,10 @@ import { claimable, claimWaiting } from '../src/rules/city';
 import { tileKey } from '../src/rules/map';
 import { RESOURCES } from '../src/rules/resources';
 import { freshCampaign } from '../src/rules/save';
-import { onSettlePhase } from '../src/rules/state';
+import { type Chronicle, dealWaiting, onSettlePhase } from '../src/rules/state';
 import { css, darkeningOf, LOOK } from '../src/ui/look';
-import { text } from '../src/ui/text';
+import { text, unitName } from '../src/ui/text';
+import { firstInHand, type TutoredKind } from '../src/ui/tutorials-met';
 import {
   canvasOf,
   capstoneClosed,
@@ -16,8 +17,11 @@ import {
   click,
   cultureGained,
   dealMinimized,
+  dragOutOfFrame,
   type Frame,
   firstDealtAlone,
+  firstSeed,
+  freeGround,
   heldSave,
   hungry,
   inCityMode,
@@ -26,19 +30,28 @@ import {
   launchedAs,
   mainMenuOver,
   mainMenuThenContinue,
+  mapFrame,
   onScreen,
   openedOnCapstone,
   openSaved,
   pieceWornOf,
   playerCityTile,
+  playersOf,
   pressContinue,
   pressed,
   type Reading,
+  reading,
   readings,
   rested,
+  ringedLitAndInspecting,
   settledOn,
+  settlingOn,
   standing,
+  summaryRead,
+  tileOnScreen,
   tutoredCampaign,
+  unitEntered,
+  WARRIOR,
   watch,
 } from './chronicle-screen';
 import { test } from './shared-page';
@@ -446,6 +459,275 @@ test('a chronicle opened with the claim waiting and a stock on its pill raises t
   await expect
     .poll(async () => (await heldSave(page)).campaign)
     .toEqual(tutorialSeen(tutorialSeen(campaign, 'claim'), 'stock'));
+
+  expect(problems).toEqual([]);
+});
+
+/** The settle card that enters the city's first worker on its tile. */
+const FIRST_WORKER = 'first-worker';
+
+/** The name the hand gives the first card of that kind it holds. */
+function firstOfKind(chronicle: Chronicle, kind: TutoredKind): string {
+  const card = firstInHand(CATALOGUE, chronicle, kind);
+  if (card === undefined) throw new Error(`the hand holds no ${kind} card`);
+  return `hand-${chronicle.hand.indexOf(card)}`;
+}
+
+/** Whether the chronicle's hand holds a card of each kind, and no deal stands on it. */
+function dealsNoneHolding(chronicle: Chronicle, kinds: readonly TutoredKind[]): boolean {
+  return (
+    !dealWaiting(chronicle) &&
+    kinds.every((kind) => firstInHand(CATALOGUE, chronicle, kind) !== undefined)
+  );
+}
+
+test('a unit of the player’s selected on turn 1 raises the unit’s tutorial, beside the unit and then move’s and action’s readings on the summary; Got it leaves the unit selected, lighting where it goes, and keeps the tutorial seen in the save; a unit selected on the settle phase raises none', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = tutoredCampaign(['unit']);
+  const seed = firstSeed('settles its first worker onto a turn 1 that deals nothing', (tried) =>
+    dealWaiting(settledOn(tried, [FIRST_WORKER], campaign)) ? undefined : tried,
+  );
+  const settling = settlingOn(seed, [FIRST_WORKER], campaign);
+  const settled = settledOn(seed, [FIRST_WORKER], campaign);
+  const [worker] = playersOf(settled);
+  const city = tileKey(playerCityTile(settled));
+  expect(onSettlePhase(settling)).toBe(true);
+  expect(playersOf(settling).map(({ tile }) => tileKey(tile))).toEqual([city]);
+  expect(tileKey(worker.tile)).toBe(city);
+  const unitRead = unitName(worker.stats.type);
+
+  await openSaved(page, settling, campaign);
+  await click(page, `tile-${city}`);
+  await expect.poll(async () => (await summaryRead(page))?.name).toBe(unitRead);
+  await rested(page);
+  expect(await standing(page, 'tutorial')).toBe(false);
+
+  await openSaved(page, settled, campaign);
+  await click(page, `tile-${city}`);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await rested(page);
+
+  const first = await tutorialBeside(page, [`tile-${city}`]);
+  expect(first.read).toEqual({
+    name: text('tutorial.unit.name'),
+    place: text('tutorial.place', { at: 1, of: 3 }),
+    paragraph: text('tutorial.unit.selected'),
+    button: text('tutorial.next'),
+  });
+  expect(inside(first.thing(`tile-${city}`).onScreen, first.panel)).toBe(false);
+
+  await click(page, 'tutorial-button');
+  const move = await tutorialReading(
+    page,
+    {
+      ...first.read,
+      place: text('tutorial.place', { at: 2, of: 3 }),
+      paragraph: text('tutorial.unit.move'),
+    },
+    ['summary-move'],
+  );
+  const moveReading = move.thing('summary-move').boundsOnScreen;
+  expect(move.panel.y).toBeGreaterThan(moveReading.y + moveReading.height);
+
+  await click(page, 'tutorial-button');
+  const action = await tutorialReading(
+    page,
+    {
+      ...first.read,
+      place: text('tutorial.place', { at: 3, of: 3 }),
+      paragraph: text('tutorial.unit.action'),
+      button: text('tutorial.got-it'),
+    },
+    ['summary-action'],
+  );
+  const actionReading = action.thing('summary-action').boundsOnScreen;
+  expect(action.panel.y).toBeGreaterThan(actionReading.y + actionReading.height);
+
+  await click(page, 'tutorial-button');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  await expect
+    .poll(async () => (await heldSave(page)).campaign)
+    .toEqual(tutorialSeen(campaign, 'unit'));
+  const { ringed, lit } = await ringedLitAndInspecting(page);
+  expect(ringed).toBe(city);
+  expect(lit).toBeGreaterThan(0);
+  expect((await summaryRead(page))?.name).toBe(unitRead);
+
+  expect(problems).toEqual([]);
+});
+
+test('a unit of the player’s out of the frame selected by the units count raises the unit’s tutorial once the map stands centred on it, beside the unit', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = tutoredCampaign(['unit']);
+  const opened = firstSeed(
+    'settles onto a turn 1 that deals nothing, free ground for a warrior four tiles off the city',
+    (seed) => {
+      const settled = settledOn(seed, [], campaign);
+      const [far] = freeGround(settled, WARRIOR, 4);
+      if (dealWaiting(settled) || far === undefined) return undefined;
+      return unitEntered(settled, { type: WARRIOR, faction: 'player', tile: far });
+    },
+  );
+  const [warrior] = playersOf(opened);
+  expect(playersOf(opened)).toHaveLength(1);
+  const tile = `tile-${tileKey(warrior.tile)}`;
+
+  await openSaved(page, opened, campaign);
+  const frame = await mapFrame(page);
+  await dragOutOfFrame(page, warrior.tile);
+  expect(inside(await tileOnScreen(page, warrior.tile), frame)).toBe(false);
+
+  await click(page, 'units-to-act');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await rested(page);
+
+  const raised = await tutorialBeside(page, [tile]);
+  expect(raised.read).toEqual({
+    name: text('tutorial.unit.name'),
+    place: text('tutorial.place', { at: 1, of: 3 }),
+    paragraph: text('tutorial.unit.selected'),
+    button: text('tutorial.next'),
+  });
+  const unit = raised.thing(tile).onScreen;
+  expect(
+    Math.hypot(unit.x - (frame.x + frame.width / 2), unit.y - (frame.y + frame.height / 2)),
+  ).toBeLessThan(unit.unit / 10);
+  expect(inside(unit, raised.panel)).toBe(false);
+  const across = raised.panel.x + raised.panel.width / 2 - unit.x;
+  const down = raised.panel.y + raised.panel.height / 2 - unit.y;
+  expect(Math.min(Math.abs(across), Math.abs(down))).toBeLessThan(1);
+
+  expect(problems).toEqual([]);
+});
+
+test('a chronicle opened on turn 1 with a unit card and a worker action in hand raises the unit card’s tutorial and then the worker action’s, each card lifted out of the lane while its paragraph stands, whatever the pointer does, and back in it as the next is taken; beside idle’s reading and then the worker of the player’s in turn, both kept seen in the save', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = tutoredCampaign(['unit-card', 'worker-action']);
+  const opened = firstSeed(
+    'settles its first worker onto a turn 1 that deals nothing, a unit card and a worker action in hand',
+    (seed) => {
+      const settled = settledOn(seed, [FIRST_WORKER], campaign);
+      return dealsNoneHolding(settled, ['unit', 'action']) ? settled : undefined;
+    },
+  );
+  const unitCard = firstOfKind(opened, 'unit');
+  const actionCard = firstOfKind(opened, 'action');
+  const [worker] = playersOf(opened).filter(({ stats }) => stats.worker);
+  const workerTile = `tile-${tileKey(worker.tile)}`;
+
+  await openSaved(page, opened, campaign);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await rested(page);
+
+  const card = await tutorialBeside(page, [unitCard]);
+  expect(card.read).toEqual({
+    name: text('tutorial.unit-card.name'),
+    place: text('tutorial.place', { at: 1, of: 2 }),
+    paragraph: text('tutorial.unit-card.card'),
+    button: text('tutorial.next'),
+  });
+  const lifted = card.thing(unitCard);
+  expect(lifted.scale).toBe(LOOK.liftedCard);
+  expect(card.panel.y + card.panel.height).toBeLessThan(lifted.boundsOnScreen.y);
+  await page.mouse.move(lifted.onScreen.x, lifted.onScreen.y);
+  await rested(page);
+  const canvas = await canvasOf(page);
+  await page.mouse.move(canvas.left + 20, canvas.top + 20);
+  await rested(page);
+  expect((await reading(page, unitCard)).scale).toBe(LOOK.liftedCard);
+
+  await click(page, 'tutorial-button');
+  const idle = await tutorialReading(
+    page,
+    {
+      ...card.read,
+      place: text('tutorial.place', { at: 2, of: 2 }),
+      paragraph: text('tutorial.unit-card.idle'),
+      button: text('tutorial.got-it'),
+    },
+    ['reading-idle', unitCard],
+  );
+  expect(idle.thing(unitCard).scale).toBe(1);
+  const idleReading = idle.thing('reading-idle').boundsOnScreen;
+  expect(idle.panel.y).toBeGreaterThan(idleReading.y + idleReading.height);
+
+  await click(page, 'tutorial-button');
+  const action = await tutorialReading(
+    page,
+    {
+      name: text('tutorial.worker-action.name'),
+      place: text('tutorial.place', { at: 1, of: 2 }),
+      paragraph: text('tutorial.worker-action.card'),
+      button: text('tutorial.next'),
+    },
+    [actionCard],
+  );
+  const liftedAction = action.thing(actionCard);
+  expect(liftedAction.scale).toBe(LOOK.liftedCard);
+  expect(action.panel.y + action.panel.height).toBeLessThan(liftedAction.boundsOnScreen.y);
+
+  await click(page, 'tutorial-button');
+  const working = await tutorialReading(
+    page,
+    {
+      ...action.read,
+      place: text('tutorial.place', { at: 2, of: 2 }),
+      paragraph: text('tutorial.worker-action.worker'),
+      button: text('tutorial.got-it'),
+    },
+    [workerTile, actionCard, 'tutorial-arrow'],
+  );
+  expect(working.thing(actionCard).scale).toBe(1);
+  expect(inside(working.thing(workerTile).onScreen, working.panel)).toBe(false);
+  expect(working.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+
+  await click(page, 'tutorial-button');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  await expect
+    .poll(async () => (await heldSave(page)).campaign)
+    .toEqual(tutorialSeen(tutorialSeen(campaign, 'unit-card'), 'worker-action'));
+
+  expect(problems).toEqual([]);
+});
+
+test('with no worker of the player’s on the screen, the worker action’s second paragraph stands on the screen’s middle with no arrow', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = tutoredCampaign(['worker-action']);
+  const opened = firstSeed(
+    'settles onto a turn 1 that deals nothing, a worker action in hand',
+    (seed) => {
+      const settled = settledOn(seed, [], campaign);
+      return dealsNoneHolding(settled, ['action']) ? settled : undefined;
+    },
+  );
+  expect(playersOf(opened).filter(({ stats }) => stats.worker)).toEqual([]);
+
+  await openSaved(page, opened, campaign);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await rested(page);
+  await click(page, 'tutorial-button');
+  const alone = await tutorialReading(
+    page,
+    {
+      name: text('tutorial.worker-action.name'),
+      place: text('tutorial.place', { at: 2, of: 2 }),
+      paragraph: text('tutorial.worker-action.worker'),
+      button: text('tutorial.got-it'),
+    },
+    ['tutorial-arrow'],
+  );
+  const canvas = await canvasOf(page);
+  expect(alone.panel.x + alone.panel.width / 2).toBeCloseTo(canvas.left + canvas.width / 2, 0);
+  expect(alone.panel.y + alone.panel.height / 2).toBeCloseTo(canvas.top + canvas.height / 2, 0);
+  expect(alone.thing('tutorial-arrow').commandsHeld).toBe(0);
 
   expect(problems).toEqual([]);
 });

@@ -13,7 +13,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The units' tutorials** — the chronicle screen raises the unit's tutorial the first time a unit of the player's is selected on a turn, beside the unit and then move's and action's readings on the summary; the unit card's the first time a unit card stands in the hand, beside that card lifted and then idle's reading; the worker action's the first time a worker action stands in the hand, beside that card lifted and then a worker of the player's on the screen; each kept seen in the save; `e2e/tutorial.spec.ts` passes. Doc-impact: `docs/CHRONICLE-SCREEN.md`. [board/the-units-tutorials.md](board/the-units-tutorials.md)
 - **The map's tutorials** — a tile and what it yields, fog and sight.
 - **The others' tutorials** — a site and its capture, the enemies with their camps and the attack, a trophy.
 - **The schedule's tutorials** — an event and its answers, a hazard, the capstone.

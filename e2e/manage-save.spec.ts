@@ -26,6 +26,7 @@ import {
   storedUnder,
   textOf,
   titleOf,
+  tutoredCampaign,
   watch,
   wonCampaign,
 } from './chronicle-screen';
@@ -33,7 +34,7 @@ import { ownBoot, test } from './shared-page';
 
 /** The save a spec opens on: a new campaign, and the first seed's chronicle settled beside it. */
 function opening(): Save {
-  const campaign = freshCampaign(CATALOGUE);
+  const campaign = tutoredCampaign();
   const { civilization } = openingChoices(CATALOGUE, campaign);
   return { campaign, chronicle: { chronicle: settledOn(1, [], campaign), civilization } };
 }

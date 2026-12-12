@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, byHand, outcome, unitsToAct } from '../src/rules/chronicle';
-import { CENTRE } from '../src/rules/map';
 import { type Chronicle, dealWaiting } from '../src/rules/state';
 import { unitOf } from '../src/rules/units';
 import { darkeningOf, LOOK } from '../src/ui/look';
@@ -16,13 +15,10 @@ import {
   firstSeed,
   fiveUnits,
   HEAL,
-  idsOf,
-  launchedAs,
   onScreen,
   openSaved,
   pieceOnScreenOf,
   pieceWorn,
-  playedOn,
   playerCityTile,
   readings,
   resizedTo,
@@ -30,6 +26,7 @@ import {
   restedOnDeal,
   SCOUT,
   settledOn,
+  settlingOn,
   spentOn,
   standing,
   stoppedOnDeal,
@@ -69,12 +66,6 @@ function everyUnitSpent(chronicle: Chronicle): Chronicle {
     throw new Error('a unit of the player’s can still act once each has attacked or stepped');
   }
   return left;
-}
-
-/** Seed 1's settle phase with the city settled on the centre and its first worker entered on it. */
-function settlingWithAWorker(): Chronicle {
-  const settling = playedOn(launchedAs(1), 0, CENTRE);
-  return playedOn(settling, idsOf(settling.hand).indexOf('first-worker'), playerCityTile(settling));
 }
 
 /** The first seed's turn 1 with a scout of the player's entered on its city, stopped on its first deal. */
@@ -163,7 +154,7 @@ test('the button is down on the settle phase, and while a deal stands, its windo
   page,
 }) => {
   const problems = watch(page);
-  const settling = settlingWithAWorker();
+  const settling = settlingOn(1, ['first-worker']);
   const dealt = dealtOverAScout();
   expect(unitsToAct(CATALOGUE, settling).size).toBeGreaterThan(0);
 

@@ -3,7 +3,7 @@ import { CENTRE, discAround, type Tile, type TileCoords } from '../rules/map';
 import { atWallClock } from './animation-speed';
 import { trayNow } from './band';
 import { boundTo, type Control, type Press, pressOf } from './bindings';
-import { EASE, ended } from './card-motion';
+import { EASE, ended, whenEnded } from './card-motion';
 import {
   type Box,
   heldByCamera,
@@ -87,6 +87,10 @@ export type MapCamera = {
    * while the hand moves no map. A drag or a held key fights it as it fights `hold`.
    */
   centreOn(tiles: readonly TileCoords[]): void;
+  /** Whether a pan `centreOn` started is running. */
+  centring(): boolean;
+  /** `then` called each time a pan `centreOn` started ends with no other taking over. Called once. */
+  onCentred(then: () => void): void;
   /**
    * A zone over the whole screen the camera draws, under everything the UI draws: it takes every
    * press the UI does not. It is framed in map space, so it is re-cut on every pan and every zoom.
@@ -235,8 +239,10 @@ export function createMapCamera(
     });
   };
 
-  /** The pan `centreOn` runs, while it may still be running. */
+  /** The pan `centreOn` runs, while it runs. */
   let centring: Phaser.Tweens.Tween | undefined;
+  /** What hears a centring pan end with none after it. */
+  let centred = (): void => {};
 
   const zoomBy = (notches: number): void => {
     if (!taking) return;
@@ -283,14 +289,30 @@ export function createMapCamera(
       const at = tiles.map(positionOf);
       const xs = at.map((point) => point.x);
       const ys = at.map((point) => point.y);
-      centring?.stop();
+      const was = centring;
       const pan = panTo(
         keptNear({
           x: (Math.min(...xs) + Math.max(...xs)) / 2,
           y: (Math.min(...ys) + Math.max(...ys)) / 2,
         }),
       );
-      centring = pan === undefined ? undefined : atWallClock(scene, pan);
+      const running = pan === undefined ? undefined : atWallClock(scene, pan);
+      centring = running;
+      // Stopped once its successor stands, so its end reads as the frame still centring.
+      was?.stop();
+      if (running !== undefined) {
+        whenEnded(running, () => {
+          if (centring !== running) return;
+          centring = undefined;
+          centred();
+        });
+      }
+    },
+
+    centring: () => centring !== undefined,
+
+    onCentred(then: () => void): void {
+      centred = then;
     },
 
     catcherZone(name: string): Phaser.GameObjects.Zone {

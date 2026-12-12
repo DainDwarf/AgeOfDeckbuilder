@@ -1,7 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { CATALOGUE } from '../src/content/catalogue';
-import { freshCampaign } from '../src/rules/save';
 import { SHADOW_MARGIN } from '../src/ui/chrome-kit';
 import { creditsListed, LINKS, lineRead, type MakersLine } from '../src/ui/credits';
 import { text } from '../src/ui/text';
@@ -117,8 +115,7 @@ async function openedOn(page: Page, server: string): Promise<void> {
         ? route.continue()
         : route.fulfill({ status: 200, contentType: 'text/plain', body: '' }),
     );
-  const campaign = freshCampaign(CATALOGUE);
-  await openSaved(page, settledOn(1, [], campaign), campaign);
+  await openSaved(page, settledOn(1));
 }
 
 /** The menu raised over the chronicle screen, and its window rested on. */

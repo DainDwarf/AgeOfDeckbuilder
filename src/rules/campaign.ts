@@ -42,7 +42,15 @@ export type Learning = { readonly technology: string; readonly pinned: boolean }
  * Every tutorial the game holds, by id, in the order those met at one moment are raised: what each
  * says and what it talks about are the screen's.
  */
-export const TUTORIALS = ['settle-phase', 'city-mode', 'claim', 'stock'] as const;
+export const TUTORIALS = [
+  'settle-phase',
+  'city-mode',
+  'claim',
+  'stock',
+  'unit',
+  'unit-card',
+  'worker-action',
+] as const;
 
 export type Tutorial = (typeof TUTORIALS)[number];
 

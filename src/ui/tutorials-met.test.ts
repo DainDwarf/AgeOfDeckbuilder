@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { TUTORIALS, type Tutorial } from '../rules/campaign';
-import { createTutorialsMet, type TutorialsMet } from './tutorials-met';
+import { CATALOGUE, CITY, cityOf, standing, worker } from '../rules/fixtures';
+import type { Chronicle } from '../rules/state';
+import type { Unit } from '../rules/units';
+import { createTutorialsMet, firstInHand, type TutorialsMet, thingStands } from './tutorials-met';
 
 /** The tutorials met over the things `standing` holds, the campaign raising those `raised` holds. */
 function metOver(
@@ -72,5 +75,42 @@ describe('the tutorials met on the chronicle screen', () => {
     standing.add('city-mode');
     met.read();
     expect(drained(met)).toEqual(['stock', 'city-mode', 'claim']);
+  });
+});
+
+/** Whether the tutorial's thing stands on the chronicle, the map's selection that unit, out of city mode and no stock on its pill. */
+function standsOver(tutorial: Tutorial, chronicle: Chronicle, unitOfSelection?: Unit): boolean {
+  return thingStands(CATALOGUE, tutorial, chronicle, {
+    cityMode: false,
+    stockOnPill: undefined,
+    unitOfSelection,
+  });
+}
+
+describe('the things the units’ tutorials talk about', () => {
+  it('a unit of the player’s selected on a turn is the unit’s thing; one of another faction, one selected on the settle phase and no unit selected are not', () => {
+    const units = [worker(CITY), standing('enemy', { q: 1, r: 0 })];
+    const onTurn = cityOf(['urban', 'plain'], { units });
+    const settling = cityOf(['urban', 'plain'], { units, turn: 0 });
+    const [own, enemy] = onTurn.units;
+
+    expect(standsOver('unit', onTurn, own)).toBe(true);
+    expect(standsOver('unit', onTurn, enemy)).toBe(false);
+    expect(standsOver('unit', onTurn)).toBe(false);
+    expect(standsOver('unit', settling, settling.units[0])).toBe(false);
+  });
+
+  it('a unit card in the hand is the unit card’s thing and an action card the worker action’s, the first of each in the hand’s order', () => {
+    const holding = cityOf(['urban'], {
+      hand: ['PH_Harvest', 'PH_Worker', 'PH_Forage', 'PH_Warrior', 'PH_Hunt'],
+    });
+    const neither = cityOf(['urban'], { hand: ['PH_Harvest', 'PH_Farm'] });
+
+    expect(standsOver('unit-card', holding)).toBe(true);
+    expect(standsOver('worker-action', holding)).toBe(true);
+    expect(firstInHand(CATALOGUE, holding, 'unit')).toBe(holding.hand[1]);
+    expect(firstInHand(CATALOGUE, holding, 'action')).toBe(holding.hand[2]);
+    expect(standsOver('unit-card', neither)).toBe(false);
+    expect(standsOver('worker-action', neither)).toBe(false);
   });
 });

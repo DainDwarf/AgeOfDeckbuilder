@@ -1,14 +1,32 @@
 import { TUTORIALS, type Tutorial } from '../rules/campaign';
-import type { Catalogue } from '../rules/catalogue';
+import type { CardKind } from '../rules/cards';
+import { type Catalogue, cardOf } from '../rules/catalogue';
 import { claimWaiting } from '../rules/city';
 import type { Resource } from '../rules/resources';
-import { type Chronicle, onSettlePhase } from '../rules/state';
+import { type Chronicle, type ChronicleCard, onSettlePhase } from '../rules/state';
+import type { Unit } from '../rules/units';
 
-/** What the chronicle screen shows that the rules do not hold: city mode, and the stock the bar reads on its pill. */
+/**
+ * What the chronicle screen shows that the rules do not hold: city mode, the stock the bar reads on
+ * its pill, and the unit the map's selection is, nothing while it is a tile or nothing.
+ */
 export type ScreenStanding = {
   readonly cityMode: boolean;
   readonly stockOnPill: Resource | undefined;
+  readonly unitOfSelection: Unit | undefined;
 };
+
+/** A kind of card of the hand a tutorial talks about: a unit card, or an action card, played through a worker. */
+export type TutoredKind = Extract<CardKind, 'unit' | 'action'>;
+
+/** The first card of that kind in the hand's order, and nothing where the hand holds none. */
+export function firstInHand(
+  catalogue: Catalogue,
+  chronicle: Chronicle,
+  kind: TutoredKind,
+): ChronicleCard | undefined {
+  return chronicle.hand.find(({ id }) => cardOf(catalogue, id).kind === kind);
+}
 
 /** Whether the tutorial's thing stands on the chronicle screen standing on the chronicle. */
 export function thingStands(
@@ -26,6 +44,12 @@ export function thingStands(
       return claimWaiting(catalogue, chronicle);
     case 'stock':
       return screen.stockOnPill !== undefined;
+    case 'unit':
+      return !onSettlePhase(chronicle) && screen.unitOfSelection?.faction === 'player';
+    case 'unit-card':
+      return firstInHand(catalogue, chronicle, 'unit') !== undefined;
+    case 'worker-action':
+      return firstInHand(catalogue, chronicle, 'action') !== undefined;
   }
 }
 

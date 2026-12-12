@@ -125,6 +125,22 @@ const TEXT = {
     "This stock would end the turn below nothing: the upkeep and the hand's strikes ask more of it than it holds.",
   'tutorial.stock.idle':
     'A stock never stands below nothing. Your city pays one population instead, for each stock left below nothing.',
+  'tutorial.unit.name': 'Unit',
+  'tutorial.unit.selected':
+    'The lit tiles are where the unit can go this turn. A click on one moves the unit there.',
+  'tutorial.unit.move':
+    "Each tile has its own movement cost. A unit's move points are refreshed at the start of each turn.", // glossary exception: start
+  'tutorial.unit.action':
+    'A military unit can spend its action on an attack. Attacking also spends the move points it has left.',
+  'tutorial.unit-card.name': 'Unit card',
+  'tutorial.unit-card.card':
+    "A unit card turns one idle population of your city into a unit. The unit enters the map on your city's tile.",
+  'tutorial.unit-card.idle': 'A unit card is refused when your city has no idle population.',
+  'tutorial.worker-action.name': 'Worker action',
+  'tutorial.worker-action.card':
+    "A worker action is played through a worker, and spends the worker's action.",
+  'tutorial.worker-action.worker':
+    'A worker cannot attack: its action goes only to the cards played through it.',
   'kind.settle': 'Settle',
   'kind.unit': 'Unit',
   'kind.building': 'Building',

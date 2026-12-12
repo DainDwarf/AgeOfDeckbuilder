@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
-import { CENTRE, distance, tileKey } from '../src/rules/map';
+import { distance, tileKey } from '../src/rules/map';
 import type { Chronicle } from '../src/rules/state';
 import { OUT_OF_NOTHING } from '../src/ui/animation-speed';
 import type { ChronicleScene } from '../src/ui/chronicle-scene';
@@ -22,16 +22,15 @@ import {
   heldClock,
   inCityMode,
   inside,
-  launchedAs,
   mapFrame,
   type OnScreen,
   openSaved,
   pieceOnScreen,
-  playedOn,
   playerCityTile,
   readings,
   ringedTile,
   settledOn,
+  settlingOn,
   tileOnScreen,
   watch,
 } from './chronicle-screen';
@@ -178,7 +177,7 @@ test('on the settle phase, the phase’s frame and panel are gone once city mode
   page,
 }) => {
   const problems = watch(page);
-  const settling = playedOn(launchedAs(1), 0, CENTRE);
+  const settling = settlingOn(1);
   const names = ['settle-phase-frame', 'settle-phase'];
 
   await openSaved(page, settling);

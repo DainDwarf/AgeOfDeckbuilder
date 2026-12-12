@@ -15,11 +15,13 @@ import {
   UI_FONT,
 } from './design-space';
 import { endTurnSign } from './end-turn-button';
+import type { CardStat } from './face';
 import { glyphOf } from './glyphs';
 import { type BarReading, css, LOOK } from './look';
 import { onClick } from './pointer';
 import { text } from './text';
 import { type Arrow, arrowBetween, holeAbout, panelBeside } from './tutorial-layout';
+import type { TutoredKind } from './tutorials-met';
 
 /**
  * A tutorial as the screen shows it: the sign of what it talks about, its name, and its paragraphs in
@@ -31,6 +33,15 @@ export type TutorialShown = {
   readonly name: string;
   readonly paragraphs: readonly { readonly says: string; readonly about: () => Box | undefined }[];
 };
+
+/**
+ * A paragraph as its tutorial tells it: what it says, and what it talks about, a thing read off the
+ * screen as it stands or the first card of the hand of that kind.
+ */
+type Told = { readonly says: string } & (
+  | { readonly about: () => Box | undefined }
+  | { readonly card: TutoredKind }
+);
 
 /** What the chronicle screen's tutorials talk about, each read off the screen as it stands. */
 export type TutorialThings = {
@@ -48,10 +59,48 @@ export type TutorialThings = {
   readonly onPill: () => Box | undefined;
   /** The tiles the player's city may claim, as far as the screen shows them; nothing where it shows none. */
   readonly claimable: () => Box | undefined;
+  /** The tile of the unit selected, and nothing while no unit is. */
+  readonly unitTile: () => Box | undefined;
+  /** A stat's reading on the summary of the unit selected. */
+  readonly onSummary: (stat: Extract<CardStat, 'move' | 'action'>) => Box;
+  /**
+   * The first card of that kind in the hand's order standing lifted out of the lane as a selected
+   * card stands, and the box it stands lifted in; with no kind, or where the hand holds none, none
+   * lifted and nothing answered. Every card it lifted before is let down.
+   */
+  readonly cardLifted: (kind: TutoredKind | undefined) => Box | undefined;
+  /**
+   * The tile of the first of the player's workers the screen shows, in the order they entered the
+   * map, as far as the screen shows it; nothing where it shows none.
+   */
+  readonly firstWorker: () => Box | undefined;
 };
 
-/** The tutorial as the chronicle screen shows it, talking about its things. */
+/**
+ * The tutorial as the chronicle screen shows it, talking about its things: a card of the hand stands
+ * lifted while its paragraph is laid, and is let down as any other paragraph is.
+ */
 export function tutorialShown(tutorial: Tutorial, things: TutorialThings): TutorialShown {
+  const { sign, name, paragraphs } = told(tutorial, things);
+  return {
+    sign,
+    name,
+    paragraphs: paragraphs.map((paragraph) => ({
+      says: paragraph.says,
+      about: () => {
+        if ('card' in paragraph) return things.cardLifted(paragraph.card);
+        things.cardLifted(undefined);
+        return paragraph.about();
+      },
+    })),
+  };
+}
+
+/** The tutorial as its paragraphs tell it. */
+function told(
+  tutorial: Tutorial,
+  things: TutorialThings,
+): { readonly sign: CastSymbol; readonly name: string; readonly paragraphs: readonly Told[] } {
   switch (tutorial) {
     case 'settle-phase':
       return {
@@ -89,6 +138,34 @@ export function tutorialShown(tutorial: Tutorial, things: TutorialThings): Tutor
         paragraphs: [
           { says: text('tutorial.stock.pill'), about: things.onPill },
           { says: text('tutorial.stock.idle'), about: () => things.reading('idle') },
+        ],
+      };
+    case 'unit':
+      return {
+        sign: 'units',
+        name: text('tutorial.unit.name'),
+        paragraphs: [
+          { says: text('tutorial.unit.selected'), about: things.unitTile },
+          { says: text('tutorial.unit.move'), about: () => things.onSummary('move') },
+          { says: text('tutorial.unit.action'), about: () => things.onSummary('action') },
+        ],
+      };
+    case 'unit-card':
+      return {
+        sign: 'units',
+        name: text('tutorial.unit-card.name'),
+        paragraphs: [
+          { says: text('tutorial.unit-card.card'), card: 'unit' },
+          { says: text('tutorial.unit-card.idle'), about: () => things.reading('idle') },
+        ],
+      };
+    case 'worker-action':
+      return {
+        sign: 'action',
+        name: text('tutorial.worker-action.name'),
+        paragraphs: [
+          { says: text('tutorial.worker-action.card'), card: 'action' },
+          { says: text('tutorial.worker-action.worker'), about: things.firstWorker },
         ],
       };
   }

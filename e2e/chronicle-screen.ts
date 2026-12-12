@@ -180,6 +180,7 @@ type PageReading = {
   placeOnScreen: Answer<OnScreen>;
   axes: Answer<Axes>;
   scale: Answer<number>;
+  commandsHeld: Answer<number>;
   ringed: Answer<boolean>;
   rules: Answer<string>;
   rulesRead: Answer<string[]>;
@@ -362,11 +363,11 @@ export function civilizationOpened(campaign = tutoredCampaign()): Civilization {
 }
 
 /**
- * A chronicle launched as `launchedAs` launches it and settled headlessly: the city section's card,
- * first in hand, played on the centre tile, the ones `onCity` names played on the city's tile, and
- * the settle phase ended with the rest in hand.
+ * A chronicle launched as `launchedAs` launches it and settling headlessly, on the settle phase still:
+ * the city section's card, first in hand, played on the centre tile, and the ones `onCity` names
+ * played on the city's tile.
  */
-export function settledOn(
+export function settlingOn(
   seed: number,
   onCity: readonly CardId[] = [],
   campaign = tutoredCampaign(),
@@ -376,7 +377,19 @@ export function settledOn(
   const city = playerCityTile(settling);
   for (const card of onCity)
     settling = playedOn(settling, idsOf(settling.hand).indexOf(card), city);
-  return outcome(apply(CATALOGUE, settling, { type: 'end-turn' }));
+  return settling;
+}
+
+/** The chronicle `settlingOn` leaves with its settle phase ended, the rest of the hand in it. */
+export function settledOn(
+  seed: number,
+  onCity: readonly CardId[] = [],
+  campaign = tutoredCampaign(),
+  choices = openingChoices(CATALOGUE, campaign),
+): Chronicle {
+  return outcome(
+    apply(CATALOGUE, settlingOn(seed, onCity, campaign, choices), { type: 'end-turn' }),
+  );
 }
 
 /** The chronicle the card at that place in the hand leaves, played on the tile; a refusal throws. */
@@ -1051,6 +1064,11 @@ export async function readNames(page: Page): Promise<void> {
             .scaleX;
           if (scaled === undefined) throw new Error(`${name} takes no scale`);
           return scaled;
+        }),
+        commandsHeld: answer(() => {
+          const buffer = (found().object as Partial<Phaser.GameObjects.Graphics>).commandBuffer;
+          if (buffer === undefined) throw new Error(`${name} is no Graphics`);
+          return buffer.length;
         }),
         ringed: answer(() => {
           const ring = part('ring', `${name} wears no selection's ring`);
@@ -2919,6 +2937,11 @@ export type Reading = {
   readonly axes: Axes;
   /** How much larger than its own frame the object is drawn across. */
   readonly scale: number;
+  /**
+   * How long a Graphics' command buffer runs, its commands with their arguments: none once cleared,
+   * where no default style was set (docs/PHASER.md); any other object throws.
+   */
+  readonly commandsHeld: number;
   readonly ringed: boolean;
   /**
    * The text the face draws, its marks as written: its rules entry, led by a building's in-range text
@@ -3027,6 +3050,9 @@ function readingOf(name: string, answered: PageReading | undefined): Reading {
     },
     get scale() {
       return owed(name, answered?.scale);
+    },
+    get commandsHeld() {
+      return owed(name, answered?.commandsHeld);
     },
     get ringed() {
       return owed(name, answered?.ringed);

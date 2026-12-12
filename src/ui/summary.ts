@@ -6,7 +6,7 @@ import type { Resource, Resources } from '../rules/resources';
 import type { CastSymbol } from './cast';
 import { createChromePanel, PANEL_RIMS, standChromePanel, takesThePointer } from './chrome';
 import { SUMMARY_HEIGHT, SUMMARY_PAD_Y, SUMMARY_ROW } from './corner-layout';
-import { addText, onResize, ownBoxOf, type Stratum, UI_FONT } from './design-space';
+import { addText, type Box, onResize, ownBoxOf, type Stratum, UI_FONT } from './design-space';
 import {
   type CardStat,
   damageReading,
@@ -101,6 +101,8 @@ export type Summarised = {
 export type Summary = {
   /** The summary reading the selection, or down where nothing is selected. */
   read(selected: Summarised | undefined): void;
+  /** The box a stat's reading stands in, its sign and its number; a stat the summary does not read now is refused. */
+  readingBox(stat: Explained): Box;
 };
 
 /** The card of that kind among a tile's cards; a tile holding none is refused. */
@@ -307,6 +309,16 @@ export function createSummary(
       if (unit) readUnit(cardIn(cards, 'unit').unit);
       else readTile(tile, cards, yields);
       showZones();
+    },
+    readingBox(stat: Explained): Box {
+      const span = spans.get(stat);
+      if (span === undefined) throw new Error(`the summary reads no ${stat}`);
+      return {
+        x: root.x + span.from,
+        y: root.y + SECOND_ROW - SUMMARY_ROW / 2,
+        width: span.to - span.from,
+        height: SUMMARY_ROW,
+      };
     },
   };
 }
