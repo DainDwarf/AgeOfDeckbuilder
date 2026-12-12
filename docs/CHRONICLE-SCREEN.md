@@ -76,7 +76,7 @@ On the settle phase a **panel** stands where city mode's stands, under the resou
 
 ## The settle phase's tutorial ✅
 
-The first time the chronicle screen stands on the settle phase, the settle phase's tutorial is raised ([`INTERFACE.md`](INTERFACE.md)), once the capstone's window the screen opens on has closed. Its paragraphs talk about the settle phase's panel, the hand and End settle phase, in that order, and its sign is the one End turn wears on the settle phase.
+When the chronicle screen stands on the settle phase, the settle phase's tutorial is raised ([`INTERFACE.md`](INTERFACE.md)), once the capstone's window the screen opens on has closed. Its paragraphs talk about the settle phase's panel, the hand and End settle phase, in that order, and its sign is the one End turn wears on the settle phase.
 
 ## The pinned achievements ✅
 
