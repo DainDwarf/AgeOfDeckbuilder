@@ -13,7 +13,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **Settlement's subgoals** — Settlement's goal reads its subgoals on the pinned achievements' ledger, capture a site, claim a tile, stock the production and build the Shelter, each checked off as it is done.
+- **Settlement's subgoals** — Settlement's row on the ledger reads three subgoals under its goal, a site captured, a tile claimed and the Shelter's production stocked, each checked under an achievement reached's flourish as it comes to be met, the stock's unchecked as it falls back under; the rules' test on a fixture holds the mechanism and `e2e/subgoals.spec.ts` passes. Doc-impact: `docs/META.md`, `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`, `docs/ages/NOMADIC.md`, `docs/GLOSSARY.md`. [board/settlements-subgoals.md](board/settlements-subgoals.md)
 - **The city's tutorials** — population and city mode, culture and the claim, a stock left short taking one population.
 - **The units' tutorials** — a unit with its move and its action, a unit card, a worker action card.
 - **The map's tutorials** — a tile and what it yields, fog and sight.
