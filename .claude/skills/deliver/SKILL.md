@@ -57,7 +57,7 @@ Once the review is LOOKS GOOD (or its blocking findings are fixed): check `CLAUD
 
 After the push, the visual check the dossier's Verify plans starts unasked, before any file under `src/` is edited, and the turn ends. The hand-back is written once the run's verdict and the visual check's report have both landed, and it holds the picks and the verdicts, nothing else:
 
-- **the picks**, each two options with a recommendation;
+- **the picks**, each two options with a recommendation, only where the user's answer changes what happens next: a design question the line left open, or a defect to fold or not. A discovery, an advisory or a deviation that asks nothing is counted, never served as a pick. No pick is the usual case, and the hand-back then has none;
 - **the verdicts**, one line: the commit, the review's, CI's and the visual check's, one word each, a red spec or a failed check named;
 - one line counting the deviations, advisories, discoveries and tidies answered nothing, each by the precedent it follows; they stay in the conversation for the asking.
 
