@@ -3,17 +3,19 @@ import type { CardKind } from '../rules/cards';
 import { type Catalogue, cardOf } from '../rules/catalogue';
 import { claimWaiting } from '../rules/city';
 import type { Resource } from '../rules/resources';
+import { tilesInFog } from '../rules/sight';
 import { type Chronicle, type ChronicleCard, onSettlePhase } from '../rules/state';
-import type { Unit } from '../rules/units';
+import { unitAt } from '../rules/units';
+import type { MapSelection } from './map';
 
 /**
  * What the chronicle screen shows that the rules do not hold: city mode, the stock the bar reads on
- * its pill, and the unit the map's selection is, nothing while it is a tile or nothing.
+ * its pill, and the map's selection, nothing while the claim or nothing is selected.
  */
 export type ScreenStanding = {
   readonly cityMode: boolean;
   readonly stockOnPill: Resource | undefined;
-  readonly unitOfSelection: Unit | undefined;
+  readonly selection: MapSelection | undefined;
 };
 
 /** A kind of card of the hand a tutorial talks about: a unit card, or an action card, played through a worker. */
@@ -44,8 +46,18 @@ export function thingStands(
       return claimWaiting(catalogue, chronicle);
     case 'stock':
       return screen.stockOnPill !== undefined;
-    case 'unit':
-      return !onSettlePhase(chronicle) && screen.unitOfSelection?.faction === 'player';
+    case 'tile':
+      return screen.selection?.unit === false;
+    case 'unit': {
+      const { selection } = screen;
+      return (
+        !onSettlePhase(chronicle) &&
+        selection?.unit === true &&
+        unitAt(chronicle.units, selection.tile)?.faction === 'player'
+      );
+    }
+    case 'fog':
+      return tilesInFog(catalogue, chronicle).length > 0;
     case 'unit-card':
       return firstInHand(catalogue, chronicle, 'unit') !== undefined;
     case 'worker-action':

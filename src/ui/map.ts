@@ -446,7 +446,7 @@ function pressedOn(tile: TileCoords): PressedTile {
 }
 
 /** A selected tile, and whether the unit drawn on it is what is selected in its place. */
-type MapSelection = { readonly tile: TileCoords; readonly unit: boolean };
+export type MapSelection = { readonly tile: TileCoords; readonly unit: boolean };
 
 /** The selection's rim: its band, and its line along the tile's edge. */
 type Rim = readonly [Phaser.GameObjects.Image, Phaser.GameObjects.Polygon];

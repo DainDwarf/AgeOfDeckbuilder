@@ -33,7 +33,7 @@ import {
   tileKey,
 } from './map';
 import { seedRng } from './rng';
-import { charted, chartedAt, inSight } from './sight';
+import { charted, chartedAt, inSight, tilesInFog } from './sight';
 import { type Stage, walked } from './stages';
 import type { Chronicle, CitySection, NeutralCity, Snapshot } from './state';
 import { type UnitStats, unitAt } from './units';
@@ -376,6 +376,17 @@ test('a unit kept in fog stays in the snapshot through the commands of the turn'
     expect(sees(chronicle, off(2, 0))).toBe(false);
     expect(snapshotOf(chronicle, off(2, 0))?.unit).toMatchObject(ENEMY);
   }
+});
+
+test('a tile is in fog once it is charted and out of sight: never while in sight, nor before it was ever seen', () => {
+  const { seen, left } = leftInFog();
+  const fogged = left[left.length - 1];
+  const inFog = (chronicle: Chronicle): string[] => tilesInFog(CATALOGUE, chronicle).map(tileKey);
+
+  expect(inFog(seen)).not.toContain(tileKey(off(2, 0)));
+  expect(inFog(fogged)).toContain(tileKey(off(2, 0)));
+  expect(inFog(fogged)).not.toContain(tileKey(off(0, -2)));
+  expect(inFog(fogged)).not.toContain(tileKey(off(3, 0)));
 });
 
 test('a unit wounded in sight is recorded wounded, and kept so once the fog covers it', () => {

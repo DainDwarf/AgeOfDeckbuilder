@@ -1,5 +1,7 @@
+export const CORE_RESOURCES = ['food', 'production', 'military', 'money', 'science'] as const;
+
 /** The five core resources, then culture. Population is people, not a store. */
-export const RESOURCES = ['food', 'production', 'military', 'money', 'science', 'culture'] as const;
+export const RESOURCES = [...CORE_RESOURCES, 'culture'] as const;
 
 export type Resource = (typeof RESOURCES)[number];
 export type Resources = Record<Resource, number>;

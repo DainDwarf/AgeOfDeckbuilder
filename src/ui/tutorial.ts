@@ -49,20 +49,32 @@ export type TutorialThings = {
   readonly hand: () => Box | undefined;
   readonly endTurn: () => Box;
   readonly cityPanel: () => Box;
-  /** The player's city's own tile, and nothing while it has none. */
+  /**
+   * The player's city's own tile, as far as the screen shows it; nothing while it has none or the
+   * screen shows none of it.
+   */
   readonly cityTile: () => Box | undefined;
   /** Food's reading on city mode's panel. */
   readonly foodOnPanel: () => Box;
   /** A reading of the resource bar. */
   readonly reading: (key: BarReading) => Box;
+  /** The resource bar's five core readings, one box round them. */
+  readonly coreReadings: () => Box | undefined;
   /** The first stock's reading on the resource bar, in its order, standing on its pill; nothing where none does. */
   readonly onPill: () => Box | undefined;
   /** The tiles the player's city may claim, as far as the screen shows them; nothing where it shows none. */
   readonly claimable: () => Box | undefined;
-  /** The tile of the unit selected, and nothing while no unit is. */
-  readonly unitTile: () => Box | undefined;
+  /** The tile the map's selection stands on, a unit's or a tile's own, and nothing while nothing is selected. */
+  readonly selectedTile: () => Box | undefined;
+  /** The summary's panel. */
+  readonly summary: () => Box;
   /** A stat's reading on the summary of the unit selected. */
   readonly onSummary: (stat: Extract<CardStat, 'move' | 'action'>) => Box;
+  /**
+   * The tile in fog nearest the player's city's own among those the screen shows, as far as it shows
+   * it; nothing where it shows none.
+   */
+  readonly nearestInFog: () => Box | undefined;
   /**
    * The first card of that kind in the hand's order standing lifted out of the lane as a selected
    * card stands, and the box it stands lifted in; with no kind, or where the hand holds none, none
@@ -140,14 +152,33 @@ function told(
           { says: text('tutorial.stock.idle'), about: () => things.reading('idle') },
         ],
       };
+    case 'tile':
+      return {
+        sign: 'hex-grid-button',
+        name: text('tutorial.tile.name'),
+        paragraphs: [
+          { says: text('tutorial.tile.selected'), about: things.selectedTile },
+          { says: text('tutorial.tile.summary'), about: things.summary },
+          { says: text('tutorial.tile.readings'), about: things.coreReadings },
+        ],
+      };
     case 'unit':
       return {
         sign: 'units',
         name: text('tutorial.unit.name'),
         paragraphs: [
-          { says: text('tutorial.unit.selected'), about: things.unitTile },
+          { says: text('tutorial.unit.selected'), about: things.selectedTile },
           { says: text('tutorial.unit.move'), about: () => things.onSummary('move') },
           { says: text('tutorial.unit.action'), about: () => things.onSummary('action') },
+        ],
+      };
+    case 'fog':
+      return {
+        sign: 'sight',
+        name: text('tutorial.fog.name'),
+        paragraphs: [
+          { says: text('tutorial.fog.city'), about: things.cityTile },
+          { says: text('tutorial.fog.tile'), about: things.nearestInFog },
         ],
       };
     case 'unit-card':

@@ -101,6 +101,8 @@ export type Summarised = {
 export type Summary = {
   /** The summary reading the selection, or down where nothing is selected. */
   read(selected: Summarised | undefined): void;
+  /** The box the panel stands in. */
+  box(): Box;
   /** The box a stat's reading stands in, its sign and its number; a stat the summary does not read now is refused. */
   readingBox(stat: Explained): Box;
 };
@@ -309,6 +311,9 @@ export function createSummary(
       if (unit) readUnit(cardIn(cards, 'unit').unit);
       else readTile(tile, cards, yields);
       showZones();
+    },
+    box(): Box {
+      return { x: root.x, y: root.y, width, height: SUMMARY_HEIGHT };
     },
     readingBox(stat: Explained): Box {
       const span = spans.get(stat);

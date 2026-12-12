@@ -3,12 +3,13 @@ import { CATALOGUE } from '../src/content/catalogue';
 import { everyTutorialSeen, tutorialSeen, tutorialsForgotten } from '../src/rules/campaign';
 import { reckoned } from '../src/rules/chronicle';
 import { claimable, claimWaiting } from '../src/rules/city';
-import { tileKey } from '../src/rules/map';
-import { RESOURCES } from '../src/rules/resources';
+import { distance, tileAt, tileKey } from '../src/rules/map';
+import { CORE_RESOURCES, RESOURCES } from '../src/rules/resources';
 import { freshCampaign } from '../src/rules/save';
+import { tilesInFog } from '../src/rules/sight';
 import { type Chronicle, dealWaiting, onSettlePhase } from '../src/rules/state';
 import { css, darkeningOf, LOOK } from '../src/ui/look';
-import { text, unitName } from '../src/ui/text';
+import { buildingName, text, unitName } from '../src/ui/text';
 import { firstInHand, type TutoredKind } from '../src/ui/tutorials-met';
 import {
   canvasOf,
@@ -44,6 +45,7 @@ import {
   readings,
   rested,
   ringedLitAndInspecting,
+  ringedTile,
   settledOn,
   settlingOn,
   standing,
@@ -728,6 +730,166 @@ test('with no worker of the player’s on the screen, the worker action’s seco
   expect(alone.panel.x + alone.panel.width / 2).toBeCloseTo(canvas.left + canvas.width / 2, 0);
   expect(alone.panel.y + alone.panel.height / 2).toBeCloseTo(canvas.top + canvas.height / 2, 0);
   expect(alone.thing('tutorial-arrow').commandsHeld).toBe(0);
+
+  expect(problems).toEqual([]);
+});
+
+test('on the settle phase, once its tutorial is closed, the worker selected on the city raises nothing and the tile under it selected raises the tile’s tutorial, beside the tile, the summary and then the resource bar’s five core readings; Got it leaves the tile selected and keeps the tutorial seen in the save', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = tutoredCampaign(['settle-phase', 'tile']);
+  const settling = settlingOn(1, [FIRST_WORKER], campaign);
+  const city = playerCityTile(settling);
+  const tile = `tile-${tileKey(city)}`;
+  const [worker] = playersOf(settling);
+  expect(onSettlePhase(settling)).toBe(true);
+  expect(tileKey(worker.tile)).toBe(tileKey(city));
+  const building = tileAt(settling.tiles, city)?.building;
+  if (building === undefined) throw new Error('the city stands on no building');
+  const cores = CORE_RESOURCES.map((resource) => `reading-${resource}`);
+
+  await openSaved(page, settling, campaign);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  for (const at of [1, 2, 3]) {
+    await expect
+      .poll(async () => (await tutorialBeside(page, [])).read.place)
+      .toBe(text('tutorial.place', { at, of: 3 }));
+    await rested(page);
+    await click(page, 'tutorial-button');
+  }
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  await rested(page);
+
+  await click(page, tile);
+  await expect.poll(async () => (await summaryRead(page))?.name).toBe(unitName(worker.stats.type));
+  await rested(page);
+  expect(await standing(page, 'tutorial')).toBe(false);
+
+  await click(page, tile);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await rested(page);
+
+  const first = await tutorialBeside(page, [tile]);
+  expect(first.read).toEqual({
+    name: text('tutorial.tile.name'),
+    place: text('tutorial.place', { at: 1, of: 3 }),
+    paragraph: text('tutorial.tile.selected'),
+    button: text('tutorial.next'),
+  });
+  expect(inside(first.thing(tile).onScreen, first.panel)).toBe(false);
+
+  await click(page, 'tutorial-button');
+  const summary = await tutorialReading(
+    page,
+    {
+      ...first.read,
+      place: text('tutorial.place', { at: 2, of: 3 }),
+      paragraph: text('tutorial.tile.summary'),
+    },
+    ['summary-panel'],
+  );
+  const panel = summary.thing('summary-panel').boundsOnScreen;
+  expect(summary.panel.y).toBeGreaterThan(panel.y + panel.height);
+
+  await click(page, 'tutorial-button');
+  const bar = await tutorialReading(
+    page,
+    {
+      ...first.read,
+      place: text('tutorial.place', { at: 3, of: 3 }),
+      paragraph: text('tutorial.tile.readings'),
+      button: text('tutorial.got-it'),
+    },
+    cores,
+  );
+  const bottoms = cores.map((name) => {
+    const box = bar.thing(name).boundsOnScreen;
+    return box.y + box.height;
+  });
+  expect(bar.panel.y).toBeGreaterThan(Math.max(...bottoms));
+
+  await click(page, 'tutorial-button');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  await expect
+    .poll(async () => (await heldSave(page)).campaign)
+    .toEqual(tutorialSeen(tutorialSeen(campaign, 'settle-phase'), 'tile'));
+  expect(await ringedTile(page)).toBe(tileKey(city));
+  expect((await summaryRead(page))?.name).toBe(buildingName(building));
+
+  expect(problems).toEqual([]);
+});
+
+test('a chronicle opened on turn 1, the centre part fallen into fog where the city does not see and a unit card in hand, raises fog’s tutorial ahead of the unit card’s, beside the city’s own tile and then a tile in fog nearest it, kept seen in the save', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = tutoredCampaign(['fog', 'unit-card']);
+  const opened = firstSeed(
+    'settles onto a turn 1 that deals nothing, a unit card in hand',
+    (seed) => {
+      const settled = settledOn(seed, [], campaign);
+      return dealsNoneHolding(settled, ['unit']) ? settled : undefined;
+    },
+  );
+  const city = playerCityTile(opened);
+  const cityTile = `tile-${tileKey(city)}`;
+  const fogged = tilesInFog(CATALOGUE, opened).map((tile) => ({
+    away: distance(city, tile),
+    name: `tile-${tileKey(tile)}`,
+  }));
+
+  await openSaved(page, opened, campaign);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await rested(page);
+
+  const first = await tutorialBeside(page, [
+    cityTile,
+    'tutorial-arrow',
+    ...fogged.map(({ name }) => name),
+  ]);
+  const canvas = await canvasOf(page);
+  const shown = fogged.filter(({ name }) => {
+    const box = first.thing(name).boundsOnScreen;
+    return (
+      box.x < canvas.right &&
+      box.x + box.width > canvas.left &&
+      box.y < canvas.bottom &&
+      box.y + box.height > canvas.top
+    );
+  });
+  const least = Math.min(...shown.map(({ away }) => away));
+  const nearest = shown.find(({ away }) => away === least);
+  if (nearest === undefined) throw new Error('the screen shows no tile in fog');
+  const fogTile = nearest.name;
+  expect(first.read).toEqual({
+    name: text('tutorial.fog.name'),
+    place: text('tutorial.place', { at: 1, of: 2 }),
+    paragraph: text('tutorial.fog.city'),
+    button: text('tutorial.next'),
+  });
+  expect(inside(first.thing(cityTile).onScreen, first.panel)).toBe(false);
+  expect(first.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+
+  await click(page, 'tutorial-button');
+  const second = await tutorialReading(
+    page,
+    {
+      ...first.read,
+      place: text('tutorial.place', { at: 2, of: 2 }),
+      paragraph: text('tutorial.fog.tile'),
+      button: text('tutorial.got-it'),
+    },
+    [fogTile, 'tutorial-arrow'],
+  );
+  expect(inside(second.thing(fogTile).onScreen, second.panel)).toBe(false);
+  expect(second.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+
+  await click(page, 'tutorial-button');
+  await expect
+    .poll(async () => (await tutorialBeside(page, [])).read.name)
+    .toBe(text('tutorial.unit-card.name'));
+  expect((await heldSave(page)).campaign).toEqual(tutorialSeen(campaign, 'fog'));
 
   expect(problems).toEqual([]);
 });

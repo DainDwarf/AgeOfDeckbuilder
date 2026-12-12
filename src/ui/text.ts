@@ -125,6 +125,17 @@ const TEXT = {
     "This stock would end the turn below nothing: the upkeep and the hand's strikes ask more of it than it holds.",
   'tutorial.stock.idle':
     'A stock never stands below nothing. Your city pays one population instead, for each stock left below nothing.',
+  'tutorial.tile.name': 'Tile',
+  'tutorial.tile.selected':
+    'A tile is of one terrain, and may carry a feature, improvements and a single building.',
+  'tutorial.tile.summary':
+    'The summary reads what the tile yields at income. Only a tile your city holds, with a population assigned to it, yields resources.',
+  'tutorial.tile.readings':
+    'A press on a resource shows what every tile yields of it, across the map.',
+  'tutorial.fog.name': 'Fog',
+  'tutorial.fog.city':
+    'Your city and your units see the tiles within their sight. Forests, hills and mountains hide what lies behind them, except from higher ground.',
+  'tutorial.fog.tile': 'A tile out of sight is in fog: it shows what stood there when last seen.',
   'tutorial.unit.name': 'Unit',
   'tutorial.unit.selected':
     'The lit tiles are where the unit can go this turn. A click on one moves the unit there.',

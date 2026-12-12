@@ -175,6 +175,12 @@ export function inSight(catalogue: Catalogue, chronicle: Chronicle): ReadonlySet
   return sightReading(catalogue, chronicle).inSight;
 }
 
+/** Every tile in fog, charted and out of sight now, as it was last seen. */
+export function tilesInFog(catalogue: Catalogue, chronicle: Chronicle): readonly Snapshot[] {
+  const seen = inSight(catalogue, chronicle);
+  return chronicle.snapshots.filter((snapshot) => !seen.has(tileKey(snapshot)));
+}
+
 /** A unit as a tile shows it: the one standing there, or the one its snapshot kept, on that tile. */
 export type ShownUnit = Unit | (SnapshotUnit & { readonly tile: TileCoords });
 

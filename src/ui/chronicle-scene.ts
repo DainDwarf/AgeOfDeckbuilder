@@ -15,8 +15,16 @@ import {
   type UnitCommand,
 } from '../rules/chronicle';
 import { cityCommand, claimable, type ReassignCommand, tileCost, tileRefusal } from '../rules/city';
-import { sameTile, type TileCoords, type TilesBeside, tileAt, tileKey } from '../rules/map';
-import { RESOURCES, type Resource } from '../rules/resources';
+import {
+  distance,
+  sameTile,
+  type TileCoords,
+  type TilesBeside,
+  tileAt,
+  tileKey,
+} from '../rules/map';
+import { CORE_RESOURCES, RESOURCES, type Resource } from '../rules/resources';
+import { tilesInFog } from '../rules/sight';
 import { type Change, leaf, runtimeErrors, type Stage, walked } from '../rules/stages';
 import {
   type Chronicle,
@@ -57,6 +65,7 @@ import {
   type ClaimShown,
   createMapView,
   type Drawn,
+  type MapSelection,
   type PressedTile,
   type RimDrawing,
 } from './map';
@@ -607,11 +616,15 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       overlay.tutor();
     };
 
+    /** The map's selection, a unit or a tile, and nothing while the claim or nothing is selected. */
+    const selectionRead = (): MapSelection | undefined =>
+      selection === undefined ? undefined : { tile: selection.tile, unit: view.unitSelected() };
+
     /** The unit the map's selection is, of whatever faction, and nothing while it is a tile or nothing. */
-    const unitOfSelection = (): Unit | undefined =>
-      selection !== undefined && view.unitSelected()
-        ? unitAt(this.current.units, selection.tile)
-        : undefined;
+    const unitOfSelection = (): Unit | undefined => {
+      const selected = selectionRead();
+      return selected?.unit ? unitAt(this.current.units, selected.tile) : undefined;
+    };
 
     /**
      * The one place the screen's selection changes: the unit on the tile, or the tile where `unit` is
@@ -832,13 +845,17 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
         thingStands(CATALOGUE, tutorial, this.current, {
           cityMode,
           stockOnPill: bar.stockOnPill(),
-          unitOfSelection: unitOfSelection(),
+          selection: selectionRead(),
         }),
       (tutorial) => !campaignHeld().tutorialsSeen.includes(tutorial),
     );
 
     /** A box on the map's canvas carried onto the UI. */
     const onUi = (box: Box): Box => boxAcross(box, ui.hung.at);
+
+    /** A tile carried onto the UI as far as the screen shows it, and nothing where it shows none of it. */
+    const tileShown = (tile: TileCoords): Box | undefined =>
+      shownAbout([onUi(view.tileOnCanvas(tile))], screenSize());
 
     const tutorialThings: TutorialThings = {
       settlePanel: () => settlePanel.box(),
@@ -847,10 +864,15 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       cityPanel: () => cityPanel.box(),
       cityTile: () => {
         const { city } = this.current;
-        return city === undefined ? undefined : onUi(view.tileOnCanvas(city));
+        return city === undefined ? undefined : tileShown(city);
       },
       foodOnPanel: () => cityPanel.piecesHome().food,
       reading: (key) => bar.readingBox(key),
+      coreReadings: () =>
+        shownAbout(
+          CORE_RESOURCES.map((resource) => bar.readingBox(resource)),
+          screenSize(),
+        ),
       onPill: () => {
         const stock = bar.stockOnPill();
         return stock === undefined ? undefined : bar.readingBox(stock);
@@ -860,11 +882,24 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
           claimable(CATALOGUE, this.current, 'player').map((tile) => onUi(view.tileOnCanvas(tile))),
           screenSize(),
         ),
-      unitTile: () => {
-        const unit = unitOfSelection();
-        return unit === undefined ? undefined : onUi(view.tileOnCanvas(unit.tile));
+      selectedTile: () => {
+        const selected = selectionRead();
+        return selected === undefined ? undefined : onUi(view.tileOnCanvas(selected.tile));
       },
+      summary: () => summary.box(),
       onSummary: (stat) => summary.readingBox(stat),
+      nearestInFog: () => {
+        const { city } = this.current;
+        if (city === undefined) return undefined;
+        let nearest: { readonly away: number; readonly box: Box } | undefined;
+        for (const tile of tilesInFog(CATALOGUE, this.current)) {
+          const away = distance(city, tile);
+          if (nearest !== undefined && away >= nearest.away) continue;
+          const box = tileShown(tile);
+          if (box !== undefined) nearest = { away, box };
+        }
+        return nearest?.box;
+      },
       cardLifted: (kind) =>
         hand.standLifted(
           kind === undefined ? undefined : firstInHand(CATALOGUE, this.current, kind)?.key,
@@ -873,7 +908,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
         this.current.units
           .filter((unit) => unit.faction === 'player' && unit.stats.worker)
           .sort((one, other) => one.id - other.id)
-          .map((unit) => shownAbout([onUi(view.tileOnCanvas(unit.tile))], screenSize()))
+          .map((unit) => tileShown(unit.tile))
           .find((box) => box !== undefined),
     };
 

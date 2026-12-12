@@ -47,7 +47,9 @@ export const TUTORIALS = [
   'city-mode',
   'claim',
   'stock',
+  'tile',
   'unit',
+  'fog',
   'unit-card',
   'worker-action',
 ] as const;
