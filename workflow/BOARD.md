@@ -13,7 +13,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The city's tutorials** — the chronicle screen raises City mode's tutorial the first time city mode is entered, Claim's the first time culture's reading comes onto the gold, and Stock's the first time a reading comes onto its pill, each beside its things and kept seen in the save; the settle phase's tutorial raised by the same rule; `e2e/tutorial.spec.ts` passes. Doc-impact: `docs/INTERFACE.md`, `docs/CHRONICLE-SCREEN.md`. [board/the-citys-tutorials.md](board/the-citys-tutorials.md)
 - **Mark every tutorial seen** — the Gameplay window's Tutorials On/Off row gives way to a button marking every tutorial seen, the opposite of Reset tutorials, standing on its row.
 - **The units' tutorials** — a unit with its move and its action, a unit card, a worker action card.
 - **The map's tutorials** — a tile and what it yields, fog and sight.

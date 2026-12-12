@@ -14,7 +14,7 @@ import {
   tileAimed,
   type UnitCommand,
 } from '../rules/chronicle';
-import { cityCommand, type ReassignCommand, tileCost, tileRefusal } from '../rules/city';
+import { cityCommand, claimable, type ReassignCommand, tileCost, tileRefusal } from '../rules/city';
 import { sameTile, type TileCoords, type TilesBeside, tileAt, tileKey } from '../rules/map';
 import { RESOURCES, type Resource } from '../rules/resources';
 import { type Change, leaf, runtimeErrors, type Stage, walked } from '../rules/stages';
@@ -37,7 +37,15 @@ import { createChronicleFaces } from './chronicle-faces';
 import { createCityModeChange, piecesAcross, piecesFlown, ringsHeld } from './city-mode-change';
 import { createCityPanel } from './city-panel';
 import { offerEntries, resetConsole } from './debug-console';
-import { holdDesignSpace, onResize, type Stratum, screenSize, stratumOf } from './design-space';
+import {
+  type Box,
+  boxAcross,
+  holdDesignSpace,
+  onResize,
+  type Stratum,
+  screenSize,
+  stratumOf,
+} from './design-space';
 import { createDisplayButton } from './display-button';
 import { createEndTurnButton } from './end-turn-button';
 import { createHand } from './hand';
@@ -86,7 +94,9 @@ import { createSummary } from './summary';
 import { text } from './text';
 import { createTooltip } from './tooltip';
 import { createTurnBanner } from './turn-banner';
-import { tutorialShown } from './tutorial';
+import { type TutorialThings, tutorialShown } from './tutorial';
+import { shownAbout } from './tutorial-layout';
+import { createTutorialsMet, thingStands } from './tutorials-met';
 import { createUnitsToAct } from './units-to-act';
 
 type Part = {
@@ -391,12 +401,16 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       for (const part of parts) part.render(this.current);
     };
 
-    /** Whether the resource bar and the city's bars read what ending the turn would do. */
+    /**
+     * Whether the resource bar and the city's bars read what ending the turn would do, and the
+     * tutorials read for the pills that came or went with it.
+     */
     const reckons = (on: boolean): void => {
       bar.live(on);
       cityPanel.live(on);
       view.reckons(on);
       toAct.live(on);
+      tutorialsMet.read();
     };
 
     /**
@@ -413,7 +427,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
 
     /**
      * The screen standing on the chronicle, every part painted on it, the bar reckoning, the hand, the
-     * button and the map's hold livened, and no end of turn playing out.
+     * button and the map's hold livened, no end of turn playing out, and the next tutorial due raised.
      */
     const stand = (on: Chronicle): void => {
       this.current = on;
@@ -422,6 +436,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       reckons(true);
       view.turnEnding(false);
       this.sequence = undefined;
+      overlay.tutor();
     };
 
     /** The command played out, and whether its play-out ran to its end: none starts over another. */
@@ -788,24 +803,55 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       },
       minimizing: { on: ui.minimized, tooltip: tooltip.ui, switched: liven },
       capstoneLanding: () => ledger.landing,
-      tutorialDue: (chronicle) => {
-        const tutorial = 'settle-phase';
-        const { tutorialsRaised, tutorialsSeen } = campaignHeld();
-        if (!tutorialsRaised || !onSettlePhase(chronicle) || tutorialsSeen.includes(tutorial)) {
-          return undefined;
-        }
+      tutorialDue: () => {
+        if (this.playing || cityModeChange.playing()) return undefined;
+        const tutorial = tutorialsMet.next();
+        if (tutorial === undefined) return undefined;
         return {
-          ...tutorialShown(tutorial, {
-            settlePanel: () => settlePanel.box(),
-            hand: () => hand.restingBox(),
-            endTurn: () => trayNow().endTurn,
-          }),
+          ...tutorialShown(tutorial, tutorialThings),
           seen: () => {
             keepCampaign(tutorialSeen(campaignHeld(), tutorial));
           },
         };
       },
     });
+
+    const tutorialsMet = createTutorialsMet(
+      (tutorial) =>
+        thingStands(CATALOGUE, tutorial, this.current, {
+          cityMode,
+          stockOnPill: bar.stockOnPill(),
+        }),
+      (tutorial) => {
+        const { tutorialsRaised, tutorialsSeen } = campaignHeld();
+        return tutorialsRaised && !tutorialsSeen.includes(tutorial);
+      },
+    );
+
+    /** A box on the map's canvas carried onto the UI. */
+    const onUi = (box: Box): Box => boxAcross(box, ui.hung.at);
+
+    const tutorialThings: TutorialThings = {
+      settlePanel: () => settlePanel.box(),
+      hand: () => hand.restingBox(),
+      endTurn: () => trayNow().endTurn,
+      cityPanel: () => cityPanel.box(),
+      cityTile: () => {
+        const { city } = this.current;
+        return city === undefined ? undefined : onUi(view.tileOnCanvas(city));
+      },
+      foodOnPanel: () => cityPanel.piecesHome().food,
+      reading: (key) => bar.readingBox(key),
+      onPill: () => {
+        const stock = bar.stockOnPill();
+        return stock === undefined ? undefined : bar.readingBox(stock);
+      },
+      claimable: () =>
+        shownAbout(
+          claimable(CATALOGUE, this.current, 'player').map((tile) => onUi(view.tileOnCanvas(tile))),
+          screenSize(),
+        ),
+    };
 
     const endTurn = createEndTurnButton(this, ui.endTurn, tooltip.ui, {
       endTurn: () => {
@@ -932,12 +978,16 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       turnCityMode();
     };
 
-    /** The panel and the map taking presses as city mode now is, and its look turned to follow. */
+    /**
+     * The panel and the map taking presses as city mode now is, its look turned to follow, and the
+     * tutorials read for what the change met.
+     */
     const turnCityMode = (): void => {
       cityPanel.takes(cityMode);
       view.cityMode(cityMode);
       toAct.cityMode(cityMode);
       cityModeChange.turn(cityMode);
+      tutorialsMet.read();
     };
 
     const cityPanel = createCityPanel(this, ui.hung, CATALOGUE, tooltip.ui, {
@@ -963,6 +1013,9 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
         const flown = piecesFlown(view.cityPiecesHome(), onPanel, look.flight);
         cityPanel.fly(look.flight, piecesAcross(flown, ui.hung.at));
         view.flyCityPieces(look.flight, onPanel);
+      },
+      played: () => {
+        overlay.tutor();
       },
     });
 
@@ -1241,6 +1294,8 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       toAct,
       { render: showSettleStanding },
       ledger,
+      // Ahead of the overlay, which raises what this reading meets.
+      { render: tutorialsMet.read },
       overlay,
     );
     holding.push(turnBanner);

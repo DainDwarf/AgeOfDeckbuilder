@@ -1095,14 +1095,14 @@ test('a campaign written with no technology kept unshown reads as holding none',
   });
 });
 
-test('a new campaign has seen no tutorial, and a tutorial marked seen, once or twice, writes as a save and reads back seen once', () => {
-  const [tutorial] = TUTORIALS;
+test('a new campaign has seen no tutorial, and every tutorial marked seen, one of them twice, writes as a save and reads back seen once each, in the order seen', () => {
+  const order = [...TUTORIALS].reverse();
   const opened = newCampaign(CATALOGUE, CIVILIZATION_ID);
-  const seen = tutorialSeen(tutorialSeen(opened, tutorial), tutorial);
+  const seen = tutorialSeen(order.reduce(tutorialSeen, opened), order[0]);
 
   expect(opened.tutorialsSeen).toEqual([]);
   expect(readSave(CATALOGUE, writeSave(CATALOGUE, seen))).toEqual({
-    campaign: { ...opened, tutorialsSeen: [tutorial] },
+    campaign: { ...opened, tutorialsSeen: order },
     chronicle: undefined,
     dropped: [],
   });

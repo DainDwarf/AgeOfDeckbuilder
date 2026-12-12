@@ -104,11 +104,13 @@ export type Overlay = {
   /** The minimized deal window brought back, whole at once and as it stood. */
   bringBack(): void;
   /**
-   * Raises the capstone's window on the first render; after it, the deal window while the chronicle
-   * waits on a deal and the ending screen once it has ended, and nothing while it runs; the landing's
-   * window standing holds either back until it closes.
+   * Raises the capstone's window on the first render; after it, the ending screen once the chronicle
+   * has ended, else the deal window while it waits on a deal, else the next tutorial due; the
+   * landing's window standing holds them back until it closes.
    */
   render(chronicle: Chronicle): void;
+  /** The next tutorial due raised, where nothing stands on the scrim. */
+  tutor(): void;
   /** The stages a play-out is about to play, read ahead for the capstone's landing among them. */
   hear(stages: readonly Stage[]): void;
   /** The play-out cut short: a capstone's landing it skipped raises its window as `takeDown` leaves one. */
@@ -242,7 +244,7 @@ type Tutoring = { readonly stands: 'tutorial'; readonly tutorial: StandingTutori
  */
 type Carried = Browsing | Dealing | Capstone | Tutoring | { readonly stands: 'ending' };
 
-/** A tutorial due on the chronicle: as the screen shows it, and told once it has been seen. */
+/** A tutorial due: as the screen shows it, and told once it has been seen. */
 export type DueTutorial = TutorialShown & { readonly seen: () => void };
 
 /**
@@ -265,8 +267,8 @@ type OverlayOf = EndingOf & {
   readonly minimizing: Minimizing;
   /** The capstone's row the landing's panel flies to, asked for as it leaves. */
   readonly capstoneLanding: () => CapstoneLanding;
-  /** The tutorial due on the chronicle as it stands, and nothing where none is. */
-  readonly tutorialDue: (chronicle: Chronicle) => DueTutorial | undefined;
+  /** The next tutorial due, taken off those waiting, and nothing where none is or something plays out. */
+  readonly tutorialDue: () => DueTutorial | undefined;
 };
 
 /**
@@ -690,6 +692,7 @@ export function createOverlay({
         carried = undefined;
         minimizedDeal.show(titled.heading);
         minimizing.switched();
+        tutor();
       },
     );
     carries(button.face);
@@ -721,20 +724,33 @@ export function createOverlay({
     bringBack,
   );
 
-  /**
-   * The tutorial raised in the place of what stands, the scrim standing on between the two; seen once
-   * it closes, onto the screen as the chronicle stands.
-   */
-  const showTutorial = (on: Chronicle, due: DueTutorial): void => {
+  /** The tutorial raised in the place of what stands; seen once it closes, onto the next due. */
+  const showTutorial = (due: DueTutorial): void => {
     void browser.raise();
     carried = {
       stands: 'tutorial',
       tutorial: raiseTutorial(browser, due, () => {
         due.seen();
-        close();
-        standAs(on);
+        replace(tutor);
       }),
     };
+  };
+
+  /** The next tutorial due raised where nothing stands on the scrim. */
+  const tutor = (): void => {
+    if (carried !== undefined) return;
+    const due = tutorialDue();
+    if (due !== undefined) showTutorial(due);
+  };
+
+  /**
+   * What stands taken down, whatever `next` raises standing in its place, the scrim standing on
+   * between the two; the scrim down where it raises nothing.
+   */
+  const replace = (next: () => void): void => {
+    carried = undefined;
+    next();
+    if (carried === undefined) close();
   };
 
   /**
@@ -744,14 +760,11 @@ export function createOverlay({
    */
   const closeCapstone = (closing: Capstone): void => {
     switch (closing.raised) {
-      case 'opening': {
-        const due = tutorialDue(closing.on);
-        if (due === undefined) {
-          close();
+      case 'opening':
+        replace(() => {
           standAs(closing.on);
-        } else showTutorial(closing.on, due);
+        });
         return;
-      }
       case 'landing':
         switch (closing.phase) {
           case 'rising':
@@ -768,7 +781,7 @@ export function createOverlay({
         }
         return;
       case 'asked':
-        close();
+        replace(tutor);
         return;
     }
     const unlisted: never = closing;
@@ -989,8 +1002,9 @@ export function createOverlay({
   };
 
   /**
-   * What stands over the chronicle as it stands: its ending screen, else the deal it waits on; under
-   * the landing's window standing, nothing until it closes onto the chronicle.
+   * What stands over the chronicle as it stands: its ending screen, else the deal it waits on, else
+   * the next tutorial due; under the landing's window standing, nothing until it closes onto the
+   * chronicle.
    */
   const standAs = (chronicle: Chronicle): void => {
     if (carried?.stands === 'capstone' && carried.raised === 'landing' && landingStands(carried)) {
@@ -1009,13 +1023,14 @@ export function createOverlay({
         whole: false,
         minimized: undefined,
       });
+    else tutor();
   };
 
   const back = (): boolean => {
     if (carried === undefined) return false;
     switch (carried.stands) {
       case 'browse':
-        close();
+        replace(tutor);
         return true;
       case 'capstone':
         closeCapstone(carried);
@@ -1090,6 +1105,7 @@ export function createOverlay({
       opened = true;
       showCapstone({ stands: 'capstone', on: chronicle, raised: 'opening' });
     },
+    tutor,
     hear(stages) {
       landingAhead = [...walked(stages)].find(
         (stage): stage is Group => stage.kind === 'group' && stage.name === 'capstone-landing',

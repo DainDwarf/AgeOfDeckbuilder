@@ -13,6 +13,7 @@ import {
   type Payment,
   paidInto,
   TUTORIALS,
+  type Tutorial,
   tutorialSeen,
 } from '../src/rules/campaign';
 import {
@@ -330,11 +331,14 @@ export function reachedByClaims(campaign: Campaign): Chronicle {
 }
 
 /**
- * A new campaign that has seen every tutorial: the campaign the helpers building or planting a
- * chronicle default to, so that a chronicle they open meets none.
+ * A new campaign that has seen every tutorial but those `unseen` names: with none named, the campaign
+ * the helpers building or planting a chronicle default to, so that a chronicle they open meets none.
  */
-export function tutoredCampaign(): Campaign {
-  return TUTORIALS.reduce(tutorialSeen, freshCampaign(CATALOGUE));
+export function tutoredCampaign(unseen: readonly Tutorial[] = []): Campaign {
+  return TUTORIALS.filter((tutorial) => !unseen.includes(tutorial)).reduce(
+    tutorialSeen,
+    freshCampaign(CATALOGUE),
+  );
 }
 
 /**

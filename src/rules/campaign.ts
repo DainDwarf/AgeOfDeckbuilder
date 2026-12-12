@@ -38,8 +38,11 @@ export type CampaignCivilization = {
 /** A technology an ending's pay learned, and whether the campaign pinned it as it was learned. */
 export type Learning = { readonly technology: string; readonly pinned: boolean };
 
-/** Every tutorial the game holds, by id: what each says and what it talks about are the screen's. */
-export const TUTORIALS = ['settle-phase'] as const;
+/**
+ * Every tutorial the game holds, by id, in the order those met at one moment are raised: what each
+ * says and what it talks about are the screen's.
+ */
+export const TUTORIALS = ['settle-phase', 'city-mode', 'claim', 'stock'] as const;
 
 export type Tutorial = (typeof TUTORIALS)[number];
 

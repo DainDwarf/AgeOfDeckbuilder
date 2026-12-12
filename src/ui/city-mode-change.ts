@@ -100,12 +100,14 @@ export type CityModeChange = {
   turn(on: boolean): void;
   /** The look as it stands. */
   look(): CityModeLook;
+  /** Whether the change is playing: the pan or any part still moving. */
+  playing(): boolean;
 };
 
 /**
  * City mode's coming in and going on the scene, at the wall clock's pace: `pan` brings the city's
- * border into view, `rings` counts the rings of the tiles it holds, and `show` lays the look out
- * each frame it moves.
+ * border into view, `rings` counts the rings of the tiles it holds, `show` lays the look out each
+ * frame it moves, and `played` is told once the look is laid out with nothing moving any more.
  */
 export function createCityModeChange(
   scene: Phaser.Scene,
@@ -113,6 +115,7 @@ export function createCityModeChange(
     readonly pan: () => Phaser.Tweens.Tween | undefined;
     readonly rings: () => number;
     readonly show: (look: CityModeLook) => void;
+    readonly played: () => void;
   },
 ): CityModeChange {
   const share = (value = 0): Share => ({ value, motion: undefined });
@@ -172,11 +175,16 @@ export function createCityModeChange(
     rings: rings.map(({ value }) => value),
   });
 
+  const playing = (): boolean =>
+    panning !== undefined ||
+    [frame, settle, flight, ...rings].some((part) => part.motion !== undefined);
+
   // Subscribed after the scene's tweens, and so heard after they step.
   whileUp(scene, scene.events, Phaser.Scenes.Events.UPDATE, () => {
     if (!moved) return;
     moved = false;
     city.show(look());
+    if (!playing()) city.played();
   });
 
   return {
@@ -198,5 +206,6 @@ export function createCityModeChange(
     },
 
     look,
+    playing,
   };
 }

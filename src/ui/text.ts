@@ -109,6 +109,22 @@ const TEXT = {
     'The hand holds settle cards, including one to settle your city. Those cards are played on this phase alone.',
   'tutorial.settle-phase.end':
     'You can only end the phase once the city is settled. Any card left in hand is banished.',
+  'tutorial.city-mode.name': 'City mode',
+  'tutorial.city-mode.panel':
+    'In city mode you act on your city. The panel reads its food, its culture and its population.',
+  'tutorial.city-mode.tile':
+    'Each population is assigned to one tile inside the border, and only an assigned tile yields at income. A click on a tile assigns an idle population to it, or unassigns the one standing there.', // glossary exception: standing
+  'tutorial.city-mode.food':
+    'When the food stock reaches the growth threshold, your city grows one population. Each population and unit raises the threshold.',
+  'tutorial.claim.name': 'Claim',
+  'tutorial.claim.culture':
+    'Culture claims tiles. The culture threshold is what the next claim costs, and each tile your city holds raises it.',
+  'tutorial.claim.tiles': 'A claim takes a tile beside your border, spending culture for it.',
+  'tutorial.stock.name': 'Stock',
+  'tutorial.stock.pill':
+    "This stock would end the turn below nothing: the upkeep and the hand's strikes ask more of it than it holds.",
+  'tutorial.stock.idle':
+    'A stock never stands below nothing. Your city pays one population instead, for each stock left below nothing.',
   'kind.settle': 'Settle',
   'kind.unit': 'Unit',
   'kind.building': 'Building',

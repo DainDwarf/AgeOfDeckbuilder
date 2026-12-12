@@ -360,6 +360,8 @@ export type MapView = {
   unitSelected(): boolean;
   /** Where a tile's face stands, for whatever floats beside a tile no press picked out. */
   faceOf(tile: TileCoords): TileFace;
+  /** The box about a tile's hexagon on the canvas, as the map stands now. */
+  tileOnCanvas(tile: TileCoords): Box;
   /** A tile named as a press landed on it names it: where its face stands goes with it. */
   pressedOn(tile: TileCoords): PressedTile;
   /** The face the map draws of a tile, and nothing at all for a tile it draws none of. */
@@ -2650,6 +2652,18 @@ export function createMapView(
 
     faceOf(tile: TileCoords): TileFace {
       return faceAt(tile);
+    },
+
+    tileOnCanvas(tile: TileCoords): Box {
+      const { x, y } = positionOf(tile);
+      const half = { across: TILE_WIDTH / 2, down: TILE_SIZE * SQUASH };
+      const box = {
+        x: x - half.across,
+        y: y - half.down,
+        width: 2 * half.across,
+        height: 2 * half.down,
+      };
+      return boxAcross(box, map.onCanvas);
     },
 
     pressedOn,

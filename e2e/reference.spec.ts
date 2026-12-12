@@ -3,7 +3,6 @@ import { CATALOGUE } from '../src/content/catalogue';
 import type { Campaign } from '../src/rules/campaign';
 import { earningOf, technologyOf } from '../src/rules/catalogue';
 import { buildingKind } from '../src/rules/map-kinds';
-import { freshCampaign } from '../src/rules/save';
 import { addedToDrawPileTop, offered } from '../src/rules/schedule';
 import type { Chronicle } from '../src/rules/state';
 import type { Faction } from '../src/rules/units';
@@ -58,6 +57,7 @@ import {
   settledOn,
   shows,
   standing,
+  tutoredCampaign,
   waitGameClock,
   watch,
   windowOnScreen,
@@ -407,12 +407,13 @@ test('a feature named on a card of the hand raises its own face small at a rest'
 });
 
 /**
- * A chronicle launched from a new campaign that has learned what the technology needs, which pins it:
- * the campaign, and its first seed settled bare, whose ledger reads the technology's achievement.
+ * A chronicle launched from a new campaign, every tutorial seen, that has learned what the technology
+ * needs, which pins it: the campaign, and its first seed settled bare, whose ledger reads the
+ * technology's achievement.
  */
 function pinning(technology: string): { campaign: Campaign; chronicle: Chronicle } {
   const { needs } = technologyOf(CATALOGUE, technology);
-  const campaign = learnedWithNeeds(CATALOGUE, freshCampaign(CATALOGUE), needs);
+  const campaign = learnedWithNeeds(CATALOGUE, tutoredCampaign(), needs);
   expect(campaign.pins).toContain(technology);
   return { campaign, chronicle: settledOn(1, [], campaign) };
 }

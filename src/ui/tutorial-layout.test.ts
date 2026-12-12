@@ -8,6 +8,7 @@ import {
   LOWER_PART,
   OFF_THE_THING,
   panelBeside,
+  shownAbout,
   UPPER_PART,
 } from './tutorial-layout';
 
@@ -56,6 +57,24 @@ describe('a tutorial’s panel', () => {
       x: (SCREEN.width - PANEL.width) / 2,
       y: (SCREEN.height - PANEL.height) / 2,
     });
+  });
+});
+
+describe('a tutorial’s thing of several boxes', () => {
+  it('stands about the parts of them the screen shows, one the screen shows nothing of left out', () => {
+    const inside = thingAt(400, 300);
+    const across = thingAt(1270, 360);
+    const off = thingAt(-200, 360);
+    expect(shownAbout([inside, across, off], SCREEN)).toEqual({
+      x: inside.x,
+      y: inside.y,
+      width: SCREEN.width - inside.x,
+      height: across.y + across.height - inside.y,
+    });
+  });
+
+  it('stands nowhere where the screen shows none of them', () => {
+    expect(shownAbout([thingAt(-200, 360), thingAt(640, 900)], SCREEN)).toBeUndefined();
   });
 });
 

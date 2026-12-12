@@ -29,6 +29,28 @@ function grown({ x, y, width, height }: Box, by: number): Box {
   return { x: x - by, y: y - by, width: width + 2 * by, height: height + 2 * by };
 }
 
+/**
+ * A thing made of several boxes, as far as the screen shows it: the box about the parts of them the
+ * screen shows; nothing where it shows none of them.
+ */
+export function shownAbout(boxes: readonly Box[], screen: Size): Box | undefined {
+  const shown = boxes.flatMap(({ x, y, width, height }) => {
+    const cut = {
+      left: Math.max(x, 0),
+      top: Math.max(y, 0),
+      right: Math.min(x + width, screen.width),
+      bottom: Math.min(y + height, screen.height),
+    };
+    return cut.right > cut.left && cut.bottom > cut.top ? [cut] : [];
+  });
+  if (shown.length === 0) return undefined;
+  const left = Math.min(...shown.map((cut) => cut.left));
+  const top = Math.min(...shown.map((cut) => cut.top));
+  const right = Math.max(...shown.map((cut) => cut.right));
+  const bottom = Math.max(...shown.map((cut) => cut.bottom));
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
 /** The hole a scrim is cut with about a thing: a little larger than its box, its corners rounded. */
 export function holeAbout(thing: Box): Hole {
   const box = grown(thing, HOLE_PAST);

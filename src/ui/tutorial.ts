@@ -16,7 +16,7 @@ import {
 } from './design-space';
 import { endTurnSign } from './end-turn-button';
 import { glyphOf } from './glyphs';
-import { css, LOOK } from './look';
+import { type BarReading, css, LOOK } from './look';
 import { onClick } from './pointer';
 import { text } from './text';
 import { type Arrow, arrowBetween, holeAbout, panelBeside } from './tutorial-layout';
@@ -37,6 +37,17 @@ export type TutorialThings = {
   readonly settlePanel: () => Box;
   readonly hand: () => Box | undefined;
   readonly endTurn: () => Box;
+  readonly cityPanel: () => Box;
+  /** The player's city's own tile, and nothing while it has none. */
+  readonly cityTile: () => Box | undefined;
+  /** Food's reading on city mode's panel. */
+  readonly foodOnPanel: () => Box;
+  /** A reading of the resource bar. */
+  readonly reading: (key: BarReading) => Box;
+  /** The first stock's reading on the resource bar, in its order, standing on its pill; nothing where none does. */
+  readonly onPill: () => Box | undefined;
+  /** The tiles the player's city may claim, as far as the screen shows them; nothing where it shows none. */
+  readonly claimable: () => Box | undefined;
 };
 
 /** The tutorial as the chronicle screen shows it, talking about its things. */
@@ -50,6 +61,34 @@ export function tutorialShown(tutorial: Tutorial, things: TutorialThings): Tutor
           { says: text('tutorial.settle-phase.opens'), about: things.settlePanel },
           { says: text('tutorial.settle-phase.hand'), about: things.hand },
           { says: text('tutorial.settle-phase.end'), about: things.endTurn },
+        ],
+      };
+    case 'city-mode':
+      return {
+        sign: 'player',
+        name: text('tutorial.city-mode.name'),
+        paragraphs: [
+          { says: text('tutorial.city-mode.panel'), about: things.cityPanel },
+          { says: text('tutorial.city-mode.tile'), about: things.cityTile },
+          { says: text('tutorial.city-mode.food'), about: things.foodOnPanel },
+        ],
+      };
+    case 'claim':
+      return {
+        sign: 'culture',
+        name: text('tutorial.claim.name'),
+        paragraphs: [
+          { says: text('tutorial.claim.culture'), about: () => things.reading('culture') },
+          { says: text('tutorial.claim.tiles'), about: things.claimable },
+        ],
+      };
+    case 'stock':
+      return {
+        sign: 'population',
+        name: text('tutorial.stock.name'),
+        paragraphs: [
+          { says: text('tutorial.stock.pill'), about: things.onPill },
+          { says: text('tutorial.stock.idle'), about: () => things.reading('idle') },
         ],
       };
   }

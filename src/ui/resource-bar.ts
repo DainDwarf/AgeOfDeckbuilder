@@ -148,6 +148,10 @@ export type ResourceBar = {
   latch(shown: ReadonlySet<Resource>): void;
   /** Whether the object is the bar's paper between its readings, which is beside the things. */
   isPaper(object: Phaser.GameObjects.GameObject): boolean;
+  /** Where a reading stands on the stratum. */
+  readingBox(key: BarReading): Box;
+  /** The first stock, in the bar's order, whose reading stands on its pill as the bar reads now. */
+  stockOnPill(): Resource | undefined;
 };
 
 export function createResourceBar(
@@ -362,6 +366,13 @@ export function createResourceBar(
     },
     isPaper(object: Phaser.GameObjects.GameObject): boolean {
       return object === paper;
+    },
+    readingBox(key: BarReading): Box {
+      const { wellBox } = entries[READINGS.indexOf(key)];
+      return { ...wellBox, x: bar.x + wellBox.x, y: bar.y + wellBox.y };
+    },
+    stockOnPill(): Resource | undefined {
+      return RESOURCES.find((resource) => entries[READINGS.indexOf(resource)].reckoned.last.taken);
     },
   };
 }

@@ -143,6 +143,8 @@ export type CityPanel = {
   live(on: boolean): void;
   /** Where each piece the city's badge and bars fly into stands on the stratum when the panel stands. */
   piecesHome(): Readonly<Record<CityPiece, Box>>;
+  /** The box the panel shows under the resource bar's foot when it stands, on the stratum. */
+  box(): Box;
   /**
    * The panel come `share` of the way in, down at nothing: each piece standing in the box handed on
    * the stratum, as strong as the share, and the rest of the panel coming in round them.
@@ -493,6 +495,10 @@ export function createCityPanel(
       const home = homes();
       const on = (box: Box): Box => ({ ...box, x: root.x + box.x, y: root.y + box.y });
       return { food: on(home.food), culture: on(home.culture), population: on(home.population) };
+    },
+    box(): Box {
+      if (laid === undefined) throw new Error('the panel was asked for its box before it was laid');
+      return { x: root.x, y: root.y, width: laid.width, height: laid.height };
     },
     fly(share: number, at: Readonly<Record<CityPiece, Box>>): void {
       root.setVisible(share > 0 || taking);

@@ -5,7 +5,6 @@ import { aimOf, gained } from '../src/rules/cards';
 import { cardOf, entered } from '../src/rules/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { neighbours, type TileCoords, tileKey } from '../src/rules/map';
-import { freshCampaign } from '../src/rules/save';
 import { addedToDrawPileTop } from '../src/rules/schedule';
 import { inSight } from '../src/rules/sight';
 import { type Group, walked } from '../src/rules/stages';
@@ -56,6 +55,7 @@ import {
   tilePlayable,
   tooltipLines,
   tooltipUp,
+  tutoredCampaign,
   WARRIOR,
   watch,
   wheel,
@@ -329,7 +329,8 @@ test('a left click on the log’s tab folds the log into the screen’s edge, th
 
 /**
  * The campaign of the second age whose pins its achievements read the most of, learning that age's
- * technologies one at a time from a campaign that reaches it; the first such campaign, and the age.
+ * technologies one at a time from a campaign, every tutorial seen, that reaches it; the first such
+ * campaign, and the age.
  */
 function widestLedger(): { campaign: Campaign; age: string } {
   const [, age] = Object.keys(CATALOGUE.ages);
@@ -337,11 +338,7 @@ function widestLedger(): { campaign: Campaign; age: string } {
   const earned = technologiesEarnedIn(CATALOGUE, age);
   const reads = (campaign: Campaign): number =>
     campaign.pins.filter((pin) => earned.includes(pin)).length;
-  let widest = learnedWithNeeds(
-    CATALOGUE,
-    freshCampaign(CATALOGUE),
-    technologiesReaching(CATALOGUE, age),
-  );
+  let widest = learnedWithNeeds(CATALOGUE, tutoredCampaign(), technologiesReaching(CATALOGUE, age));
   const met = new Set<string>();
   let frontier = [widest];
   while (frontier.length > 0) {
