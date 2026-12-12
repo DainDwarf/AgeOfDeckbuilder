@@ -10,12 +10,14 @@ import {
   launchedAs,
   launchedFromScreen,
   mainMenuShown,
+  plantCampaign,
   plantSaved,
   pressContinue,
   readNames,
   rested,
   standing,
   textOf,
+  tutoredCampaign,
   watch,
 } from './chronicle-screen';
 import { ownBoot } from './shared-page';
@@ -41,6 +43,7 @@ ownBoot(
   async ({ page }) => {
     const problems = watch(page);
     await readNames(page);
+    await plantCampaign(page, tutoredCampaign());
 
     await page.goto('/');
     await fromMainMenu(page, 'launch');

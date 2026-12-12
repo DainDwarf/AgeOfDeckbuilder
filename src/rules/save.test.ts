@@ -6,6 +6,8 @@ import {
   newCampaign,
   paidInto,
   pinned,
+  TUTORIALS,
+  tutorialSeen,
   unpinned,
 } from './campaign';
 import { bonusOf, catalogued, entered } from './catalogue';
@@ -102,9 +104,12 @@ function chronicleDropped(text: string): readonly string[] {
   return read.dropped;
 }
 
-/** The save's text with the campaign it holds changed after it was written beside a chronicle. */
-function campaignTampered(change: (campaign: Campaign) => object): string {
-  const written = JSON.parse(writeSave(CATALOGUE, campaign(), chronicleSaved())) as {
+/**
+ * The save's text with the campaign it holds, the won one unless another is handed, changed after it
+ * was written beside a chronicle.
+ */
+function campaignTampered(change: (campaign: Campaign) => object, held = campaign()): string {
+  const written = JSON.parse(writeSave(CATALOGUE, held, chronicleSaved())) as {
     campaign: Campaign;
   };
   return JSON.stringify({ ...written, campaign: change(written.campaign) });
@@ -1047,6 +1052,52 @@ test('a campaign written with no technology kept unshown reads as holding none',
     campaign: { ...held, unshown: [] },
     dropped: [],
   });
+});
+
+test('a new campaign has seen no tutorial, and a tutorial marked seen, once or twice, writes as a save and reads back seen once', () => {
+  const [tutorial] = TUTORIALS;
+  const opened = newCampaign(CATALOGUE, CIVILIZATION_ID);
+  const seen = tutorialSeen(tutorialSeen(opened, tutorial), tutorial);
+
+  expect(opened.tutorialsSeen).toEqual([]);
+  expect(readSave(CATALOGUE, writeSave(CATALOGUE, seen))).toEqual({
+    campaign: { ...opened, tutorialsSeen: [tutorial] },
+    chronicle: undefined,
+    dropped: [],
+  });
+});
+
+test('a tutorial seen that the game holds no tutorial of, or one named a second time, is dropped with its reason, and the rest stand', () => {
+  const [tutorial] = TUTORIALS;
+  const held = tutorialSeen(campaign(), tutorial);
+
+  expect(
+    campaignRead(
+      campaignTampered(
+        (written) => ({ ...written, tutorialsSeen: [tutorial, 'PH_Unheld', tutorial] }),
+        held,
+      ),
+    ),
+  ).toEqual({
+    campaign: held,
+    dropped: [
+      `fixture: the save's campaign.tutorialsSeen[1] names no tutorial PH_Unheld`,
+      `fixture: the save's campaign.tutorialsSeen[2] names the tutorial ${tutorial} a second time`,
+    ],
+  });
+});
+
+test('a campaign written with no list of tutorials seen reads as having seen none', () => {
+  const [tutorial] = TUTORIALS;
+
+  expect(
+    campaignRead(
+      campaignTampered(
+        ({ tutorialsSeen: _, ...written }) => written,
+        tutorialSeen(campaign(), tutorial),
+      ),
+    ),
+  ).toEqual({ campaign: campaign(), dropped: [] });
 });
 
 test('a card of the collection the catalogue does not hold is dropped, and every number the deck names it by with it', () => {

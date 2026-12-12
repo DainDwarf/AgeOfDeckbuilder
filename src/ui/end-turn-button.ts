@@ -13,7 +13,7 @@ import { type TextKey, text } from './text';
 import type { Tooltip } from './tooltip';
 
 /** What End turn stands as: a turn's, the settle phase's, or a deal's waiting. */
-type EndTurnAs = 'turn' | 'settle-phase' | 'deal';
+export type EndTurnAs = 'turn' | 'settle-phase' | 'deal';
 
 /** What End turn stands as on the chronicle: a deal waiting wins over the phase. */
 function endTurnAs(chronicle: Chronicle): EndTurnAs {
@@ -21,7 +21,8 @@ function endTurnAs(chronicle: Chronicle): EndTurnAs {
   return onSettlePhase(chronicle) ? 'settle-phase' : 'turn';
 }
 
-function signOf(standsAs: EndTurnAs): ButtonSign {
+/** The sign End turn wears standing as that. */
+export function endTurnSign(standsAs: EndTurnAs): ButtonSign {
   switch (standsAs) {
     case 'turn':
       return 'end-turn-button';
@@ -96,7 +97,7 @@ export function createEndTurnButton(
     }
   };
   // Interactive dead or live, so no press reaches the map under it.
-  const button = createSignButton(scene, 'gold', signOf(standsAs), box, 'end-turn', {
+  const button = createSignButton(scene, 'gold', endTurnSign(standsAs), box, 'end-turn', {
     live,
     steel: () => standsAs === 'deal' || !standing,
     reaches: (x, y) => counted !== undefined && onCount(counted, x, y),
@@ -159,7 +160,7 @@ export function createEndTurnButton(
     turn = chronicle.turn;
     standsAs = endTurnAs(chronicle);
     lay();
-    button.wear(signOf(standsAs));
+    button.wear(endTurnSign(standsAs));
     dress();
     if (!hover.hovered || standsAs === was) return;
     tooltip.hide();

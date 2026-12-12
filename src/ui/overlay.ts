@@ -65,6 +65,7 @@ import { type Reactions, reactionsOf, reactionsOfNames } from './stack';
 import { buildingName, cardName, text } from './text';
 import { namedOnce, type Reference } from './text-run';
 import type { Tooltip } from './tooltip';
+import { raiseTutorial, type StandingTutorial, type TutorialShown } from './tutorial';
 import { playRingedLight, type RingedStampMark, ringedStampMark } from './war-stamps';
 
 const GRID_GAP = 26;
@@ -232,8 +233,17 @@ type Raising = keyof RaisedWith;
 /** The capstone's window its landing raises. */
 type LandingWindow = Extract<Capstone, { readonly raised: 'landing' }>;
 
-/** What the scrim carries: a pile's browse, the deal window, the capstone's window, or the ending screen. */
-type Carried = Browsing | Dealing | Capstone | { readonly stands: 'ending' };
+/** A tutorial on the scrim, which the back key steps on and a press on the scrim leaves standing. */
+type Tutoring = { readonly stands: 'tutorial'; readonly tutorial: StandingTutorial };
+
+/**
+ * What the scrim carries: a pile's browse, the deal window, the capstone's window, a tutorial, or the
+ * ending screen.
+ */
+type Carried = Browsing | Dealing | Capstone | Tutoring | { readonly stands: 'ending' };
+
+/** A tutorial due on the chronicle: as the screen shows it, and told once it has been seen. */
+export type DueTutorial = TutorialShown & { readonly seen: () => void };
 
 /**
  * Where on the chronicle screen the deal window stands minimized, the bubble its button raises
@@ -255,6 +265,8 @@ type OverlayOf = EndingOf & {
   readonly minimizing: Minimizing;
   /** The capstone's row the landing's panel flies to, asked for as it leaves. */
   readonly capstoneLanding: () => CapstoneLanding;
+  /** The tutorial due on the chronicle as it stands, and nothing where none is. */
+  readonly tutorialDue: (chronicle: Chronicle) => DueTutorial | undefined;
 };
 
 /**
@@ -272,6 +284,7 @@ export function createOverlay({
   leave,
   minimizing,
   capstoneLanding,
+  tutorialDue,
 }: OverlayOf): Overlay {
   const note = createRefusalNote(scene, scene.strata.note);
   /** What stands on the scrim, and nothing while the scrim is down. */
@@ -709,16 +722,36 @@ export function createOverlay({
   );
 
   /**
+   * The tutorial raised in the place of what stands, the scrim standing on between the two; seen once
+   * it closes, onto the screen as the chronicle stands.
+   */
+  const showTutorial = (on: Chronicle, due: DueTutorial): void => {
+    void browser.raise();
+    carried = {
+      stands: 'tutorial',
+      tutorial: raiseTutorial(browser, due, () => {
+        due.seen();
+        close();
+        standAs(on);
+      }),
+    };
+  };
+
+  /**
    * The capstone's window closed: the opening's closes onto the screen as the chronicle stands, the
    * landing's takes no press until it stands whole and then leaves for the ledger, and the one the
    * player asked for closes onto the screen as it stood.
    */
   const closeCapstone = (closing: Capstone): void => {
     switch (closing.raised) {
-      case 'opening':
-        close();
-        standAs(closing.on);
+      case 'opening': {
+        const due = tutorialDue(closing.on);
+        if (due === undefined) {
+          close();
+          standAs(closing.on);
+        } else showTutorial(closing.on, due);
         return;
+      }
       case 'landing':
         switch (closing.phase) {
           case 'rising':
@@ -987,6 +1020,8 @@ export function createOverlay({
       case 'capstone':
         closeCapstone(carried);
         return true;
+      case 'tutorial':
+        return true;
       case 'deal':
       case 'ending':
         return false;
@@ -1020,12 +1055,14 @@ export function createOverlay({
 
   /**
    * Every press the scrim holds while anything stands on it and no card stands large over it: the
-   * back key walks what stands back and raises the menu where it has nothing left to walk, and every
-   * other key is swallowed.
+   * back key steps a tutorial on, walks anything else back and raises the menu where it has nothing
+   * left to walk, and every other key is swallowed.
    */
   const takes = (press: Bind): boolean => {
     if (carried === undefined) return false;
-    if (boundTo(press, 'back') && !back()) raiseMenu(scene);
+    if (!boundTo(press, 'back')) return true;
+    if (carried.stands === 'tutorial') carried.tutorial.step();
+    else if (!back()) raiseMenu(scene);
     return true;
   };
 

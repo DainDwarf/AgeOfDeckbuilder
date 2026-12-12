@@ -1,0 +1,210 @@
+import type Phaser from 'phaser';
+import type { Tutorial } from '../rules/campaign';
+import { balancedWrap } from './balanced-wrap';
+import type { Browser } from './browse';
+import type { CastSymbol } from './cast';
+import { createChromeButton, createChromePanel, PANEL_RIMS, standChromePanel } from './chrome';
+import { CLOSE_STYLE, HUNG_NAME_STYLE } from './city-panel';
+import {
+  addText,
+  type Box,
+  ownBoxOf,
+  type Point,
+  placedWhileUp,
+  screenSize,
+  UI_FONT,
+} from './design-space';
+import { endTurnSign } from './end-turn-button';
+import { glyphOf } from './glyphs';
+import { css, LOOK } from './look';
+import { onClick } from './pointer';
+import { text } from './text';
+import { type Arrow, arrowBetween, holeAbout, panelBeside } from './tutorial-layout';
+
+/**
+ * A tutorial as the screen shows it: the sign of what it talks about, its name, and its paragraphs in
+ * their order, each with the box of the thing it talks about as the screen stands when it is asked,
+ * or nothing where that thing stands nowhere.
+ */
+export type TutorialShown = {
+  readonly sign: CastSymbol;
+  readonly name: string;
+  readonly paragraphs: readonly { readonly says: string; readonly about: () => Box | undefined }[];
+};
+
+/** What the chronicle screen's tutorials talk about, each read off the screen as it stands. */
+export type TutorialThings = {
+  readonly settlePanel: () => Box;
+  readonly hand: () => Box | undefined;
+  readonly endTurn: () => Box;
+};
+
+/** The tutorial as the chronicle screen shows it, talking about its things. */
+export function tutorialShown(tutorial: Tutorial, things: TutorialThings): TutorialShown {
+  switch (tutorial) {
+    case 'settle-phase':
+      return {
+        sign: endTurnSign('settle-phase'),
+        name: text('settle-panel.name'),
+        paragraphs: [
+          { says: text('tutorial.settle-phase.opens'), about: things.settlePanel },
+          { says: text('tutorial.settle-phase.hand'), about: things.hand },
+          { says: text('tutorial.settle-phase.end'), about: things.endTurn },
+        ],
+      };
+  }
+}
+
+/** A tutorial standing on the scrim. */
+export type StandingTutorial = {
+  /** The next paragraph taken, or the tutorial closed on its last. */
+  step(): void;
+};
+
+/**
+ * The panel: how wide, how far in from its rim its words stand, how tall its first line stands, how
+ * wide its sign is and how far under the line's top, how far after the sign's left edge the name
+ * starts, how far under the line the paragraph starts, and how far apart its lines stand.
+ */
+const WIDTH = 300;
+const INNER = 16;
+const LINE = 26;
+const SIGN = 22;
+const SIGN_DOWN = 2;
+const NAME_AFTER = 30;
+const PARAGRAPH_UNDER = 8;
+const PITCH = 20;
+
+/** The button: its size, and how far under the paragraph it stands. */
+const BUTTON = { width: 96, height: 30 };
+const BUTTON_UNDER = 12;
+
+/**
+ * The arrow: how thick its line, how thick the outline under it, how far its head reaches to each
+ * side and how long it is, each a share of the line's thickness, and how thick the head's outline.
+ */
+const ARROW_LINE = 3;
+const ARROW_OUTLINE = 5.5;
+const HEAD_SIDE = 3.2;
+const HEAD_LONG = 1.6;
+const HEAD_OUTLINE = 1.5;
+
+const NAME_STYLE = { ...HUNG_NAME_STYLE, fontSize: '20px' };
+const PLACE_STYLE = { fontFamily: UI_FONT, fontSize: '14px', color: css(LOOK.panelPalerInk) };
+const PARAGRAPH_STYLE = {
+  fontFamily: UI_FONT,
+  fontSize: '16px',
+  color: css(LOOK.charcoalInk),
+  align: 'center',
+  wordWrap: balancedWrap(WIDTH - 2 * INNER),
+};
+
+/**
+ * The tutorial raised on the scrim standing, named `tutorial`, on its first paragraph: Next and the
+ * back key take the next, the panel standing beside its thing at once, and Got it, or either on the
+ * last paragraph, calls `closed`; laid out again after every change of window.
+ */
+export function raiseTutorial(
+  browser: Browser,
+  shown: TutorialShown,
+  closed: () => void,
+): StandingTutorial {
+  const { scene } = browser;
+  const middle = INNER + LINE / 2;
+  const panel = createChromePanel(scene, PANEL_RIMS.plate).setName('tutorial-panel');
+  const sign = glyphOf(scene, shown.sign, SIGN, { outlined: false, colour: LOOK.charcoalInk })
+    .setPosition(INNER + SIGN / 2, INNER + SIGN_DOWN + SIGN / 2)
+    .setName('tutorial-sign');
+  const name = addText(scene, INNER + NAME_AFTER, middle, shown.name, NAME_STYLE)
+    .setOrigin(0, 0.5)
+    .setName('tutorial-name');
+  const place = addText(scene, WIDTH - INNER, middle, '', PLACE_STYLE)
+    .setOrigin(1, 0.5)
+    .setName('tutorial-place');
+  const paragraph = addText(scene, WIDTH / 2, 0, '', PARAGRAPH_STYLE)
+    .setOrigin(0.5, 0)
+    .setName('tutorial-paragraph');
+  paragraph.setLineSpacing(PITCH - paragraph.getTextMetrics().fontSize);
+  const button = createChromeButton(scene, 'gold', { x: 0, y: 0, ...BUTTON }, 'tutorial-button');
+  const label = addText(scene, 0, 0, '', CLOSE_STYLE)
+    .setOrigin(0.5)
+    .setName('tutorial-button-label');
+  const arrow = browser.carries(scene.add.graphics().setName('tutorial-arrow'));
+  const holder = browser.carries(
+    scene.add
+      .container(0, 0, [panel, sign, name, place, paragraph, button.face, label])
+      .setName('tutorial'),
+  );
+
+  const count = shown.paragraphs.length;
+  let at = 0;
+
+  const lay = (): void => {
+    const { says, about } = shown.paragraphs[at];
+    place.setText(text('tutorial.place', { at: at + 1, of: count }));
+    paragraph.setText(says);
+    const top = INNER + LINE + PARAGRAPH_UNDER;
+    paragraph.setY(top + paragraph.y - ownBoxOf(paragraph).y);
+    const height = top + ownBoxOf(paragraph).height + BUTTON_UNDER + BUTTON.height + INNER;
+    standChromePanel(panel, { x: 0, y: 0, width: WIDTH, height });
+    const pressed = {
+      x: WIDTH - INNER - BUTTON.width,
+      y: height - INNER - BUTTON.height,
+      ...BUTTON,
+    };
+    button.place(pressed);
+    label
+      .setText(text(at === count - 1 ? 'tutorial.got-it' : 'tutorial.next'))
+      .setPosition(pressed.x + pressed.width / 2, pressed.y + pressed.height / 2);
+
+    const thing = about();
+    const corner = panelBeside(thing, { width: WIDTH, height }, screenSize());
+    holder.setPosition(corner.x, corner.y);
+    const hole = thing === undefined ? undefined : holeAbout(thing);
+    browser.cutAbout(hole);
+    drawArrow(
+      arrow,
+      hole === undefined ? undefined : arrowBetween({ ...corner, width: WIDTH, height }, hole.box),
+    );
+  };
+
+  const step = (): void => {
+    if (at === count - 1) {
+      closed();
+      return;
+    }
+    at += 1;
+    lay();
+  };
+  onClick(button.face, step);
+  placedWhileUp(holder, lay);
+  return { step };
+}
+
+/**
+ * The arrow drawn, or nothing: its line over its outline, from a little inside the panel, which stands
+ * over its start, to its head's base, the head over both.
+ */
+function drawArrow(drawn: Phaser.GameObjects.Graphics, arrow: Arrow | undefined): void {
+  drawn.clear();
+  if (arrow === undefined) return;
+  const { from, to } = arrow;
+  const long = Math.hypot(to.x - from.x, to.y - from.y);
+  const along = { x: (to.x - from.x) / long, y: (to.y - from.y) / long };
+  const side = ARROW_LINE * HEAD_SIDE;
+  const at = (point: Point, ahead: number, aside = 0): Point => ({
+    x: point.x + along.x * ahead - along.y * aside,
+    y: point.y + along.y * ahead + along.x * aside,
+  });
+  const start = at(from, -ARROW_OUTLINE);
+  const neck = at(to, -side * HEAD_LONG);
+  const [left, right] = [at(neck, 0, side), at(neck, 0, -side)];
+  drawn
+    .lineStyle(ARROW_OUTLINE, LOOK.tutorialArrowOutline)
+    .lineBetween(start.x, start.y, neck.x, neck.y);
+  drawn.fillStyle(LOOK.paleInk).fillTriangle(to.x, to.y, left.x, left.y, right.x, right.y);
+  drawn
+    .lineStyle(HEAD_OUTLINE, LOOK.tutorialArrowOutline)
+    .strokeTriangle(to.x, to.y, left.x, left.y, right.x, right.y);
+  drawn.lineStyle(ARROW_LINE, LOOK.paleInk).lineBetween(start.x, start.y, neck.x, neck.y);
+}

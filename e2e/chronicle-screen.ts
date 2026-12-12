@@ -12,6 +12,8 @@ import {
   openingChoices,
   type Payment,
   paidInto,
+  TUTORIALS,
+  tutorialSeen,
 } from '../src/rules/campaign';
 import {
   aimOf,
@@ -328,12 +330,20 @@ export function reachedByClaims(campaign: Campaign): Chronicle {
 }
 
 /**
+ * A new campaign that has seen every tutorial: the campaign the helpers building or planting a
+ * chronicle default to, so that a chronicle they open meets none.
+ */
+export function tutoredCampaign(): Campaign {
+  return TUTORIALS.reduce(tutorialSeen, freshCampaign(CATALOGUE));
+}
+
+/**
  * The chronicle the rules launch on the seed on the game's content from the campaign, a new one
  * unless one is given, on the choices given, or those the launch screen opens on over it.
  */
 export function launchedAs(
   seed: number,
-  campaign = freshCampaign(CATALOGUE),
+  campaign = tutoredCampaign(),
   choices = openingChoices(CATALOGUE, campaign),
 ): Chronicle {
   return launchedFromCampaign(CATALOGUE, campaign, choices, seed).chronicle;
@@ -343,7 +353,7 @@ export function launchedAs(
  * The civilization the launch screen opens on over the campaign, a new one unless one is given, as a
  * chronicle is launched on it.
  */
-export function civilizationOpened(campaign = freshCampaign(CATALOGUE)): Civilization {
+export function civilizationOpened(campaign = tutoredCampaign()): Civilization {
   return civilizationIn(CATALOGUE, campaign, openingChoices(CATALOGUE, campaign).civilization);
 }
 
@@ -355,7 +365,7 @@ export function civilizationOpened(campaign = freshCampaign(CATALOGUE)): Civiliz
 export function settledOn(
   seed: number,
   onCity: readonly CardId[] = [],
-  campaign = freshCampaign(CATALOGUE),
+  campaign = tutoredCampaign(),
   choices = openingChoices(CATALOGUE, campaign),
 ): Chronicle {
   let settling = playedOn(launchedAs(seed, campaign, choices), 0, CENTRE);
@@ -1496,7 +1506,7 @@ export async function plantSaved(
  */
 function saveOf(
   chronicle: Chronicle,
-  campaign = freshCampaign(CATALOGUE),
+  campaign = tutoredCampaign(),
   choices = openingChoices(CATALOGUE, campaign),
 ): Save {
   return { campaign, chronicle: { chronicle, civilization: choices.civilization } };
@@ -1533,7 +1543,7 @@ export async function openLaunch(page: Page, campaign?: Campaign): Promise<void>
 }
 
 /** The campaign screen Campaign opens from the main menu on the campaign, its tree standing. */
-export async function openCampaign(page: Page, campaign = freshCampaign(CATALOGUE)): Promise<void> {
+export async function openCampaign(page: Page, campaign = tutoredCampaign()): Promise<void> {
   await mainMenuOn(page, { campaign });
   await fromMainMenu(page, 'campaign');
 }
@@ -3705,7 +3715,7 @@ export function admits(chronicle: Chronicle, index: number, at: TileCoords): boo
 export function bareWith(
   named: string,
   such: (card: Judged) => boolean,
-  campaign = freshCampaign(CATALOGUE),
+  campaign = tutoredCampaign(),
 ): { chronicle: Chronicle; index: number } {
   const { age } = openingChoices(CATALOGUE, campaign);
   return firstSeed(`opens the ${age} age’s turn 1 on ${named}`, (seed) => {
@@ -3861,7 +3871,7 @@ export function dealtAloneOn(
  * The chronicle of the first seed whose turn 1 from the campaign, settled bare, first deals the event
  * alone, stopped on that deal.
  */
-export function firstDealtAlone(event: string, campaign = freshCampaign(CATALOGUE)): Chronicle {
+export function firstDealtAlone(event: string, campaign = tutoredCampaign()): Chronicle {
   return firstSeed(`deals the ${event} alone first`, (seed) => dealtAloneOn(seed, event, campaign));
 }
 
@@ -3970,7 +3980,7 @@ export function beforeTheLanding<T>(
   complaint: string,
   answer: (before: Chronicle, landed: Chronicle) => T | undefined,
   {
-    campaign = freshCampaign(CATALOGUE),
+    campaign = tutoredCampaign(),
     capstone,
     readied = (chronicle) => chronicle,
   }: {
@@ -4039,7 +4049,7 @@ export function wonCampaign(): Campaign {
 
 /** A new campaign the win on the first seed's capstone landing has paid into, its learnings not shown yet. */
 export function paidWin(): Campaign {
-  return paidInto(CATALOGUE, freshCampaign(CATALOGUE), landed().won).campaign;
+  return paidInto(CATALOGUE, tutoredCampaign(), landed().won).campaign;
 }
 
 /**
@@ -4445,7 +4455,7 @@ function unlockerOf(card: CardId): string {
  * bought first where that deck holds every copy the collection owns.
  */
 export function campaignWith(cards: readonly CardId[]): Campaign {
-  let campaign = freshCampaign(CATALOGUE);
+  let campaign = tutoredCampaign();
   const { civilization } = openingChoices(CATALOGUE, campaign);
   for (const card of cards) {
     campaign = learnedWithNeeds(CATALOGUE, campaign, [unlockerOf(card)]);
@@ -4473,7 +4483,7 @@ export function neutralCampaign(): Campaign {
     (id) => ageUnlockedBy(CATALOGUE, id) === age,
   );
   if (unlocker === undefined) throw new Error(`no technology unlocks the age ${age}`);
-  return learnedWithNeeds(CATALOGUE, freshCampaign(CATALOGUE), [unlocker]);
+  return learnedWithNeeds(CATALOGUE, tutoredCampaign(), [unlocker]);
 }
 
 /**
@@ -4751,7 +4761,7 @@ export function paidInHand(
 export function paidOnGround(
   card: CardId,
   made: (opened: Chronicle) => { chronicle: Chronicle; tile: TileCoords } | undefined,
-  campaign = freshCampaign(CATALOGUE),
+  campaign = tutoredCampaign(),
 ): Paid {
   const { age } = openingChoices(CATALOGUE, campaign);
   return firstSeed(`opens the ${age} age’s turn 1 on ${card} in hand`, (seed) => {

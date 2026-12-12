@@ -155,6 +155,7 @@ test('an ended chronicle pays into the campaign each achievement it reached, in 
       { technology: hoard.technology, pinned: true },
       { technology: victory.technology, pinned: true },
     ],
+    tutorialsSeen: opened.tutorialsSeen,
   });
 });
 

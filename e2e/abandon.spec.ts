@@ -2,7 +2,6 @@ import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { type Campaign, paidAbandoned } from '../src/rules/campaign';
 import { CENTRE } from '../src/rules/map';
-import { freshCampaign } from '../src/rules/save';
 import { type Chronicle, onSettlePhase } from '../src/rules/state';
 import { SAVE_ENTRY } from '../src/ui/save-entry';
 import { text } from '../src/ui/text';
@@ -27,6 +26,7 @@ import {
   standing,
   storedUnder,
   textOf,
+  tutoredCampaign,
   warningRead,
   watch,
   windowRowsOf,
@@ -162,7 +162,7 @@ test('Abandon chronicle over a chronicle on the settle phase, its city standing,
   page,
 }) => {
   const problems = watch(page);
-  const campaign = freshCampaign(CATALOGUE);
+  const campaign = tutoredCampaign();
   const saved = playedOn(launchedAs(1, campaign), 0, CENTRE);
   expect(onSettlePhase(saved)).toBe(true);
   expect(saved.city).toBeDefined();
@@ -193,7 +193,7 @@ test('Abandon chronicle in the menu the back key raises over the deal window sta
   page,
 }) => {
   const problems = watch(page);
-  const campaign = freshCampaign(CATALOGUE);
+  const campaign = tutoredCampaign();
   const saved = firstDealt(1);
   expect(saved.deals).not.toEqual([]);
 
@@ -215,7 +215,7 @@ test('Abandon chronicle in the menu the Menu button raises over the deal window 
   page,
 }) => {
   const problems = watch(page);
-  const campaign = freshCampaign(CATALOGUE);
+  const campaign = tutoredCampaign();
   const saved = firstDealt(1);
   expect(saved.deals).not.toEqual([]);
 

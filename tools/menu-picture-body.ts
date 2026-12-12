@@ -12,6 +12,7 @@ import {
   rested,
   standing,
   tileOnScreen,
+  tutoredCampaign,
 } from '../e2e/chronicle-screen';
 import { CATALOGUE } from '../src/content/catalogue';
 import { type Campaign, type Choices, civilizationIn, openingChoices } from '../src/rules/campaign';
@@ -19,7 +20,6 @@ import { aimOf } from '../src/rules/cards';
 import { ageOf, type Catalogue, cardOf, catalogued } from '../src/rules/catalogue';
 import { admitted, launched, launchedFromCampaign } from '../src/rules/chronicle';
 import { CENTRE, type TileCoords, tileKey } from '../src/rules/map';
-import { freshCampaign } from '../src/rules/save';
 import { type Chronicle, onSettlePhase } from '../src/rules/state';
 import { CARD_WIDTH } from '../src/ui/card-frames';
 import { heightOf } from '../src/ui/card-shape';
@@ -116,7 +116,7 @@ async function mainMenuPicture(values: FlagValues): Promise<void> {
 
   const campaign = learnedWithNeeds(
     CATALOGUE,
-    freshCampaign(CATALOGUE),
+    tutoredCampaign(),
     technologiesReaching(CATALOGUE, AGE),
   );
   const choices = openingChoices(CATALOGUE, campaign);
@@ -179,7 +179,7 @@ async function regionPicture(values: FlagValues, region: string): Promise<void> 
   const out = resolve(stringFlag(values, 'out', USAGE) ?? `public/assets/${file}`);
 
   const unlocking = technologyUnlocking(CATALOGUE, region);
-  const campaign = learnedWithNeeds(CATALOGUE, freshCampaign(CATALOGUE), [
+  const campaign = learnedWithNeeds(CATALOGUE, tutoredCampaign(), [
     ...technologiesReaching(CATALOGUE, age),
     ...(unlocking === undefined ? [] : [unlocking]),
   ]);

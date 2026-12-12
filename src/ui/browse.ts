@@ -32,7 +32,7 @@ import { cardFaceAtStart, type Face, type SignsRead, UNSIGNED } from './face';
 import type { OverlayScene } from './overlay-scene';
 import { createPanel, type Panel, type PanelOf, type Surface } from './panel';
 import { createCount, onCount } from './piles';
-import { createScrim } from './pointer';
+import { createScrim, createScrimHole, type Hole } from './pointer';
 import {
   type Inspecting,
   layingOf,
@@ -195,6 +195,8 @@ export type Browser = Surface & {
   carries<T extends Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible>(
     object: T,
   ): T;
+  /** The scrim's dark cut about the hole, or whole where none is handed, as a raise and a close leave it. */
+  cutAbout(hole: Hole | undefined): void;
   /**
    * A window's title on the kit's ribbon raised on the scrim, named after the window: its words, and
    * the ribbon stood centred across the screen, its middle that far under the screen's top, answering
@@ -247,7 +249,8 @@ export function standBrowser(
   const scrim = createScrim(overlay, () => {
     screen.back();
   });
-  on.layer.add(scrim);
+  const holed = createScrimHole(scrim);
+  on.layer.add([scrim, holed.dark]);
   const tooltip = createTooltip(overlay, overlay.strata.tooltip);
   const footBubble = createFootBubble(tooltip);
   /** Whether the scrim stands, from the raise to the close. */
@@ -304,6 +307,7 @@ export function standBrowser(
   /** What stands taken down, the cards shown large among it, the scrim itself left as it is. */
   const wipe = (): void => {
     downAround();
+    holed.cut(undefined);
     panel?.down();
     panel = undefined;
     for (const object of shown) object.destroy();
@@ -313,6 +317,7 @@ export function standBrowser(
   /** The scrim down, and the screen told it is no longer covered. */
   const lower = (): void => {
     up = false;
+    holed.cut(undefined);
     scrim.setVisible(false);
     screen.covering(false);
   };
@@ -351,6 +356,9 @@ export function standBrowser(
       on.layer.add(object);
       shown.push(object);
       return object;
+    },
+    cutAbout(hole) {
+      holed.cut(hole);
     },
     raiseTitle(name, heading) {
       const titling = createRibbon(overlay, heading, WINDOW_TITLE, WINDOW_RIBBON, name);

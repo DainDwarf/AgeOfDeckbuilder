@@ -34,7 +34,7 @@ import {
   turnOver,
 } from './card-motion';
 import type { ChronicleFaces } from './chronicle-faces';
-import { onResize, type Point, type Stratum, whileUp } from './design-space';
+import { type Box, onResize, type Point, type Stratum, screenSize, whileUp } from './design-space';
 import { cardFace } from './face';
 import { LOOK } from './look';
 import { atPile, pileOf } from './piles';
@@ -115,6 +115,8 @@ export type Hand = {
   owns(object: Phaser.GameObjects.GameObject): boolean;
   /** Whether a held press carries a card lifted out of the hand. */
   pressCarries(): boolean;
+  /** The box the resting cards of the hand stand in, cut at the screen's foot; nothing while it holds none. */
+  restingBox(): Box | undefined;
 };
 
 /**
@@ -766,6 +768,15 @@ export function createHand(
     },
     pressCarries(): boolean {
       return dragged !== undefined;
+    },
+    restingBox(): Box | undefined {
+      if (laidOut.length === 0) return undefined;
+      const homes = laidOut.map(({ home }) => home);
+      const left = Math.min(...homes.map(({ x }) => x)) - CARD_WIDTH / 2;
+      const right = Math.max(...homes.map(({ x }) => x)) + CARD_WIDTH / 2;
+      const top = Math.min(...homes.map(({ y }) => y)) - CARD_HEIGHT;
+      const foot = Math.min(Math.max(...homes.map(({ y }) => y)), screenSize().height);
+      return { x: left, y: top, width: right - left, height: foot - top };
     },
     play(stage: Stage): Promise<void> | undefined {
       switch (stage.kind) {

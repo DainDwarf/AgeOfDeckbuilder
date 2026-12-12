@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { CATALOGUE } from '../content/catalogue';
-import { abandoned, type Choices, type Payment } from '../rules/campaign';
+import { abandoned, type Choices, type Payment, tutorialSeen } from '../rules/campaign';
 import { entersOn, refuses, triedAt } from '../rules/cards';
 import { costOf, type Entering, entered } from '../rules/catalogue';
 import {
@@ -29,7 +29,7 @@ import {
 import { unitAt, unitOf } from '../rules/units';
 import { tileYield } from '../rules/yields';
 import { chronicleScreenAtSpeed } from './animation-speed';
-import { createBand } from './band';
+import { createBand, trayNow } from './band';
 import { boundTo, type Press, pressOf } from './bindings';
 import { createFootBubble } from './card-face';
 import { dropWaitedMotion, stopAllMotion } from './card-motion';
@@ -71,7 +71,14 @@ import {
 import { refused, refusedAim } from './refusal-lines';
 import { createRefusalNote } from './refusal-note';
 import { createResourceBar } from './resource-bar';
-import { campaignHeld, keepChronicle, keepLaunched, type Opening, type Saved } from './save-entry';
+import {
+  campaignHeld,
+  keepCampaign,
+  keepChronicle,
+  keepLaunched,
+  type Opening,
+  type Saved,
+} from './save-entry';
 import { changeScreen } from './screen-change';
 import { createSmallCards } from './small-card';
 import { createModeFrame, createSettlePanel } from './standing';
@@ -79,6 +86,7 @@ import { createSummary } from './summary';
 import { text } from './text';
 import { createTooltip } from './tooltip';
 import { createTurnBanner } from './turn-banner';
+import { tutorialShown } from './tutorial';
 import { createUnitsToAct } from './units-to-act';
 
 type Part = {
@@ -780,6 +788,22 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       },
       minimizing: { on: ui.minimized, tooltip: tooltip.ui, switched: liven },
       capstoneLanding: () => ledger.landing,
+      tutorialDue: (chronicle) => {
+        const tutorial = 'settle-phase';
+        if (!onSettlePhase(chronicle) || campaignHeld().tutorialsSeen.includes(tutorial)) {
+          return undefined;
+        }
+        return {
+          ...tutorialShown(tutorial, {
+            settlePanel: () => settlePanel.box(),
+            hand: () => hand.restingBox(),
+            endTurn: () => trayNow().endTurn,
+          }),
+          seen: () => {
+            keepCampaign(tutorialSeen(campaignHeld(), tutorial));
+          },
+        };
+      },
     });
 
     const endTurn = createEndTurnButton(this, ui.endTurn, tooltip.ui, {

@@ -38,6 +38,11 @@ export type CampaignCivilization = {
 /** A technology an ending's pay learned, and whether the campaign pinned it as it was learned. */
 export type Learning = { readonly technology: string; readonly pinned: boolean };
 
+/** Every tutorial the game holds, by id: what each says and what it talks about are the screen's. */
+export const TUTORIALS = ['settle-phase'] as const;
+
+export type Tutorial = (typeof TUTORIALS)[number];
+
 /** The meta's progression: what the chronicles have paid into it, the cards it owns and its civilizations. */
 export type Campaign = {
   readonly technologies: readonly string[];
@@ -57,6 +62,8 @@ export type Campaign = {
    * order learned, each learned.
    */
   readonly unshown: readonly Learning[];
+  /** The tutorials the player has seen, in the order seen. */
+  readonly tutorialsSeen: readonly Tutorial[];
 };
 
 /** A technology the catalogue does not hold is refused. */
@@ -200,12 +207,19 @@ export function newCampaign(catalogue: Catalogue, civilization: string): Campaig
     },
     pins: availableTechnologies(catalogue, []),
     unshown: [],
+    tutorialsSeen: [],
   };
 }
 
 /** The campaign with every technology its endings' pays learned shown. */
 export function learningsShown(campaign: Campaign): Campaign {
   return { ...campaign, unshown: [] };
+}
+
+/** The campaign with the tutorial seen beside those it has seen. */
+export function tutorialSeen(campaign: Campaign, tutorial: Tutorial): Campaign {
+  if (campaign.tutorialsSeen.includes(tutorial)) return campaign;
+  return { ...campaign, tutorialsSeen: [...campaign.tutorialsSeen, tutorial] };
 }
 
 /**

@@ -8,6 +8,8 @@ import {
   newCampaign,
   type Payment,
   paidInto,
+  TUTORIALS,
+  type Tutorial,
   unavailable,
 } from './campaign';
 import { cardDealOf } from './cards';
@@ -298,6 +300,10 @@ function campaignOf(
         };
       }),
     ) ?? [];
+  const tutorialsRead =
+    optional(field('tutorialsSeen'), (seen) =>
+      list(catalogue, seen, (item) => ({ slot: item, id: string(catalogue, item) })),
+    ) ?? [];
 
   dealtOnce(
     catalogue,
@@ -340,6 +346,18 @@ function campaignOf(
           ? `names the technology ${technology} a second time`
           : undefined;
     if (stands(item, misfit)) unshown.push({ technology, pinned });
+  }
+
+  const tutorialsSeen: Tutorial[] = [];
+  for (const { slot: item, id } of tutorialsRead) {
+    const tutorial = TUTORIALS.find((held) => held === id);
+    const misfit =
+      tutorial === undefined
+        ? `names no tutorial ${id}`
+        : tutorialsSeen.includes(tutorial)
+          ? `names the tutorial ${id} a second time`
+          : undefined;
+    if (stands(item, misfit) && tutorial !== undefined) tutorialsSeen.push(tutorial);
   }
 
   const owned = new Map<number, CardId>();
@@ -398,6 +416,7 @@ function campaignOf(
       civilizations: Object.fromEntries(held),
       pins,
       unshown,
+      tutorialsSeen,
     },
     dropped,
   };

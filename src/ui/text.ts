@@ -101,6 +101,14 @@ const TEXT = {
   'button.pinned-achievements': 'Goals',
   'button.log': 'Log',
   'button.minimize': 'Minimize',
+  'tutorial.place': '{at}/{of}',
+  'tutorial.next': 'Next',
+  'tutorial.got-it': 'Got it',
+  'tutorial.settle-phase.opens': 'A chronicle opens on the settle phase, before its first turn.',
+  'tutorial.settle-phase.hand':
+    'The hand holds settle cards, including one to settle your city. Those cards are played on this phase alone.',
+  'tutorial.settle-phase.end':
+    'You can only end the phase once the city is settled. Any card left in hand is banished.',
   'kind.settle': 'Settle',
   'kind.unit': 'Unit',
   'kind.building': 'Building',

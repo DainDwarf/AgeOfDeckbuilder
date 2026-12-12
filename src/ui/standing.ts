@@ -12,6 +12,7 @@ import { HUNG_NAME_STYLE } from './city-panel';
 import {
   addText,
   BAR_HEIGHT,
+  type Box,
   onResize,
   ownBoxOf,
   type Stratum,
@@ -58,12 +59,15 @@ const SENTENCE_STYLE = {
   color: css(LOOK.panelPalerInk),
 };
 
+/** The settle phase's panel: as far as it stands, and the box it shows under the resource bar's foot. */
+export type SettlePanel = Standing & { box(): Box };
+
 /**
  * The settle phase's panel on the stratum, named `settle-phase`, hidden: hung under the resource
  * bar's middle, the phase's name over what its end does to the hand; it comes down from behind the
  * bar's foot.
  */
-export function createSettlePanel(scene: Phaser.Scene, on: Stratum): Standing {
+export function createSettlePanel(scene: Phaser.Scene, on: Stratum): SettlePanel {
   // Taking the pointer, though it reacts to no press, so no press reaches the map under it.
   const panel = takesThePointer(createChromePanel(scene, PANEL_RIMS.plate)).setName(
     'settle-phase-panel',
@@ -94,6 +98,10 @@ export function createSettlePanel(scene: Phaser.Scene, on: Stratum): Standing {
   return {
     stand(strength: number): void {
       root.setVisible(strength > 0).setY(BAR_HEIGHT - (1 - strength) * UNDER_THE_BAR.foot);
+    },
+    box(): Box {
+      const foot = root.y + UNDER_THE_BAR.foot;
+      return { x: root.x - width / 2, y: BAR_HEIGHT, width, height: foot - BAR_HEIGHT };
     },
   };
 }

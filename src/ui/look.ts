@@ -112,6 +112,8 @@ export type Look = {
   readonly charcoalInk: number;
   /** The ink words and signs read in on the chrome's silver and gold: a button's, and a window's gold band. */
   readonly metalInk: number;
+  /** The thin dark outline a tutorial's arrow, its line and its head, is drawn over. */
+  readonly tutorialArrowOutline: number;
   readonly paleInk: number;
   /** The paler ink a panel's lesser words and signs read in beside the charcoal's. */
   readonly panelPalerInk: number;
@@ -343,6 +345,7 @@ export const LOOK: Look = {
   faintInk: 0x4a5058,
   charcoalInk: 0xf2f6ff,
   metalInk: 0x0d1014,
+  tutorialArrowOutline: 0x0d1014,
   paleInk: 0xd4d7db,
   panelPalerInk: 0xd4d7db,
   reachedAchievementInk: 0x9aa1a9,

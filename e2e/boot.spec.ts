@@ -13,11 +13,13 @@ import {
   launchedThroughWarning,
   loreOf,
   mainMenuShown,
+  plantCampaign,
   readNames,
   rested,
   shows,
   standing,
   titleOf,
+  tutoredCampaign,
   watch,
 } from './chronicle-screen';
 import { ownBoot } from './shared-page';
@@ -98,6 +100,7 @@ ownBoot(
   async ({ page }) => {
     const problems = watch(page);
     await readNames(page);
+    await plantCampaign(page, tutoredCampaign());
 
     await page.goto('/');
     await fromMainMenu(page, 'launch');

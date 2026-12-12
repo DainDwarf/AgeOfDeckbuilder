@@ -13,7 +13,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **A tutorial** — a chronicle opened on a new campaign raises the settle phase's tutorial once the capstone's window closes, one paragraph at a time beside its thing, the rest of the screen on a scrim with the thing lit through it; Got it keeps it seen in the save and it is never raised again; `e2e/tutorial.spec.ts` walks it. Doc-impact: `docs/INTERFACE.md`, `docs/CHRONICLE-SCREEN.md`, `docs/META.md`, `docs/LOOK.md`. [board/a-tutorial.md](board/a-tutorial.md)
 - **The Tutorials window** — Settings lists Tutorials, a window of the menu holding a Tutorials row reading On or Off, kept in the browser as the Graphics rows are, and Show tutorials again, which forgets the tutorials the save holds seen, greyed while it holds none.
 - **Settlement's subgoals** — Settlement's goal reads its subgoals on the pinned achievements' ledger, capture a site, claim a tile, stock the production and build the Shelter, each checked off as it is done.
 - **The city's tutorials** — population and city mode, culture and the claim, a stock left short taking one population.

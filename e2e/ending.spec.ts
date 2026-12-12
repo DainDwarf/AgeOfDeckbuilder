@@ -5,7 +5,6 @@ import { paidInto } from '../src/rules/campaign';
 import { achievementOf } from '../src/rules/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { type TileCoords, tileKey } from '../src/rules/map';
-import { freshCampaign } from '../src/rules/save';
 import type { Chronicle } from '../src/rules/state';
 import { inCollectionOrder } from '../src/ui/collection-layout';
 import { css, LOOK } from '../src/ui/look';
@@ -32,6 +31,7 @@ import {
   standing,
   stoppedTurn,
   textOf,
+  tutoredCampaign,
   victoryShown,
   watch,
   withOnTop,
@@ -61,7 +61,7 @@ test('the play that ends the chronicle pays it into the campaign: the ending scr
   const none = influenceCardGaining('trophy', (influence) => influence === 0);
   const chronicle = withOnTop(landing.chronicle, [gaining, gaining, none]);
   const won = playedOn(chronicle, index, tile);
-  const paid = paidInto(CATALOGUE, freshCampaign(CATALOGUE), won);
+  const paid = paidInto(CATALOGUE, tutoredCampaign(), won);
   const carrying = paid.cards.filter(({ influence }) => influence > 0);
   const kept = inCollectionOrder(CATALOGUE, carrying, cardName);
 
@@ -126,7 +126,7 @@ test('a defeat keeps on the payout the challenge it kept, greyed, reading what i
   const trophy = influenceCardGaining('trophy', (influence) => influence > 0);
   const standing = withOnTop(beforeTheFall(), [challenge, challenge, trophy]);
   const fallen = outcome(apply(CATALOGUE, standing, { type: 'end-turn' }));
-  const paid = paidInto(CATALOGUE, freshCampaign(CATALOGUE), fallen);
+  const paid = paidInto(CATALOGUE, tutoredCampaign(), fallen);
   const kept = inCollectionOrder(CATALOGUE, paid.cards, cardName);
   const rows = kept.map((_, at) => `ending-row-${paid.achievements.length + at}`);
 

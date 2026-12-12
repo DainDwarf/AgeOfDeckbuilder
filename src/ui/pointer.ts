@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { PRESSES, type Press, pressOf } from './bindings';
 import { type Cursor, cursorStyle, dense } from './cursor';
-import { heldByCamera, type Point, placedWhileUp } from './design-space';
+import { type Box, heldByCamera, type Point, placedWhileUp } from './design-space';
+import { fillAlong } from './drawn-lines';
 import { LOOK } from './look';
 import { assetAt } from './sheet';
 
@@ -164,6 +165,87 @@ export function createScrim(scene: Phaser.Scene, back: () => void): Phaser.GameO
   onClick(scrim, back);
   onClick(scrim, back, 'right');
   return scrim;
+}
+
+/** A hole cut in a scrim: its box, and the radius its corners are rounded at. */
+export type Hole = { readonly box: Box; readonly radius: number };
+
+/** A scrim's dark cut about a hole. */
+export type ScrimHole = {
+  /** What draws the dark about the hole: its owner stands it just over the scrim. */
+  readonly dark: Phaser.GameObjects.Graphics;
+  /** The scrim's dark cut about the hole, or whole again where none is handed. */
+  cut(hole: Hole | undefined): void;
+};
+
+/** How many straight pieces a hole's rounded corner is drawn as. */
+const CORNER_PIECES = 12;
+
+/**
+ * The scrim's dark cut about a hole while one is cut: the scrim stands clear under the dark and stays
+ * the one object a press lands on, through the hole as anywhere else.
+ */
+export function createScrimHole(scrim: Phaser.GameObjects.Rectangle): ScrimHole {
+  const { scene } = scrim;
+  const dark = scene.add.graphics().setVisible(false);
+  let cutAbout: Hole | undefined;
+  const draw = (): void => {
+    dark.clear();
+    if (cutAbout === undefined) return;
+    const shown = heldByCamera(scene.game).shown;
+    dark.fillStyle(LOOK.scrim.colour, LOOK.scrim.strength);
+    const { box, radius } = cutAbout;
+    const right = box.x + box.width;
+    const bottom = box.y + box.height;
+    const bands: Box[] = [
+      { x: shown.x, y: shown.y, width: shown.width, height: box.y - shown.y },
+      { x: shown.x, y: bottom, width: shown.width, height: shown.y + shown.height - bottom },
+      { x: shown.x, y: box.y, width: box.x - shown.x, height: box.height },
+      { x: right, y: box.y, width: shown.x + shown.width - right, height: box.height },
+    ];
+    for (const band of bands) {
+      if (band.width > 0 && band.height > 0) {
+        dark.fillRect(band.x, band.y, band.width, band.height);
+      }
+    }
+    // Each corner of the box, the middle of its rounding, and the angle its quarter starts at in half turns.
+    const corners = [
+      { corner: { x: box.x, y: box.y }, middle: { x: box.x + radius, y: box.y + radius }, from: 1 },
+      {
+        corner: { x: right, y: box.y },
+        middle: { x: right - radius, y: box.y + radius },
+        from: 1.5,
+      },
+      {
+        corner: { x: right, y: bottom },
+        middle: { x: right - radius, y: bottom - radius },
+        from: 0,
+      },
+      {
+        corner: { x: box.x, y: bottom },
+        middle: { x: box.x + radius, y: bottom - radius },
+        from: 0.5,
+      },
+    ];
+    for (const { corner, middle, from } of corners) {
+      const arc = Array.from({ length: CORNER_PIECES + 1 }, (_, at) => {
+        const angle = (from + at / (2 * CORNER_PIECES)) * Math.PI;
+        return { x: middle.x + radius * Math.cos(angle), y: middle.y + radius * Math.sin(angle) };
+      });
+      fillAlong(dark, [corner, ...arc]);
+    }
+  };
+  placedWhileUp(dark, draw);
+  return {
+    dark,
+    cut(hole) {
+      cutAbout = hole;
+      if (hole === undefined) scrim.setFillStyle(LOOK.scrim.colour, LOOK.scrim.strength);
+      else scrim.setFillStyle();
+      dark.setVisible(hole !== undefined);
+      draw();
+    },
+  };
 }
 
 /** A scrim risen over a scene, said of its input plugin; nothing inside Phaser listens to it. */
