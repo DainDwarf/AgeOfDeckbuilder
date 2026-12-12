@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
-import { tutorialSeen, tutorialsForgotten, tutorialsTurned } from '../src/rules/campaign';
+import { everyTutorialSeen, tutorialSeen, tutorialsForgotten } from '../src/rules/campaign';
 import { reckoned } from '../src/rules/chronicle';
 import { claimable, claimWaiting } from '../src/rules/city';
 import { tileKey } from '../src/rules/map';
@@ -38,7 +38,6 @@ import {
   rested,
   settledOn,
   standing,
-  textOf,
   tutoredCampaign,
   watch,
 } from './chronicle-screen';
@@ -182,14 +181,39 @@ async function pastCapstone(page: Page): Promise<void> {
   await capstoneClosed(page);
 }
 
-test('Settings lists Gameplay third, its Tutorials row reading On over Reset tutorials and Back; Reset tutorials forgets the tutorials seen and stands greyed, reacting to no press; the row turned Off keeps the settle phase’s tutorial down as the capstone’s window closes, unseen, and turned On again the next opening raises it', async ({
+const SKIP = 'gameplay-skip-tutorials';
+const RESET = 'gameplay-reset-tutorials';
+
+/** How a button of a window stands live: the kit's silver, untinted, its label in the metal's ink. */
+const LIVE = {
+  worn: { piece: 'silver', look: 'normal' },
+  tint: undefined,
+  ink: css(LOOK.metalInk),
+};
+
+/** How a button of a window stands greyed: the kit's steel, darkened, its label in the greyed ink. */
+const GREYED = {
+  worn: { piece: 'steel' },
+  tint: darkeningOf(LOOK.greyedButton),
+  ink: css(LOOK.greyedButtonInk),
+};
+
+/** How Skip tutorials and Reset tutorials stand, in that order, in one question to the page. */
+async function tutorialButtons(page: Page) {
+  const read = await readings(page, [SKIP, `${SKIP}-label`, RESET, `${RESET}-label`]);
+  return [SKIP, RESET].map((name) => ({
+    worn: pieceWornOf(read(name)),
+    tint: read(name).tint,
+    ink: read(`${name}-label`).ink,
+  }));
+}
+
+test('Settings lists Gameplay third, Skip tutorials over Reset tutorials and Back, both live while one tutorial is seen; Skip tutorials marks every tutorial seen and stands greyed, reacting to no press, and the capstone’s window closes onto no settle phase’s tutorial; Reset tutorials forgets them all and stands greyed, Skip tutorials live again, and the next opening raises the settle phase’s tutorial', async ({
   page,
 }) => {
   const problems = watch(page);
-  const campaign = tutorialSeen(freshCampaign(CATALOGUE), 'settle-phase');
+  const campaign = tutorialSeen(freshCampaign(CATALOGUE), 'city-mode');
   const opened = launchedAs(1, campaign);
-  const row = 'gameplay-tutorials';
-  const reset = 'gameplay-reset-tutorials';
 
   await mainMenuOver(page, opened, campaign);
   await click(page, 'main-menu-settings');
@@ -204,33 +228,25 @@ test('Settings lists Gameplay third, its Tutorials row reading On over Reset tut
   await intoGameplay(page);
   const gameplay = await readings(page, [
     'gameplay-title',
-    row,
-    `${row}-label`,
-    reset,
-    `${reset}-label`,
+    `${SKIP}-label`,
+    `${RESET}-label`,
+    SKIP,
+    RESET,
     'gameplay-back',
   ]);
   expect(gameplay('gameplay-title').text).toBe(text('menu.gameplay'));
-  expect(gameplay(`${row}-label`).text).toBe(text('graphics.on'));
-  expect(gameplay(`${reset}-label`).text).toBe(text('gameplay.reset-tutorials'));
-  expect(gameplay(`${reset}-label`).ink).toBe(css(LOOK.metalInk));
-  expect(pieceWornOf(gameplay(reset))).toEqual({ piece: 'silver', look: 'normal' });
-  expect(gameplay(reset).tint).toBeUndefined();
-  const stacked = [row, reset, 'gameplay-back'].map((name) => gameplay(name).onScreen.y);
+  expect(gameplay(`${SKIP}-label`).text).toBe(text('gameplay.skip-tutorials'));
+  expect(gameplay(`${RESET}-label`).text).toBe(text('gameplay.reset-tutorials'));
+  const stacked = [SKIP, RESET, 'gameplay-back'].map((name) => gameplay(name).onScreen.y);
   expect(stacked).toEqual([...stacked].sort((one, other) => one - other));
+  expect(await tutorialButtons(page)).toEqual([LIVE, LIVE]);
 
-  const forgotten = await pressed(page, reset, campaign, tutorialsForgotten);
-  const greyed = await readings(page, [reset, `${reset}-label`]);
-  expect(pieceWornOf(greyed(reset))).toEqual({ piece: 'steel' });
-  expect(greyed(reset).tint).toBe(darkeningOf(LOOK.greyedButton));
-  expect(greyed(`${reset}-label`).ink).toBe(css(LOOK.greyedButtonInk));
-  await click(page, reset);
+  const skipped = await pressed(page, SKIP, campaign, everyTutorialSeen);
+  expect(await tutorialButtons(page)).toEqual([GREYED, LIVE]);
+  await click(page, SKIP);
   await rested(page);
   expect(await standing(page, 'gameplay')).toBe(true);
-  expect((await heldSave(page)).campaign).toEqual(forgotten);
-
-  const off = await pressed(page, row, forgotten, tutorialsTurned);
-  expect(await textOf(page, `${row}-label`)).toBe(text('graphics.off'));
+  expect((await heldSave(page)).campaign).toEqual(skipped);
   await page.keyboard.press('Escape');
   await expect.poll(() => standing(page, 'settings')).toBe(true);
   await page.keyboard.press('Escape');
@@ -238,20 +254,23 @@ test('Settings lists Gameplay third, its Tutorials row reading On over Reset tut
 
   await pressContinue(page);
   await pastCapstone(page);
+  await rested(page);
   expect(await standing(page, 'tutorial')).toBe(false);
-  expect((await heldSave(page)).campaign).toEqual(off);
+  expect((await heldSave(page)).campaign).toEqual(skipped);
 
   await intoSettings(page);
   await intoGameplay(page);
-  await pressed(page, row, off, tutorialsTurned);
-  expect(await textOf(page, `${row}-label`)).toBe(text('graphics.on'));
+  await pressed(page, RESET, skipped, tutorialsForgotten);
+  expect(await tutorialButtons(page)).toEqual([LIVE, GREYED]);
   await page.keyboard.press('Escape');
   await expect.poll(() => standing(page, 'settings')).toBe(true);
   await page.keyboard.press('Escape');
   await expect.poll(() => standing(page, 'menu')).toBe(true);
   await mainMenuThenContinue(page);
   await pastCapstone(page);
-  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await expect
+    .poll(async () => (await tutorialBeside(page, [])).read.name)
+    .toBe(text('settle-panel.name'));
 
   expect(problems).toEqual([]);
 });

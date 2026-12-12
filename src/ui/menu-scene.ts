@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { tutorialsForgotten } from '../rules/campaign';
+import { everyTutorialSeen, tutorialsForgotten } from '../rules/campaign';
 import type { Command } from '../rules/chronicle';
 import { saveFileName } from '../rules/save-file';
 import { type Bind, boundTo, keyPressed } from './bindings';
@@ -231,6 +231,9 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
         case 'gameplay':
         case 'credits':
           raise(press);
+          return;
+        case 'skip-tutorials':
+          keepCampaign(everyTutorialSeen(campaignHeld()));
           return;
         case 'reset-tutorials':
           keepCampaign(tutorialsForgotten(campaignHeld()));

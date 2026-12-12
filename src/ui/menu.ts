@@ -1,6 +1,6 @@
 import RECORD from 'virtual:licence-record';
 import Phaser from 'phaser';
-import { tutorialsTurned } from '../rules/campaign';
+import { TUTORIALS } from '../rules/campaign';
 import { ambientAnimation, onAmbientAnimation, pressAmbientAnimation } from './ambient-animation';
 import { animationSpeed, pressAnimationSpeed } from './animation-speed';
 import { balancedLines, balancedWrap } from './balanced-wrap';
@@ -60,7 +60,7 @@ import { css, LOOK } from './look';
 import { createPanel, type Held } from './panel';
 import { drawPayout, type Payout, type PayoutLook } from './payout';
 import { onClick, onHover } from './pointer';
-import { campaignHeld, keepCampaign } from './save-entry';
+import { campaignHeld } from './save-entry';
 import { pointInBox } from './scroll';
 import { lightingReactions } from './stack';
 import { type TextKey, text } from './text';
@@ -91,8 +91,8 @@ export type Opens = Exclude<MenuWindow, Warning>;
 
 /**
  * What pressing a window's button does: opens the window it names, opens the main menu, abandons the
- * chronicle, steps back, one of the save's doors, forgets the tutorials seen, or opens the licences'
- * page.
+ * chronicle, steps back, one of the save's doors, marks every tutorial seen, forgets the tutorials
+ * seen, or opens the licences' page.
  */
 export type MenuPress =
   | 'manage-save'
@@ -100,6 +100,7 @@ export type MenuPress =
   | 'controls'
   | 'graphics'
   | 'gameplay'
+  | 'skip-tutorials'
   | 'reset-tutorials'
   | 'credits'
   | 'main-menu'
@@ -117,6 +118,7 @@ const LABELS: Record<MenuPress, TextKey> = {
   controls: 'menu.controls',
   graphics: 'menu.graphics',
   gameplay: 'menu.gameplay',
+  'skip-tutorials': 'gameplay.skip-tutorials',
   'reset-tutorials': 'gameplay.reset-tutorials',
   credits: 'menu.credits',
   'main-menu': 'menu.main-menu',
@@ -175,8 +177,7 @@ const WINDOWS: Record<
   },
   gameplay: {
     title: 'menu.gameplay',
-    turnedRows: [tutorialsRow],
-    buttons: ['reset-tutorials', 'back'],
+    buttons: ['skip-tutorials', 'reset-tutorials', 'back'],
     from: 'settings',
   },
   'manage-save': {
@@ -382,21 +383,46 @@ function pieceOf(press: MenuPress): ButtonPiece {
   return press === 'back' ? 'gold' : 'silver';
 }
 
-/** Whether a press's button stands live, where it can stand greyed: Reset tutorials while a tutorial is seen. */
+/**
+ * Whether a press's button stands live, where it can stand greyed: Skip tutorials while a tutorial is
+ * unseen, Reset tutorials while a tutorial is seen.
+ */
 function liveOf(press: MenuPress): (() => boolean) | undefined {
-  if (press !== 'reset-tutorials') return undefined;
-  return () => campaignHeld().tutorialsSeen.length > 0;
+  switch (press) {
+    case 'skip-tutorials':
+      return () => campaignHeld().tutorialsSeen.length < TUTORIALS.length;
+    case 'reset-tutorials':
+      return () => campaignHeld().tutorialsSeen.length > 0;
+    case 'manage-save':
+    case 'settings':
+    case 'controls':
+    case 'graphics':
+    case 'gameplay':
+    case 'credits':
+    case 'main-menu':
+    case 'abandon':
+    case 'export':
+    case 'import':
+    case 'clear':
+    case 'licences':
+    case 'back':
+      return undefined;
+  }
 }
 
 /**
  * A button of a window on the box, its label on its middle; one that can stand greyed stands as the
- * kit's steel while it is not live, reacting to no press, and is laid again after each press.
+ * kit's steel while it is not live, reacting to no press, and is laid again by its `stand`.
  */
-export function buttonOn(
+function buttonOn(
   scene: Phaser.Scene,
   { name, reads, piece, pressed, live }: WindowButton,
   box: Box,
-): { face: Phaser.GameObjects.NineSlice; label: Phaser.GameObjects.Text } {
+): {
+  face: Phaser.GameObjects.NineSlice;
+  label: Phaser.GameObjects.Text;
+  stand: (() => void) | undefined;
+} {
   const lives = live ?? (() => true);
   const button = createChromeButton(scene, piece, box, name, {
     live: lives,
@@ -412,18 +438,45 @@ export function buttonOn(
   )
     .setOrigin(0.5)
     .setName(`${name}-label`);
-  const stand = (): void => {
-    button.place(box);
-    greyedUnless(face, label, lives());
-  };
-  if (live !== undefined) stand();
+  const stand =
+    live === undefined
+      ? undefined
+      : (): void => {
+          button.place(box);
+          greyedUnless(face, label, live());
+        };
+  stand?.();
   onClick(face, () => {
-    if (!lives()) return;
-    pressed();
-    // A press of a button that can stand greyed must not lay its window again: that destroys this face.
-    if (live !== undefined) stand();
+    if (lives()) pressed();
   });
-  return { face, label };
+  return { face, label, stand };
+}
+
+/**
+ * Buttons of a window on their boxes, each as `buttonOn` lays it, every one that can stand greyed laid
+ * again after a press of any that can.
+ */
+function buttonsOn(
+  scene: Phaser.Scene,
+  laid: readonly { readonly button: WindowButton; readonly box: Box }[],
+): Phaser.GameObjects.GameObject[] {
+  const stands: (() => void)[] = [];
+  const standAll = (): void => {
+    for (const stand of stands) stand();
+  };
+  return laid.flatMap(({ button, box }) => {
+    const pressed =
+      button.live === undefined
+        ? button.pressed
+        : (): void => {
+            button.pressed();
+            // A press of a button that can stand greyed must not lay its window again: that destroys its faces.
+            standAll();
+          };
+    const { face, label, stand } = buttonOn(scene, { ...button, pressed }, box);
+    if (stand !== undefined) stands.push(stand);
+    return [face, label];
+  });
 }
 
 /** A button standing alone across a window, in the kit's gold or its bright silver, centred on `x` and `y`. */
@@ -452,16 +505,18 @@ export function sideBySide(
   buttons: readonly WindowButton[],
 ): Phaser.GameObjects.GameObject[] {
   const width = (ROOM - (buttons.length - 1) * BUTTON_GAP) / buttons.length;
-  return buttons.flatMap((button, index) => {
-    const box = {
-      x: ROW_LEFT + index * (width + BUTTON_GAP),
-      y: y - BUTTON_HEIGHT / 2,
-      width,
-      height: BUTTON_HEIGHT,
-    };
-    const { face, label } = buttonOn(scene, button, box);
-    return [face, label];
-  });
+  return buttonsOn(
+    scene,
+    buttons.map((button, index) => ({
+      button,
+      box: {
+        x: ROW_LEFT + index * (width + BUTTON_GAP),
+        y: y - BUTTON_HEIGHT / 2,
+        width,
+        height: BUTTON_HEIGHT,
+      },
+    })),
+  );
 }
 
 /** How a window's buttons stand: one under the other, or a pair side by side. */
@@ -478,15 +533,18 @@ function buttonsLaid(
 ): Phaser.GameObjects.GameObject[] {
   switch (laid.kind) {
     case 'column':
-      return laid.buttons.flatMap((button, index) => {
-        const { face, label } = buttonOn(scene, button, {
-          x: (DESIGN_WIDTH - BUTTON_WIDTH) / 2,
-          y: body + rowsAbove(which) + index * (BUTTON_HEIGHT + BUTTON_GAP),
-          width: BUTTON_WIDTH,
-          height: BUTTON_HEIGHT,
-        });
-        return [face, label];
-      });
+      return buttonsOn(
+        scene,
+        laid.buttons.map((button, index) => ({
+          button,
+          box: {
+            x: (DESIGN_WIDTH - BUTTON_WIDTH) / 2,
+            y: body + rowsAbove(which) + index * (BUTTON_HEIGHT + BUTTON_GAP),
+            width: BUTTON_WIDTH,
+            height: BUTTON_HEIGHT,
+          },
+        })),
+      );
     case 'pair':
       return sideBySide(scene, body + BUTTON_HEIGHT / 2, laid.pair);
   }
@@ -801,20 +859,6 @@ function fullscreenRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameO
     for (const off of unheard) off();
   });
   return parts;
-}
-
-/** The Tutorials row, reading whether the campaign raises tutorials, a press turning it. */
-function tutorialsRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameObject[] {
-  return keptRow(
-    scene,
-    y,
-    'gameplay-tutorials',
-    text('gameplay.tutorials'),
-    () => text(campaignHeld().tutorialsRaised ? 'graphics.on' : 'graphics.off'),
-    () => {
-      keepCampaign(tutorialsTurned(campaignHeld()));
-    },
-  );
 }
 
 /** A row a press turns, its middle on `y`: its parts. */

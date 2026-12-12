@@ -67,8 +67,6 @@ export type Campaign = {
   readonly unshown: readonly Learning[];
   /** The tutorials the player has seen, in the order seen. */
   readonly tutorialsSeen: readonly Tutorial[];
-  /** Whether tutorials are raised. */
-  readonly tutorialsRaised: boolean;
 };
 
 /** A technology the catalogue does not hold is refused. */
@@ -213,7 +211,6 @@ export function newCampaign(catalogue: Catalogue, civilization: string): Campaig
     pins: availableTechnologies(catalogue, []),
     unshown: [],
     tutorialsSeen: [],
-    tutorialsRaised: true,
   };
 }
 
@@ -228,14 +225,14 @@ export function tutorialSeen(campaign: Campaign, tutorial: Tutorial): Campaign {
   return { ...campaign, tutorialsSeen: [...campaign.tutorialsSeen, tutorial] };
 }
 
-/** The campaign with every tutorial seen forgotten, whether tutorials are raised standing. */
-export function tutorialsForgotten(campaign: Campaign): Campaign {
-  return { ...campaign, tutorialsSeen: [] };
+/** The campaign with every tutorial the game holds seen, those it had not seen after those it had. */
+export function everyTutorialSeen(campaign: Campaign): Campaign {
+  return TUTORIALS.reduce(tutorialSeen, campaign);
 }
 
-/** The campaign raising tutorials where it raised none, and raising none where it raised them. */
-export function tutorialsTurned(campaign: Campaign): Campaign {
-  return { ...campaign, tutorialsRaised: !campaign.tutorialsRaised };
+/** The campaign with every tutorial seen forgotten. */
+export function tutorialsForgotten(campaign: Campaign): Campaign {
+  return { ...campaign, tutorialsSeen: [] };
 }
 
 /**

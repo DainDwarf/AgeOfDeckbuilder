@@ -9,6 +9,7 @@ import {
   type CampaignCard,
   civilizationIn,
   dealt,
+  everyTutorialSeen,
   learnedInto,
   learningsShown,
   newCampaign,
@@ -22,7 +23,6 @@ import {
   TUTORIALS,
   tutorialSeen,
   tutorialsForgotten,
-  tutorialsTurned,
   unpinned,
 } from './campaign';
 import { gained } from './cards';
@@ -160,7 +160,6 @@ test('an ended chronicle pays into the campaign each achievement it reached, in 
       { technology: victory.technology, pinned: true },
     ],
     tutorialsSeen: opened.tutorialsSeen,
-    tutorialsRaised: opened.tutorialsRaised,
   });
 });
 
@@ -369,18 +368,20 @@ function besideGranary(campaign: Campaign): string {
   return technology;
 }
 
-test('a new campaign raises tutorials and has seen none; turned it raises none and turned again raises them, and forgetting the tutorials seen leaves it raising them or not as it did', () => {
-  const [tutorial] = TUTORIALS;
+test('a new campaign has seen no tutorial; every tutorial marked seen adds those unseen after those seen, in the game’s order, each once, and leaves a campaign that has seen every one as it stood; forgetting the tutorials seen leaves none seen', () => {
+  const last = TUTORIALS[TUTORIALS.length - 1];
   const opened = newCampaign(CATALOGUE, CIVILIZATION_ID);
-  const seen = tutorialSeen(opened, tutorial);
-  const off = tutorialsTurned(seen);
+  const seen = tutorialSeen(opened, last);
+  const every = everyTutorialSeen(seen);
 
-  expect(opened.tutorialsRaised).toBe(true);
   expect(opened.tutorialsSeen).toEqual([]);
-  expect(off).toEqual({ ...seen, tutorialsRaised: false });
-  expect(tutorialsTurned(off)).toEqual(seen);
-  expect(tutorialsForgotten(seen)).toEqual(opened);
-  expect(tutorialsForgotten(off)).toEqual({ ...opened, tutorialsRaised: false });
+  expect(TUTORIALS.length).toBeGreaterThan(1);
+  expect(every).toEqual({
+    ...seen,
+    tutorialsSeen: [last, ...TUTORIALS.filter((tutorial) => tutorial !== last)],
+  });
+  expect(everyTutorialSeen(every)).toEqual(every);
+  expect(tutorialsForgotten(every)).toEqual(opened);
 });
 
 test('a new campaign pins every technology available at its opening, and nothing else', () => {

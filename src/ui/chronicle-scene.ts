@@ -822,10 +822,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
           cityMode,
           stockOnPill: bar.stockOnPill(),
         }),
-      (tutorial) => {
-        const { tutorialsRaised, tutorialsSeen } = campaignHeld();
-        return tutorialsRaised && !tutorialsSeen.includes(tutorial);
-      },
+      (tutorial) => !campaignHeld().tutorialsSeen.includes(tutorial),
     );
 
     /** A box on the map's canvas carried onto the UI. */

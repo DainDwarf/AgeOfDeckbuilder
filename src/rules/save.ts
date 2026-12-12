@@ -361,11 +361,6 @@ function campaignOf(
     if (stands(item, misfit) && tutorial !== undefined) tutorialsSeen.push(tutorial);
   }
 
-  const raisedSlot = field('tutorialsRaised');
-  let tutorialsRaised = true;
-  if (typeof raisedSlot.raw === 'boolean') tutorialsRaised = raisedSlot.raw;
-  else if (raisedSlot.raw !== undefined) stands(raisedSlot, 'is not true or false');
-
   const owned = new Map<number, CardId>();
   for (const { slot: item, card } of collection) {
     const unheld = Object.hasOwn(catalogue.cards, card.id)
@@ -423,7 +418,6 @@ function campaignOf(
       pins,
       unshown,
       tutorialsSeen,
-      tutorialsRaised,
     },
     dropped,
   };

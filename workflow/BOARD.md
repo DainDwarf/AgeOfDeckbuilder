@@ -13,7 +13,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **Mark every tutorial seen** — Gameplay lists Skip tutorials over Reset tutorials and Back, Skip tutorials marks every tutorial the game holds seen in the save and stands greyed while every one is seen, the campaign keeps no more whether tutorials are raised, and `e2e/tutorial.spec.ts` passes. Doc-impact: `docs/INTERFACE.md`, `docs/META.md`. [board/mark-every-tutorial-seen.md](board/mark-every-tutorial-seen.md)
 - **The units' tutorials** — a unit with its move and its action, a unit card, a worker action card.
 - **The map's tutorials** — a tile and what it yields, fog and sight.
 - **The others' tutorials** — a site and its capture, the enemies with their camps and the attack, a trophy.

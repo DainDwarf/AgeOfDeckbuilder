@@ -8,6 +8,7 @@ import {
   type Campaign,
   type Choices,
   civilizationIn,
+  everyTutorialSeen,
   learningsShown,
   openingChoices,
   type Payment,
@@ -335,10 +336,9 @@ export function reachedByClaims(campaign: Campaign): Chronicle {
  * the helpers building or planting a chronicle default to, so that a chronicle they open meets none.
  */
 export function tutoredCampaign(unseen: readonly Tutorial[] = []): Campaign {
-  return TUTORIALS.filter((tutorial) => !unseen.includes(tutorial)).reduce(
-    tutorialSeen,
-    freshCampaign(CATALOGUE),
-  );
+  const fresh = freshCampaign(CATALOGUE);
+  if (unseen.length === 0) return everyTutorialSeen(fresh);
+  return TUTORIALS.filter((tutorial) => !unseen.includes(tutorial)).reduce(tutorialSeen, fresh);
 }
 
 /**

@@ -379,7 +379,7 @@ const TEXT = {
   'graphics.ambient-animation': 'Ambient animation',
   'graphics.on': 'On',
   'graphics.off': 'Off',
-  'gameplay.tutorials': 'Tutorials',
+  'gameplay.skip-tutorials': 'Skip tutorials',
   'gameplay.reset-tutorials': 'Reset tutorials', // glossary exception: reset
   'key.arrow-up': '↑',
   'key.arrow-left': '←',
