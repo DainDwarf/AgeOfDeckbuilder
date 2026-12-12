@@ -13,7 +13,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The map's tutorials** — a tile and what it yields, fog and sight.
+- **The map's tutorials** — the chronicle screen raises the tile's tutorial the first time a tile is selected, on the settle phase as on any turn, beside the tile and then the summary and then the bar's five core readings; and fog's the first time a tile in fog stands, beside the player's city and then the tile in fog nearest it on the screen, ahead of the cards' tutorials met with it; each kept seen in the save; `e2e/tutorial.spec.ts` passes. Doc-impact: `docs/CHRONICLE-SCREEN.md`. [board/the-maps-tutorials.md](board/the-maps-tutorials.md)
 - **The others' tutorials** — a site and its capture, the enemies with their camps and the attack, a trophy.
 - **The schedule's tutorials** — an event and its answers, a hazard, the capstone.
 - **The meta's tutorials** — the ending and each chronicle being a new colony, the technology tree with its goals and its pins, the launch screen, the collection and the deck; the first of them brings the tutorial to the meta screens, drawn and pressed as the chronicle screen's.
