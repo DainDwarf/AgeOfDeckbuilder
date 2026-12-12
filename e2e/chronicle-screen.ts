@@ -1526,6 +1526,16 @@ async function mainMenuOn(page: Page, save?: Save): Promise<void> {
   await page.goto('/');
 }
 
+/** The main menu standing over the save holding the chronicle beside the campaign, its entries pressable. */
+export async function mainMenuOver(
+  page: Page,
+  chronicle: Chronicle,
+  campaign?: Campaign,
+): Promise<void> {
+  await mainMenuOn(page, saveOf(chronicle, campaign));
+  await mainMenuShown(page);
+}
+
 /** The launch screen Chronicle opens from the main menu, over the save holding the chronicle. */
 export async function launchScreenOver(
   page: Page,

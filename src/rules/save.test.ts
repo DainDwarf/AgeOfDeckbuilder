@@ -8,6 +8,7 @@ import {
   pinned,
   TUTORIALS,
   tutorialSeen,
+  tutorialsTurned,
   unpinned,
 } from './campaign';
 import { bonusOf, catalogued, entered } from './catalogue';
@@ -1098,6 +1099,42 @@ test('a campaign written with no list of tutorials seen reads as having seen non
       ),
     ),
   ).toEqual({ campaign: campaign(), dropped: [] });
+});
+
+test('a campaign raising no tutorial writes as a save and reads back raising none', () => {
+  const off = tutorialsTurned(campaign());
+
+  expect(off.tutorialsRaised).toBe(false);
+  expect(readSave(CATALOGUE, writeSave(CATALOGUE, off))).toEqual({
+    campaign: off,
+    chronicle: undefined,
+    dropped: [],
+  });
+});
+
+test('a campaign written without whether tutorials are raised reads as raising them', () => {
+  expect(
+    campaignRead(
+      campaignTampered(
+        ({ tutorialsRaised: _, ...written }) => written,
+        tutorialsTurned(campaign()),
+      ),
+    ),
+  ).toEqual({ campaign: campaign(), dropped: [] });
+});
+
+test('whether tutorials are raised, written as neither true nor false, is dropped with its reason, and the campaign reads as raising them', () => {
+  expect(
+    campaignRead(
+      campaignTampered(
+        (written) => ({ ...written, tutorialsRaised: 'PH_Off' }),
+        tutorialsTurned(campaign()),
+      ),
+    ),
+  ).toEqual({
+    campaign: campaign(),
+    dropped: [`fixture: the save's campaign.tutorialsRaised is not true or false`],
+  });
 });
 
 test('a card of the collection the catalogue does not hold is dropped, and every number the deck names it by with it', () => {

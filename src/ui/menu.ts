@@ -1,5 +1,6 @@
 import RECORD from 'virtual:licence-record';
 import Phaser from 'phaser';
+import { tutorialsTurned } from '../rules/campaign';
 import { ambientAnimation, onAmbientAnimation, pressAmbientAnimation } from './ambient-animation';
 import { animationSpeed, pressAnimationSpeed } from './animation-speed';
 import { balancedLines, balancedWrap } from './balanced-wrap';
@@ -24,6 +25,7 @@ import {
   createLitWell,
   createPressableWell,
   createSignButton,
+  greyedUnless,
   type LitWell,
   type SignButton,
   WINDOW_GOLD_MIDDLE,
@@ -58,6 +60,7 @@ import { css, LOOK } from './look';
 import { createPanel, type Held } from './panel';
 import { drawPayout, type Payout, type PayoutLook } from './payout';
 import { onClick, onHover } from './pointer';
+import { campaignHeld, keepCampaign } from './save-entry';
 import { pointInBox } from './scroll';
 import { lightingReactions } from './stack';
 import { type TextKey, text } from './text';
@@ -78,6 +81,7 @@ export type MenuWindow =
   | 'settings'
   | 'controls'
   | 'graphics'
+  | 'gameplay'
   | 'manage-save'
   | 'credits'
   | Warning;
@@ -87,13 +91,16 @@ export type Opens = Exclude<MenuWindow, Warning>;
 
 /**
  * What pressing a window's button does: opens the window it names, opens the main menu, abandons the
- * chronicle, steps back, one of the save's doors, or opens the licences' page.
+ * chronicle, steps back, one of the save's doors, forgets the tutorials seen, or opens the licences'
+ * page.
  */
 export type MenuPress =
   | 'manage-save'
   | 'settings'
   | 'controls'
   | 'graphics'
+  | 'gameplay'
+  | 'reset-tutorials'
   | 'credits'
   | 'main-menu'
   | 'abandon'
@@ -109,6 +116,8 @@ const LABELS: Record<MenuPress, TextKey> = {
   settings: 'menu.settings',
   controls: 'menu.controls',
   graphics: 'menu.graphics',
+  gameplay: 'menu.gameplay',
+  'reset-tutorials': 'gameplay.reset-tutorials',
   credits: 'menu.credits',
   'main-menu': 'menu.main-menu',
   abandon: 'menu.abandon',
@@ -132,13 +141,15 @@ const THROUGH: Record<Warning, TextKey> = {
 /**
  * The windows: the title each one reads, the lines under it, its buttons, and the one it closes back
  * to where it was not the first raised, none closing onto the screen standing. Controls and a warning
- * lay a pair of their own, Graphics its rows over its buttons, and Credits its list over its pair.
+ * lay a pair of their own, and Credits its list over its pair.
  */
 const WINDOWS: Record<
   MenuWindow,
   {
     readonly title: TextKey;
     readonly lines?: readonly TextKey[];
+    /** The rows a press turns, top down, over the buttons. */
+    readonly turnedRows?: readonly TurnedRowAt[];
     /** The buttons listed one under the other, in order, or the two laid side by side. */
     readonly buttons?: readonly MenuPress[];
     readonly pair?: readonly [MenuPress, MenuPress];
@@ -154,9 +165,20 @@ const WINDOWS: Record<
     linked: true,
     versioned: true,
   },
-  settings: { title: 'menu.settings', buttons: ['controls', 'graphics'], from: 'menu' },
+  settings: { title: 'menu.settings', buttons: ['controls', 'graphics', 'gameplay'], from: 'menu' },
   controls: { title: 'menu.controls', from: 'settings' },
-  graphics: { title: 'menu.graphics', buttons: ['back'], from: 'settings' },
+  graphics: {
+    title: 'menu.graphics',
+    turnedRows: [fullscreenRow, sizeRow, speedRow, ambientRow],
+    buttons: ['back'],
+    from: 'settings',
+  },
+  gameplay: {
+    title: 'menu.gameplay',
+    turnedRows: [tutorialsRow],
+    buttons: ['reset-tutorials', 'back'],
+    from: 'settings',
+  },
   'manage-save': {
     title: 'menu.manage-save',
     lines: ['manage-save.line'],
@@ -222,7 +244,7 @@ export const BUTTON_WIDTH = 320;
 export const BUTTON_HEIGHT = 40;
 export const BUTTON_GAP = 14;
 
-/** A row of Controls and of Graphics: its height, and how far the next row stands below it. */
+/** A row of a window: its height, and how far the next row stands below it. */
 const ROW_HEIGHT = 32;
 const ROW_GAP = 5;
 
@@ -343,12 +365,16 @@ export type Presses = {
   readonly tooltip: Tooltip;
 };
 
-/** A button of a window: its name, what it reads, the kit's button it is drawn as, and what pressing it does. */
+/**
+ * A button of a window: its name, what it reads, the kit's button it is drawn as, what pressing it
+ * does, and, where it can stand greyed, whether it stands live.
+ */
 export type WindowButton = {
   readonly name: string;
   readonly reads: string;
   readonly piece: ButtonPiece;
   readonly pressed: () => void;
+  readonly live?: () => boolean;
 };
 
 /** The kit's button a window draws for a press: Back's gold, every other's bright silver. */
@@ -356,14 +382,27 @@ function pieceOf(press: MenuPress): ButtonPiece {
   return press === 'back' ? 'gold' : 'silver';
 }
 
-/** A button of a window on the box, its label on its middle. */
+/** Whether a press's button stands live, where it can stand greyed: Reset tutorials while a tutorial is seen. */
+function liveOf(press: MenuPress): (() => boolean) | undefined {
+  if (press !== 'reset-tutorials') return undefined;
+  return () => campaignHeld().tutorialsSeen.length > 0;
+}
+
+/**
+ * A button of a window on the box, its label on its middle; one that can stand greyed stands as the
+ * kit's steel while it is not live, reacting to no press, and is laid again after each press.
+ */
 export function buttonOn(
   scene: Phaser.Scene,
-  { name, reads, piece, pressed }: WindowButton,
+  { name, reads, piece, pressed, live }: WindowButton,
   box: Box,
 ): { face: Phaser.GameObjects.NineSlice; label: Phaser.GameObjects.Text } {
-  const { face } = createChromeButton(scene, piece, box, name);
-  onClick(face, pressed);
+  const lives = live ?? (() => true);
+  const button = createChromeButton(scene, piece, box, name, {
+    live: lives,
+    steel: () => !lives(),
+  });
+  const { face } = button;
   const label = addText(
     scene,
     box.x + box.width / 2,
@@ -373,6 +412,17 @@ export function buttonOn(
   )
     .setOrigin(0.5)
     .setName(`${name}-label`);
+  const stand = (): void => {
+    button.place(box);
+    greyedUnless(face, label, lives());
+  };
+  if (live !== undefined) stand();
+  onClick(face, () => {
+    if (!lives()) return;
+    pressed();
+    // A press of a button that can stand greyed must not lay its window again: that destroys this face.
+    if (live !== undefined) stand();
+  });
   return { face, label };
 }
 
@@ -442,9 +492,10 @@ function buttonsLaid(
   }
 }
 
-/** How far down a window's body its buttons stand: Graphics holds its rows over them. */
+/** How far down a window's body its buttons stand, under the rows a press turns where it holds any. */
 function rowsAbove(which: MenuWindow): number {
-  return which === 'graphics' ? rowsHeight(GRAPHICS_ROWS.length) + PADDING : 0;
+  const { turnedRows } = WINDOWS[which];
+  return turnedRows === undefined ? 0 : rowsHeight(turnedRows.length) + PADDING;
 }
 
 /** How far below the title a window's own content reaches, the padding above it included. */
@@ -752,11 +803,31 @@ function fullscreenRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameO
   return parts;
 }
 
-/** The Graphics window's rows, top down. */
-const GRAPHICS_ROWS = [fullscreenRow, sizeRow, speedRow, ambientRow];
+/** The Tutorials row, reading whether the campaign raises tutorials, a press turning it. */
+function tutorialsRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameObject[] {
+  return keptRow(
+    scene,
+    y,
+    'gameplay-tutorials',
+    text('gameplay.tutorials'),
+    () => text(campaignHeld().tutorialsRaised ? 'graphics.on' : 'graphics.off'),
+    () => {
+      keepCampaign(tutorialsTurned(campaignHeld()));
+    },
+  );
+}
 
-function layGraphics(scene: Phaser.Scene, root: Phaser.GameObjects.Container, top: number): void {
-  GRAPHICS_ROWS.forEach((row, index) => {
+/** A row a press turns, its middle on `y`: its parts. */
+type TurnedRowAt = (scene: Phaser.Scene, y: number) => Phaser.GameObjects.GameObject[];
+
+/** The rows a press turns in a window, top down from `top`. */
+function layTurnedRows(
+  scene: Phaser.Scene,
+  root: Phaser.GameObjects.Container,
+  rows: readonly TurnedRowAt[],
+  top: number,
+): void {
+  rows.forEach((row, index) => {
     root.add(row(scene, rowAt(top, index)));
   });
 }
@@ -787,6 +858,7 @@ export function pressButton(
     reads: text(LABELS[press]),
     piece: pieceOf(press),
     pressed: () => pressed(press),
+    live: liveOf(press),
   };
 }
 
@@ -1113,7 +1185,7 @@ function layWindow(
     root.add(ruleOver(scene, links, 'menu-links-rule'));
     root.add(linksRow(scene, links + LINKS_RULE_ROOM, on));
   }
-  if (which === 'graphics') layGraphics(scene, root, body);
+  if (shape.turnedRows !== undefined) layTurnedRows(scene, root, shape.turnedRows, body);
 
   const asked = { root, chrome, top, height };
   if (credits !== undefined) {

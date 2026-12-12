@@ -13,7 +13,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The Gameplay window** — Settings lists Controls, Graphics and Gameplay; Gameplay holds a Tutorials row reading On or Off and Reset tutorials, both the campaign's and kept in the save, Reset tutorials greyed while no tutorial is seen; a new test in `e2e/tutorial.spec.ts` turns the row and resets the tutorials through the window and meets the settle phase's tutorial raised or not accordingly. Doc-impact: `docs/INTERFACE.md`, `docs/META.md`, `docs/LOOK.md`. [board/the-gameplay-window.md](board/the-gameplay-window.md)
 - **Settlement's subgoals** — Settlement's goal reads its subgoals on the pinned achievements' ledger, capture a site, claim a tile, stock the production and build the Shelter, each checked off as it is done.
 - **The city's tutorials** — population and city mode, culture and the claim, a stock left short taking one population.
 - **The units' tutorials** — a unit with its move and its action, a unit card, a worker action card.

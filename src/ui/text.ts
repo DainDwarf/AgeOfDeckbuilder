@@ -308,6 +308,7 @@ const TEXT = {
   'menu.settings': 'Settings',
   'menu.controls': 'Controls',
   'menu.graphics': 'Graphics',
+  'menu.gameplay': 'Gameplay',
   'menu.main-menu': 'Main menu',
   'menu.manage-save': 'Manage Save',
   'menu.credits': 'Credits',
@@ -362,6 +363,8 @@ const TEXT = {
   'graphics.ambient-animation': 'Ambient animation',
   'graphics.on': 'On',
   'graphics.off': 'Off',
+  'gameplay.tutorials': 'Tutorials',
+  'gameplay.reset-tutorials': 'Reset tutorials', // glossary exception: reset
   'key.arrow-up': '↑',
   'key.arrow-left': '←',
   'key.arrow-down': '↓',

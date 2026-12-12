@@ -5,6 +5,7 @@ import {
   createChromeButton,
   createChromePanel,
   createLargeRibbon,
+  greyedUnless,
   LARGE_RIBBON_HEIGHT,
   standChromePanel,
 } from './chrome';
@@ -26,7 +27,7 @@ import {
   UI_FONT,
 } from './design-space';
 import { readsKeys, takesMouseKeys } from './keys';
-import { css, darkeningOf, LOOK } from './look';
+import { css, LOOK } from './look';
 import { MAIN_MENU_PICTURE, MAIN_MENU_SLIDE, slidAt, slideTimeAt } from './main-menu-picture';
 import {
   BUTTON_GAP,
@@ -56,14 +57,13 @@ const UNDER_RIBBON = 32;
 const OVER_LINKS = 18;
 const UNDER_VERSION = 22;
 
-/** What Continue's chronicle reads in under its word, and what its word reads in while it is greyed. */
+/** What Continue's chronicle reads in under its word. */
 const LINE_STYLE: SizedStyle = {
   fontFamily: UI_FONT,
   fontSize: '16px',
   fontStyle: 'bold',
   color: css(LOOK.metalInk),
 };
-const GREYED_STYLE = { ...WINDOW_BUTTON_STYLE, color: css(LOOK.greyedButtonInk) };
 
 /** The windows of the menu the row lists, left to right. */
 const ROW: readonly MainMenuWindow[] = ['manage-save', 'settings', 'credits'];
@@ -99,17 +99,11 @@ function continueOf(scene: Phaser.Scene, saved: ReturnType<typeof savedOpening>)
     live: () => saved !== undefined,
     steel: () => saved === undefined,
   });
-  const word = addText(
-    scene,
-    middle,
-    0,
-    text('launch.continue'),
-    saved === undefined ? GREYED_STYLE : WINDOW_BUTTON_STYLE,
-  )
+  const word = addText(scene, middle, 0, text('launch.continue'), WINDOW_BUTTON_STYLE)
     .setOrigin(0.5, 0)
     .setName('main-menu-continue-label');
-  if (saved === undefined) button.face.setTint(darkeningOf(LOOK.greyedButton));
-  else onClick(button.face, () => openChronicle(scene.game, saved));
+  greyedUnless(button.face, word, saved !== undefined);
+  if (saved !== undefined) onClick(button.face, () => openChronicle(scene.game, saved));
   return {
     parts: [button.face, word, line],
     height,

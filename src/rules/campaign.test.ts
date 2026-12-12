@@ -19,6 +19,10 @@ import {
   priceOf,
   regionsReached,
   removedFrom,
+  TUTORIALS,
+  tutorialSeen,
+  tutorialsForgotten,
+  tutorialsTurned,
   unpinned,
 } from './campaign';
 import { gained } from './cards';
@@ -156,6 +160,7 @@ test('an ended chronicle pays into the campaign each achievement it reached, in 
       { technology: victory.technology, pinned: true },
     ],
     tutorialsSeen: opened.tutorialsSeen,
+    tutorialsRaised: opened.tutorialsRaised,
   });
 });
 
@@ -363,6 +368,20 @@ function besideGranary(campaign: Campaign): string {
     throw new Error('the campaign has no available technology beside GRANARY');
   return technology;
 }
+
+test('a new campaign raises tutorials and has seen none; turned it raises none and turned again raises them, and forgetting the tutorials seen leaves it raising them or not as it did', () => {
+  const [tutorial] = TUTORIALS;
+  const opened = newCampaign(CATALOGUE, CIVILIZATION_ID);
+  const seen = tutorialSeen(opened, tutorial);
+  const off = tutorialsTurned(seen);
+
+  expect(opened.tutorialsRaised).toBe(true);
+  expect(opened.tutorialsSeen).toEqual([]);
+  expect(off).toEqual({ ...seen, tutorialsRaised: false });
+  expect(tutorialsTurned(off)).toEqual(seen);
+  expect(tutorialsForgotten(seen)).toEqual(opened);
+  expect(tutorialsForgotten(off)).toEqual({ ...opened, tutorialsRaised: false });
+});
 
 test('a new campaign pins every technology available at its opening, and nothing else', () => {
   const opened = newCampaign(CATALOGUE, CIVILIZATION_ID);

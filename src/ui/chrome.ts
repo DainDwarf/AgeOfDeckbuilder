@@ -602,8 +602,8 @@ export type ChromeButton = {
 };
 
 /**
- * Whether a button is live, whether a gold button wears the kit's steel in its gold's place and in no
- * look, and where else on its surface its face takes the pointer than on its own box.
+ * Whether a button is live, whether it wears the kit's steel in its piece's place and in no look, and
+ * where else on its surface its face takes the pointer than on its own box.
  */
 export type ButtonReach = {
   // Read while the button is built, so whatever it reads is declared before the button is made.
@@ -710,6 +710,22 @@ export type DrawnButton = {
   place(box: Box): void;
 };
 
+/** A button's face as it stands: live, as the kit draws it; greyed, darkened. */
+function greyedFaceUnless(face: Phaser.GameObjects.NineSlice, live: boolean): void {
+  if (live) face.clearTint();
+  else face.setTint(darkeningOf(LOOK.greyedButton));
+}
+
+/** A button's face and word as it stands: live, as the kit draws them; greyed, darkened, its word in the greyed ink. */
+export function greyedUnless(
+  face: Phaser.GameObjects.NineSlice,
+  word: Phaser.GameObjects.Text,
+  live: boolean,
+): void {
+  greyedFaceUnless(face, live);
+  word.setColor(css(live ? LOOK.metalInk : LOOK.greyedButtonInk));
+}
+
 /**
  * A button of the kit on the box, its face named `name`, fitted to the box and taking no pointer.
  * Live, it wears the hover look while it is told the pointer is on it, and the pressed look while a
@@ -731,12 +747,8 @@ export function createDrawnButton(
   const stand = (): void => {
     fit(face, worn(), box);
   };
-  const ink = (): void => {
-    if (live) face.clearTint();
-    else face.setTint(darkeningOf(LOOK.greyedButton));
-  };
   stand();
-  ink();
+  greyedFaceUnless(face, live);
   const dress = (): void => {
     const { frame } = worn();
     if (face.frame.name !== frame) face.setFrame(frame);
@@ -765,7 +777,7 @@ export function createDrawnButton(
       live = on;
       held = false;
       stand();
-      ink();
+      greyedFaceUnless(face, live);
     },
     place(next) {
       box = next;

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { tutorialsForgotten } from '../rules/campaign';
 import type { Command } from '../rules/chronicle';
 import { saveFileName } from '../rules/save-file';
 import { type Bind, boundTo, keyPressed } from './bindings';
@@ -20,7 +21,14 @@ import {
 import { type CoversOverlay, type MetaScreen, openMetaScreen } from './overlay-scene';
 import type { Payout } from './payout';
 import { createScrim, stopsThePointer } from './pointer';
-import { clearSave, keepSave, readSaveFileText, saveFileText } from './save-entry';
+import {
+  campaignHeld,
+  clearSave,
+  keepCampaign,
+  keepSave,
+  readSaveFileText,
+  saveFileText,
+} from './save-entry';
 import { onRefused } from './storage';
 import { createTooltip } from './tooltip';
 
@@ -220,8 +228,12 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
         case 'settings':
         case 'controls':
         case 'graphics':
+        case 'gameplay':
         case 'credits':
           raise(press);
+          return;
+        case 'reset-tutorials':
+          keepCampaign(tutorialsForgotten(campaignHeld()));
           return;
         case 'licences':
           openTab(`${import.meta.env.BASE_URL}${import.meta.env.LICENCES_PAGE}`);

@@ -790,7 +790,8 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       capstoneLanding: () => ledger.landing,
       tutorialDue: (chronicle) => {
         const tutorial = 'settle-phase';
-        if (!onSettlePhase(chronicle) || campaignHeld().tutorialsSeen.includes(tutorial)) {
+        const { tutorialsRaised, tutorialsSeen } = campaignHeld();
+        if (!tutorialsRaised || !onSettlePhase(chronicle) || tutorialsSeen.includes(tutorial)) {
           return undefined;
         }
         return {
