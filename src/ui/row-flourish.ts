@@ -66,6 +66,35 @@ export function nameTurnedAt(elapsed: number): number {
   return easedInOut((elapsed - FLOURISH.length) / INK_TURN);
 }
 
+/** How long a subgoal no longer met takes to turn back to its bullet and the pale ink, at the designed speed. */
+export const UNCHECKING = INK_TURN;
+
+/**
+ * What a check mark lands on that long after it is met at the designed speed, a row's name or a
+ * subgoal's line: its flourish's share, how far its check mark has come in, and how far its words
+ * have turned to the reached ink.
+ */
+export function checkedAt(elapsed: number): {
+  readonly progress: number;
+  readonly came: number;
+  readonly inked: number;
+} {
+  return {
+    progress: flourishShare(elapsed),
+    came: easedOut(elapsed / COMING_IN),
+    inked: nameTurnedAt(elapsed),
+  };
+}
+
+/**
+ * A subgoal's line that long after it is no longer met at the designed speed: how far its check mark
+ * still stands over its bullet, and how far its words still stand in the reached ink.
+ */
+export function uncheckedAt(elapsed: number): { readonly came: number; readonly inked: number } {
+  const left = 1 - easedInOut(elapsed / UNCHECKING);
+  return { came: left, inked: left };
+}
+
 /**
  * How long a folded ledger's row stays out once the last row on it has come to rest, at the wall
  * clock's pace.
@@ -197,11 +226,5 @@ export function rowChangeAt(
   readonly inked: number;
 } {
   const { closed, faded } = rowTurnAt(elapsed, 'line');
-  return {
-    progress: flourishShare(elapsed),
-    height: open - (open - reached) * closed,
-    faded,
-    came: easedOut(elapsed / COMING_IN),
-    inked: nameTurnedAt(elapsed),
-  };
+  return { ...checkedAt(elapsed), height: open - (open - reached) * closed, faded };
 }

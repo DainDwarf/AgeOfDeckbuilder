@@ -9,6 +9,8 @@ import {
   rowGlintsAt,
   rowPaths,
   stampAt,
+  UNCHECKING,
+  uncheckedAt,
 } from './row-flourish';
 
 const [WIDTH, HEIGHT] = [200, 50];
@@ -98,4 +100,12 @@ test('a row closes to its name line over 300 ms eased in and out, its goal and c
   expect(rowChangeAt(FLOURISH.length, HEIGHTS)).toMatchObject({ progress: 1, inked: 0 });
   expect(rowChangeAt((FLOURISH.length + ROW_AT_REST) / 2, HEIGHTS).inked).toBeCloseTo(0.5);
   expect(rowChangeAt(ROW_AT_REST, HEIGHTS).inked).toBe(1);
+});
+
+test('a subgoal no longer met has its check mark fade back to the bullet and its words turn back to the pale ink together, over as long as a reached name takes to turn, eased in and out', () => {
+  expect(UNCHECKING).toBe(ROW_AT_REST - FLOURISH.length);
+  expect(uncheckedAt(0)).toEqual({ came: 1, inked: 1 });
+  expect(uncheckedAt(UNCHECKING / 2)).toEqual({ came: 0.5, inked: 0.5 });
+  expect(uncheckedAt(UNCHECKING / 10).came).toBeGreaterThan(0.9);
+  expect(uncheckedAt(UNCHECKING)).toEqual({ came: 0, inked: 0 });
 });

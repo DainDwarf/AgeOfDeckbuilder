@@ -9,7 +9,6 @@ import { charted } from '../src/rules/sight';
 import type { Chronicle } from '../src/rules/state';
 import { OUT_OF_NOTHING } from '../src/ui/animation-speed';
 import { FLOURISH } from '../src/ui/flourish';
-import { latticeAt } from '../src/ui/marks';
 import { text } from '../src/ui/text';
 import {
   begun,
@@ -37,6 +36,7 @@ import {
   playing,
   readings,
   rested,
+  rightmost,
   ringedTile,
   rowOf,
   tileOnScreen,
@@ -160,14 +160,6 @@ ownBoot(
     expect(problems).toEqual([]);
   },
 );
-
-/**
- * Of the tiles whose claim reaches the achievement, the one standing farthest right on the map, so it
- * stays on the screen with the city carried to its left edge.
- */
-function rightmost(tiles: readonly TileCoords[]): TileCoords {
-  return tiles.reduce((right, tile) => (latticeAt(tile).x > latticeAt(right).x ? tile : right));
-}
 
 /**
  * The ledger folded on the chronicle one claim short, the city carried under the folded tab so that

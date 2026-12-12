@@ -1,9 +1,9 @@
 import { type Chronicle, type MadeCard, onSettlePhase } from '../rules/state';
 import type { Reference } from './text-run';
 
-// A `rules.`, `face.`, `goal.` or `capstone-` entry, `medallion.cards`, `medallion.building`, and an
-// answer's or a capstone's text (`event-text.ts`) may mark a glyph `[<CastSymbol>]` and a name
-// `[<kind>:<id>]` of a kind `REFERENCE_KINDS` lists, which only a run (`text-run.ts`) draws: elsewhere it shows.
+// A `rules.`, `face.`, `goal.`, `subgoal.`, `capstone-`, `medallion.cards` or `medallion.building`
+// entry, and an answer's or a capstone's text (`event-text.ts`), may mark a glyph `[<CastSymbol>]`
+// and a name `[<kind>:<id>]` of a `REFERENCE_KINDS` kind, which only a run (`text-run.ts`) draws: elsewhere it shows.
 /**
  * Every player-facing sentence but the lore (`lore.ts`) and the events' (`event-text.ts`), one entry
  * each. English is the only language.
@@ -428,6 +428,10 @@ const TEXT = {
   'goal.bartering': 'Have {need}[money]',
   'goal.fishing': 'Gain {need}[food] from [terrain:coast]',
   'goal.metalworking': 'Pass the capstone',
+  'subgoal.bullet': '•',
+  'subgoal.first-shelter.site-captured': 'Capture a site',
+  'subgoal.first-shelter.tile-claimed': 'Claim a tile',
+  'subgoal.first-shelter.production-stocked': 'Have {need}[production]',
   'capstone-passes.long-winter': 'Pay every [card:cold-night]',
   'capstone-passes.monument': 'Build the [building:monument]',
   'capstone-passes.siege': 'Kill the [enemy:leader]',
@@ -690,6 +694,11 @@ export function medallionLearned(technology: string): Checked {
 /** An achievement's condition in words, with the need it counts toward; an achievement no entry names is refused. */
 export function achievementGoal(achievement: string, need: number): string {
   return named('goal', achievement, 'the achievement', { need });
+}
+
+/** A subgoal of an achievement in words, with the need it counts toward; a subgoal no entry names is refused. */
+export function subgoalText(achievement: string, subgoal: string, need: number): string {
+  return named('subgoal', `${achievement}.${subgoal}`, 'the subgoal', { need });
 }
 
 /**

@@ -15,7 +15,7 @@ import {
   throughWorker,
 } from '../rules/cards';
 import type { Age, Schedule, Slice, Tables, UnitEntryTable } from '../rules/catalogue';
-import { endedInVictory } from '../rules/chronicle';
+import { endedInVictory, sitesCaptured, tilesClaimed } from '../rules/chronicle';
 import { arrived, shocked, yielded } from '../rules/city';
 import { raided, rowsDrawn } from '../rules/enemies';
 import { MOVE_POINT } from '../rules/map';
@@ -49,6 +49,9 @@ function firebreak(turn: number): number {
 function spears(turn: number): number {
   return 2 * raiders(turn);
 }
+
+/** What the shelter costs, and what Settlement's subgoal asks the stock to hold. */
+const SHELTER_COST = { production: 12 };
 
 /** What an event's raid enters. */
 const RAID: UnitEntryTable = [{ kind: 'warrior', script: 'raider', weight: 1 }];
@@ -130,7 +133,7 @@ const TABLES: Tables = {
       refuses: (_catalogue, chronicle, tile) => movePointsSpent(chronicle, tile),
       effect: (_catalogue, paid, at) => refreshed(paid, at),
     },
-    shelter: { kind: 'building', cost: { production: 12 }, ...builds('shelter') },
+    shelter: { kind: 'building', cost: SHELTER_COST, ...builds('shelter') },
     hunger: {
       kind: 'hazard',
       cost: { production: 4 },
@@ -434,6 +437,14 @@ export const NOMADIC: Slice = {
         need: 1,
         technology: 'settlement',
         influence: 3,
+        subgoals: {
+          'site-captured': { ...sitesCaptured(), need: 1 },
+          'tile-claimed': { ...tilesClaimed(), need: 1 },
+          'production-stocked': {
+            count: (_catalogue, chronicle) => chronicle.resources.production,
+            need: SHELTER_COST.production,
+          },
+        },
       },
     },
     victory: 'first-shelter',

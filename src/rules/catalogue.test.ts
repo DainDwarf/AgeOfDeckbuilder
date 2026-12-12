@@ -93,12 +93,23 @@ const HOARD_DECLARED = achievementOf(CATALOGUE, AGE, HOARD);
 
 const GRANARY_DECLARED = technologyOf(CATALOGUE, GRANARY);
 
-test('a catalogue whose achievement needs a count below one, or pays influence below nought, is refused', () => {
-  for (const off of [{ need: 0 }, { need: 1.5 }, { influence: -1 }]) {
+test('a catalogue whose achievement or one of its subgoals needs a count that is not a whole number of at least one, whose achievement pays influence below nought, or whose achievement declares subgoals holding none, is refused', () => {
+  const subgoal = (need: number) => ({ PH_Stocked: { count: () => 0, need } });
+  for (const off of [
+    { need: 0 },
+    { need: 1.5 },
+    { influence: -1 },
+    { subgoals: subgoal(0) },
+    { subgoals: subgoal(1.5) },
+    { subgoals: {} },
+  ]) {
     expect(() => catalogued(achieved({ [HOARD]: { ...HOARD_DECLARED, ...off } }))).toThrow(
       /^fixture: /,
     );
   }
+  expect(() =>
+    catalogued(achieved({ [HOARD]: { ...HOARD_DECLARED, subgoals: subgoal(1) } })),
+  ).not.toThrow();
   expect(() =>
     catalogued(achieved({ [HOARD]: { ...HOARD_DECLARED, influence: 0 } })),
   ).not.toThrow();

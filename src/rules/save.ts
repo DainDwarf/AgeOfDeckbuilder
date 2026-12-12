@@ -56,6 +56,7 @@ import {
   type Rewards,
   type Snapshot,
   type SnapshotUnit,
+  type Tally,
   type Timeline,
 } from './state';
 import {
@@ -621,14 +622,40 @@ function chronicleOf(catalogue: Catalogue, slot: Slot): Chronicle {
     ...piles,
     achievements: list(catalogue, field('achievements'), (item) => {
       const held = record(catalogue, item);
+      const named = id(catalogue, held('id'), (read, achievement) =>
+        achievementOf(read, age, achievement),
+      );
+      const subgoalTallies = optional(held('subgoalTallies'), (slot) =>
+        subgoalTalliesOf(catalogue, slot, age, named),
+      );
       return {
-        id: id(catalogue, held('id'), (read, named) => achievementOf(read, age, named)),
+        id: named,
         reached: flag(catalogue, held('reached')),
         tally: integers(catalogue, held('tally')),
+        ...(subgoalTallies === undefined ? {} : { subgoalTallies }),
       };
     }),
     ending: optional(field('ending'), (item) => endingOf(catalogue, item)),
   };
+}
+
+/** The tallies of an achievement's subgoals, by subgoal; one naming a subgoal it does not declare is refused. */
+function subgoalTalliesOf(
+  catalogue: Catalogue,
+  slot: Slot,
+  age: string,
+  achievement: string,
+): Record<string, Tally> {
+  const { subgoals = {} } = achievementOf(catalogue, age, achievement);
+  const field = record(catalogue, slot);
+  return Object.fromEntries(
+    Object.keys(object(catalogue, slot)).map((subgoal) => {
+      if (!Object.hasOwn(subgoals, subgoal)) {
+        refused(catalogue, slot, `names no subgoal ${subgoal} of the achievement ${achievement}`);
+      }
+      return [subgoal, integers(catalogue, field(subgoal))];
+    }),
+  );
 }
 
 /** A tile the save names; one the map does not hold is refused. */

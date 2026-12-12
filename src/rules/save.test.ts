@@ -12,7 +12,7 @@ import {
   unpinned,
 } from './campaign';
 import { bonusOf, catalogued, entered } from './catalogue';
-import { apply, type Command, outcome } from './chronicle';
+import { apply, type Command, outcome, tilesClaimed } from './chronicle';
 import { enemyEntering } from './enemies';
 import {
   AGE,
@@ -31,12 +31,14 @@ import {
   cityOf,
   endedTurn,
   FALLOW,
+  FEAST,
   FROST,
   field,
   GRANARY,
   HOARD,
   hoardedVictory,
   namesOf,
+  onlyStocks,
   onTheNeutralCity,
   openedWithACamp,
   opening,
@@ -44,12 +46,14 @@ import {
   preparedOnTheCity,
   QUIET,
   REGION,
+  reaching,
   SCRIPT,
   SITE,
   SURVEY,
   SURVEYED,
   skiff,
   standing,
+  subgoaled,
   surveying,
   TITHE,
   TITHE_RISE,
@@ -91,15 +95,19 @@ function withCivilization(
 /** Where in the save the fixture's civilization stands. */
 const CIVILIZATION_AT = `campaign.civilizations.${CIVILIZATION_ID}`;
 
-/** The save's text with the chronicle it holds changed after it was written. */
-function tampered(save: ChronicleSave, change: (chronicle: Chronicle) => object): string {
-  const written = JSON.parse(writeSave(CATALOGUE, campaign(), save)) as ChronicleSave;
+/** The save's text with the chronicle it holds changed after it was written, on the content handed. */
+function tampered(
+  save: ChronicleSave,
+  change: (chronicle: Chronicle) => object,
+  catalogue = CATALOGUE,
+): string {
+  const written = JSON.parse(writeSave(catalogue, campaign(), save)) as ChronicleSave;
   return JSON.stringify({ ...written, chronicle: change(written.chronicle) });
 }
 
 /** What reading the text drops, the campaign beside the chronicle standing whole. */
-function chronicleDropped(text: string): readonly string[] {
-  const read = readSave(CATALOGUE, text);
+function chronicleDropped(text: string, catalogue = CATALOGUE): readonly string[] {
+  const read = readSave(catalogue, text);
   expect(read.campaign).toEqual(campaign());
   expect(read.chronicle).toBeUndefined();
   return read.dropped;
@@ -150,6 +158,38 @@ test('a chronicle saved and read back keeps every achievement’s tally, and cou
   const loaded = read.chronicle.chronicle;
   const counted = outcome(apply(CATALOGUE, loaded, aimedAt(loaded, forest)));
   expect(achievementIn(counted, SURVEY).reached).toBe(true);
+});
+
+test('a chronicle saved and read back keeps every subgoal’s tally, and one naming a subgoal its achievement does not declare, or a tally of no integer, is dropped', () => {
+  const claiming = subgoaled(FEAST, { PH_Claimed: { ...tilesClaimed(), need: 1 } });
+  const city = reaching([], { tiles: field(2), resources: onlyStocks({ culture: 9 }) });
+  const claimed = outcome(apply(claiming, city, { type: 'claim', tile: { q: 0, r: 1 } }));
+  const save = { chronicle: claimed, civilization: CIVILIZATION_ID };
+  const at = claimed.achievements.findIndex(({ id }) => id === FEAST);
+  const reading = (subgoalTallies: object): readonly string[] =>
+    chronicleDropped(
+      tampered(
+        save,
+        (chronicle) => ({
+          ...chronicle,
+          achievements: chronicle.achievements.map((held, place) =>
+            place === at ? { ...held, subgoalTallies } : held,
+          ),
+        }),
+        claiming,
+      ),
+      claiming,
+    );
+  const where = `the save's chronicle.achievements[${at}].subgoalTallies`;
+
+  expect(achievementIn(claimed, FEAST).subgoalTallies).toEqual({ PH_Claimed: { claimed: 1 } });
+  expect(readSave(claiming, writeSave(claiming, campaign(), save)).chronicle).toEqual(save);
+  expect(reading({ PH_Unheld: {} })).toEqual([
+    `fixture: ${where} names no subgoal PH_Unheld of the achievement ${FEAST}`,
+  ]);
+  expect(reading({ PH_Claimed: { claimed: 0.5 } })).toEqual([
+    `fixture: ${where}.PH_Claimed.claimed is not an integer`,
+  ]);
 });
 
 test('a chronicle saved with a unit embarked on a raft reads back with both as they stand, and the unit disembarks from it as it would have', () => {

@@ -25,6 +25,7 @@ Each row lists the forbidden near-synonyms so the review and the lint hook can c
 | **unknown technology** | A technology that needs one not learned; the player is told only that it is there. | mystery, locked, secret |
 | **pin** | To hold an available technology in view: while a chronicle reads its achievement, the chronicle screen shows it. | track (for an achievement), follow (for an achievement), watch (for an achievement), bookmark |
 | **achievement** | A goal a chronicle can reach; its technology is learned by reaching it. | mission, objective, quest, milestone |
+| **subgoal** | One part of an achievement's goal, checked while it is met; it pays and earns nothing. | step, task, objective, milestone |
 | **influence** | The meta-currency a chronicle pays at its ending, for its achievements and the influence cards still in it. | gold, XP |
 | **price** | The influence one more copy of a card is bought for. | fee, rate, value (for a card) |
 | **base price** | The price of a card owned once, which the card's age sets for all its cards. | base cost, starting price, flat price |

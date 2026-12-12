@@ -603,9 +603,9 @@ export type Site = {
 };
 
 /**
- * An achievement: its count on the chronicle and its tally, read toward its need, the technology it
- * earns, the influence it pays, and, for one that keeps a tally, the tally a command leaves it, read
- * off the chronicle the command started on, the stages it resolved as and the tally as it stood.
+ * An achievement: its count on the chronicle and its tally toward its need, its technology, its
+ * influence, the tally a command leaves one keeping a tally, read off the chronicle it started on, its
+ * stages and the tally as it stood, and its subgoals by id, in the order it declares them.
  */
 export type Achievement = {
   readonly count: (catalogue: Catalogue, chronicle: Chronicle, tally: Tally) => number;
@@ -618,7 +618,11 @@ export type Achievement = {
     stages: readonly Stage[],
     tally: Tally,
   ) => Tally;
+  readonly subgoals?: Readonly<Record<string, Subgoal>>;
 };
+
+/** A subgoal: its count, its need and the tally it keeps, read as an achievement's are. */
+export type Subgoal = Pick<Achievement, 'count' | 'need' | 'tallies'>;
 
 /**
  * A technology: the technologies it needs, and what it unlocks — cards, each with the copies added
@@ -1206,11 +1210,17 @@ function treeHeld(content: Catalogue): void {
       refuse(content, `the age ${age} names the victory ${victory}, which it does not own`);
     }
     victories.push(achievements[victory].technology);
-    for (const [id, { need, influence, technology }] of Object.entries(achievements)) {
+    for (const [id, { need, influence, technology, subgoals }] of Object.entries(achievements)) {
       const owner = ownedBy.get(id);
       if (owner !== undefined) refuse(content, `the ages ${owner} and ${age} both own ${id}`);
       ownedBy.set(id, age);
       needHeld(content, `the achievement ${id}`, need);
+      if (subgoals !== undefined && Object.keys(subgoals).length === 0) {
+        refuse(content, `the subgoals of the achievement ${id} hold no subgoal`);
+      }
+      for (const [subgoal, held] of Object.entries(subgoals ?? {})) {
+        needHeld(content, `the subgoal ${subgoal} of the achievement ${id}`, held.need);
+      }
       if (!Number.isInteger(influence) || influence < 0) {
         refuse(content, `the achievement ${id} pays ${influence} influence`);
       }

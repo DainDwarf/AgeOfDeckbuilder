@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { achievementOf, type Catalogue, capstoneOf } from '../rules/catalogue';
-import { capstoneCountOn, countOn } from '../rules/chronicle';
+import { capstoneCountOn, countOn, type SubgoalRead, subgoalsOn } from '../rules/chronicle';
 import type { Stage } from '../rules/stages';
 import { type Chronicle, type ChronicleAchievement, capstoneLanded } from '../rules/state';
 import { atWallClock, INTO_NOTHING, OUT_OF_NOTHING } from './animation-speed';
@@ -32,12 +32,15 @@ import { createPanel, cutToStencil, type Held, type Panel } from './panel';
 import { LEDGER, LOG } from './pinned-layout';
 import { drawRun, NAME_LINE, NAME_STYLE, PAD_X, PAD_Y, TEXT_LINE, TEXT_STYLE } from './plate';
 import {
+  checkedAt,
   checkMarkScale,
   flourishShare,
   OUT_STAY,
   ROW_AT_REST,
   ROW_TURN,
   rowChangeAt,
+  UNCHECKING,
+  uncheckedAt,
 } from './row-flourish';
 import { type Name, namedAt, spotOn } from './run-label';
 import type { SmallCards } from './small-card';
@@ -46,13 +49,31 @@ import {
   achievementReached,
   capstoneLays,
   capstonePasses,
+  subgoalText,
   technologyName,
   text,
 } from './text';
 import type { Tooltip } from './tooltip';
 
-/** An achievement the ledger reads, and the technology it earns. */
-type Pinned = { readonly id: string; readonly technology: string; readonly need: number };
+/** An achievement the ledger reads, the technology it earns, and its subgoals. */
+type Pinned = {
+  readonly id: string;
+  readonly technology: string;
+  readonly need: number;
+  readonly subgoals: readonly Pick<SubgoalRead, 'id' | 'need'>[];
+};
+
+/** A subgoal coming to be met, or no longer met, and how long after it its line stands at the designed speed. */
+type SubgoalChange = { readonly met: boolean; readonly elapsed: number };
+
+/** A subgoal's line on its achievement's row, and its change played on it. */
+type SubgoalLine = {
+  readonly name: string;
+  /** The line standing in its change, or at rest. */
+  changing(change: SubgoalChange | undefined): void;
+  /** Where it stands on the screen, as its flourish draws there. */
+  onScreen(): Omit<RowFlourishAt, 'shown'>;
+};
 
 /** A row of the ledger: what of it reacts to the pointer, and its laying at a top as the chronicle stands. */
 type Row = {
@@ -67,6 +88,8 @@ type AchievementRow = Row & {
   readonly root: Phaser.GameObjects.Container;
   /** How tall it stands reading its goal. */
   readonly open: number;
+  /** Its subgoals' lines, in the order the achievement declares them. */
+  readonly lines: readonly SubgoalLine[];
   /** The row standing that long after its reach at the designed speed, or at rest. */
   reaching(elapsed: number | undefined): void;
   /** The rule standing along its top, or not. */
@@ -147,12 +170,27 @@ type Out = {
   motion: Phaser.Tweens.Tween | undefined;
 };
 
-/** A reach playing on its row: how long after it the row stands, the motion carrying it, and its flourish's marks. */
-type Reach = {
-  elapsed: number;
-  readonly motion: Phaser.Tweens.Tween;
+/** A flourish's marks, and the way to draw them at a share of the flourish. */
+type RowFlourish = {
   readonly mark: RowFlourishMark;
   readonly draw: (progress: number, at: RowFlourishAt) => void;
+};
+
+/** A reach playing on its row: how long after it the row stands, the motion carrying it, and its flourish. */
+type Reach = RowFlourish & {
+  elapsed: number;
+  readonly motion: Phaser.Tweens.Tween;
+};
+
+/**
+ * A subgoal's change playing on its line: which way it went, how long after it the line stands, the
+ * motion carrying it, and the flourish of one met.
+ */
+type Check = {
+  readonly met: boolean;
+  elapsed: number;
+  readonly motion: Phaser.Tweens.Tween;
+  readonly flourish: RowFlourish | undefined;
 };
 
 /**
@@ -200,9 +238,10 @@ export function createPinnedAchievements(
   readonly landing: CapstoneLanding;
   readonly scrolls: Pick<Panel, 'under' | 'wheel'>;
 } {
-  const read = chronicle.achievements.flatMap(({ id }): Pinned[] => {
-    const { technology, need } = achievementOf(catalogue, chronicle.age, id);
-    return pins.includes(technology) ? [{ id, technology, need }] : [];
+  const read = chronicle.achievements.flatMap((held): Pinned[] => {
+    const { technology, need } = achievementOf(catalogue, chronicle.age, held.id);
+    if (!pins.includes(technology)) return [];
+    return [{ id: held.id, technology, need, subgoals: subgoalsOn(catalogue, chronicle, held) }];
   });
 
   const tab = createFoldTab(scene, on, {
@@ -253,6 +292,7 @@ export function createPinnedAchievements(
   /** The ledger's foot and its rows' as last laid. */
   let laid = { foot: 0, rows: 0 };
   const reaches = new Map<AchievementRow, Reach>();
+  const checks = new Map<SubgoalLine, Check>();
   let out: Out | undefined;
   let landing: RowLanding | undefined;
 
@@ -280,15 +320,22 @@ export function createPinnedAchievements(
     tab.giveWay(out.share);
   };
 
-  /** Every reach's flourish drawn where its row stands, and its goal cut there. */
+  /** Whether a box on the screen stands inside the ledger's frame. */
+  const framed = ({ y, height }: Box): boolean => y + height > LEDGER.top && y < laid.foot;
+
+  /** Every reach's flourish drawn where its row stands, and its goal cut there; every subgoal met's, where its line stands. */
   const drawReaches = (): void => {
     for (const [row, reach] of reaches) {
       const at = row.onScreen();
       row.cut(at);
       const progress = flourishShare(reach.elapsed);
-      const framed =
-        out?.rows.includes(row) === true || (at.y + at.height > LEDGER.top && at.y < laid.foot);
-      reach.draw(progress, { ...at, shown: progress < 1 && framed });
+      const seen = out?.rows.includes(row) === true || framed(at);
+      reach.draw(progress, { ...at, shown: progress < 1 && seen });
+    }
+    for (const [line, { elapsed, flourish: lit }] of checks) {
+      const at = line.onScreen();
+      const progress = flourishShare(elapsed);
+      lit?.draw(progress, { ...at, shown: progress < 1 && framed(at) });
     }
   };
 
@@ -346,18 +393,28 @@ export function createPinnedAchievements(
     drawReaches();
   };
 
-  /** The row's reach played from its first moment, its flourish drawn over it. */
-  const flourish = (row: AchievementRow): void => {
+  /** A flourish's marks taken from those spare, or made, named for what they play on. */
+  const flourishMarks = (name: string): RowFlourish => {
     const mark =
       spareMarks.pop() ??
       rowFlourishMark(scene, marks, `pinned-flourish-${marksMade++}`, {
         width: ROW_WIDTH,
         height: tallest,
       });
+    return { mark, draw: showRowFlourish(mark, `flourish-${name}`) };
+  };
+
+  /** A flourish's marks hidden and spare again. */
+  const spared = (mark: RowFlourishMark): void => {
+    mark.layer.setVisible(false);
+    spareMarks.push(mark);
+  };
+
+  /** The row's reach played from its first moment, its flourish drawn over it. */
+  const flourish = (row: AchievementRow): void => {
     const playing: Reach = {
       elapsed: 0,
-      mark,
-      draw: showRowFlourish(mark, `flourish-${row.root.name}`),
+      ...flourishMarks(row.root.name),
       motion: scene.tweens.addCounter({
         from: 0,
         to: ROW_AT_REST,
@@ -379,9 +436,49 @@ export function createPinnedAchievements(
   /** The reach on the row taken off, the row at rest. */
   const rest = (row: AchievementRow, reach: Reach): void => {
     reaches.delete(row);
-    reach.mark.layer.setVisible(false);
-    spareMarks.push(reach.mark);
+    spared(reach.mark);
     row.reaching(undefined);
+  };
+
+  /** The change playing on the line taken down, the line at rest. */
+  const unchecked = (line: SubgoalLine): void => {
+    const playing = checks.get(line);
+    if (playing === undefined) return;
+    playing.motion.stop();
+    checks.delete(line);
+    if (playing.flourish !== undefined) spared(playing.flourish.mark);
+    line.changing(undefined);
+  };
+
+  /**
+   * A subgoal coming to be met, or no longer met, played on its line from its first moment over what
+   * played there, the flourish drawn over a line met; nothing plays with the ledger folded.
+   */
+  const check = (line: SubgoalLine, met: boolean): void => {
+    unchecked(line);
+    if (tab.folded) return;
+    const length = met ? ROW_AT_REST : UNCHECKING;
+    const playing: Check = {
+      met,
+      elapsed: 0,
+      flourish: met ? flourishMarks(line.name) : undefined,
+      motion: scene.tweens.addCounter({
+        from: 0,
+        to: length,
+        duration: length,
+        onUpdate: (counter) => {
+          playing.elapsed = counter.getValue() ?? 0;
+          line.changing({ met, elapsed: playing.elapsed });
+          lay();
+        },
+        onComplete: () => {
+          unchecked(line);
+          lay();
+        },
+      }),
+    };
+    checks.set(line, playing);
+    line.changing({ met, elapsed: 0 });
   };
 
   /** The folded ledger's row coming out of the edge from where it stands, its waiting rows' flourishes starting once it stands whole. */
@@ -462,6 +559,7 @@ export function createPinnedAchievements(
 
   /** An achievement reached on its row: played there, or on the folded ledger's row brought out for it. */
   const reach = (row: AchievementRow): void => {
+    for (const line of row.lines) unchecked(line);
     if (!tab.folded) {
       flourish(row);
       return;
@@ -507,6 +605,7 @@ export function createPinnedAchievements(
       playing.motion.stop();
       rest(row, playing);
     }
+    for (const line of [...checks.keys()]) unchecked(line);
     if (out !== undefined) {
       out.motion?.stop();
       for (const row of out.waiting) row.reaching(undefined);
@@ -560,6 +659,18 @@ export function createPinnedAchievements(
         for (const row of achievementRows) {
           if (!rowIn(stage.before, row.id).reached && rowIn(stage.chronicle, row.id).reached) {
             reach(row);
+          }
+        }
+      }
+      if (stage.kind === 'change') {
+        for (const row of achievementRows) {
+          if (row.lines.length === 0) continue;
+          const [was, now] = [rowIn(stage.before, row.id), rowIn(stage.chronicle, row.id)];
+          if (was.reached || now.reached) continue;
+          const before = subgoalsOn(catalogue, stage.before, was);
+          const after = subgoalsOn(catalogue, stage.chronicle, now);
+          for (const [at, line] of row.lines.entries()) {
+            if (before[at].met !== after[at].met) check(line, after[at].met);
           }
         }
       }
@@ -649,14 +760,20 @@ function rowFormOf(
 }
 
 /**
- * What a row reads under its name line: entries drawn one under the other as the goal is, in one
- * container, `<plate>-goal-run`, each label named as handed; the names in them react to the pointer
- * while the row reads them.
+ * What a row reads under its name line: entries drawn one under the other as the goal is, each set in
+ * as far as handed, in one container, `<plate>-goal-run`, each label named as handed; the names in
+ * them react to the pointer while the row reads them.
  */
 type GoalRead = {
   readonly run: Phaser.GameObjects.Container;
   /** How tall the row stands reading it. */
   readonly height: number;
+  /** Each entry's label, the top of its first line in the row and how many lines it stands on. */
+  readonly laid: readonly {
+    readonly label: Phaser.GameObjects.Text;
+    readonly top: number;
+    readonly lines: number;
+  }[];
   /** The names read, reacting, or none. */
   read(on: boolean): void;
   /** The name read under a point of the design space, and nothing where none is. */
@@ -670,7 +787,7 @@ type GoalRead = {
 function goalReadOf(
   scene: Phaser.Scene,
   { face, plate, on }: { face: Phaser.GameObjects.Container; plate: string; on: Stratum },
-  entries: readonly { readonly entry: string; readonly label: string }[],
+  entries: readonly { readonly entry: string; readonly label: string; readonly inset?: number }[],
   small: SmallCards,
 ): GoalRead {
   const run = scene.add.container(0, 0).setName(`${plate}-goal-run`);
@@ -678,12 +795,15 @@ function goalReadOf(
   const { stencil, mask } = cutToStencil(scene, run, on.camera);
   mask?.setActive(false);
   const drawn: Name[] = [];
+  const laid: GoalRead['laid'][number][] = [];
   let lines = 0;
-  for (const { entry, label } of entries) {
-    const at = { x: PAD_X, y: PAD_Y + NAME_LINE + TEXT_LINE * lines + TEXT_LINE / 2 };
-    const one = drawRun(scene, run, entry, at, LEDGER.width - 2 * PAD_X, LOOK.charcoalInk);
+  for (const { entry, label, inset = 0 } of entries) {
+    const top = PAD_Y + NAME_LINE + TEXT_LINE * lines;
+    const at = { x: PAD_X + inset, y: top + TEXT_LINE / 2 };
+    const one = drawRun(scene, run, entry, at, LEDGER.width - 2 * PAD_X - inset, LOOK.charcoalInk);
     one.label.setName(label);
     drawn.push(...one.names);
+    laid.push({ label: one.label, top, lines: one.lines });
     lines += one.lines;
   }
   let names: readonly Name[] = drawn;
@@ -691,6 +811,7 @@ function goalReadOf(
   return {
     run,
     height: NAME_ROW + TEXT_LINE * lines,
+    laid,
     read(on) {
       names = on ? drawn : [];
       face.setData('names', names);
@@ -857,7 +978,7 @@ function createRow(
   scene: Phaser.Scene,
   held: Phaser.GameObjects.Container,
   catalogue: Catalogue,
-  { id, technology, need }: Pinned,
+  { id, technology, need, subgoals }: Pinned,
   { small, inspect, on }: { small: SmallCards; inspect: (name: Name) => void; on: Stratum },
 ): AchievementRow {
   const plate = `pinned-achievement-${technology}`;
@@ -869,14 +990,7 @@ function createRow(
     ruled: true,
   });
   const count = endOf('count');
-
-  const lit = [
-    scene.add.rectangle(0, 0, ROW_WIDTH, NAME_ROW, LOOK.influence),
-    scene.add
-      .rectangle(0, 0, ROW_WIDTH, NAME_ROW, LOOK.influence)
-      .setBlendMode(Phaser.BlendModes.ADD),
-  ].map((part) => part.setOrigin(0).setVisible(false));
-  root.addAt(lit, root.list.indexOf(face));
+  const lit = litUnder(scene, root, face);
 
   // Measured off the entry itself, or the name jumps as the row comes to rest reading it.
   const wide = named.setText(reachedName).width;
@@ -894,19 +1008,48 @@ function createRow(
   const goal = goalReadOf(
     scene,
     { face, plate, on },
-    [{ entry: achievementGoal(id, need), label: `${plate}-goal` }],
+    [
+      { entry: achievementGoal(id, need), label: `${plate}-goal` },
+      ...subgoals.map((subgoal) => ({
+        entry: subgoalText(id, subgoal.id, subgoal.need),
+        label: `${plate}-subgoal-${subgoal.id}`,
+        inset: SUBGOAL_INSET.words,
+      })),
+    ],
     small,
   );
   const fullHeight = goal.height;
   const goalRun = goal.run;
+  const lines = goal.laid
+    .slice(1)
+    .map((entry) => subgoalLineOf(scene, { root, face, run: goalRun }, entry, checkMark));
 
   /** How long after its reach the row stands at the designed speed, and nothing at rest. */
   let elapsed: number | undefined;
 
+  /** Its subgoals as the chronicle reads them, its lines laid as they stand. */
+  const linesLaid = (standing: Chronicle): SubgoalRead[] => {
+    const read = subgoalsOn(catalogue, standing, rowIn(standing, id));
+    for (const [at, line] of lines.entries()) line.lay(read[at].met);
+    return read;
+  };
+
+  /**
+   * Its count set, reading its need where `full`, and whether a count reads: the subgoals met over
+   * their number where it has subgoals, and its count over its need where that need is over one.
+   */
+  const counted = (standing: Chronicle, read: readonly SubgoalRead[], full: boolean): boolean => {
+    const [counting, needed] =
+      lines.length > 0
+        ? [read.filter(({ met }) => met).length, lines.length]
+        : [countOn(catalogue, standing, rowIn(standing, id)), need];
+    count.setText(text('achievement.count', { count: full ? needed : counting, need: needed }));
+    return lines.length > 0 || need > 1;
+  };
+
   /** The row at rest as the chronicle stands; how tall it stands. */
   const atRest = (standing: Chronicle, top: number): number => {
-    const row = rowIn(standing, id);
-    const { reached } = row;
+    const { reached } = rowIn(standing, id);
     const height = reached ? NAME_ROW : fullHeight;
     standAt(top, height);
     goalRun.setVisible(!reached).setAlpha(1);
@@ -915,16 +1058,14 @@ function createRow(
     named.setText(reached ? reachedName : name).setX(PAD_X);
     inked(check, LOOK.charcoalInk);
     check.setVisible(false).setAlpha(1).setScale(1);
-    count
-      .setText(text('achievement.count', { count: countOn(catalogue, standing, row), need }))
-      .setVisible(!reached && need > 1)
-      .setAlpha(1);
-    for (const part of lit) part.setVisible(false);
+    const read = linesLaid(standing);
+    count.setVisible(counted(standing, read, false) && !reached).setAlpha(1);
+    lightAt(lit, undefined);
     return height;
   };
 
-  /** The row that long after its reach; how tall it stands. */
-  const reaching = (since: number, top: number): number => {
+  /** The row that long after its reach as the chronicle stands; how tall it stands. */
+  const reaching = (standing: Chronicle, since: number, top: number): number => {
     const change = rowChangeAt(since, { open: fullHeight, reached: NAME_ROW });
     standAt(top, change.height);
     goalRun.setVisible(change.faded < 1).setAlpha(1 - change.faded);
@@ -937,19 +1078,9 @@ function createRow(
       .setVisible(change.came > 0)
       .setAlpha(change.came)
       .setScale(checkMarkScale(change.progress));
-    count
-      .setText(text('achievement.count', { count: need, need }))
-      .setVisible(need > 1 && change.faded < 1)
-      .setAlpha(1 - change.faded);
-    const { laid, added } = litAt(change.progress);
-    lit[0]
-      .setSize(ROW_WIDTH, change.height)
-      .setFillStyle(LOOK.influence, laid)
-      .setVisible(laid > 0);
-    lit[1]
-      .setSize(ROW_WIDTH, change.height)
-      .setFillStyle(LOOK.influence, added)
-      .setVisible(added > 0);
+    const read = linesLaid(standing);
+    count.setVisible(counted(standing, read, true) && change.faded < 1).setAlpha(1 - change.faded);
+    lightAt(lit, { y: 0, height: change.height, progress: change.progress });
     return change.height;
   };
 
@@ -957,6 +1088,7 @@ function createRow(
     id,
     root,
     open: fullHeight,
+    lines,
     held: {
       get box() {
         return box();
@@ -971,7 +1103,7 @@ function createRow(
       },
     },
     lay(standing, top) {
-      return elapsed === undefined ? atRest(standing, top) : reaching(elapsed, top);
+      return elapsed === undefined ? atRest(standing, top) : reaching(standing, elapsed, top);
     },
     reaching(since) {
       elapsed = since;
@@ -993,6 +1125,118 @@ function createRow(
     cut(at) {
       const cutting = elapsed !== undefined && elapsed > 0 && goalRun.visible;
       goal.cut(cutting ? at : undefined);
+    },
+  };
+}
+
+/** How far in from the goal's left edge a subgoal's bullet stands, and its words. */
+const SUBGOAL_INSET = { bullet: 10, words: 20 };
+
+/** The two lights a flourish lays over what it lights, laid and added, hidden under the row's face. */
+function litUnder(
+  scene: Phaser.Scene,
+  root: Phaser.GameObjects.Container,
+  face: Phaser.GameObjects.Container,
+): readonly [Phaser.GameObjects.Rectangle, Phaser.GameObjects.Rectangle] {
+  const laid = scene.add.rectangle(0, 0, ROW_WIDTH, NAME_ROW, LOOK.influence);
+  const added = scene.add
+    .rectangle(0, 0, ROW_WIDTH, NAME_ROW, LOOK.influence)
+    .setBlendMode(Phaser.BlendModes.ADD);
+  for (const part of [laid, added]) part.setOrigin(0).setVisible(false);
+  root.addAt([laid, added], root.list.indexOf(face));
+  return [laid, added];
+}
+
+/** The lights laid along the row from a top that tall, at a share of the flourish, or hidden. */
+function lightAt(
+  [laid, added]: ReturnType<typeof litUnder>,
+  at: { readonly y: number; readonly height: number; readonly progress: number } | undefined,
+): void {
+  const lit = at === undefined ? { laid: 0, added: 0 } : litAt(at.progress);
+  for (const [part, strength] of [
+    [laid, lit.laid],
+    [added, lit.added],
+  ] as const) {
+    part.setVisible(strength > 0);
+    if (at !== undefined && strength > 0) {
+      part
+        .setPosition(0, at.y)
+        .setSize(ROW_WIDTH, at.height)
+        .setFillStyle(LOOK.influence, strength);
+    }
+  }
+}
+
+/** A subgoal's line as its row lays it. */
+type LaidLine = SubgoalLine & {
+  /** The line laid in its change while one plays, or else as the subgoal stands met or not. */
+  lay(met: boolean): void;
+};
+
+/**
+ * A subgoal's line on the entry laid for it, named as the entry's label: a bullet before its words,
+ * `<label>-bullet`, the check mark in the bullet's place once it is met, `<label>-check`, and its
+ * words in the reached ink then; and the lights its flourish lays.
+ */
+function subgoalLineOf(
+  scene: Phaser.Scene,
+  { root, face, run }: Record<'root' | 'face' | 'run', Phaser.GameObjects.Container>,
+  { label, top, lines }: GoalRead['laid'][number],
+  checkMark: string,
+): LaidLine {
+  const middle = top + TEXT_LINE / 2;
+  const style = { ...TEXT_STYLE, color: css(LOOK.charcoalInk) };
+  const bullet = addText(scene, PAD_X + SUBGOAL_INSET.bullet, middle, text('subgoal.bullet'), style)
+    .setOrigin(0, 0.5)
+    .setName(`${label.name}-bullet`);
+  const check = addText(scene, bullet.x + bullet.width / 2, middle, checkMark, style)
+    .setOrigin(0.5)
+    .setName(`${label.name}-check`);
+  run.add([bullet, check]);
+  const lit = litUnder(scene, root, face);
+  const height = TEXT_LINE * lines;
+  let change: SubgoalChange | undefined;
+
+  /** The line with its check mark come in that far over its bullet, that large, and its words turned that far to the reached ink. */
+  const stand = (came: number, turned: number, scale: number): void => {
+    const ink = colourOver(LOOK.reachedAchievementInk, LOOK.charcoalInk, turned);
+    inked(label, ink);
+    inked(check, ink);
+    bullet.setVisible(came < 1).setAlpha(1 - came);
+    check
+      .setVisible(came > 0)
+      .setAlpha(came)
+      .setScale(scale);
+  };
+
+  return {
+    name: label.name,
+    changing(next) {
+      change = next;
+    },
+    lay(met) {
+      if (change === undefined) {
+        stand(met ? 1 : 0, met ? 1 : 0, 1);
+        lightAt(lit, undefined);
+      } else if (change.met) {
+        const { progress, came, inked: turned } = checkedAt(change.elapsed);
+        stand(came, turned, checkMarkScale(progress));
+        lightAt(lit, { y: top, height, progress });
+      } else {
+        const { came, inked: turned } = uncheckedAt(change.elapsed);
+        stand(came, turned, 1);
+        lightAt(lit, undefined);
+      }
+    },
+    onScreen() {
+      const { tx, ty } = root.getWorldTransformMatrix();
+      return {
+        x: tx,
+        y: ty + top,
+        width: ROW_WIDTH,
+        height,
+        stamp: { x: check.x, y: check.y - top },
+      };
     },
   };
 }

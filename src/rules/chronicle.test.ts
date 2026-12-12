@@ -8,7 +8,10 @@ import {
   launched,
   outcome,
   playsOn,
+  sitesCaptured,
+  subgoalsOn,
   terrainsPlayedOn,
+  tilesClaimed,
   turnsPlaying,
   unitsKilledBy,
 } from './chronicle';
@@ -22,6 +25,7 @@ import {
   aimedAtUnit,
   attackOn,
   begunOn,
+  besideTheNeutral,
   builtOn,
   CAMP,
   CAMPS,
@@ -33,6 +37,7 @@ import {
   CROWD_NEED,
   camped,
   cityOf,
+  claimOf,
   endedTurn,
   everyCard,
   FEAST,
@@ -48,6 +53,8 @@ import {
   NO_DEALS,
   NO_GROWTH,
   namesOf,
+  neutralStanding,
+  onlyStocks,
   opening,
   plains,
   QUIET,
@@ -55,12 +62,15 @@ import {
   RIVERSIDE,
   reaching,
   riverBetween,
+  SITE,
+  type Standing,
   SURVEY,
   SURVEYED,
   settledLaunch,
   settledOn,
   stagedBy,
   standing,
+  subgoaled,
   surveying,
   TILLAGE,
   victoryOf,
@@ -81,6 +91,7 @@ import {
   cardsOutOfHand,
   FIRST_KEY,
   idle,
+  withCityRows,
 } from './state';
 
 /** A disc of plain out to eight, with nothing on it but a fertile plain on its centre tile. */
@@ -1127,6 +1138,124 @@ test('a command moving the tallies of two achievements raises a tallied for each
     { id: RIVERSIDE, reached: false, tally: {} },
     { id: victoryOf(AGE), reached: false, tally: {} },
   ]);
+});
+
+test('a subgoal is met while its count meets its need and no longer once it falls under, read on the chronicle every change leaves, and nothing records it', () => {
+  const stocked = subgoaled(FEAST, {
+    PH_Stocked: { count: (_catalogue, chronicle) => chronicle.resources.production, need: 1 },
+  });
+  const city = reaching([], {
+    hand: ['PH_Hunger', 'PH_Ebb'],
+    resources: onlyStocks({ production: 3 }),
+  });
+  const metOn = ({ chronicle }: { chronicle: Chronicle }): boolean[] =>
+    subgoalsOn(stocked, chronicle, achievementIn(chronicle, FEAST)).map(({ met }) => met);
+
+  const paying = apply(stocked, city, aimedAtNothing(city));
+  const paid = outcome(paying);
+  const gaining = apply(stocked, paid, aimedAtNothing(paid));
+
+  expect(metOn({ chronicle: city })).toEqual([true]);
+  expect(namesOf(paying)).toEqual(['played', 'banished', 'stock']);
+  expect([...walked(paying)].filter(leaf).map(metOn)).toEqual([[true], [false]]);
+  expect([...walked(gaining)].filter(leaf).map(metOn).at(-1)).toEqual([true]);
+  for (const stages of [paying, gaining]) expect(namesOf(stages)).not.toContain('tallied');
+  expect(achievementIn(outcome(gaining), FEAST)).toEqual(achievementIn(city, FEAST));
+});
+
+test('a subgoal keeping a tally moves it at the end of the command, beside its achievement’s own, in the one tallied of its achievement, and stays met once its count meets its need', () => {
+  const claiming = subgoaled(FEAST, {
+    PH_Claimed: { ...tilesClaimed(), need: 1 },
+    PH_Twice: { ...tilesClaimed(), need: 2 },
+  });
+  const city = reaching([], { tiles: field(2), resources: onlyStocks({ culture: 9 }) });
+
+  const stages = apply(claiming, city, claimOf({ q: 0, r: 1 }));
+  const claimed = outcome(stages);
+
+  expect(namesOf(stages)).toEqual(['claim', 'stock', 'held', 'tallied']);
+  expect(achievementIn(claimed, FEAST)).toEqual({
+    id: FEAST,
+    reached: false,
+    tally: {},
+    subgoalTallies: { PH_Claimed: { claimed: 1 }, PH_Twice: { claimed: 1 } },
+  });
+  expect(subgoalsOn(claiming, claimed, achievementIn(claimed, FEAST))).toEqual([
+    { id: 'PH_Claimed', need: 1, met: true },
+    { id: 'PH_Twice', need: 2, met: false },
+  ]);
+  expect(subgoalsOn(claiming, city, achievementIn(city, FEAST))).toEqual([
+    { id: 'PH_Claimed', need: 1, met: false },
+    { id: 'PH_Twice', need: 2, met: false },
+  ]);
+});
+
+test('subgoals change nothing of when their achievement is recorded: one read after every change on the change that meets it, its subgoals’ tallies moving no more once it is, and a victory after the ending, which moves no subgoal’s tally', () => {
+  const cached = { PH_Cached: { ...playsOn('PH_Cache', { on: 'anywhere' }), need: 1 } };
+  const hoard = reaching([], {
+    hand: ['PH_Cache'],
+    resources: onlyStocks({ food: HOARD_NEED - 1 }),
+  });
+  const won = reaching([], {
+    tiles: builtOn(field(2), TILLAGE, [{ q: 1, r: 0 }]),
+    timeline: { ...NO_DEALS, capstone: { id: 'PH_Tillage', turn: 1 } },
+    hand: ['PH_Cache'],
+  });
+
+  for (const [id, city] of [
+    [HOARD, hoard],
+    [victoryOf(AGE), won],
+  ] as const) {
+    const plain = apply(CATALOGUE, city, aimedAtNothing(city));
+    const stages = apply(subgoaled(id, cached), city, aimedAtNothing(city));
+
+    expect(namesOf(stages)).toEqual(namesOf(plain));
+    expect(namesOf(stages)).not.toContain('tallied');
+    expect(achievementIn(outcome(stages), id)).toEqual({ id, reached: true, tally: {} });
+  }
+  expect(namesOf(apply(CATALOGUE, hoard, aimedAtNothing(hoard)))).toEqual([
+    'played',
+    'banished',
+    'stock',
+    'reached',
+  ]);
+  expect(outcome(apply(CATALOGUE, won, aimedAtNothing(won))).ending?.outcome).toBe('victory');
+});
+
+test('a tally counting the sites the player captures counts a site a unit of the player’s captures, and neither a camp it captures nor a site a unit of the neutral’s captures', () => {
+  const capturing = subgoaled(FEAST, { PH_Captured: { ...sitesCaptured(), need: 1 } });
+  const [site, camp] = [
+    { q: 2, r: 0 },
+    { q: 4, r: 0 },
+  ];
+  const standingOn = (tiles: Tile[], unit: Standing): Chronicle =>
+    reaching([], { ...NO_GROWTH, tiles, drawPile: fullDraw(), units: [unit] });
+  const sited = builtOn(madeOf(field(4), 'hills', [site]), SITE, [site]);
+  const captured = (chronicle: Chronicle): Chronicle['achievements'][number] => {
+    const stages = apply(capturing, chronicle, { type: 'end-turn' });
+    expect(namesOf(stages)).toContain('capture');
+    return achievementIn(outcome(stages), FEAST);
+  };
+
+  expect(captured(standingOn(sited, standing('player', site))).subgoalTallies).toEqual({
+    PH_Captured: { captured: 1 },
+  });
+  expect(captured(standingOn(sited, neutralStanding(site))).subgoalTallies).toBeUndefined();
+  expect(
+    captured(standingOn(camped(field(4), [camp]), standing('player', camp))).subgoalTallies,
+  ).toBeUndefined();
+});
+
+test('a tally counting the tiles the player’s city claims counts none the neutral’s city claims', () => {
+  const claiming = subgoaled(FEAST, { PH_Claimed: { ...tilesClaimed(), need: 1 } });
+  const neutral = withCityRows(besideTheNeutral({ catalogue: claiming, age: AGE }), 'neutral', {
+    resources: onlyStocks({ culture: 20 }),
+  });
+
+  const stages = apply(claiming, neutral, { type: 'end-turn' });
+
+  expect(namesOf(stages)).toContain('claim');
+  expect(achievementIn(outcome(stages), FEAST).subgoalTallies).toBeUndefined();
 });
 
 test('an achievement counting the kinds of terrain a card is played on counts a card aimed at a unit by the terrain of the tile its unit stands on', () => {

@@ -136,7 +136,7 @@ import { eventName } from '../src/ui/event-text';
 import { type Face, namedFace, terrainFace, terrainOnTile } from '../src/ui/face';
 import { type BarReading, css, drained, LOOK, multiplied } from '../src/ui/look';
 import { eventLore } from '../src/ui/lore';
-import { unitPaintingOf } from '../src/ui/marks';
+import { latticeAt, unitPaintingOf } from '../src/ui/marks';
 import type { NavbarScreen } from '../src/ui/navbar';
 import { refused, type Said } from '../src/ui/refusal-lines';
 import type { Name } from '../src/ui/run-label';
@@ -4661,6 +4661,14 @@ export function onDeer(
 /** The chronicle with a claim's culture gained. */
 export function cultureGained(chronicle: Chronicle): Chronicle {
   return gained(chronicle, { culture: cultureThreshold(chronicle, 'player') }).chronicle;
+}
+
+/**
+ * Of the tiles, the one standing farthest right on the map, so it stays on the screen with the city
+ * carried to its left edge, and clear of the ledger.
+ */
+export function rightmost(tiles: readonly TileCoords[]): TileCoords {
+  return tiles.reduce((right, tile) => (latticeAt(tile).x > latticeAt(right).x ? tile : right));
 }
 
 /** The chronicle with a claim's culture gained and the tile claimed, or nothing where it cannot be. */

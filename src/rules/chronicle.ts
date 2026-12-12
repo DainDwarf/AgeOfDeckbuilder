@@ -474,21 +474,62 @@ function conditionsRead(
   const tallied: Change[] = [];
   let standing = left;
   for (const [at, held] of left.achievements.entries()) {
-    const { tallies } = achievementOf(catalogue, left.age, held.id);
-    if (held.reached || tallies === undefined) continue;
-    const tally = tallies(catalogue, started, read, held.tally);
-    if (sameTally(tally, held.tally)) continue;
+    if (held.reached) continue;
+    const moved = talliesMoved(catalogue, started, read, held);
+    if (moved === held) continue;
     const counted = {
       ...standing,
-      achievements: standing.achievements.map((other, place) =>
-        place === at ? { ...other, tally } : other,
-      ),
+      achievements: standing.achievements.map((other, place) => (place === at ? moved : other)),
     };
     tallied.push(change('tallied', counted, standing));
     standing = counted;
   }
   const keepsTally = ({ tallies }: Achievement): boolean => tallies !== undefined;
   return [...read, ...tallied, ...reachedOn(catalogue, standing, keepsTally)];
+}
+
+/**
+ * The achievement of the row with its tally and its subgoals' moved by what a command did, read off
+ * the chronicle it started on and the stages it resolved as; the very one where none moved.
+ */
+function talliesMoved(
+  catalogue: Catalogue,
+  started: Chronicle,
+  stages: readonly Stage[],
+  held: ChronicleAchievement,
+): ChronicleAchievement {
+  const { tallies, subgoals = {} } = achievementOf(catalogue, started.age, held.id);
+  const counted = tallies?.(catalogue, started, stages, held.tally);
+  const tally = counted === undefined || sameTally(counted, held.tally) ? held.tally : counted;
+  let { subgoalTallies } = held;
+  for (const [id, subgoal] of Object.entries(subgoals)) {
+    const was = subgoalTallies?.[id] ?? {};
+    const now = subgoal.tallies?.(catalogue, started, stages, was);
+    if (now !== undefined && !sameTally(now, was))
+      subgoalTallies = { ...subgoalTallies, [id]: now };
+  }
+  if (subgoalTallies !== held.subgoalTallies) return { ...held, tally, subgoalTallies };
+  return tally === held.tally ? held : { ...held, tally };
+}
+
+/** A subgoal of an achievement of the chronicle's row as the chronicle reads it: whether its count meets its need. */
+export type SubgoalRead = { readonly id: string; readonly need: number; readonly met: boolean };
+
+/**
+ * The subgoals of an achievement of the chronicle's row, in the order it declares them, each read on
+ * the chronicle beside its tally.
+ */
+export function subgoalsOn(
+  catalogue: Catalogue,
+  chronicle: Chronicle,
+  { id, subgoalTallies = {} }: ChronicleAchievement,
+): SubgoalRead[] {
+  const { subgoals = {} } = achievementOf(catalogue, chronicle.age, id);
+  return Object.entries(subgoals).map(([subgoal, { count, need }]) => ({
+    id: subgoal,
+    need,
+    met: count(catalogue, chronicle, subgoalTallies[subgoal] ?? {}) >= need,
+  }));
 }
 
 /** The count of the chronicle's capstone, read on the chronicle toward the need that passes it. */
@@ -701,6 +742,52 @@ export function drawPileEmptied(): Required<Pick<Achievement, 'tallies' | 'count
       return counted === 0 ? tally : { ...tally, emptied: (tally.emptied ?? 0) + counted };
     },
     count: (_catalogue, _chronicle, tally) => tally.emptied ?? 0,
+  };
+}
+
+/**
+ * A tally and count for the sites the player captures: each capture by a unit of the player's of a
+ * building the age's sites name, both read as they stood when the capture began.
+ */
+export function sitesCaptured(): Required<Pick<Achievement, 'tallies' | 'count'>> {
+  return {
+    tallies: (catalogue, started, stages, tally) => {
+      let counted = 0;
+      for (const stage of walked(stages)) {
+        if (stage.kind !== 'group' || stage.name !== 'capture') continue;
+        const capturer = unitAt(stage.before.units, stage.tile);
+        const building = tileAt(stage.before.tiles, stage.tile)?.building;
+        if (
+          capturer?.faction === 'player' &&
+          building !== undefined &&
+          captureOf(catalogue, started.age, building)?.takes === 'site'
+        ) {
+          counted += 1;
+        }
+      }
+      return counted === 0 ? tally : { ...tally, captured: (tally.captured ?? 0) + counted };
+    },
+    count: (_catalogue, _chronicle, tally) => tally.captured ?? 0,
+  };
+}
+
+/** A tally and count for the tiles the player's city claims: each claim its border grows by. */
+export function tilesClaimed(): Required<Pick<Achievement, 'tallies' | 'count'>> {
+  return {
+    tallies: (_catalogue, _started, stages, tally) => {
+      let counted = 0;
+      for (const stage of walked(stages)) {
+        if (
+          stage.kind === 'group' &&
+          stage.name === 'claim' &&
+          stage.chronicle.held.length > stage.before.held.length
+        ) {
+          counted += 1;
+        }
+      }
+      return counted === 0 ? tally : { ...tally, claimed: (tally.claimed ?? 0) + counted };
+    },
+    count: (_catalogue, _chronicle, tally) => tally.claimed ?? 0,
   };
 }
 

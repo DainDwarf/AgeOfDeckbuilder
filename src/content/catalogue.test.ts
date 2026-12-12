@@ -85,6 +85,7 @@ import {
   improvementName,
   referenceName,
   regionName,
+  subgoalText,
   technologyName,
   terrainName,
   unitName,
@@ -343,14 +344,17 @@ function answerEntries(chronicle: Chronicle, event: string, answer: string): str
   );
 }
 
-test('every rules entry, every line of every answer’s and every capstone’s text, what passes every capstone and what it lays on every turn, and every goal of the catalogue lays out, and every name on it resolves in the catalogue’s table of its kind', () => {
+test('every rules entry, every line of every answer’s and every capstone’s text, what passes every capstone and what it lays on every turn, and every goal and every subgoal of the catalogue lays out, and every name on it resolves in the catalogue’s table of its kind', () => {
   const entries = Object.keys(CATALOGUE.cards).flatMap(rulesAsDrawn);
   for (const age of AGES) {
-    entries.push(
-      ...Object.entries(ageOf(CATALOGUE, age).achievements).map(([id, { need }]) =>
+    for (const [id, { need, subgoals = {} }] of Object.entries(
+      ageOf(CATALOGUE, age).achievements,
+    )) {
+      entries.push(
         achievementGoal(id, need),
-      ),
-    );
+        ...Object.entries(subgoals).map(([subgoal, held]) => subgoalText(id, subgoal, held.need)),
+      );
+    }
     const chronicle = settledIn(age);
     for (const { schedule } of Object.values(ageOf(CATALOGUE, age).regions)) {
       for (const event of Object.keys(schedule.entries)) {
@@ -653,13 +657,18 @@ test('every answer of every event of a region’s schedule costs, answers what b
   }
 });
 
-test('every age of the catalogue has a name, a ground colour and a painting on the screen, every achievement it owns a goal, and every technology a name', () => {
+test('every age of the catalogue has a name, a ground colour and a painting on the screen, every achievement it owns a goal and each of its subgoals a text, and every technology a name', () => {
   for (const age of AGES) {
     expect(() => ageName(age)).not.toThrow();
     expect(() => groundColourOf(age)).not.toThrow();
     expect(() => paintingOf(age)).not.toThrow();
-    for (const [id, { need }] of Object.entries(ageOf(CATALOGUE, age).achievements)) {
+    for (const [id, { need, subgoals = {} }] of Object.entries(
+      ageOf(CATALOGUE, age).achievements,
+    )) {
       expect(() => achievementGoal(id, need)).not.toThrow();
+      for (const [subgoal, held] of Object.entries(subgoals)) {
+        expect(() => subgoalText(id, subgoal, held.need)).not.toThrow();
+      }
     }
   }
   for (const id of Object.keys(CATALOGUE.technologies)) {
@@ -688,14 +697,16 @@ test('every civilization of the catalogue has a name on the screen', () => {
   }
 });
 
-test('every achievement of an age answers the tally a turn ended leaves it and its count on that tally as integers, on a chronicle launched and settled in that age', () => {
+test('every achievement of an age and every subgoal it declares answers the tally a turn ended leaves it and its count on that tally as integers, on a chronicle launched and settled in that age', () => {
   for (const age of AGES) {
     const chronicle = settledIn(age);
     const stages = apply(CATALOGUE, chronicle, { type: 'end-turn' });
     for (const achievement of Object.values(ageOf(CATALOGUE, age).achievements)) {
-      const tally = achievement.tallies?.(CATALOGUE, chronicle, stages, {}) ?? {};
-      for (const value of Object.values(tally)) expect(Number.isInteger(value)).toBe(true);
-      expect(Number.isInteger(achievement.count(CATALOGUE, chronicle, tally))).toBe(true);
+      for (const counted of [achievement, ...Object.values(achievement.subgoals ?? {})]) {
+        const tally = counted.tallies?.(CATALOGUE, chronicle, stages, {}) ?? {};
+        for (const value of Object.values(tally)) expect(Number.isInteger(value)).toBe(true);
+        expect(Number.isInteger(counted.count(CATALOGUE, chronicle, tally))).toBe(true);
+      }
     }
   }
 });

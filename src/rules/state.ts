@@ -77,13 +77,14 @@ export type Deal =
 export type Tally = Readonly<Record<string, number>>;
 
 /**
- * An achievement a chronicle can reach, by its id among its age's, whether it is reached, and its
- * tally, empty where it keeps none.
+ * An achievement a chronicle can reach, by its id among its age's, whether it is reached, its tally,
+ * empty where it keeps none, and its subgoals' tallies by subgoal, none until a command moves one.
  */
 export type ChronicleAchievement = {
   readonly id: string;
   readonly reached: boolean;
   readonly tally: Tally;
+  readonly subgoalTallies?: Readonly<Record<string, Tally>>;
 };
 
 /**

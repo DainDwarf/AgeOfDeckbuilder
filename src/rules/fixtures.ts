@@ -1334,6 +1334,14 @@ export function achieved(achievements: Age['achievements']): Catalogue {
   return aged({ achievements: { ...ageOf(CATALOGUE, AGE).achievements, ...achievements } });
 }
 
+/** The fixture's content with the first age's achievement of that id declaring the subgoals handed. */
+export function subgoaled(
+  id: string,
+  subgoals: Age['achievements'][string]['subgoals'],
+): Catalogue {
+  return achieved({ [id]: { ...ageOf(CATALOGUE, AGE).achievements[id], subgoals } });
+}
+
 /**
  * A timeline dealing nothing in the quiet age: its next deal, and the capstone, on a turn past any a
  * test ends. What a fixture chronicle carries unless its test writes the deal it wants.
