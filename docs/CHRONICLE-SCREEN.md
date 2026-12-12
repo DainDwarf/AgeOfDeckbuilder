@@ -84,7 +84,7 @@ When the chronicle screen stands on the settle phase, the settle phase's tutoria
 
 **The claim's tutorial** is raised the first time culture's reading on the resource bar comes onto the gold. Its paragraphs talk about that reading and about the tiles the player's city may claim, those the screen shows, in that order, and its sign is culture's. Where the screen shows none of them, the second paragraph's panel stands on the screen's middle with no arrow.
 
-**The stock's tutorial** is raised the first time a reading of the resource bar comes onto its pill. Its paragraphs talk about the reading on its pill, the first in the bar's order where several stand on one, and about idle's reading, in that order, and its sign is population's.
+**The stock's tutorial** is raised the first time a stock's reading on the resource bar comes onto its pill. Its paragraphs talk about that reading, the first in the bar's order where several stocks stand on one, and about idle's reading, in that order, and its sign is population's.
 
 ## The pinned achievements ✅
 
