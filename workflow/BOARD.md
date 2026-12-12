@@ -13,11 +13,12 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **A tutorial** — what a tutorial is and how it looks, on the chronicle screen and on a screen of the meta: raised the first time its thing is met, closed by the player and not raised again, read again and switched off where the player asks, the settle phase's the first one written.
+- **A tutorial** — a chronicle opened on a new campaign raises the settle phase's tutorial once the capstone's window closes, one paragraph at a time beside its thing, the rest of the screen on a scrim with the thing lit through it; Got it keeps it seen in the save and it is never raised again; `e2e/tutorial.spec.ts` walks it. Doc-impact: `docs/INTERFACE.md`, `docs/CHRONICLE-SCREEN.md`, `docs/META.md`, `docs/LOOK.md`. [board/a-tutorial.md](board/a-tutorial.md)
+- **The Tutorials window** — Settings lists Tutorials, a window of the menu holding a Tutorials row reading On or Off, kept in the browser as the Graphics rows are, and Show tutorials again, which forgets the tutorials the save holds seen, greyed while it holds none.
 - **Settlement's subgoals** — Settlement's goal reads its subgoals on the pinned achievements' ledger, capture a site, claim a tile, stock the production and build the Shelter, each checked off as it is done.
 - **The city's tutorials** — population and city mode, culture and the claim, a stock left short taking one population.
 - **The units' tutorials** — a unit with its move and its action, a unit card, a worker action card.
 - **The map's tutorials** — a tile and what it yields, fog and sight.
 - **The others' tutorials** — a site and its capture, the enemies with their camps and the attack, a trophy.
 - **The schedule's tutorials** — an event and its answers, a hazard, the capstone.
-- **The meta's tutorials** — the ending and each chronicle being a new colony, the technology tree with its goals and its pins, the launch screen, the collection and the deck.
+- **The meta's tutorials** — the ending and each chronicle being a new colony, the technology tree with its goals and its pins, the launch screen, the collection and the deck; the first of them brings the tutorial to the meta screens, drawn and pressed as the chronicle screen's.
