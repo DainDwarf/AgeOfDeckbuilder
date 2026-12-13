@@ -6,7 +6,7 @@ import { type Chronicle, cardsInPiles } from '../src/rules/state';
 import { capstoneName, capstoneText } from '../src/ui/event-text';
 import { capstoneLore } from '../src/ui/lore';
 import { text } from '../src/ui/text';
-import type { Reference } from '../src/ui/text-run';
+import { type Reference, referencesIn } from '../src/ui/text-run';
 import {
   beforeTheLanding,
   capstoneClosed,
@@ -20,7 +20,6 @@ import {
   idsOf,
   landingWhole,
   loreOf,
-  namedIn,
   namedOnceIn,
   namedStanding,
   nameOnScreen,
@@ -56,7 +55,7 @@ test('the capstone’s landing holds the end of turn on its window over the hand
     (before, landed) => ({ before, landed }),
   );
   const capstone = before.timeline.capstone.id;
-  const names = namedIn(capstoneText(capstone, capstoneReading(CATALOGUE, landed, capstone)));
+  const names = referencesIn(capstoneText(capstone, capstoneReading(CATALOGUE, landed, capstone)));
   const naming = names.findIndex((reference) => reference.kind === 'card');
   if (naming === -1) throw new Error(`the text of the ${capstone} names no card`);
   const named = names[naming].id;

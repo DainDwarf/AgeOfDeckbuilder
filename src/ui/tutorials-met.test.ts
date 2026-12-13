@@ -34,6 +34,7 @@ import {
   createTutorialsMet,
   enemiesInSight,
   firstInHand,
+  firstNamingChallenge,
   firstTrophyDealt,
   nearestFirst,
   nearestPrepared,
@@ -130,7 +131,7 @@ describe('the tutorials met on the chronicle screen', () => {
 
 /**
  * Whether the tutorial's thing stands on the chronicle, the screen standing as handed, and otherwise
- * out of city mode, no stock on its pill, nothing selected and no window standing whole.
+ * out of city mode, no stock on its pill, nothing selected, no window standing whole and no answer read.
  */
 function standsOver(
   tutorial: Tutorial,
@@ -142,6 +143,7 @@ function standsOver(
     stockOnPill: undefined,
     selection: undefined,
     windowWhole: undefined,
+    answerTexts: [],
     ...screen,
   }).has(tutorial);
 }
@@ -321,19 +323,24 @@ describe('the thing the trophy’s tutorial talks about', () => {
   });
 });
 
+/** A city's turn 2 ended onto the deal of an event, stopped on that deal. */
+function eventDealt(): Chronicle {
+  return outcome(
+    apply(
+      CATALOGUE,
+      cityOf(['urban'], {
+        ...NO_GROWTH,
+        drawPile: fullDraw(),
+        ...dealing({ turn: 2, event: 'PH_Hardship' }),
+      }),
+      { type: 'end-turn' },
+    ),
+  );
+}
+
 describe('the things the schedule’s tutorials talk about', () => {
   it('an event’s window standing whole is the event’s thing; the window not yet whole, a capture’s window and the landing’s window are not', () => {
-    const dealt = outcome(
-      apply(
-        CATALOGUE,
-        cityOf(['urban'], {
-          ...NO_GROWTH,
-          drawPile: fullDraw(),
-          ...dealing({ turn: 2, event: 'PH_Hardship' }),
-        }),
-        { type: 'end-turn' },
-      ),
-    );
+    const dealt = eventDealt();
     const away = { q: 3, r: 0 };
     const camp = capturedThrough(camped(field(4), [away]), away);
     expect(dealt.deals).toMatchObject([{ of: 'event' }]);
@@ -343,6 +350,27 @@ describe('the things the schedule’s tutorials talk about', () => {
     expect(standsOver('event', dealt)).toBe(false);
     expect(standsOver('event', dealt, { windowWhole: 'landing' })).toBe(false);
     expect(standsOver('event', camp, { windowWhole: 'deal' })).toBe(false);
+  });
+
+  it('an event’s window standing whole holding an answer whose text names a challenge is the challenge’s thing, the first such answer in the order dealt; answers naming a hazard or nothing, and the window not yet whole, are not', () => {
+    const dealt = eventDealt();
+    const hazard = 'Add [card:PH_Hunger] to the top of the draw pile';
+    const paid = 'Pay 2[food]';
+    const naming = [
+      hazard,
+      'Gain 1[population]\nAdd [card:PH_Ordeal] to the discard pile',
+      'Add [card:PH_Curse] to the discard pile',
+    ];
+    expect(cardOf(CATALOGUE, 'PH_Hunger').kind).toBe('hazard');
+    expect(dealt.deals).toMatchObject([{ of: 'event' }]);
+
+    expect(standsOver('challenge', dealt, { windowWhole: 'deal', answerTexts: naming })).toBe(true);
+    expect(firstNamingChallenge(CATALOGUE, naming)).toBe(1);
+    expect(standsOver('challenge', dealt, { answerTexts: naming })).toBe(false);
+    expect(
+      standsOver('challenge', dealt, { windowWhole: 'deal', answerTexts: [hazard, paid] }),
+    ).toBe(false);
+    expect(firstNamingChallenge(CATALOGUE, [hazard, paid])).toBeUndefined();
   });
 
   it('a hazard in the hand is the hazard’s thing, the first in the hand’s order; a hand holding none is not', () => {

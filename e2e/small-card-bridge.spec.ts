@@ -4,10 +4,10 @@ import { addedToDrawPileTop } from '../src/rules/schedule';
 import type { Chronicle } from '../src/rules/state';
 import { CARD_WIDTH } from '../src/ui/card-frames';
 import { cardFaceAtStart } from '../src/ui/face';
+import { referencesIn } from '../src/ui/text-run';
 import {
   browse,
   cardOnFace,
-  namedIn,
   openSaved,
   PAST_HANDOVER,
   pileStacks,
@@ -35,7 +35,9 @@ const STEP = 2;
 function namingTwo(): { holding: Chronicle; naming: string } {
   const opened = settledOn(1);
   for (const naming of Object.keys(CATALOGUE.cards)) {
-    const names = namedIn(cardFaceAtStart(CATALOGUE, naming, opened.citySection.building).rules);
+    const names = referencesIn(
+      cardFaceAtStart(CATALOGUE, naming, opened.citySection.building).rules,
+    );
     if (new Set(names.map(standsFor)).size < 2) continue;
     return { holding: addedToDrawPileTop(CATALOGUE, opened, naming).chronicle, naming };
   }

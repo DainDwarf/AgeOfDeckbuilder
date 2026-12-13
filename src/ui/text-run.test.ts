@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { layOutRun, type Metrics, namedOnce, type Reference, type Run } from './text-run';
+import {
+  layOutRun,
+  type Metrics,
+  namedOnce,
+  type Reference,
+  type Run,
+  referencesIn,
+} from './text-run';
 
 /** A font of five to the character, spaces included, so a width reads as a count of characters. */
 const measure = (content: string): number => 5 * content.length;
@@ -153,6 +160,17 @@ describe('a run with names in it', () => {
       { kind: 'building', id: 'short' },
       { kind: 'card', id: 'long' },
     ]);
+  });
+
+  it('reads what an entry names without laying it out, in its order, as the run laid out of it names them', () => {
+    const entry = 'a 3 [card:short] 10[food] [building:short]\n[card:long] [card:short]';
+    expect(referencesIn(entry)).toEqual([
+      { kind: 'card', id: 'short' },
+      { kind: 'building', id: 'short' },
+      { kind: 'card', id: 'long' },
+      { kind: 'card', id: 'short' },
+    ]);
+    expect(referencesIn(entry)).toEqual(laid(entry).names.map((name) => name.reference));
   });
 
   it('answers the stretch a name is drawn across, both brackets included', () => {

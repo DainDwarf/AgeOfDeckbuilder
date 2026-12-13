@@ -8,6 +8,7 @@ import { type Chronicle, idle } from '../src/rules/state';
 import { glyphFileOf } from '../src/ui/cast';
 import { answerShown } from '../src/ui/event-text';
 import { namedCardFace } from '../src/ui/face';
+import { referencesIn } from '../src/ui/text-run';
 import {
   barReadingOn,
   cardOnFace,
@@ -15,7 +16,6 @@ import {
   dealtAloneOn,
   eventDealRead,
   firstSeed,
-  namedIn,
   nameOnScreen,
   offeredOn,
   openSaved,
@@ -94,7 +94,7 @@ test('burying the dead reads its number with population’s glyph right after it
     (answer) => `deal-card-${offeredOn(dealt).indexOf(answer)}`,
   );
   const { text, reading } = answerShown(CATALOGUE, dealt, BAD_AIR, LIVE_WITH_IT);
-  const names = namedIn(text);
+  const names = referencesIn(text);
   const naming = names.findIndex((reference) => reference.kind === 'card');
   const named = names[naming].id;
   const population = glyphFileOf('population');

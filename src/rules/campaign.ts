@@ -58,6 +58,7 @@ export const TUTORIALS = [
   'prepare',
   'trophy',
   'event',
+  'challenge',
   'hazard',
   'capstone',
 ] as const;

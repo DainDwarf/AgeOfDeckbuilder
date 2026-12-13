@@ -8,7 +8,6 @@ import {
   type Campaign,
   type Choices,
   civilizationIn,
-  everyTutorialSeen,
   learningsShown,
   openingChoices,
   type Payment,
@@ -16,6 +15,7 @@ import {
   TUTORIALS,
   type Tutorial,
   tutorialSeen,
+  tutorialsForgotten,
 } from '../src/rules/campaign';
 import {
   aimOf,
@@ -337,9 +337,15 @@ export function reachedByClaims(campaign: Campaign): Chronicle {
  * the helpers building or planting a chronicle default to, so that a chronicle they open meets none.
  */
 export function tutoredCampaign(unseen: readonly Tutorial[] = []): Campaign {
-  const fresh = freshCampaign(CATALOGUE);
-  if (unseen.length === 0) return everyTutorialSeen(fresh);
-  return TUTORIALS.filter((tutorial) => !unseen.includes(tutorial)).reduce(tutorialSeen, fresh);
+  return tutoredAs(freshCampaign(CATALOGUE), unseen);
+}
+
+/** The campaign with the tutorials it has seen forgotten, then every one seen but those `unseen` names. */
+export function tutoredAs(campaign: Campaign, unseen: readonly Tutorial[]): Campaign {
+  return TUTORIALS.filter((tutorial) => !unseen.includes(tutorial)).reduce(
+    tutorialSeen,
+    tutorialsForgotten(campaign),
+  );
 }
 
 /**
@@ -2280,11 +2286,6 @@ function charRun(entry: string): Run {
   const measure = (content: string): number => content.length;
   const metrics = { width: Number.POSITIVE_INFINITY, glyph: 1, bearing: 0, space: 1 };
   return layOutRun(entry, measure, metrics, referenceName);
-}
-
-/** What an entry names, in its order, laid out as a run on a measure of one to the character. */
-export function namedIn(entry: string): Reference[] {
-  return charRun(entry).names.map((name) => name.reference);
 }
 
 /** What an entry names, each thing once, at its first name, in its order. */

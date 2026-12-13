@@ -12,6 +12,7 @@ import { glyphFileOf } from '../src/ui/cast';
 import { withAge } from '../src/ui/launch-layout';
 import { LOOK, multiplied } from '../src/ui/look';
 import { achievementGoal, text } from '../src/ui/text';
+import { referencesIn } from '../src/ui/text-run';
 import { learnedWithNeeds } from '../tools/learned-with-needs';
 import {
   campBeside,
@@ -22,7 +23,6 @@ import {
   freeGround,
   inspected,
   mainMenuThenContinue,
-  namedIn,
   nameOnScreen,
   neutralAge,
   neutralCampaign,
@@ -150,7 +150,7 @@ function pinnedNamingUnit(): {
 } {
   const age = neutralAge();
   for (const [id, { technology, need }] of Object.entries(ageOf(CATALOGUE, age).achievements)) {
-    const names = namedIn(achievementGoal(id, need));
+    const names = referencesIn(achievementGoal(id, need));
     const naming = names.findIndex(({ kind }) => kind === 'player' || kind === 'enemy');
     const named = names[naming];
     if (named === undefined || (named.kind !== 'player' && named.kind !== 'enemy')) continue;

@@ -49,6 +49,7 @@ import {
 } from './design-space';
 import { createDisplayButton } from './display-button';
 import { createEndTurnButton } from './end-turn-button';
+import { dealtAnswerTexts } from './event-text';
 import { createHand } from './hand';
 import { type Card, cardsOf, createInfoPanel } from './infopanel';
 import { onKeyDown, onWheel, onWheelNotches } from './keys';
@@ -103,6 +104,7 @@ import {
   createTutorialsMet,
   enemiesInSight,
   firstInHand,
+  firstNamingChallenge,
   firstTrophyDealt,
   nearestFirst,
   nearestPrepared,
@@ -846,6 +848,9 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     });
     view.onCentred(() => overlay.tutor());
 
+    /** The texts the answers of the chronicle's first deal read, as the deal window shows them. */
+    const answerTexts = (): string[] => dealtAnswerTexts(CATALOGUE, this.current);
+
     const tutorialsMet = createTutorialsMet(
       () =>
         thingsStanding(CATALOGUE, this.current, {
@@ -853,6 +858,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
           stockOnPill: bar.stockOnPill(),
           selection: selectionRead(),
           windowWhole: overlay.windowWhole(),
+          answerTexts: answerTexts(),
         }),
       (tutorial) => !campaignHeld().tutorialsSeen.includes(tutorial),
     );
@@ -926,6 +932,12 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       firstTrophy: () => {
         const at = firstTrophyDealt(CATALOGUE, this.current);
         if (at === undefined) throw new Error('the deal standing deals no trophy');
+        return shownAbout([overlay.dealShown().entries[at]], screenSize());
+      },
+      answerNamingChallenge: () => {
+        const at = firstNamingChallenge(CATALOGUE, answerTexts());
+        if (at === undefined)
+          throw new Error('the deal standing deals no answer naming a challenge');
         return shownAbout([overlay.dealShown().entries[at]], screenSize());
       },
       capstonePanel: () => shownAbout([overlay.landingPanel()], screenSize()),

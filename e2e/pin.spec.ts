@@ -15,6 +15,7 @@ import {
   technologyName,
   text,
 } from '../src/ui/text';
+import { referencesIn } from '../src/ui/text-run';
 import {
   aimed,
   beforeTheLanding,
@@ -33,7 +34,6 @@ import {
   mainMenuThenContinue,
   mapFrame,
   medallion,
-  namedIn,
   nameOnScreen,
   onScreen,
   openCampaign,
@@ -423,7 +423,7 @@ test('a chronicle whose capstone has not landed stands the capstone’s row on i
   const { id } = landed.timeline.capstone;
   const { need } = capstoneOf(CATALOGUE, id);
   const passes = capstonePasses(id, need);
-  const [named] = namedIn(passes);
+  const [named] = referencesIn(passes);
   const first = `${pinnedAchievement(stackedIn(landed, campaign.pins)[0])}-rule`;
   const parts = [
     CAPSTONE_NAME,

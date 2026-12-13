@@ -10,6 +10,7 @@ import { inSight, tilesInFog } from '../rules/sight';
 import { type Chronicle, type ChronicleCard, onSettlePhase } from '../rules/state';
 import { unitAt } from '../rules/units';
 import type { MapSelection } from './map';
+import { referencesIn } from './text-run';
 
 /** A window on the scrim a tutorial is raised over: the deal window, or the one the capstone's landing raises. */
 export type TutoredWindow = 'deal' | 'landing';
@@ -24,6 +25,8 @@ export type ScreenStanding = {
   readonly stockOnPill: Resource | undefined;
   readonly selection: MapSelection | undefined;
   readonly windowWhole: TutoredWindow | undefined;
+  /** The texts the answers of the chronicle's first deal read, in the order dealt; none where it deals no event. */
+  readonly answerTexts: readonly string[];
 };
 
 /** Where a tutorial's thing stands: on the chronicle screen, or in a window on the scrim. */
@@ -49,6 +52,7 @@ export function standsIn(tutorial: Tutorial): StandsIn {
       return 'screen';
     case 'trophy':
     case 'event':
+    case 'challenge':
     case 'capstone':
       return 'window';
   }
@@ -63,6 +67,19 @@ export function firstTrophyDealt(catalogue: Catalogue, chronicle: Chronicle): nu
   if (deal?.of !== 'capture') return undefined;
   const at = offered(catalogue, chronicle, deal).findIndex(
     (id) => cardOf(catalogue, id).kind === 'trophy',
+  );
+  return at === -1 ? undefined : at;
+}
+
+/** The place of the first of the answers' texts that names a challenge, in their order; nothing where none does. */
+export function firstNamingChallenge(
+  catalogue: Catalogue,
+  answerTexts: readonly string[],
+): number | undefined {
+  const at = answerTexts.findIndex((answer) =>
+    referencesIn(answer).some(
+      ({ kind, id }) => kind === 'card' && cardOf(catalogue, id).kind === 'challenge',
+    ),
   );
   return at === -1 ? undefined : at;
 }
@@ -188,6 +205,11 @@ function thingStands(
       return screen.windowWhole === 'deal' && firstTrophyDealt(catalogue, chronicle) !== undefined;
     case 'event':
       return screen.windowWhole === 'deal' && chronicle.deals[0]?.of === 'event';
+    case 'challenge':
+      return (
+        screen.windowWhole === 'deal' &&
+        firstNamingChallenge(catalogue, screen.answerTexts) !== undefined
+      );
     case 'hazard':
       return firstInHand(catalogue, chronicle, 'hazard') !== undefined;
     case 'capstone':

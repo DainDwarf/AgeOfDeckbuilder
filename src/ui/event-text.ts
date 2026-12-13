@@ -1,5 +1,5 @@
 import { ageOf, type Catalogue } from '../rules/catalogue';
-import { answerCase, answerOf, capstoneReading } from '../rules/schedule';
+import { answerCase, answerOf, capstoneReading, offered } from '../rules/schedule';
 import type { Chronicle } from '../rules/state';
 import type { AnswerReading } from './face';
 import { text, withValues } from './text';
@@ -185,6 +185,18 @@ export function answerShown(
   const { reading, values } = valuesOf(catalogue, chronicle, event, id);
   const which = answerCase(catalogue, chronicle, event, id);
   return { id, name: answerName(id), text: answerText(id, values, which), reading };
+}
+
+/**
+ * The texts the answers of the chronicle's first deal read on it, in the order dealt; none where it
+ * deals no event.
+ */
+export function dealtAnswerTexts(catalogue: Catalogue, chronicle: Chronicle): string[] {
+  const [deal] = chronicle.deals;
+  if (deal?.of !== 'event') return [];
+  return offered(catalogue, chronicle, deal).map(
+    (id) => answerShown(catalogue, chronicle, deal.event, id).text,
+  );
 }
 
 /** The chronicle's capstone as it reads on it, its text read on the numbers it reads there. */

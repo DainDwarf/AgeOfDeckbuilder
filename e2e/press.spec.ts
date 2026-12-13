@@ -7,6 +7,7 @@ import type { Chronicle } from '../src/rules/state';
 import { unitAt } from '../src/rules/units';
 import type { ChronicleScene } from '../src/ui/chronicle-scene';
 import { achievementGoal, cardName, text } from '../src/ui/text';
+import { referencesIn } from '../src/ui/text-run';
 import {
   AIMED_AT_HAND,
   admits,
@@ -36,7 +37,6 @@ import {
   type Judged,
   launchedAs,
   mapFrame,
-  namedIn,
   nameOnScreen,
   offCanvas,
   offsetOf,
@@ -783,7 +783,7 @@ test('a click on a pinned achievement, a name in its goal included, lets the car
     .map(({ id }) => ({ id, ...achievementOf(CATALOGUE, opened.age, id) }))
     .find(
       ({ id, technology, need }) =>
-        won.pins.includes(technology) && namedIn(achievementGoal(id, need)).length > 0,
+        won.pins.includes(technology) && referencesIn(achievementGoal(id, need)).length > 0,
     );
   if (pin === undefined)
     throw new Error(

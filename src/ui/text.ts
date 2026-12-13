@@ -175,6 +175,9 @@ const TEXT = {
   'tutorial.event.answers':
     'You choose one of its answers, paying its cost. A darkened answer cannot be chosen.',
   'tutorial.event.minimize': 'Minimize lowers the window so you can read the map.',
+  'tutorial.challenge.name': 'Challenge',
+  'tutorial.challenge.answer':
+    'A challenge cannot be played, and nothing banishes it: it strikes at the end of every turn it is in your hand. You gain its influence only if the chronicle ends in victory.',
   'tutorial.hazard.name': 'Hazard',
   'tutorial.hazard.card':
     'A hazard strikes at the end of every turn it is still in your hand. Playing it pays its cost and banishes it.',

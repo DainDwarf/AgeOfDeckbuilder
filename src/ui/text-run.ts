@@ -103,6 +103,13 @@ export function nameWritten({ kind, id }: Reference): string {
   return `[${kind}:${id}]`;
 }
 
+/** What an entry names, in its order. */
+export function referencesIn(entry: string): Reference[] {
+  return [...entry.matchAll(new RegExp(MARK, 'g'))].flatMap(([, kind, id]) =>
+    kind === undefined ? [] : [referenceOf(kind, id)],
+  );
+}
+
 /** Of the names, each thing they name once, at its first name, in their order. */
 export function namedOnce<T extends { readonly reference: Reference }>(named: readonly T[]): T[] {
   const written = named.map(({ reference }) => nameWritten(reference));

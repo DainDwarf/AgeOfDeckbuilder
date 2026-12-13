@@ -13,5 +13,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The challenge's tutorial** — the challenge's tutorial raised over an event's deal window the first time one stands whole holding an answer whose text names a challenge, wearing influence's sign, beside the first such answer, after the event's where both are met; kept seen in the save; `e2e/tutorial.spec.ts` passes. Doc-impact: `docs/CHRONICLE-SCREEN.md`. [board/the-challenges-tutorial.md](board/the-challenges-tutorial.md)
 - **The meta's tutorials** — the ending and each chronicle being a new colony, the technology tree with its goals and its pins, the launch screen, the collection and the deck; the first of them brings the tutorial to the meta screens, drawn and pressed as the chronicle screen's.

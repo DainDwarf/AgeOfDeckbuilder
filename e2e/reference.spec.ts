@@ -23,7 +23,7 @@ import {
 import { LOOK } from '../src/ui/look';
 import { unitPaintingOf } from '../src/ui/marks';
 import { achievementGoal, cardRules } from '../src/ui/text';
-import type { ReferenceKind } from '../src/ui/text-run';
+import { type ReferenceKind, referencesIn } from '../src/ui/text-run';
 import { learnedWithNeeds } from '../tools/learned-with-needs';
 import {
   besideTheDeal,
@@ -42,7 +42,6 @@ import {
   kindLabelOnScreen,
   launchedAs,
   liftedName,
-  namedIn,
   nameOnScreen,
   onScreen,
   openSaved,
@@ -128,7 +127,7 @@ function namingAnswer(
   const [deal] = dealt.deals;
   if (deal?.of !== 'event') throw new Error(`turn ${dealt.turn} deals no event`);
   for (const [at, answer] of offered(CATALOGUE, dealt, deal).entries()) {
-    const names = namedIn(answerShown(CATALOGUE, dealt, deal.event, answer).text);
+    const names = referencesIn(answerShown(CATALOGUE, dealt, deal.event, answer).text);
     const name = names.findIndex((reference) => reference.kind === kind);
     if (name !== -1) return { answer, at, named: names[name].id, name };
   }
@@ -143,7 +142,9 @@ function namingAnswer(
 function namingInDrawPile(): { holding: Chronicle; naming: string; named: string; name: number } {
   const opened = settledOn(1);
   for (const naming of Object.keys(CATALOGUE.cards)) {
-    const names = namedIn(cardFaceAtStart(CATALOGUE, naming, opened.citySection.building).rules);
+    const names = referencesIn(
+      cardFaceAtStart(CATALOGUE, naming, opened.citySection.building).rules,
+    );
     const name = names.findIndex((reference) => reference.kind === 'card');
     if (name === -1) continue;
     const holding = addedToDrawPileTop(CATALOGUE, opened, naming).chronicle;
@@ -357,7 +358,7 @@ test('the river marked on Irrigation’s card raises the River’s face small at
   const hand = `hand-${index}`;
   const drawn = cardFaceAtStart(CATALOGUE, IRRIGATION, undefined);
   const marked =
-    namedIn(drawn.rules).length + drawn.goesOn.findIndex(({ kind }) => kind === 'river');
+    referencesIn(drawn.rules).length + drawn.goesOn.findIndex(({ kind }) => kind === 'river');
   const face = faceRead(riverFace());
 
   await openSaved(page, chronicle, campaign);
@@ -389,7 +390,7 @@ test('a feature named on a card of the hand raises its own face small at a rest'
     return at === -1 ? undefined : { chronicle: opened, index: at };
   });
   const hand = `hand-${index}`;
-  const [named] = namedIn(cardRules(chronicle.hand[index]));
+  const [named] = referencesIn(cardRules(chronicle.hand[index]));
   if (named?.kind !== 'feature') throw new Error(`${HUNT} names no feature first`);
 
   await openSaved(page, chronicle);
@@ -424,7 +425,7 @@ test('an improvement named in a pinned technology’s goal on the ledger raises 
   const problems = watch(page);
   const { campaign, chronicle } = pinning(TANNING);
   const { id, achievement } = earningOf(CATALOGUE, TANNING);
-  const [named] = namedIn(achievementGoal(id, achievement.need));
+  const [named] = referencesIn(achievementGoal(id, achievement.need));
   if (named?.kind !== 'improvement')
     throw new Error(`${TANNING}'s goal names no improvement first`);
   const { card, art } = faceRead(improvementFace(CATALOGUE, named.id));
@@ -444,7 +445,7 @@ test('a unit kind of the player’s named in a pinned technology’s goal on the
   const problems = watch(page);
   const { campaign, chronicle } = pinning(BOW_AND_ARROW);
   const { id, achievement } = earningOf(CATALOGUE, BOW_AND_ARROW);
-  const names = namedIn(achievementGoal(id, achievement.need));
+  const names = referencesIn(achievementGoal(id, achievement.need));
   const naming = names.findIndex((reference) => reference.kind === 'player');
   if (naming === -1) throw new Error(`${BOW_AND_ARROW}'s goal names no unit kind of the player's`);
 

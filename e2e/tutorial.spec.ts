@@ -3,6 +3,7 @@ import { CATALOGUE } from '../src/content/catalogue';
 import {
   type Campaign,
   everyTutorialSeen,
+  type Tutorial,
   tutorialSeen,
   tutorialsForgotten,
 } from '../src/rules/campaign';
@@ -18,12 +19,14 @@ import { chartedAt, inSight, tilesInFog } from '../src/rules/sight';
 import { type Chronicle, dealWaiting, onSettlePhase } from '../src/rules/state';
 import { unitAt } from '../src/rules/units';
 import { glyphFileOf } from '../src/ui/cast';
+import { dealtAnswerTexts } from '../src/ui/event-text';
 import { css, darkeningOf, LOOK } from '../src/ui/look';
 import { buildingName, text, unitName } from '../src/ui/text';
 import {
   chartedAs,
   enemiesInSight,
   firstInHand,
+  firstNamingChallenge,
   firstTrophyDealt,
   nearestFirst,
   nearestPrepared,
@@ -84,16 +87,21 @@ import {
   take,
   tileOnScreen,
   tooltipUp,
+  tutoredAs,
   tutoredCampaign,
   unitEntered,
   WARRIOR,
   waitGameClock,
   watch,
+  wonCampaign,
 } from './chronicle-screen';
 import { test } from './shared-page';
 
 /** The event the minimized window stands. */
 const LEAN_SEASON = 'lean-season';
+
+/** An event dealing an answer whose text names a challenge. */
+const STRANGERS = 'strangers';
 
 /** What the tutorial reads: its name, which paragraph it stands on of how many, the paragraph, and its button. */
 type TutorialRead = { name?: string; place?: string; paragraph?: string; button?: string };
@@ -1200,6 +1208,136 @@ test('an event’s window raises the event’s tutorial over it once it stands w
   expect(await chronicleOf(page)).toEqual(
     outcome(apply(CATALOGUE, dealt, { type: 'take', at: chosen })),
   );
+
+  expect(problems).toEqual([]);
+});
+
+/**
+ * A Stone Age chronicle stopped on the strangers' deal, on a won campaign that has seen every tutorial
+ * but those `unseen` names, and the place of the first answer whose text names a challenge.
+ */
+function strangersDealt(unseen: readonly Tutorial[]): {
+  campaign: Campaign;
+  dealt: Chronicle;
+  naming: number;
+} {
+  const campaign = tutoredAs(wonCampaign(), unseen);
+  const dealt = firstDealtAlone(STRANGERS, campaign);
+  const naming = firstNamingChallenge(CATALOGUE, dealtAnswerTexts(CATALOGUE, dealt));
+  if (naming === undefined) throw new Error('the strangers deal no answer naming a challenge');
+  return { campaign, dealt, naming };
+}
+
+/** What the challenge's tutorial reads. */
+function challengeRead(): TutorialRead {
+  return {
+    name: text('tutorial.challenge.name'),
+    place: text('tutorial.place', { at: 1, of: 1 }),
+    paragraph: text('tutorial.challenge.answer'),
+    button: text('tutorial.got-it'),
+  };
+}
+
+test('an event’s window dealing an answer whose text names a challenge raises the challenge’s tutorial over it once it stands whole, wearing influence’s sign, beside the first such answer; the window stands under it as it stood, a press on that answer taking nothing; Got it leaves it live as it stood, the choice landing, and keeps the tutorial seen in the save', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { campaign, dealt, naming } = strangersDealt(['challenge']);
+  const [deal] = dealt.deals;
+  if (deal?.of !== 'event') throw new Error('the chronicle stands on no event’s deal');
+  const answers = offered(CATALOGUE, dealt, deal).map((_, at) => `deal-card-${at}`);
+  const window = ['deal-ribbon', 'deal-title', 'deal-lore', 'deal-minimize', ...answers];
+
+  await openSaved(page, dealt, campaign);
+  await restedOnDeal(page);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await rested(page);
+
+  const told = await tutorialBeside(page, [...window, 'tutorial-arrow', 'tutorial-sign']);
+  expect(told.read).toEqual(challengeRead());
+  expect(told.thing('tutorial-sign').glyphsDrawn).toEqual([glyphFileOf('influence')]);
+  expect(told.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(inside(told.thing(answers[naming]).onScreen, told.panel)).toBe(false);
+  const under = stoodAs(told.thing, window);
+  expect(under.every(({ stands }) => stands)).toBe(true);
+
+  await click(page, answers[naming]);
+  await rested(page);
+  expect(await chronicleOf(page)).toEqual(dealt);
+  expect((await tutorialBeside(page, [])).read).toEqual(told.read);
+
+  await click(page, 'tutorial-button');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  await expect
+    .poll(async () => (await heldSave(page)).campaign)
+    .toEqual(tutorialSeen(campaign, 'challenge'));
+  await rested(page);
+  expect(stoodAs(await readings(page, window), window)).toEqual(under);
+
+  await take(page, naming);
+  expect(await chronicleOf(page)).toEqual(
+    outcome(apply(CATALOGUE, dealt, { type: 'take', at: naming })),
+  );
+
+  expect(problems).toEqual([]);
+});
+
+test('an event’s window dealing an answer whose text names a challenge, on a campaign that has seen neither the event’s tutorial nor the challenge’s, raises the event’s first and the challenge’s over the same window once its Got it closes it; both kept seen in the save', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { campaign, dealt } = strangersDealt(['event', 'challenge']);
+  const event = {
+    name: text('tutorial.event.name'),
+    button: text('tutorial.next'),
+  };
+
+  await openSaved(page, dealt, campaign);
+  await restedOnDeal(page);
+  await tutorialReading(
+    page,
+    {
+      ...event,
+      place: text('tutorial.place', { at: 1, of: 3 }),
+      paragraph: text('tutorial.event.title'),
+    },
+    [],
+  );
+  await click(page, 'tutorial-button');
+  await tutorialReading(
+    page,
+    {
+      ...event,
+      place: text('tutorial.place', { at: 2, of: 3 }),
+      paragraph: text('tutorial.event.answers'),
+    },
+    [],
+  );
+  await click(page, 'tutorial-button');
+  await tutorialReading(
+    page,
+    {
+      ...event,
+      place: text('tutorial.place', { at: 3, of: 3 }),
+      paragraph: text('tutorial.event.minimize'),
+      button: text('tutorial.got-it'),
+    },
+    [],
+  );
+
+  await click(page, 'tutorial-button');
+  await tutorialReading(page, challengeRead(), []);
+  expect(await standing(page, 'deal')).toBe(true);
+  await expect
+    .poll(async () => (await heldSave(page)).campaign)
+    .toEqual(tutorialSeen(campaign, 'event'));
+
+  await click(page, 'tutorial-button');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  await expect
+    .poll(async () => (await heldSave(page)).campaign)
+    .toEqual(tutorialSeen(tutorialSeen(campaign, 'event'), 'challenge'));
+  expect(await chronicleOf(page)).toEqual(dealt);
 
   expect(problems).toEqual([]);
 });

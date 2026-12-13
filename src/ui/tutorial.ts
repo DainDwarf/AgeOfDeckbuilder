@@ -115,6 +115,11 @@ export type TutorialThings = {
    * screen shows it.
    */
   readonly firstTrophy: () => Box | undefined;
+  /**
+   * The first answer of the deal window standing whose text names a challenge, in the order dealt, as
+   * far as the screen shows it.
+   */
+  readonly answerNamingChallenge: () => Box | undefined;
   /** The capstone's panel in the window the capstone's landing raises, as far as the screen shows it. */
   readonly capstonePanel: () => Box | undefined;
 };
@@ -273,6 +278,14 @@ function told(
           { says: text('tutorial.event.title'), about: things.dealRibbon },
           { says: text('tutorial.event.answers'), about: things.dealtRow },
           { says: text('tutorial.event.minimize'), about: things.dealMinimize },
+        ],
+      };
+    case 'challenge':
+      return {
+        sign: 'influence',
+        name: text('tutorial.challenge.name'),
+        paragraphs: [
+          { says: text('tutorial.challenge.answer'), about: things.answerNamingChallenge },
         ],
       };
     case 'hazard':

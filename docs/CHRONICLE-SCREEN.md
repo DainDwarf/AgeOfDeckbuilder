@@ -120,6 +120,8 @@ Where the screen shows no such thing, the paragraph's panel stands on the screen
 
 **The event's tutorial** is raised the first time an event's deal window stands whole, over that window ([`INTERFACE.md`](INTERFACE.md)); a capture's rewards and a card's deal meet nothing here. Its paragraphs talk about the title's ribbon, the row of answers and the Minimize button, in that order, and its sign is the one End turn wears while a deal stands.
 
+**The challenge's tutorial** is raised the first time an event's deal window stands whole holding an answer whose text names a challenge, over that window ([`INTERFACE.md`](INTERFACE.md)). Its one paragraph talks about that answer, the first such in the order dealt, and its sign is influence's. Met at the same moment as the event's, it is raised after it.
+
 **The hazard's tutorial** is raised the first time a hazard stands in the hand. Its paragraphs talk about that card, the first hazard in the hand's order, and about the resource bar's five core readings, in that order, and its sign is the hazard's. Met at the same moment as the unit card's or the worker action's, it is raised after them.
 
 **The capstone's tutorial** is raised the first time the window the capstone's landing raises stands whole, over that window; the window the screen opens on and the one the ledger's row raises meet nothing. Its one paragraph talks about the capstone's panel, and its sign is the capstone's. The screen's edges glow on under it, and the window leaves for the ledger once it is closed after the tutorial.
