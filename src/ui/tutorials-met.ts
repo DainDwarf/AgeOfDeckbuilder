@@ -11,19 +11,22 @@ import { type Chronicle, type ChronicleCard, onSettlePhase } from '../rules/stat
 import { unitAt } from '../rules/units';
 import type { MapSelection } from './map';
 
+/** A window on the scrim a tutorial is raised over: the deal window, or the one the capstone's landing raises. */
+export type TutoredWindow = 'deal' | 'landing';
+
 /**
  * What the chronicle screen shows that the rules do not hold: city mode, the stock the bar reads on
- * its pill, the map's selection, nothing while the claim or nothing is selected, and whether the
- * window of the chronicle's first deal stands whole on the scrim.
+ * its pill, the map's selection, nothing while the claim or nothing is selected, and the window
+ * standing whole on the scrim, a tutorial over it or not.
  */
 export type ScreenStanding = {
   readonly cityMode: boolean;
   readonly stockOnPill: Resource | undefined;
   readonly selection: MapSelection | undefined;
-  readonly dealWhole: boolean;
+  readonly windowWhole: TutoredWindow | undefined;
 };
 
-/** Where a tutorial's thing stands: on the chronicle screen, or in the deal window on the scrim. */
+/** Where a tutorial's thing stands: on the chronicle screen, or in a window on the scrim. */
 export type StandsIn = 'screen' | 'window';
 
 /** Where the tutorial's thing stands. */
@@ -42,8 +45,11 @@ export function standsIn(tutorial: Tutorial): StandsIn {
     case 'enemy':
     case 'site':
     case 'prepare':
+    case 'hazard':
       return 'screen';
     case 'trophy':
+    case 'event':
+    case 'capstone':
       return 'window';
   }
 }
@@ -61,8 +67,11 @@ export function firstTrophyDealt(catalogue: Catalogue, chronicle: Chronicle): nu
   return at === -1 ? undefined : at;
 }
 
-/** A kind of card of the hand a tutorial talks about: a unit card, or an action card, played through a worker. */
-export type TutoredKind = Extract<CardKind, 'unit' | 'action'>;
+/**
+ * A kind of card of the hand a tutorial talks about: a unit card, an action card, played through a
+ * worker, or a hazard.
+ */
+export type TutoredKind = Extract<CardKind, 'unit' | 'action' | 'hazard'>;
 
 /** The first card of that kind in the hand's order, and nothing where the hand holds none. */
 export function firstInHand(
@@ -176,7 +185,13 @@ function thingStands(
     case 'prepare':
       return enemies.some(({ prepares }) => prepares !== undefined);
     case 'trophy':
-      return screen.dealWhole && firstTrophyDealt(catalogue, chronicle) !== undefined;
+      return screen.windowWhole === 'deal' && firstTrophyDealt(catalogue, chronicle) !== undefined;
+    case 'event':
+      return screen.windowWhole === 'deal' && chronicle.deals[0]?.of === 'event';
+    case 'hazard':
+      return firstInHand(catalogue, chronicle, 'hazard') !== undefined;
+    case 'capstone':
+      return screen.windowWhole === 'landing';
   }
 }
 

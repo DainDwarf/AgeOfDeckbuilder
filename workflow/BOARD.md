@@ -13,5 +13,5 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The schedule's tutorials** — an event and its answers, a hazard, the capstone.
+- **The challenge's tutorial** — a challenge, the kind an event's answer may deal, first met in the Stone Age.
 - **The meta's tutorials** — the ending and each chronicle being a new colony, the technology tree with its goals and its pins, the launch screen, the collection and the deck; the first of them brings the tutorial to the meta screens, drawn and pressed as the chronicle screen's.

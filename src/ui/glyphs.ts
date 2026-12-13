@@ -53,6 +53,8 @@ function colourOf(symbol: CastSymbol): number {
     case 'damage':
     case 'hostile':
       return LOOK.cardTextInk;
+    case 'hazard':
+    case 'capstone':
     case 'unlocked-card':
     case 'draw-pile':
     case 'discard-pile':
@@ -119,6 +121,8 @@ function outlinedOf(symbol: CastSymbol): boolean {
     case 'site':
     case 'range':
     case 'played-by-nothing':
+    case 'hazard':
+    case 'capstone':
     case 'unlocked-card':
     case 'move':
     case 'action':

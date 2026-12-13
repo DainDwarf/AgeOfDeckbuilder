@@ -52,6 +52,8 @@ A glyph stands in a square and is as large as that square's side. It is drawn in
 | The enemies | a battle axe | Material Design Icons, `axe-battle` |
 | A site | a star of four points | Material Design Icons, `star-four-points` |
 | A card nothing plays | a crossed circle | Material Design Icons, `block-helper` |
+| A hazard | a warning triangle | Material Design Icons, `alert` |
+| The capstone | a crown in a laurel wreath | game-icons.net, Lorc's Laurel crown |
 | The draw pile | a stack of cards | game-icons.net, Delapouite's Stack |
 | The discard pile | a hand dropping a card | game-icons.net, Faithtoken's Card discard |
 | The exhaust pile | a box | Material Design Icons, `archive` |

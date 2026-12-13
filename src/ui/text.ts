@@ -169,6 +169,19 @@ const TEXT = {
     'A capture deals rewards, and you take one of them: its copies are added to your discard pile, for this chronicle only.',
   'tutorial.trophy.trophy':
     'A trophy is banished once played. A later trophy can gain influence, and you only gain that influence if you choose not to play the trophy and keep it to the ending.',
+  'tutorial.event.name': 'Event',
+  'tutorial.event.title':
+    'Random events sometimes happen during your chronicle, and you need to resolve them before playing your turn.',
+  'tutorial.event.answers':
+    'You choose one of its answers, paying its cost. A darkened answer cannot be chosen.',
+  'tutorial.event.minimize': 'Minimize lowers the window so you can read the map.',
+  'tutorial.hazard.name': 'Hazard',
+  'tutorial.hazard.card':
+    'A hazard strikes at the end of every turn it is still in your hand. Playing it pays its cost and banishes it.',
+  'tutorial.hazard.readings':
+    'The small number after each stock already counts what a strike will take.',
+  'tutorial.capstone.panel':
+    "The capstone is the age's final trial, and it has now landed. Passing it wins the age.",
   'kind.settle': 'Settle',
   'kind.unit': 'Unit',
   'kind.building': 'Building',

@@ -55,7 +55,7 @@ import { capstoneLore, captureLore, eventLore } from './lore';
 import { raiseMenu } from './menu';
 import { createMinimizeButton, createMinimized } from './minimize';
 import type { OverlayScene } from './overlay-scene';
-import type { Filled, Held, Panel } from './panel';
+import type { Filled, Held } from './panel';
 import { nameOver, pileOf } from './piles';
 import type { CapstoneLanding } from './pinned-achievement';
 import { refused, type Said } from './refusal-lines';
@@ -66,7 +66,7 @@ import { buildingName, cardName, text } from './text';
 import { namedOnce, type Reference } from './text-run';
 import type { Tooltip } from './tooltip';
 import { raiseTutorial, type StandingTutorial, type TutorialShown } from './tutorial';
-import type { StandsIn } from './tutorials-met';
+import type { StandsIn, TutoredWindow } from './tutorials-met';
 import { playRingedLight, type RingedStampMark, ringedStampMark } from './war-stamps';
 
 const GRID_GAP = 26;
@@ -104,13 +104,15 @@ export type Overlay = {
   minimized(): boolean;
   /** The minimized deal window brought back, whole at once and as it stood. */
   bringBack(): void;
-  /** Whether the deal window stands whole on the scrim, a tutorial over it or not, and not minimized. */
-  dealWhole(): boolean;
   /**
-   * The box of each entry of the deal window standing, in the order dealt, as the screen shows it, a
-   * stack's with its count.
+   * The window standing whole on the scrim, a tutorial over it or not: the deal window, not
+   * minimized, or the one the capstone's landing raises; nothing where neither does.
    */
-  dealtShown(): readonly Box[];
+  windowWhole(): TutoredWindow | undefined;
+  /** The deal window standing as the screen shows it. */
+  dealShown(): DealShown;
+  /** The capstone's panel in the window its landing raises, as the screen shows it. */
+  landingPanel(): Box;
   /**
    * Raises the capstone's window on the first render; after it, the ending screen once the chronicle
    * has ended, else the deal window while it waits on a deal, else the next tutorial due; the
@@ -119,7 +121,7 @@ export type Overlay = {
   render(chronicle: Chronicle): void;
   /**
    * The next tutorial due raised: where nothing stands on the scrim, one whose thing stands on the
-   * screen; over the deal window standing whole, one whose thing stands in it.
+   * screen; over a window standing whole, one whose thing stands in it.
    */
   tutor(): void;
   /** The stages a play-out is about to play, read ahead for the capstone's landing among them. */
@@ -137,6 +139,16 @@ export type Overlay = {
    * change that deals, which the render the play-out ends on raises.
    */
   raisesWindow(stage: Stage): boolean;
+};
+
+/**
+ * The deal window as the screen shows it: the ribbon its title stands on, the box of each entry in
+ * the order dealt, a stack's with its count, and its Minimize button.
+ */
+type DealShown = {
+  readonly ribbon: Box;
+  readonly entries: readonly Box[];
+  readonly minimize: Box;
 };
 
 /**
@@ -191,13 +203,12 @@ type Dealt = Titled & { readonly entries: readonly Offered[] };
 type Browsing = { readonly stands: 'browse' };
 
 /**
- * The deal window on the scrim: the box of each of its entries in the order dealt as the screen shows
- * it, a stack's with its count, whether it has risen whole, and the window set aside while it stands
- * minimized. It closes on the take alone.
+ * The deal window on the scrim: how the screen shows it, whether it has risen whole, and the window
+ * set aside while it stands minimized. It closes on the take alone.
  */
 type Dealing = {
   readonly stands: 'deal';
-  readonly shown: () => readonly Box[];
+  readonly shown: () => DealShown;
   whole: boolean;
   minimized: SetAside | undefined;
 };
@@ -212,8 +223,8 @@ type Capstone = { readonly stands: 'capstone'; readonly on: Chronicle } & {
 
 /**
  * What the capstone's window carries beside each raising: the landing's is told when it has closed
- * and landed, and carries where it stands in its moment, the panel that leaves it for the ledger, and
- * the chronicle it closes onto let go of, the one the screen last stood on under it.
+ * and landed, and carries its moment, its panel, flying and as shown, and the chronicle it closes
+ * onto let go of, the one the screen last stood on under it.
  */
 type RaisedWith = {
   readonly opening: object;
@@ -221,6 +232,7 @@ type RaisedWith = {
     readonly closed: () => void;
     phase: LandingPhase;
     readonly panel: Flies;
+    readonly shown: () => Box;
     onto: Chronicle;
   };
   readonly asked: object;
@@ -245,11 +257,18 @@ type Raising = keyof RaisedWith;
 /** The capstone's window its landing raises. */
 type LandingWindow = Extract<Capstone, { readonly raised: 'landing' }>;
 
+/** A window a tutorial is raised over once it stands whole. */
+type Tutored = Dealing | LandingWindow;
+
 /**
- * A tutorial on the scrim, or over the deal window, which the back key steps on and a press on the
- * scrim or on the window leaves standing.
+ * A tutorial on the scrim, or over the window it stands over, which the back key steps on and a press
+ * on the scrim or on the window leaves standing.
  */
-type Tutoring = { readonly stands: 'tutorial'; readonly tutorial: StandingTutorial };
+type Tutoring = {
+  readonly stands: 'tutorial';
+  readonly tutorial: StandingTutorial;
+  readonly over: Tutored | undefined;
+};
 
 /**
  * What the scrim carries: a pile's browse, the deal window, the capstone's window, a tutorial, or the
@@ -285,8 +304,8 @@ type OverlayOf = EndingOf & {
    * where none is, nor, for one on the screen, while something plays out there.
    */
   readonly tutorialDue: (on: StandsIn) => DueTutorial | undefined;
-  /** Told as the deal window has risen whole, ahead of the tutorial due over it. */
-  readonly dealRisen: () => void;
+  /** Told as a window has risen whole, ahead of the tutorial due over it. */
+  readonly windowRisen: () => void;
 };
 
 /**
@@ -305,7 +324,7 @@ export function createOverlay({
   minimizing,
   capstoneLanding,
   tutorialDue,
-  dealRisen,
+  windowRisen,
 }: OverlayOf): Overlay {
   const note = createRefusalNote(scene, scene.strata.note);
   /** What stands on the scrim, and nothing while the scrim is down. */
@@ -476,14 +495,18 @@ export function createOverlay({
 
   /**
    * A window laid from its title down: its title on the kit's ribbon, its lore, then what `body`
-   * lays from the top it is handed, the deal row's under the lore; the lore stands over what scrolls
-   * under it. Answers the panel, the box the ribbon is painted on, and what `body` laid.
+   * lays from the top it is handed; the lore stands over what scrolls under it. Answers a box of the
+   * panel's as the screen shows it, across and scrolled, the ribbon's box, and what `body` laid.
    */
   const layWindow = <Laid extends Filled>(
     name: string,
     { heading, lore }: Titled,
     body: (top: number) => Laid,
-  ): { readonly panel: Panel; readonly ribbon: () => Box; readonly laid: Laid } => {
+  ): {
+    readonly asShown: (box: Box) => Box;
+    readonly ribbon: () => Box;
+    readonly laid: Laid;
+  } => {
     const { foot: ribbonFoot, ribbon } = browser
       .raiseTitle(name, heading)
       .standAt(DEAL_RIBBON_MIDDLE);
@@ -511,7 +534,12 @@ export function createOverlay({
         told.setX(screenSize().width / 2);
       }),
     );
-    return { panel, ribbon, laid };
+    const asShown = (box: Box): Box => ({
+      ...box,
+      x: box.x + panel.across,
+      y: box.y - panel.offset,
+    });
+    return { asShown, ribbon, laid };
   };
 
   /**
@@ -560,14 +588,14 @@ export function createOverlay({
   /**
    * The capstone on one panel from `top`, its column beside a card to each thing its text names, a
    * left click anywhere on the panel running `closing`, and nothing of it reacting to the pointer once
-   * it no longer `stays` in its window; and what of it flies.
+   * it no longer `stays` in its window; what of it flies, and the box it covers in the window's panel.
    */
   const capstoneOnPanel = (
     shown: AnswerShown,
     top: number,
     closing: () => void,
     stays: () => boolean,
-  ): Filled & { readonly flies: Flies } => {
+  ): Filled & { readonly flies: Flies; readonly box: Box } => {
     const column = createAnswerColumn(scene, shown, NO_REFUSAL);
     column.root.setName('capstone-card-0');
     const placed = namedOnce(column.named).map(({ reference, number }, at): Placed => {
@@ -626,6 +654,7 @@ export function createOverlay({
         whole,
       ],
       foot: top + height,
+      box: whole.box,
       flies: {
         holder,
         size: { width, height },
@@ -678,15 +707,9 @@ export function createOverlay({
   const showDeal = (on: Chronicle, deal: Deal): void => {
     void browser.raise();
     const { entries, ...titled } = dealt(catalogue, on, deal);
-    /** A box of what the window's panel holds as the screen shows it, across and scrolled. */
-    const asShown = (box: Box): Box => ({
-      ...box,
-      x: box.x + panel.across,
-      y: box.y - panel.offset,
-    });
     /** Whether the window hears the pointer: once it stands whole, and while nothing stands over it. */
     const live = (): boolean => dealing.whole && carried === dealing;
-    const { panel, ribbon, laid } = layWindow('deal', titled, (top) =>
+    const { asShown, ribbon, laid } = layWindow('deal', titled, (top) =>
       rowsOf(
         'deal',
         entries,
@@ -707,7 +730,11 @@ export function createOverlay({
     );
     const dealing: Dealing = {
       stands: 'deal',
-      shown: () => laid.held.map(({ box }) => asShown(box)),
+      shown: () => ({
+        ribbon: ribbon(),
+        entries: laid.held.map(({ box }) => asShown(box)),
+        minimize: button.laid(),
+      }),
       whole: false,
       minimized: undefined,
     };
@@ -734,8 +761,7 @@ export function createOverlay({
       // An ending raised mid-rise has wiped the window, its button with it.
       if (standingDeal !== dealing) return;
       button.dress();
-      dealRisen();
-      tutor();
+      risen();
     });
   };
 
@@ -768,34 +794,63 @@ export function createOverlay({
         due.seen();
         replace(tutor);
       }),
+      over: undefined,
     };
   };
 
   /**
-   * The tutorial raised over the deal window, which stands under it as it stood and hears nothing;
-   * seen once it closes, the window standing live again, onto the next due over it.
+   * The tutorial raised over the window, which stands under it as it stood and hears nothing; seen
+   * once it closes, the window standing live again, onto the next due over it.
    */
-  const showTutorialOver = (dealing: Dealing, due: DueTutorial): void => {
+  const showTutorialOver = (over: Tutored, due: DueTutorial): void => {
     const takeDown = browser.raiseOver();
     carried = {
       stands: 'tutorial',
       tutorial: raiseTutorial(browser, due, 'window', () => {
         takeDown();
         due.seen();
-        carried = dealing;
+        carried = over;
         tutor();
       }),
+      over,
     };
+  };
+
+  /** What stands on the scrim under the tutorial raised over it, else what the scrim carries. */
+  const beneath = (): Carried | undefined =>
+    carried?.stands === 'tutorial' && carried.over !== undefined ? carried.over : carried;
+
+  /** What stands on the scrim, where it is a window standing whole a tutorial is raised over. */
+  const wholeWindow = (standing: Carried | undefined): Tutored | undefined => {
+    switch (standing?.stands) {
+      case 'deal':
+        return standing.whole ? standing : undefined;
+      case 'capstone':
+        return standing.raised === 'landing' && landingWhole(standing) ? standing : undefined;
+      case undefined:
+      case 'browse':
+      case 'tutorial':
+      case 'ending':
+        return undefined;
+    }
   };
 
   const tutor = (): void => {
     if (carried === undefined) {
       const due = tutorialDue('screen');
       if (due !== undefined) showTutorial(due);
-    } else if (carried.stands === 'deal' && carried.whole) {
-      const due = tutorialDue('window');
-      if (due !== undefined) showTutorialOver(carried, due);
+      return;
     }
+    const over = wholeWindow(carried);
+    if (over === undefined) return;
+    const due = tutorialDue('window');
+    if (due !== undefined) showTutorialOver(over, due);
+  };
+
+  /** A window risen whole: what it meets read, and the next tutorial due over it raised. */
+  const risen = (): void => {
+    windowRisen();
+    tutor();
   };
 
   /**
@@ -941,8 +996,8 @@ export function createOverlay({
 
   /**
    * The landing's window rising out of nothing under its light, as a deal's does, and standing whole
-   * as the flash plays; a play-out let go of stands it whole at once, with no flash, closing as it
-   * stands.
+   * as the flash plays, the next tutorial due over it raised then; a play-out let go of stands it
+   * whole at once, with no flash, closing as it stands.
    */
   const riseLanding = (
     landing: LandingWindow,
@@ -955,6 +1010,7 @@ export function createOverlay({
       stopMotion(scene, scene.strata.scrim.layer);
       scene.strata.scrim.layer.setAlpha(1);
       flashing?.stop();
+      risen();
     };
     landingDown = letGo;
     void riseWhole().then(() => {
@@ -965,21 +1021,29 @@ export function createOverlay({
       }
       landing.phase = 'whole';
       flashing = playRingedLight(scene, flash, LOOK.capstone);
+      risen();
     });
   };
 
   /**
    * The capstone's window laid on the scrim over the chronicle, reading the lore of the moment, a left
-   * press on its panel running `closing` and its panel reacting while it `stays`; what of the panel flies.
+   * press on its panel running `closing` and its panel reacting while it `stays`; what of the panel
+   * flies, and its box as the screen shows it.
    */
-  const layCapstone = (on: Chronicle, closing: () => void, stays: () => boolean): Flies => {
+  const layCapstone = (
+    on: Chronicle,
+    closing: () => void,
+    stays: () => boolean,
+  ): { readonly flies: Flies; readonly shown: () => Box } => {
     const shown = capstoneShown(catalogue, on);
     const titled: Titled = {
       heading: text('capstone.word'),
       lore: capstoneLore(shown.id, capstoneLanded(on) ? 'landing' : 'opening'),
     };
-    return layWindow('capstone', titled, (top) => capstoneOnPanel(shown, top, closing, stays)).laid
-      .flies;
+    const { asShown, laid } = layWindow('capstone', titled, (top) =>
+      capstoneOnPanel(shown, top, closing, stays),
+    );
+    return { flies: laid.flies, shown: () => asShown(laid.box) };
   };
 
   /**
@@ -1001,24 +1065,27 @@ export function createOverlay({
 
   /**
    * The capstone's window its landing raises over the chronicle, under its light, told `closed` once
-   * it has closed and landed into the ledger; its panel reacts to nothing once it leaves.
+   * it has closed and landed into the ledger; its panel reacts to nothing while a tutorial stands
+   * over it, nor once it leaves.
    */
   const showLanding = (on: Chronicle, closed: () => void): void => {
     void browser.raise();
     const light = landingLight();
+    const { flies, shown } = layCapstone(
+      on,
+      () => {
+        closeCapstone(landing);
+      },
+      () => carried === landing && landing.phase !== 'leaving',
+    );
     const landing: LandingWindow = {
       stands: 'capstone',
       on,
       raised: 'landing',
       closed,
       phase: 'rising',
-      panel: layCapstone(
-        on,
-        () => {
-          closeCapstone(landing);
-        },
-        () => landing.phase !== 'leaving',
-      ),
+      panel: flies,
+      shown,
       onto: on,
     };
     carried = landing;
@@ -1056,14 +1123,31 @@ export function createOverlay({
     }
   };
 
+  /** Whether the landing's window stands whole on the scrim, its rise ended or let go of, and not leaving it. */
+  const landingWhole = (landing: LandingWindow): boolean => {
+    switch (landing.phase) {
+      case 'whole':
+      case 'let go':
+        return true;
+      case 'rising':
+      case 'leaving':
+        return false;
+    }
+  };
+
   /**
    * What stands over the chronicle as it stands: its ending screen, else the deal it waits on, else
-   * the next tutorial due; under the landing's window standing, nothing until it closes onto the
-   * chronicle.
+   * the next tutorial due; under the landing's window standing, a tutorial over it or not, nothing
+   * until it closes onto the chronicle.
    */
   const standAs = (chronicle: Chronicle): void => {
-    if (carried?.stands === 'capstone' && carried.raised === 'landing' && landingStands(carried)) {
-      carried.onto = chronicle;
+    const standing = beneath();
+    if (
+      standing?.stands === 'capstone' &&
+      standing.raised === 'landing' &&
+      landingStands(standing)
+    ) {
+      standing.onto = chronicle;
       return;
     }
     const { ending } = chronicle;
@@ -1146,12 +1230,27 @@ export function createOverlay({
       return standingDeal?.minimized !== undefined;
     },
     bringBack,
-    dealWhole(): boolean {
-      return standingDeal?.whole === true && standingDeal.minimized === undefined;
+    windowWhole(): TutoredWindow | undefined {
+      const whole = wholeWindow(beneath());
+      switch (whole?.stands) {
+        case 'deal':
+          return 'deal';
+        case 'capstone':
+          return 'landing';
+        case undefined:
+          return undefined;
+      }
     },
-    dealtShown(): readonly Box[] {
+    dealShown(): DealShown {
       if (standingDeal === undefined) throw new Error('no deal window stands');
       return standingDeal.shown();
+    },
+    landingPanel(): Box {
+      const standing = beneath();
+      if (standing?.stands !== 'capstone' || standing.raised !== 'landing') {
+        throw new Error('no window the capstone’s landing raises stands');
+      }
+      return standing.shown();
     },
     render(chronicle: Chronicle): void {
       if (opened) {

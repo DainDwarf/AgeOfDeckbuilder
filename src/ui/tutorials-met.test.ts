@@ -10,6 +10,7 @@ import {
   camped,
   camping,
   cityOf,
+  dealing,
   field,
   fullDraw,
   NO_GROWTH,
@@ -129,7 +130,7 @@ describe('the tutorials met on the chronicle screen', () => {
 
 /**
  * Whether the tutorial's thing stands on the chronicle, the screen standing as handed, and otherwise
- * out of city mode, no stock on its pill, nothing selected and no deal window standing whole.
+ * out of city mode, no stock on its pill, nothing selected and no window standing whole.
  */
 function standsOver(
   tutorial: Tutorial,
@@ -140,7 +141,7 @@ function standsOver(
     cityMode: false,
     stockOnPill: undefined,
     selection: undefined,
-    dealWhole: false,
+    windowWhole: undefined,
     ...screen,
   }).has(tutorial);
 }
@@ -302,10 +303,10 @@ describe('the thing the trophy’s tutorial talks about', () => {
     expect(camp.deals).toMatchObject([{ of: 'capture', building: CAMP.building }]);
     expect(site.deals).toMatchObject([{ of: 'capture', building: SITE }]);
 
-    expect(standsOver('trophy', camp, { dealWhole: true })).toBe(true);
+    expect(standsOver('trophy', camp, { windowWhole: 'deal' })).toBe(true);
     expect(firstTrophyDealt(CATALOGUE, camp)).toBe(0);
     expect(standsOver('trophy', camp)).toBe(false);
-    expect(standsOver('trophy', site, { dealWhole: true })).toBe(false);
+    expect(standsOver('trophy', site, { windowWhole: 'deal' })).toBe(false);
     expect(firstTrophyDealt(CATALOGUE, site)).toBeUndefined();
   });
 
@@ -317,5 +318,46 @@ describe('the thing the trophy’s tutorial talks about', () => {
     expect(cardOf(content, 'PH_Idol').kind).not.toBe('trophy');
 
     expect(firstTrophyDealt(content, camp)).toBe(1);
+  });
+});
+
+describe('the things the schedule’s tutorials talk about', () => {
+  it('an event’s window standing whole is the event’s thing; the window not yet whole, a capture’s window and the landing’s window are not', () => {
+    const dealt = outcome(
+      apply(
+        CATALOGUE,
+        cityOf(['urban'], {
+          ...NO_GROWTH,
+          drawPile: fullDraw(),
+          ...dealing({ turn: 2, event: 'PH_Hardship' }),
+        }),
+        { type: 'end-turn' },
+      ),
+    );
+    const away = { q: 3, r: 0 };
+    const camp = capturedThrough(camped(field(4), [away]), away);
+    expect(dealt.deals).toMatchObject([{ of: 'event' }]);
+    expect(camp.deals).toMatchObject([{ of: 'capture' }]);
+
+    expect(standsOver('event', dealt, { windowWhole: 'deal' })).toBe(true);
+    expect(standsOver('event', dealt)).toBe(false);
+    expect(standsOver('event', dealt, { windowWhole: 'landing' })).toBe(false);
+    expect(standsOver('event', camp, { windowWhole: 'deal' })).toBe(false);
+  });
+
+  it('a hazard in the hand is the hazard’s thing, the first in the hand’s order; a hand holding none is not', () => {
+    const holding = cityOf(['urban'], { hand: ['PH_Harvest', 'PH_Frost', 'PH_Hunger'] });
+
+    expect(standsOver('hazard', holding)).toBe(true);
+    expect(firstInHand(CATALOGUE, holding, 'hazard')).toBe(holding.hand[1]);
+    expect(standsOver('hazard', cityOf(['urban'], { hand: ['PH_Harvest'] }))).toBe(false);
+  });
+
+  it('the window the capstone’s landing raises standing whole is the capstone’s thing; a deal’s window and none are not', () => {
+    const onTurn = cityOf(['urban']);
+
+    expect(standsOver('capstone', onTurn, { windowWhole: 'landing' })).toBe(true);
+    expect(standsOver('capstone', onTurn, { windowWhole: 'deal' })).toBe(false);
+    expect(standsOver('capstone', onTurn)).toBe(false);
   });
 });

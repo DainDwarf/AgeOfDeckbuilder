@@ -30,6 +30,7 @@ import {
   type TutoredKind,
 } from '../src/ui/tutorials-met';
 import {
+  beforeTheLanding,
   campBuiltBeside,
   campKind,
   canvasOf,
@@ -42,9 +43,11 @@ import {
   dragOutOfFrame,
   endedTurn,
   type Frame,
+  firstAdmitted,
   firstDealtAlone,
   firstSeed,
   freeGround,
+  hazardsAdded,
   heldSave,
   hungry,
   inCityMode,
@@ -1114,6 +1117,209 @@ test('a capture’s window dealing trophies raises the trophy’s tutorial over 
   expect(await chronicleOf(page)).toEqual(
     outcome(apply(CATALOGUE, dealt, { type: 'take', at: trophy })),
   );
+
+  expect(problems).toEqual([]);
+});
+
+test('an event’s window raises the event’s tutorial over it once it stands whole, wearing the sign End turn wears while a deal stands, beside the title’s ribbon, the row of answers and the Minimize button in turn; the window stands under it as it stood, a press on an answer and on Minimize doing nothing; Got it leaves it live as it stood, the choice landing, and keeps the tutorial seen in the save', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = tutoredCampaign(['event']);
+  const dealt = firstDealtAlone(LEAN_SEASON, campaign);
+  const [deal] = dealt.deals;
+  if (deal?.of !== 'event') throw new Error('the chronicle stands on no event’s deal');
+  const answers = offered(CATALOGUE, dealt, deal).map((_, at) => `deal-card-${at}`);
+  const window = ['deal-ribbon', 'deal-title', 'deal-lore', 'deal-minimize', ...answers];
+  const chosen = firstAdmitted(dealt);
+
+  await openSaved(page, dealt, campaign);
+  await restedOnDeal(page);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await rested(page);
+
+  const titled = await tutorialBeside(page, [...window, 'tutorial-arrow', 'tutorial-sign']);
+  expect(titled.read).toEqual({
+    name: text('tutorial.event.name'),
+    place: text('tutorial.place', { at: 1, of: 3 }),
+    paragraph: text('tutorial.event.title'),
+    button: text('tutorial.next'),
+  });
+  expect(titled.thing('tutorial-sign').glyphsDrawn).toEqual([glyphFileOf('deal-waiting-button')]);
+  expect(titled.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(inside(titled.thing('deal-ribbon').onScreen, titled.panel)).toBe(false);
+  const under = stoodAs(titled.thing, window);
+  expect(under.every(({ stands }) => stands)).toBe(true);
+
+  await click(page, 'tutorial-button');
+  const row = await tutorialReading(
+    page,
+    {
+      ...titled.read,
+      place: text('tutorial.place', { at: 2, of: 3 }),
+      paragraph: text('tutorial.event.answers'),
+    },
+    [...answers, 'deal-minimize', 'tutorial-arrow'],
+  );
+  expect(answers.filter((answer) => inside(row.thing(answer).onScreen, row.panel))).toEqual([]);
+  expect(inside(row.thing('deal-minimize').onScreen, row.panel)).toBe(false);
+  expect(row.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(row.panel).not.toEqual(titled.panel);
+
+  await click(page, answers[chosen]);
+  await click(page, 'deal-minimize');
+  await rested(page);
+  expect(await standing(page, 'minimized-deal-ribbon')).toBe(false);
+  expect(await chronicleOf(page)).toEqual(dealt);
+  expect((await tutorialBeside(page, [])).read).toEqual(row.read);
+
+  await click(page, 'tutorial-button');
+  const minimize = await tutorialReading(
+    page,
+    {
+      ...titled.read,
+      place: text('tutorial.place', { at: 3, of: 3 }),
+      paragraph: text('tutorial.event.minimize'),
+      button: text('tutorial.got-it'),
+    },
+    ['deal-minimize', 'tutorial-arrow'],
+  );
+  expect(inside(minimize.thing('deal-minimize').onScreen, minimize.panel)).toBe(false);
+  expect(minimize.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(minimize.panel).not.toEqual(row.panel);
+
+  await click(page, 'tutorial-button');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  await expect
+    .poll(async () => (await heldSave(page)).campaign)
+    .toEqual(tutorialSeen(campaign, 'event'));
+  await rested(page);
+  expect(stoodAs(await readings(page, window), window)).toEqual(under);
+
+  await take(page, chosen);
+  expect(await chronicleOf(page)).toEqual(
+    outcome(apply(CATALOGUE, dealt, { type: 'take', at: chosen })),
+  );
+
+  expect(problems).toEqual([]);
+});
+
+test('a chronicle opened on a turn with a hazard in hand raises the hazard’s tutorial, wearing the hazard’s sign, the hazard lifted out of the lane beside its first paragraph and back in it beside the resource bar’s five core readings; kept seen in the save', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = tutoredCampaign(['hazard']);
+  const opened = firstSeed('draws a hazard onto a turn that deals nothing', (seed) => {
+    const drawn = endedTurn(hazardsAdded(settledOn(seed, [], campaign), [0]));
+    return drawn.ending === undefined && dealsNoneHolding(drawn, ['hazard']) ? drawn : undefined;
+  });
+  const hazard = firstOfKind(opened, 'hazard');
+  const cores = CORE_RESOURCES.map((resource) => `reading-${resource}`);
+
+  await openSaved(page, opened, campaign);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await rested(page);
+
+  const card = await tutorialBeside(page, [hazard, 'tutorial-sign']);
+  expect(card.read).toEqual({
+    name: text('tutorial.hazard.name'),
+    place: text('tutorial.place', { at: 1, of: 2 }),
+    paragraph: text('tutorial.hazard.card'),
+    button: text('tutorial.next'),
+  });
+  expect(card.thing('tutorial-sign').glyphsDrawn).toEqual([glyphFileOf('hazard')]);
+  const lifted = card.thing(hazard);
+  expect(lifted.scale).toBe(LOOK.liftedCard);
+  expect(card.panel.y + card.panel.height).toBeLessThan(lifted.boundsOnScreen.y);
+
+  await click(page, 'tutorial-button');
+  const bar = await tutorialReading(
+    page,
+    {
+      ...card.read,
+      place: text('tutorial.place', { at: 2, of: 2 }),
+      paragraph: text('tutorial.hazard.readings'),
+      button: text('tutorial.got-it'),
+    },
+    [...cores, hazard],
+  );
+  expect(bar.thing(hazard).scale).toBe(1);
+  const bottoms = cores.map((name) => {
+    const box = bar.thing(name).boundsOnScreen;
+    return box.y + box.height;
+  });
+  expect(bar.panel.y).toBeGreaterThan(Math.max(...bottoms));
+
+  await click(page, 'tutorial-button');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  await expect
+    .poll(async () => (await heldSave(page)).campaign)
+    .toEqual(tutorialSeen(campaign, 'hazard'));
+
+  expect(problems).toEqual([]);
+});
+
+test('the capstone landing on an End turn press raises the capstone’s tutorial over its window once it stands whole, wearing the capstone’s sign, beside the capstone’s panel, the screen’s edges glowing on; the window stands under it as it stood, a press on the panel and beside it closing nothing; Got it leaves it live, its close landing the capstone, and keeps the tutorial seen in the save', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = tutoredCampaign(['capstone']);
+  const { before, landed } = beforeTheLanding(
+    'stands on an open turn the turn before the capstone lands',
+    (before, landed) => ({ before, landed }),
+    { campaign },
+  );
+  const window = [
+    'capstone-ribbon',
+    'capstone-title',
+    'capstone-lore',
+    'capstone-plate',
+    'capstone-card-0',
+  ];
+
+  await openSaved(page, before, campaign);
+  expect(await standing(page, 'tutorial')).toBe(false);
+  await click(page, 'end-turn');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await rested(page);
+
+  const told = await tutorialBeside(page, [
+    ...window,
+    'capstone-edges-glow',
+    'tutorial-arrow',
+    'tutorial-sign',
+  ]);
+  expect(told.read).toEqual({
+    name: text('capstone.word'),
+    place: text('tutorial.place', { at: 1, of: 1 }),
+    paragraph: text('tutorial.capstone.panel'),
+    button: text('tutorial.got-it'),
+  });
+  expect(told.thing('tutorial-sign').glyphsDrawn).toEqual([glyphFileOf('capstone')]);
+  expect(told.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(inside(told.thing('capstone-plate').onScreen, told.panel)).toBe(false);
+  expect(told.thing('capstone-edges-glow').standing).toBe(true);
+  const under = stoodAs(told.thing, window);
+  expect(under.every(({ stands }) => stands)).toBe(true);
+
+  await click(page, 'capstone-card-0');
+  const canvas = await canvasOf(page);
+  await page.mouse.click(canvas.left + 20, canvas.top + 20);
+  await rested(page);
+  expect(stoodAs(await readings(page, window), window)).toEqual(under);
+  expect((await tutorialBeside(page, [])).read).toEqual(told.read);
+
+  await click(page, 'tutorial-button');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  await expect
+    .poll(async () => (await heldSave(page)).campaign)
+    .toEqual(tutorialSeen(campaign, 'capstone'));
+  await rested(page);
+  expect(stoodAs(await readings(page, window), window)).toEqual(under);
+
+  await capstoneClosed(page);
+  expect(await chronicleOf(page)).toEqual(landed);
+  expect(await standing(page, 'capstone')).toBe(false);
 
   expect(problems).toEqual([]);
 });

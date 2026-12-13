@@ -840,7 +840,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
           },
         };
       },
-      dealRisen: () => {
+      windowRisen: () => {
         tutorialsMet.read();
       },
     });
@@ -852,7 +852,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
           cityMode,
           stockOnPill: bar.stockOnPill(),
           selection: selectionRead(),
-          dealWhole: overlay.dealWhole(),
+          windowWhole: overlay.windowWhole(),
         }),
       (tutorial) => !campaignHeld().tutorialsSeen.includes(tutorial),
     );
@@ -920,12 +920,15 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
         if (prepared === undefined) throw new Error('no enemy in sight stands prepared');
         return { prepares: prepared.prepares, tile: () => tileShown(prepared) };
       },
-      dealtRow: () => shownAbout(overlay.dealtShown(), screenSize()),
+      dealRibbon: () => shownAbout([overlay.dealShown().ribbon], screenSize()),
+      dealtRow: () => shownAbout(overlay.dealShown().entries, screenSize()),
+      dealMinimize: () => shownAbout([overlay.dealShown().minimize], screenSize()),
       firstTrophy: () => {
         const at = firstTrophyDealt(CATALOGUE, this.current);
         if (at === undefined) throw new Error('the deal standing deals no trophy');
-        return shownAbout([overlay.dealtShown()[at]], screenSize());
+        return shownAbout([overlay.dealShown().entries[at]], screenSize());
       },
+      capstonePanel: () => shownAbout([overlay.landingPanel()], screenSize()),
     };
 
     const endTurn = createEndTurnButton(this, ui.endTurn, tooltip.ui, {

@@ -1391,6 +1391,8 @@ export function cornerNow(): CornerLayout {
 export type SquareButton = SignButton & {
   /** The button laid again on the box its `laid` answers now. */
   lay(): void;
+  /** The box the button stands on as the screen now stands. */
+  readonly laid: () => Box;
 };
 
 /**
@@ -1434,7 +1436,7 @@ export function createSquareButton(
       tooltip.hide();
     },
   );
-  return { ...button, lay };
+  return { ...button, lay, laid };
 }
 
 /** What a screen asks of the menu scene, and all it ever holds of it: the menu raised over it. */

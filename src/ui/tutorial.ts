@@ -104,13 +104,19 @@ export type TutorialThings = {
     readonly prepares: PreparedAs;
     readonly tile: () => Box | undefined;
   };
+  /** The ribbon the deal window standing reads its title on, as far as the screen shows it. */
+  readonly dealRibbon: () => Box | undefined;
   /** The row of the deal window standing, every entry with its count, as far as the screen shows it. */
   readonly dealtRow: () => Box | undefined;
+  /** The Minimize button of the deal window standing, as far as the screen shows it. */
+  readonly dealMinimize: () => Box | undefined;
   /**
    * The first trophy of the deal window standing in the order dealt, with its count, as far as the
    * screen shows it.
    */
   readonly firstTrophy: () => Box | undefined;
+  /** The capstone's panel in the window the capstone's landing raises, as far as the screen shows it. */
+  readonly capstonePanel: () => Box | undefined;
 };
 
 /**
@@ -258,6 +264,31 @@ function told(
           { says: text('tutorial.trophy.rewards'), about: things.dealtRow },
           { says: text('tutorial.trophy.trophy'), about: things.firstTrophy },
         ],
+      };
+    case 'event':
+      return {
+        sign: endTurnSign('deal'),
+        name: text('tutorial.event.name'),
+        paragraphs: [
+          { says: text('tutorial.event.title'), about: things.dealRibbon },
+          { says: text('tutorial.event.answers'), about: things.dealtRow },
+          { says: text('tutorial.event.minimize'), about: things.dealMinimize },
+        ],
+      };
+    case 'hazard':
+      return {
+        sign: 'hazard',
+        name: text('tutorial.hazard.name'),
+        paragraphs: [
+          { says: text('tutorial.hazard.card'), card: 'hazard' },
+          { says: text('tutorial.hazard.readings'), about: things.coreReadings },
+        ],
+      };
+    case 'capstone':
+      return {
+        sign: 'capstone',
+        name: text('capstone.word'),
+        paragraphs: [{ says: text('tutorial.capstone.panel'), about: things.capstonePanel }],
       };
   }
 }
