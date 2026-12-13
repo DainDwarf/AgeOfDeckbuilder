@@ -25,6 +25,7 @@ import {
   mainMenuShown,
   openSaved,
   pieceWornOf,
+  plantCampaign,
   plantEntry,
   plantSaved,
   reacted,
@@ -37,6 +38,7 @@ import {
   settledOn,
   standing,
   textOf,
+  tutoredCampaign,
   watch,
 } from './chronicle-screen';
 import { ownBoot, test } from './shared-page';
@@ -288,6 +290,7 @@ ownBoot(
   async ({ page }) => {
     const problems = watch(page);
     await readNames(page);
+    await plantCampaign(page, tutoredCampaign());
 
     await page.goto('/');
     for (const entry of ENTRIES) {

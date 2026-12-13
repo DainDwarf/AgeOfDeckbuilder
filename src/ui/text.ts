@@ -190,6 +190,14 @@ const TEXT = {
     'Whether the chronicle ends in defeat or victory, each achievement reached learns its technology for the campaign and pays its influence.',
   'tutorial.ending.end-chronicle':
     'This chronicle is over. The next one is a new colony, where you can use what new technologies unlocked. New cards unlocked are not added to your deck, you need to edit it on the collection screen.',
+  'tutorial.launch.age':
+    'Each chronicle is played in one age. Later ages have more advanced enemies and events.',
+  'tutorial.launch.region':
+    'Each region determines the composition of the land of your next chronicle.',
+  'tutorial.launch.civilization':
+    'A civilization is the city you settle and the deck you draw from.',
+  'tutorial.launch.launch':
+    'Launch opens a new chronicle on these choices. Each chronicle is a new colony. Whether it stands or falls, the campaign keeps what it reaches.',
   'kind.settle': 'Settle',
   'kind.unit': 'Unit',
   'kind.building': 'Building',

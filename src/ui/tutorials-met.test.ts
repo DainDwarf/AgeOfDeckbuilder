@@ -31,6 +31,7 @@ import type { Chronicle } from '../rules/state';
 import type { Unit } from '../rules/units';
 import type { MapSelection } from './map';
 import {
+  type ChronicleTutorial,
   createTutorialsMet,
   enemiesInSight,
   firstInHand,
@@ -46,7 +47,7 @@ import {
 
 /** The tutorials met over the things `standing` holds, the campaign raising those `raised` holds. */
 function metOver(
-  standing: ReadonlySet<Tutorial>,
+  standing: ReadonlySet<ChronicleTutorial>,
   raised: ReadonlySet<Tutorial> = new Set(TUTORIALS),
 ): TutorialsMet {
   return createTutorialsMet(
@@ -56,15 +57,15 @@ function metOver(
 }
 
 /** Every tutorial the tutorials met raise there, one after another, until none is due. */
-function drained(met: TutorialsMet, on: StandsIn = 'screen'): Tutorial[] {
-  const raised: Tutorial[] = [];
+function drained(met: TutorialsMet, on: StandsIn = 'screen'): ChronicleTutorial[] {
+  const raised: ChronicleTutorial[] = [];
   for (let due = met.next(on); due !== undefined; due = met.next(on)) raised.push(due);
   return raised;
 }
 
 describe('the tutorials met on the chronicle screen', () => {
   it('meet a thing as it comes to stand, and never again while it stands on', () => {
-    const standing = new Set<Tutorial>(['claim']);
+    const standing = new Set<ChronicleTutorial>(['claim']);
     const met = metOver(standing);
     met.read();
     expect(drained(met)).toEqual(['claim']);
@@ -78,7 +79,7 @@ describe('the tutorials met on the chronicle screen', () => {
   });
 
   it('queue nothing met while the campaign raises no tutorial, and wait for the thing to come to stand again', () => {
-    const standing = new Set<Tutorial>(['stock']);
+    const standing = new Set<ChronicleTutorial>(['stock']);
     const raised = new Set<Tutorial>();
     const met = metOver(standing, raised);
     met.read();
@@ -93,7 +94,7 @@ describe('the tutorials met on the chronicle screen', () => {
   });
 
   it('drop a tutorial whose thing has gone by its turn, raising the next one met', () => {
-    const standing = new Set<Tutorial>(['city-mode']);
+    const standing = new Set<ChronicleTutorial>(['city-mode']);
     const met = metOver(standing);
     met.read();
     standing.add('claim');
@@ -107,7 +108,7 @@ describe('the tutorials met on the chronicle screen', () => {
   });
 
   it('raise the things met at one moment in the order the page lists them, after those met before', () => {
-    const standing = new Set<Tutorial>(['stock']);
+    const standing = new Set<ChronicleTutorial>(['stock']);
     const met = metOver(standing);
     met.read();
     standing.add('claim');
@@ -117,7 +118,7 @@ describe('the tutorials met on the chronicle screen', () => {
   });
 
   it('raise over the window the one waiting whose thing stands in it, those met before it waiting on behind the window for the screen', () => {
-    const standing = new Set<Tutorial>(['enemy']);
+    const standing = new Set<ChronicleTutorial>(['enemy']);
     const met = metOver(standing);
     met.read();
     standing.add('trophy');
@@ -134,7 +135,7 @@ describe('the tutorials met on the chronicle screen', () => {
  * out of city mode, no stock on its pill, nothing selected, no window standing whole and no answer read.
  */
 function standsOver(
-  tutorial: Tutorial,
+  tutorial: ChronicleTutorial,
   chronicle: Chronicle,
   screen: Partial<ScreenStanding> = {},
 ): boolean {

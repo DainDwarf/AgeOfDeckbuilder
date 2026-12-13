@@ -13,5 +13,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The launch screen's tutorial** — the launch screen's tutorial raised the first time it opens, however it opens, fading in with it, named Chronicle and wearing the settle phase's sign, beside the time arrow, the regions' row, the civilizations' row and then Launch, the screen and its navbar under its scrim; kept seen in the save; the panel's colony sentence standing; `e2e/tutorial.spec.ts` passes. Doc-impact: `docs/META-SCREENS.md`. [board/the-launch-screens-tutorial.md](board/the-launch-screens-tutorial.md)
 - **The tree's and the collection's tutorials** — the technology tree with its goals and its pins, saying each chronicle is a new colony and pointing the player at the goals (weighed against `docs/INTERFACE.md`'s "never what to do with it"), then the collection and the deck.

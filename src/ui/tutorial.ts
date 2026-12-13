@@ -1,8 +1,7 @@
 import type Phaser from 'phaser';
-import type { Tutorial } from '../rules/campaign';
 import type { PreparedAs } from '../rules/enemies';
 import { balancedWrap } from './balanced-wrap';
-import type { Browser } from './browse';
+import type { Browser, StandingTutorial } from './browse';
 import type { CastSymbol } from './cast';
 import { createChromeButton, createChromePanel, PANEL_RIMS, standChromePanel } from './chrome';
 import { CLOSE_STYLE, HUNG_NAME_STYLE } from './city-panel';
@@ -22,7 +21,7 @@ import { type BarReading, css, LOOK } from './look';
 import { onClick } from './pointer';
 import { text } from './text';
 import { type Arrow, arrowBetween, holeAbout, panelBeside } from './tutorial-layout';
-import type { StandsIn, TutoredKind } from './tutorials-met';
+import type { ChronicleTutorial, StandsIn, TutoredKind } from './tutorials-met';
 
 /**
  * A tutorial as the screen shows it: the sign of what it talks about, its name, and its paragraphs in
@@ -45,7 +44,7 @@ type Told = { readonly says: string } & (
 );
 
 /** What the chronicle screen's tutorials talk about, each read off the screen as it stands. */
-export type TutorialThings = {
+export type ChronicleThings = {
   readonly settlePanel: () => Box;
   readonly hand: () => Box | undefined;
   readonly endTurn: () => Box;
@@ -135,7 +134,7 @@ export type TutorialThings = {
  * The tutorial as the chronicle screen shows it, talking about its things: a card of the hand stands
  * lifted while its paragraph is laid, and is let down as any other paragraph is.
  */
-export function tutorialShown(tutorial: Tutorial, things: TutorialThings): TutorialShown {
+export function tutorialShown(tutorial: ChronicleTutorial, things: ChronicleThings): TutorialShown {
   const { sign, name, paragraphs } = told(tutorial, things);
   return {
     sign,
@@ -151,10 +150,35 @@ export function tutorialShown(tutorial: Tutorial, things: TutorialThings): Tutor
   };
 }
 
+/** What the launch screen's tutorial talks about, each read off the screen as it stands. */
+export type LaunchThings = {
+  /** The time arrow, every segment of it. */
+  readonly timeArrow: () => Box | undefined;
+  /** The regions' row, every round standing with its name. */
+  readonly regions: () => Box | undefined;
+  /** The civilizations' row, every pile with its name and its counts. */
+  readonly civilizations: () => Box | undefined;
+  readonly launch: () => Box;
+};
+
+/** The launch screen's tutorial as the launch screen shows it, talking about its things. */
+export function launchTutorialShown(things: LaunchThings): TutorialShown {
+  return {
+    sign: endTurnSign('settle-phase'),
+    name: text('navbar.chronicle'),
+    paragraphs: [
+      { says: text('tutorial.launch.age'), about: things.timeArrow },
+      { says: text('tutorial.launch.region'), about: things.regions },
+      { says: text('tutorial.launch.civilization'), about: things.civilizations },
+      { says: text('tutorial.launch.launch'), about: things.launch },
+    ],
+  };
+}
+
 /** The tutorial as its paragraphs tell it. */
 function told(
-  tutorial: Tutorial,
-  things: TutorialThings,
+  tutorial: ChronicleTutorial,
+  things: ChronicleThings,
 ): { readonly sign: CastSymbol; readonly name: string; readonly paragraphs: readonly Told[] } {
   switch (tutorial) {
     case 'settle-phase':
@@ -321,12 +345,6 @@ function told(
       };
   }
 }
-
-/** A tutorial standing on the scrim. */
-export type StandingTutorial = {
-  /** The next paragraph taken, or the tutorial closed on its last. */
-  step(): void;
-};
 
 /**
  * The panel: how wide, how far in from its rim its words stand, how tall its first line stands, how

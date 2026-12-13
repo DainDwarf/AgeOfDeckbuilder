@@ -465,35 +465,62 @@ export function standBrowser(
   return browser;
 }
 
-/** A screen of the meta's cards shown large, and the browse of its civilizations they stand over. */
+/**
+ * A screen of the meta's cards shown large, the browse of its civilizations they stand over, and the
+ * tutorial it raises.
+ */
 export type Browsing = {
   readonly large: ShownLarge;
   /** The browse of the campaign's civilization of that name raised. */
   open(campaign: Campaign, civilization: string): void;
+  /**
+   * The tutorial `raise` stands on the scrim, raised: the back key steps it and a press on the scrim
+   * does nothing; once it closes, the scrim down and `seen` told.
+   */
+  tutor(raise: (browser: Browser, closed: () => void) => StandingTutorial, seen: () => void): void;
+};
+
+/** A tutorial standing on the scrim. */
+export type StandingTutorial = {
+  /** The next paragraph taken, or the tutorial closed on its last. */
+  step(): void;
 };
 
 /**
- * The cards shown large of a screen of the meta, and under them the browse of a civilization, on the
- * overlay: `covering` is told the screen is covered from the first of them to rise to the last to go.
+ * The cards shown large of a screen of the meta, and under them the browse of a civilization or a
+ * tutorial, on the overlay: `covering` is told the screen is covered from the first of them to rise
+ * to the last to go.
  */
 export function standBrowse(
   overlay: OverlayScene,
   catalogue: Catalogue,
   covering: (covered: boolean) => void,
 ): Browsing {
+  /** The tutorial standing, and nothing while none does. */
+  let tutoring: StandingTutorial | undefined;
   const browser = standBrowser(overlay, catalogue, UNSIGNED, {
     covering,
     takes(press) {
-      if (boundTo(press, 'back')) browser.close();
+      if (!boundTo(press, 'back')) return true;
+      if (tutoring === undefined) browser.close();
+      else tutoring.step();
       return true;
     },
     back() {
-      browser.close();
+      if (tutoring === undefined) browser.close();
     },
   });
 
   return {
     large: browser.large,
+    tutor(raise, seen) {
+      void browser.raise();
+      tutoring = raise(browser, () => {
+        tutoring = undefined;
+        browser.close();
+        seen();
+      });
+    },
     open(campaign, civilization) {
       const { count, stacks } = browseOf(catalogue, campaign, civilization, cardName);
       const { building } = civilizationIn(catalogue, campaign, civilization).city;

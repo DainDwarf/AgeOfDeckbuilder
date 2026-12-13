@@ -3,6 +3,7 @@ import { CATALOGUE } from '../src/content/catalogue';
 import {
   type Campaign,
   everyTutorialSeen,
+  openingChoices,
   paidInto,
   type Tutorial,
   tutorialSeen,
@@ -39,6 +40,7 @@ import {
   campKind,
   canvasOf,
   capstoneClosed,
+  changeOver,
   chronicleOf,
   claimMarked,
   click,
@@ -52,6 +54,7 @@ import {
   firstDealtAlone,
   firstSeed,
   freeGround,
+  fromMainMenu,
   hazardsAdded,
   heldSave,
   hungry,
@@ -61,13 +64,16 @@ import {
   kindLabelOnScreen,
   landed,
   launchedAs,
+  launchedFromScreen,
   mainMenuOver,
+  mainMenuShown,
   mainMenuThenContinue,
   mapFrame,
   neutralCampaign,
   onDesignedSpeed,
   onScreen,
   openedOnCapstone,
+  openLaunch,
   openSaved,
   PAST_REST,
   payoutHeld,
@@ -1549,6 +1555,118 @@ test('a chronicle played to its victory, on a campaign that has seen every tutor
   await page.mouse.down();
   await page.mouse.up();
   await screenOpened(page, 'campaign');
+
+  expect(problems).toEqual([]);
+});
+
+/** Whether two frames on the page stand clear of each other. */
+function clearOf(one: Frame, other: Frame): boolean {
+  return (
+    one.x + one.width <= other.x ||
+    other.x + other.width <= one.x ||
+    one.y + one.height <= other.y ||
+    other.y + other.height <= one.y
+  );
+}
+
+test('on a campaign that has seen every tutorial but the launch screen’s, Chronicle on the main menu opens the launch screen under its tutorial, named Chronicle and wearing the sign End turn wears on the settle phase, beside the time arrow, the regions’ row, the civilizations’ row and Launch in turn; under it a press on Launch and on the navbar’s Campaign opens nothing, and the back key takes the next paragraph; Got it leaves the screen live and keeps the tutorial seen in the save, the back key leaving for the main menu once it is closed, and Chronicle there raising none', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = tutoredCampaign(['launch']);
+  const { age, civilization } = openingChoices(CATALOGUE, campaign);
+  const ages = Object.keys(CATALOGUE.ages).map((id) => `launch-age-${id}`);
+  const regions = Object.keys(ageOf(CATALOGUE, age).regions).map((id) => `launch-region-${id}`);
+  const piles = Object.keys(campaign.civilizations).map((id) => `launch-civilization-${id}`);
+  /** The things a paragraph talks about that the panel stands over. */
+  const covered = (
+    shown: Awaited<ReturnType<typeof tutorialBeside>>,
+    things: readonly string[],
+  ): string[] => things.filter((name) => !clearOf(shown.thing(name).boundsOnScreen, shown.panel));
+
+  await openLaunch(page, campaign);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await rested(page);
+
+  const arrow = await tutorialBeside(page, [...ages, 'tutorial-arrow', 'tutorial-sign']);
+  expect(arrow.read).toEqual({
+    name: text('navbar.chronicle'),
+    place: text('tutorial.place', { at: 1, of: 4 }),
+    paragraph: text('tutorial.launch.age'),
+    button: text('tutorial.next'),
+  });
+  expect(arrow.thing('tutorial-sign').glyphsDrawn).toEqual([
+    glyphFileOf('end-settle-phase-button'),
+  ]);
+  expect(arrow.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(covered(arrow, ages)).toEqual([]);
+
+  await click(page, 'launch-button');
+  await click(page, 'navbar-campaign');
+  await rested(page);
+  expect(await page.evaluate(changeOver)).toBe(true);
+  expect(await standing(page, 'menu')).toBe(false);
+  expect((await tutorialBeside(page, [])).read).toEqual(arrow.read);
+
+  await page.keyboard.press('Escape');
+  const row = await tutorialReading(
+    page,
+    {
+      ...arrow.read,
+      place: text('tutorial.place', { at: 2, of: 4 }),
+      paragraph: text('tutorial.launch.region'),
+    },
+    [...regions, 'tutorial-arrow'],
+  );
+  expect(row.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(covered(row, regions)).toEqual([]);
+
+  await click(page, 'tutorial-button');
+  const civilizations = await tutorialReading(
+    page,
+    {
+      ...arrow.read,
+      place: text('tutorial.place', { at: 3, of: 4 }),
+      paragraph: text('tutorial.launch.civilization'),
+    },
+    [...piles, 'tutorial-arrow'],
+  );
+  expect(civilizations.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(covered(civilizations, piles)).toEqual([]);
+
+  await click(page, 'tutorial-button');
+  const launch = await tutorialReading(
+    page,
+    {
+      ...arrow.read,
+      place: text('tutorial.place', { at: 4, of: 4 }),
+      paragraph: text('tutorial.launch.launch'),
+      button: text('tutorial.got-it'),
+    },
+    ['launch-button', 'tutorial-arrow'],
+  );
+  expect(launch.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(covered(launch, ['launch-button'])).toEqual([]);
+
+  await click(page, 'tutorial-button');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  await expect
+    .poll(async () => (await heldSave(page)).campaign)
+    .toEqual(tutorialSeen(campaign, 'launch'));
+  await rested(page);
+  const pile = await onScreen(page, `launch-civilization-${civilization}-card`);
+  await page.mouse.click(pile.x, pile.y, { button: 'right' });
+  await expect.poll(() => standing(page, 'civilization-browse')).toBe(true);
+  await rested(page);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => standing(page, 'civilization-browse')).toBe(false);
+  await rested(page);
+
+  await page.keyboard.press('Escape');
+  await mainMenuShown(page);
+  await fromMainMenu(page, 'launch');
+  expect(await standing(page, 'tutorial')).toBe(false);
+  await launchedFromScreen(page);
 
   expect(problems).toEqual([]);
 });

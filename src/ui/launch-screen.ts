@@ -6,6 +6,7 @@ import {
   type Choices,
   openingChoices,
   regionsReached,
+  tutorialSeen,
 } from '../rules/campaign';
 import { ageOf, type Catalogue } from '../rules/catalogue';
 import { NO_REFUSAL } from '../rules/state';
@@ -23,16 +24,18 @@ import {
   standChromePanel,
 } from './chrome';
 import { openChronicle } from './chronicle-scene';
-import { createPile, type Pile, selectionRing } from './civilization-pile';
+import { createPile, type Pile, RING_REACH, selectionRing } from './civilization-pile';
 import { countsOf } from './collection-layout';
 import { offerEntries } from './debug-console';
 import {
   addText,
+  type Box,
   holdDesignSpace,
   inked,
   onResize,
-  type Point,
+  ownBoxOf,
   type SizedStyle,
+  screenSize,
   shadowedBy,
   UI_FONT,
 } from './design-space';
@@ -62,10 +65,12 @@ import { overlayOf } from './overlay-scene';
 import { abandonPayoutOf } from './payout';
 import { awayUnder, CLICKS, COVERED, NO_REACTION, onClick, RESTS, reactsTo } from './pointer';
 import { REGION_PIXELS, REGION_SHEET_KEY, ROUND_PIXELS, regionFramesOf } from './region-pictures';
-import { campaignHeld, type Opening, savedOpening } from './save-entry';
+import { campaignHeld, keepCampaign, type Opening, savedOpening } from './save-entry';
 import { type Made, mipmappedSide, paintMade, type Sheet } from './sheet';
 import { inspectedThrough, type Laying, layingOf, reactionsAround } from './stack';
 import { ageName, civilizationName, regionName, type TextKey, text } from './text';
+import { launchTutorialShown, raiseTutorial } from './tutorial';
+import { shownAbout } from './tutorial-layout';
 
 /** The key of the texture the time arrow's segments are painted into, and how many pixels a unit of it is. */
 const ARROW_KEY = 'launch-arrow';
@@ -207,10 +212,15 @@ function arrowTexture(textures: Phaser.Textures.TextureManager, ages: readonly s
   texture.refresh();
 }
 
-/** Where a segment's frame stands: its box's top left, the edge's room round it. */
-function segmentCorner(at: number, count: number, grown: boolean): Point {
+/** The box a segment's frame stands in: its box, the edge's room round it. */
+function segmentBox(at: number, count: number, grown: boolean): Box {
   const area = boxRound(segmentOf(at, count, grown));
-  return { x: area.x - EDGE / 2, y: area.y - EDGE / 2 };
+  return {
+    x: area.x - EDGE / 2,
+    y: area.y - EDGE / 2,
+    width: area.width + EDGE,
+    height: area.height + EDGE,
+  };
 }
 
 /** An age's segment of the time arrow: what stands it as selected or not. */
@@ -227,9 +237,9 @@ function segmentOn(
 ): AgeSegment {
   const shown = segmentOf(at, count, false);
   const area = boxRound(shown);
-  const corner = segmentCorner(at, count, false);
+  const framed = segmentBox(at, count, false);
   const image = scene.add
-    .image(corner.x, corner.y, ARROW_KEY, `${age}-${known ? 'shown' : 'unknown'}`)
+    .image(framed.x, framed.y, ARROW_KEY, `${age}-${known ? 'shown' : 'unknown'}`)
     .setOrigin(0, 0)
     .setScale(1 / ARROW_PIXELS);
   const middle = { x: area.x + area.width / 2, y: area.y + area.height / 2 };
@@ -261,7 +271,7 @@ function segmentOn(
     root,
     stand(selected) {
       const look = selected ? 'grown' : 'shown';
-      const placed = segmentCorner(at, count, selected);
+      const placed = segmentBox(at, count, selected);
       image.setFrame(`${age}-${look}`).setPosition(placed.x, placed.y);
       inked(name, selected ? LOOK.charcoalInk : LOOK.panelPalerInk);
       for (const part of [image, name]) {
@@ -278,6 +288,8 @@ type RegionSlot = {
   readonly root: Phaser.GameObjects.Container;
   /** The region standing here, whether the campaign has reached it and whether it is selected; or nothing. */
   dress(region: { id: string; reached: boolean; selected: boolean } | undefined): void;
+  /** The boxes of its round, the selected one's ring round it, and of its name; none where no region stands here. */
+  boxes(): Box[];
 };
 
 /** The place of the regions' row at that place: a round over a name, a press on either selecting its region. */
@@ -311,8 +323,9 @@ function regionSlotOn(
     rounded.veil,
     rounded.press,
   ]);
+  const grownRadius = (ROUND_SIZE * ROUND_GROWTH) / 2;
   const ring = selectionRing(scene, (drawn, standoff) => {
-    drawn.strokeCircle(0, 0, (ROUND_SIZE * ROUND_GROWTH) / 2 + standoff);
+    drawn.strokeCircle(0, 0, grownRadius + standoff);
   }).setY(BANDS.roundMiddle);
   const name = shadowedBy(
     addText(scene, 0, BANDS.regionName, '', WORD_STYLE).setOrigin(0.5).setName(`${id}-name`),
@@ -361,11 +374,27 @@ function regionSlotOn(
       }
       rounded.light();
     },
+    boxes() {
+      if (standing === undefined) return [];
+      const reach = standing.selected ? grownRadius + RING_REACH : ROUND_SIZE / 2;
+      const named = ownBoxOf(name);
+      return [
+        { x: root.x - reach, y: BANDS.roundMiddle - reach, width: 2 * reach, height: 2 * reach },
+        { ...named, x: root.x + named.x },
+      ];
+    },
   };
 }
 
-/** The panel at the room's right reading what is launched, read again by `read` as the choices move. */
-type LaunchPanel = { readonly root: Phaser.GameObjects.Container; read(choices: Choices): void };
+/**
+ * The panel at the room's right reading what is launched, read again by `read` as the choices move,
+ * and the box Launch stands in.
+ */
+type LaunchPanel = {
+  readonly root: Phaser.GameObjects.Container;
+  read(choices: Choices): void;
+  readonly launch: Box;
+};
 
 /**
  * The panel on its kit's panel: the selected region's picture, the city section's card beside the
@@ -482,7 +511,7 @@ function panelOn(
     counts.setText(text('launch.counts', countsOf(campaign.civilizations[now.civilization])));
   };
   read(choices);
-  return { root, read };
+  return { root, read, launch: launch.box };
 }
 
 /** The regions of an age in its row, each with whether the campaign has reached it. */
@@ -514,7 +543,11 @@ export class LaunchScreen extends Phaser.Scene {
     backLeavesForMainMenu(this);
     const away = awayUnder(this);
     const overlay = overlayOf(this);
-    const { large, open: browse } = standBrowse(overlay, CATALOGUE, (up) => {
+    const {
+      large,
+      open: browse,
+      tutor,
+    } = standBrowse(overlay, CATALOGUE, (up) => {
       away('overlay', up);
     });
     resetMenu(this, (under) => {
@@ -656,5 +689,31 @@ export class LaunchScreen extends Phaser.Scene {
       panel.read(chosen);
     };
     show();
+
+    if (campaign.tutorialsSeen.includes('launch')) return;
+    const shown = launchTutorialShown({
+      timeArrow: () =>
+        shownAbout(
+          ages.map((age, at) => segmentBox(at, ages.length, age === chosen.age)),
+          screenSize(),
+        ),
+      regions: () =>
+        shownAbout(
+          slots.flatMap((slot) => slot.boxes()),
+          screenSize(),
+        ),
+      civilizations: () =>
+        shownAbout(
+          piles.map(({ pile }) => pile.box),
+          screenSize(),
+        ),
+      launch: () => panel.launch,
+    });
+    tutor(
+      (browser, closed) => raiseTutorial(browser, shown, 'screen', closed),
+      () => {
+        keepCampaign(tutorialSeen(campaignHeld(), 'launch'));
+      },
+    );
   }
 }

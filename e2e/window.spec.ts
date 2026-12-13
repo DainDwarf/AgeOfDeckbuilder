@@ -25,6 +25,7 @@ import {
   scrimOnPage,
   settledOn,
   standing,
+  tutoredCampaign,
   WIDE,
   watch,
 } from './chronicle-screen';
@@ -261,7 +262,7 @@ test('on a wider and a taller window the collection screen’s navbar stands whe
   const papers = ['collection-panel-paper', 'civilizations-panel-paper'];
 
   await page.setViewportSize(DESIGN_WINDOW);
-  await openCollection(page);
+  await openCollection(page, tutoredCampaign());
   const designed = await readings(page, papers);
   const onDesign = Object.fromEntries(
     papers.map((paper) => [paper, designed(paper).boundsOnScreen]),

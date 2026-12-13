@@ -70,6 +70,7 @@ ownBoot(
   async ({ page }) => {
     const problems = watch(page);
     await readNames(page);
+    await plantCampaign(page, tutoredCampaign());
 
     await page.goto('/');
     await fromMainMenu(page, 'launch');

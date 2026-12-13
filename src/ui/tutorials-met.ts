@@ -12,6 +12,18 @@ import { unitAt } from '../rules/units';
 import type { MapSelection } from './map';
 import { referencesIn } from './text-run';
 
+/** The tutorials a screen of the meta raises. */
+const META_TUTORIALS = ['launch'] as const satisfies readonly Tutorial[];
+
+/** A tutorial the chronicle screen raises: every one a screen of the meta does not. */
+export type ChronicleTutorial = Exclude<Tutorial, (typeof META_TUTORIALS)[number]>;
+
+/** The chronicle screen's tutorials, in the game's order. */
+const CHRONICLE_TUTORIALS = TUTORIALS.filter(
+  (tutorial): tutorial is ChronicleTutorial =>
+    !(META_TUTORIALS as readonly Tutorial[]).includes(tutorial),
+);
+
 /**
  * A window on the scrim a tutorial is raised over: the deal window, the one the capstone's landing
  * raises, or the ending screen.
@@ -36,7 +48,7 @@ export type ScreenStanding = {
 export type StandsIn = 'screen' | 'window';
 
 /** Where the tutorial's thing stands. */
-export function standsIn(tutorial: Tutorial): StandsIn {
+export function standsIn(tutorial: ChronicleTutorial): StandsIn {
   switch (tutorial) {
     case 'settle-phase':
     case 'city-mode':
@@ -154,10 +166,12 @@ export function thingsStanding(
   catalogue: Catalogue,
   chronicle: Chronicle,
   screen: ScreenStanding,
-): ReadonlySet<Tutorial> {
+): ReadonlySet<ChronicleTutorial> {
   const enemies = enemiesInSight(catalogue, chronicle);
   return new Set(
-    TUTORIALS.filter((tutorial) => thingStands(catalogue, tutorial, chronicle, screen, enemies)),
+    CHRONICLE_TUTORIALS.filter((tutorial) =>
+      thingStands(catalogue, tutorial, chronicle, screen, enemies),
+    ),
   );
 }
 
@@ -167,7 +181,7 @@ export function thingsStanding(
  */
 function thingStands(
   catalogue: Catalogue,
-  tutorial: Tutorial,
+  tutorial: ChronicleTutorial,
   chronicle: Chronicle,
   screen: ScreenStanding,
   enemies: readonly EnemySeen[],
@@ -235,7 +249,7 @@ export type TutorialsMet = {
    * where none is. On the screen it is taken with those waiting before it, in the window alone, those
    * before it waiting on behind the window.
    */
-  next(on: StandsIn): Tutorial | undefined;
+  next(on: StandsIn): ChronicleTutorial | undefined;
 };
 
 /**
@@ -243,15 +257,15 @@ export type TutorialsMet = {
  * campaign `raises`.
  */
 export function createTutorialsMet(
-  standing: () => ReadonlySet<Tutorial>,
-  raises: (tutorial: Tutorial) => boolean,
+  standing: () => ReadonlySet<ChronicleTutorial>,
+  raises: (tutorial: ChronicleTutorial) => boolean,
 ): TutorialsMet {
-  let stood: ReadonlySet<Tutorial> = new Set();
-  let waiting: readonly Tutorial[] = [];
+  let stood: ReadonlySet<ChronicleTutorial> = new Set();
+  let waiting: readonly ChronicleTutorial[] = [];
   return {
     read() {
       const now = standing();
-      const met = TUTORIALS.filter(
+      const met = CHRONICLE_TUTORIALS.filter(
         (tutorial) =>
           now.has(tutorial) &&
           !stood.has(tutorial) &&
@@ -264,7 +278,8 @@ export function createTutorialsMet(
     next(on) {
       if (waiting.length === 0) return undefined;
       const now = standing();
-      const stands = (tutorial: Tutorial): boolean => now.has(tutorial) && raises(tutorial);
+      const stands = (tutorial: ChronicleTutorial): boolean =>
+        now.has(tutorial) && raises(tutorial);
       switch (on) {
         case 'screen': {
           const at = waiting.findIndex(stands);

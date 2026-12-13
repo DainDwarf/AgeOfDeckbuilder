@@ -2,7 +2,6 @@ import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { type Campaign, type Choices, openingChoices, paidAbandoned } from '../src/rules/campaign';
 import { firstAge } from '../src/rules/catalogue';
-import { freshCampaign } from '../src/rules/save';
 import { addedToDrawPileTop } from '../src/rules/schedule';
 import type { Chronicle } from '../src/rules/state';
 import { withAge } from '../src/ui/launch-layout';
@@ -26,6 +25,7 @@ import {
   settledOn,
   standing,
   storedUnder,
+  tutoredCampaign,
   warningRead,
   watch,
   windowRowsOf,
@@ -131,7 +131,7 @@ test('Launch over a saved chronicle that has reached no achievement and holds on
   page,
 }) => {
   const problems = watch(page);
-  const campaign = freshCampaign(CATALOGUE);
+  const campaign = tutoredCampaign();
   const saved = addedToDrawPileTop(
     CATALOGUE,
     settledOn(1),

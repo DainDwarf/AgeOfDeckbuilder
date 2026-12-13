@@ -2,7 +2,6 @@ import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { available, openingChoices } from '../src/rules/campaign';
 import { earningOf, technologyOf } from '../src/rules/catalogue';
-import { freshCampaign } from '../src/rules/save';
 import { achievementGoal, regionName, technologyName, text } from '../src/ui/text';
 import { learnedWithNeeds } from '../tools/learned-with-needs';
 import {
@@ -16,6 +15,7 @@ import {
   optionsSelected,
   readsOf,
   rested,
+  tutoredCampaign,
   unlocksRead,
   watch,
 } from './chronicle-screen';
@@ -56,7 +56,7 @@ test('on a campaign Raft stands available to, its reading reads the region it un
   const problems = watch(page);
   const campaign = learnedWithNeeds(
     CATALOGUE,
-    freshCampaign(CATALOGUE),
+    tutoredCampaign(),
     technologyOf(CATALOGUE, RAFT).needs,
   );
   expect(available(CATALOGUE, RAFT, campaign.technologies)).toBe(true);
@@ -82,7 +82,7 @@ test('on a campaign that has learned Raft, its medallion stands learned, its rea
   page,
 }) => {
   const problems = watch(page);
-  const campaign = learnedWithNeeds(CATALOGUE, freshCampaign(CATALOGUE), [RAFT]);
+  const campaign = learnedWithNeeds(CATALOGUE, tutoredCampaign(), [RAFT]);
   expect(campaign.technologies).toContain(RAFT);
   const { age, region, civilization } = openingChoices(CATALOGUE, campaign);
   expect(age).toBe(AGE);

@@ -2,7 +2,6 @@ import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { openingChoices } from '../src/rules/campaign';
 import { ageOf, ageUnlockedBy, firstAge, victoryTechnologyOf } from '../src/rules/catalogue';
-import { freshCampaign } from '../src/rules/save';
 import { paintingOf } from '../src/ui/age-paintings';
 import { browseOf, countsOf } from '../src/ui/collection-layout';
 import { cardFaceAtStart, kindTooltip } from '../src/ui/face';
@@ -31,13 +30,14 @@ import {
   titleOf,
   tooltipText,
   tooltipUp,
+  tutoredCampaign,
   watch,
   wonCampaign,
 } from './chronicle-screen';
 import { test } from './shared-page';
 
-/** A new campaign, as the bare address with no save opens on. */
-const CAMPAIGN = freshCampaign(CATALOGUE);
+/** The new campaign the launch screen opens on. */
+const CAMPAIGN = tutoredCampaign();
 
 /** The civilization a new campaign owns first, and its pile. */
 const [[CIVILIZATION, OWNED]] = Object.entries(CAMPAIGN.civilizations);

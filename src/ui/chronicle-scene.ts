@@ -97,7 +97,7 @@ import { createSummary } from './summary';
 import { text } from './text';
 import { createTooltip } from './tooltip';
 import { createTurnBanner } from './turn-banner';
-import { type TutorialThings, tutorialShown } from './tutorial';
+import { type ChronicleThings, tutorialShown } from './tutorial';
 import { shownAbout } from './tutorial-layout';
 import {
   chartedAs,
@@ -876,7 +876,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
         .map(tileShown)
         .find((box) => box !== undefined);
 
-    const tutorialThings: TutorialThings = {
+    const tutorialThings: ChronicleThings = {
       settlePanel: () => settlePanel.box(),
       hand: () => hand.restingBox(),
       endTurn: () => trayNow().endTurn,

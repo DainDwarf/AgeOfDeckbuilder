@@ -1574,9 +1574,9 @@ export async function launchScreenOver(
   await fromMainMenu(page, 'launch');
 }
 
-/** The launch screen Chronicle opens from the main menu, on a new campaign or the one handed. */
-export async function openLaunch(page: Page, campaign?: Campaign): Promise<void> {
-  await mainMenuOn(page, campaign === undefined ? undefined : { campaign });
+/** The launch screen Chronicle opens from the main menu on the campaign. */
+export async function openLaunch(page: Page, campaign = tutoredCampaign()): Promise<void> {
+  await mainMenuOn(page, { campaign });
   await fromMainMenu(page, 'launch');
 }
 

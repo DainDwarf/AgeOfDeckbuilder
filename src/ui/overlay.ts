@@ -26,7 +26,13 @@ import {
 } from './answer-plate';
 import { balancedWrap } from './balanced-wrap';
 import { type Bind, boundTo } from './bindings';
-import { countedStackOf, type SetAside, standBrowser, WINDOW_RIBBON } from './browse';
+import {
+  countedStackOf,
+  type SetAside,
+  type StandingTutorial,
+  standBrowser,
+  WINDOW_RIBBON,
+} from './browse';
 import { flightAt, PANEL_FLIGHT } from './capstone-landing-shape';
 import { CARD_HEIGHT, createCardFace } from './card-face';
 import { CARD_WIDTH } from './card-frames';
@@ -65,7 +71,7 @@ import { type Reactions, reactionsOf, reactionsOfNames } from './stack';
 import { buildingName, cardName, text } from './text';
 import { namedOnce, type Reference } from './text-run';
 import type { Tooltip } from './tooltip';
-import { raiseTutorial, type StandingTutorial, type TutorialShown } from './tutorial';
+import { raiseTutorial, type TutorialShown } from './tutorial';
 import type { StandsIn, TutoredWindow } from './tutorials-met';
 import { playRingedLight, type RingedStampMark, ringedStampMark } from './war-stamps';
 
