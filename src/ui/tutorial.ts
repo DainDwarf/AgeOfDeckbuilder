@@ -22,7 +22,7 @@ import { type BarReading, css, LOOK } from './look';
 import { onClick } from './pointer';
 import { text } from './text';
 import { type Arrow, arrowBetween, holeAbout, panelBeside } from './tutorial-layout';
-import type { TutoredKind } from './tutorials-met';
+import type { StandsIn, TutoredKind } from './tutorials-met';
 
 /**
  * A tutorial as the screen shows it: the sign of what it talks about, its name, and its paragraphs in
@@ -104,6 +104,13 @@ export type TutorialThings = {
     readonly prepares: PreparedAs;
     readonly tile: () => Box | undefined;
   };
+  /** The row of the deal window standing, every entry with its count, as far as the screen shows it. */
+  readonly dealtRow: () => Box | undefined;
+  /**
+   * The first trophy of the deal window standing in the order dealt, with its count, as far as the
+   * screen shows it.
+   */
+  readonly firstTrophy: () => Box | undefined;
 };
 
 /**
@@ -243,6 +250,15 @@ function told(
         paragraphs: [{ says: text('tutorial.prepare.enemy'), about: tile }],
       };
     }
+    case 'trophy':
+      return {
+        sign: 'capture',
+        name: text('tutorial.trophy.name'),
+        paragraphs: [
+          { says: text('tutorial.trophy.rewards'), about: things.dealtRow },
+          { says: text('tutorial.trophy.trophy'), about: things.firstTrophy },
+        ],
+      };
   }
 }
 
@@ -291,13 +307,14 @@ const PARAGRAPH_STYLE = {
 };
 
 /**
- * The tutorial raised on the scrim standing, named `tutorial`, on its first paragraph: Next and the
- * back key take the next, the panel standing beside its thing at once, and Got it, or either on the
- * last paragraph, calls `closed`; laid out again after every change of window.
+ * The tutorial raised on its first paragraph, named `tutorial`, the scrim cut about its thing where
+ * that stands on the screen: Next and the back key take the next, and Got it, or either on the last
+ * paragraph, calls `closed`; laid out again after every change of window.
  */
 export function raiseTutorial(
   browser: Browser,
   shown: TutorialShown,
+  on: StandsIn,
   closed: () => void,
 ): StandingTutorial {
   const { scene } = browser;
@@ -352,7 +369,7 @@ export function raiseTutorial(
     const corner = panelBeside(thing, { width: WIDTH, height }, screenSize());
     holder.setPosition(corner.x, corner.y);
     const hole = thing === undefined ? undefined : holeAbout(thing);
-    browser.cutAbout(hole);
+    if (on === 'screen') browser.cutAbout(hole);
     drawArrow(
       arrow,
       hole === undefined ? undefined : arrowBetween({ ...corner, width: WIDTH, height }, hole.box),

@@ -103,6 +103,7 @@ import {
   createTutorialsMet,
   enemiesInSight,
   firstInHand,
+  firstTrophyDealt,
   nearestFirst,
   nearestPrepared,
   thingsStanding,
@@ -826,9 +827,10 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       },
       minimizing: { on: ui.minimized, tooltip: tooltip.ui, switched: liven },
       capstoneLanding: () => ledger.landing,
-      tutorialDue: () => {
-        if (this.playing || cityModeChange.playing() || view.centring()) return undefined;
-        const tutorial = tutorialsMet.next();
+      tutorialDue: (on) => {
+        const playsOut = this.playing || cityModeChange.playing() || view.centring();
+        if (on === 'screen' && playsOut) return undefined;
+        const tutorial = tutorialsMet.next(on);
         if (tutorial === undefined) return undefined;
         return {
           ...tutorialShown(tutorial, tutorialThings),
@@ -837,6 +839,9 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
             keepCampaign(tutorialSeen(campaignHeld(), tutorial));
           },
         };
+      },
+      dealRisen: () => {
+        tutorialsMet.read();
       },
     });
     view.onCentred(() => overlay.tutor());
@@ -847,6 +852,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
           cityMode,
           stockOnPill: bar.stockOnPill(),
           selection: selectionRead(),
+          dealWhole: overlay.dealWhole(),
         }),
       (tutorial) => !campaignHeld().tutorialsSeen.includes(tutorial),
     );
@@ -913,6 +919,12 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
         const prepared = nearestPrepared(this.current, enemiesInSight(CATALOGUE, this.current));
         if (prepared === undefined) throw new Error('no enemy in sight stands prepared');
         return { prepares: prepared.prepares, tile: () => tileShown(prepared) };
+      },
+      dealtRow: () => shownAbout(overlay.dealtShown(), screenSize()),
+      firstTrophy: () => {
+        const at = firstTrophyDealt(CATALOGUE, this.current);
+        if (at === undefined) throw new Error('the deal standing deals no trophy');
+        return shownAbout([overlay.dealtShown()[at]], screenSize());
       },
     };
 

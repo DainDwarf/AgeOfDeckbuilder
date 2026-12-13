@@ -164,6 +164,11 @@ const TEXT = {
   'tutorial.prepare.name': 'Prepare',
   'tutorial.prepare.enemy':
     "This enemy prepares on its tile. Unless it is killed before the next end of turn, it pillages everything built there, or, on your city's tile, captures your city and the chronicle ends in defeat.",
+  'tutorial.trophy.name': 'Trophy',
+  'tutorial.trophy.rewards':
+    'A capture deals rewards, and you take one of them: its copies are added to your discard pile, for this chronicle only.',
+  'tutorial.trophy.trophy':
+    'A trophy is banished once played. A later trophy can gain influence, and you only gain that influence if you choose not to play the trophy and keep it to the ending.',
   'kind.settle': 'Settle',
   'kind.unit': 'Unit',
   'kind.building': 'Building',

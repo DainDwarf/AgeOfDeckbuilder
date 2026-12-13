@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TUTORIALS, type Tutorial } from '../rules/campaign';
+import { type Catalogue, cardOf } from '../rules/catalogue';
 import { apply, outcome } from '../rules/chronicle';
 import {
   builtOn,
@@ -7,8 +8,11 @@ import {
   CATALOGUE,
   CITY,
   camped,
+  camping,
   cityOf,
   field,
+  fullDraw,
+  NO_GROWTH,
   neutralStanding,
   opening,
   plains,
@@ -29,8 +33,11 @@ import {
   createTutorialsMet,
   enemiesInSight,
   firstInHand,
+  firstTrophyDealt,
   nearestFirst,
   nearestPrepared,
+  type ScreenStanding,
+  type StandsIn,
   type TutorialsMet,
   thingsStanding,
 } from './tutorials-met';
@@ -46,10 +53,10 @@ function metOver(
   );
 }
 
-/** Every tutorial the tutorials met raise, one after another, until none is due. */
-function drained(met: TutorialsMet): Tutorial[] {
+/** Every tutorial the tutorials met raise there, one after another, until none is due. */
+function drained(met: TutorialsMet, on: StandsIn = 'screen'): Tutorial[] {
   const raised: Tutorial[] = [];
-  for (let due = met.next(); due !== undefined; due = met.next()) raised.push(due);
+  for (let due = met.next(on); due !== undefined; due = met.next(on)) raised.push(due);
   return raised;
 }
 
@@ -106,14 +113,35 @@ describe('the tutorials met on the chronicle screen', () => {
     met.read();
     expect(drained(met)).toEqual(['stock', 'city-mode', 'claim']);
   });
+
+  it('raise over the window the one waiting whose thing stands in it, those met before it waiting on behind the window for the screen', () => {
+    const standing = new Set<Tutorial>(['enemy']);
+    const met = metOver(standing);
+    met.read();
+    standing.add('trophy');
+    met.read();
+    expect(drained(met, 'window')).toEqual(['trophy']);
+    standing.delete('trophy');
+    met.read();
+    expect(drained(met)).toEqual(['enemy']);
+  });
 });
 
-/** Whether the tutorial's thing stands on the chronicle, the map's selection that one, out of city mode and no stock on its pill. */
-function standsOver(tutorial: Tutorial, chronicle: Chronicle, selection?: MapSelection): boolean {
+/**
+ * Whether the tutorial's thing stands on the chronicle, the screen standing as handed, and otherwise
+ * out of city mode, no stock on its pill, nothing selected and no deal window standing whole.
+ */
+function standsOver(
+  tutorial: Tutorial,
+  chronicle: Chronicle,
+  screen: Partial<ScreenStanding> = {},
+): boolean {
   return thingsStanding(CATALOGUE, chronicle, {
     cityMode: false,
     stockOnPill: undefined,
-    selection,
+    selection: undefined,
+    dealWhole: false,
+    ...screen,
   }).has(tutorial);
 }
 
@@ -129,11 +157,13 @@ describe('the things the units’ tutorials talk about', () => {
     const settling = cityOf(['urban', 'plain'], { units, turn: 0 });
     const [own, enemy] = onTurn.units;
 
-    expect(standsOver('unit', onTurn, unitSelected(own))).toBe(true);
-    expect(standsOver('unit', onTurn, unitSelected(enemy))).toBe(false);
-    expect(standsOver('unit', onTurn, { tile: own.tile, unit: false })).toBe(false);
+    expect(standsOver('unit', onTurn, { selection: unitSelected(own) })).toBe(true);
+    expect(standsOver('unit', onTurn, { selection: unitSelected(enemy) })).toBe(false);
+    expect(standsOver('unit', onTurn, { selection: { tile: own.tile, unit: false } })).toBe(false);
     expect(standsOver('unit', onTurn)).toBe(false);
-    expect(standsOver('unit', settling, unitSelected(settling.units[0]))).toBe(false);
+    expect(standsOver('unit', settling, { selection: unitSelected(settling.units[0]) })).toBe(
+      false,
+    );
   });
 
   it('a unit card in the hand is the unit card’s thing and an action card the worker action’s, the first of each in the hand’s order', () => {
@@ -159,10 +189,10 @@ describe('the things the map’s tutorials talk about', () => {
     const [own] = onTurn.units;
     const bare = { q: 1, r: 0 };
 
-    expect(standsOver('tile', onTurn, { tile: bare, unit: false })).toBe(true);
-    expect(standsOver('tile', onTurn, { tile: own.tile, unit: false })).toBe(true);
-    expect(standsOver('tile', settling, { tile: bare, unit: false })).toBe(true);
-    expect(standsOver('tile', onTurn, unitSelected(own))).toBe(false);
+    expect(standsOver('tile', onTurn, { selection: { tile: bare, unit: false } })).toBe(true);
+    expect(standsOver('tile', onTurn, { selection: { tile: own.tile, unit: false } })).toBe(true);
+    expect(standsOver('tile', settling, { selection: { tile: bare, unit: false } })).toBe(true);
+    expect(standsOver('tile', onTurn, { selection: unitSelected(own) })).toBe(false);
     expect(standsOver('tile', onTurn)).toBe(false);
   });
 
@@ -247,5 +277,45 @@ describe('the things the others’ tutorials talk about', () => {
 
     expect(nearestFirst(unsettled, tiles)).toEqual([tiles[1], tiles[3], tiles[0], tiles[2]]);
     expect(nearestFirst(settling, tiles)).toEqual([tiles[0], tiles[2], tiles[3], tiles[1]]);
+  });
+});
+
+/**
+ * The chronicle a unit of the player's standing on the tile through the end of turn leaves, on these
+ * tiles, played on the fixture's content unless the test hands its own.
+ */
+function capturedThrough(tiles: Tile[], on: TileCoords, content: Catalogue = CATALOGUE): Chronicle {
+  const holding = cityOf(['urban'], {
+    ...NO_GROWTH,
+    tiles,
+    drawPile: fullDraw(),
+    units: [standing('player', on)],
+  });
+  return outcome(apply(content, holding, { type: 'end-turn' }));
+}
+
+describe('the thing the trophy’s tutorial talks about', () => {
+  it('a capture’s window dealing a trophy standing whole is the trophy’s thing, talked about at its first trophy in the order dealt; the window not yet whole, and a capture dealing no trophy, are not', () => {
+    const away = { q: 3, r: 0 };
+    const camp = capturedThrough(camped(field(4), [away]), away);
+    const site = capturedThrough(builtOn(field(4), SITE, [away]), away);
+    expect(camp.deals).toMatchObject([{ of: 'capture', building: CAMP.building }]);
+    expect(site.deals).toMatchObject([{ of: 'capture', building: SITE }]);
+
+    expect(standsOver('trophy', camp, { dealWhole: true })).toBe(true);
+    expect(firstTrophyDealt(CATALOGUE, camp)).toBe(0);
+    expect(standsOver('trophy', camp)).toBe(false);
+    expect(standsOver('trophy', site, { dealWhole: true })).toBe(false);
+    expect(firstTrophyDealt(CATALOGUE, site)).toBeUndefined();
+  });
+
+  it('a trophy dealt after a card of another kind is talked about at its own place in the row', () => {
+    const away = { q: 3, r: 0 };
+    const content = camping({ rewards: { PH_Idol: 1, PH_Spoils: 1 } });
+    const camp = capturedThrough(camped(field(4), [away]), away, content);
+    expect(camp.deals).toMatchObject([{ of: 'capture', building: CAMP.building }]);
+    expect(cardOf(content, 'PH_Idol').kind).not.toBe('trophy');
+
+    expect(firstTrophyDealt(content, camp)).toBe(1);
   });
 });

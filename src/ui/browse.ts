@@ -230,6 +230,12 @@ export type Browser = Surface & {
    * down with what the screen raised beside it, as at a close.
    */
   setAside(): SetAside;
+  /**
+   * What is carried from here on raised over what stands, which stands as it stood, the cards shown
+   * small and large over it taken down, and hears nothing — no press, no hover, no wheel, no key that
+   * scrolls — until what it hands back takes down all that was raised over it and it hears again.
+   */
+  raiseOver(): () => void;
 };
 
 /** What stood on the scrim, kept hidden as it stood. */
@@ -259,6 +265,8 @@ export function standBrowser(
   /** Where the panel's frame starts down the screen. */
   let panelTop = 0;
   let shown: (Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible)[] = [];
+  /** Whether something stands raised over what stands, which hears nothing under it. */
+  let raisedOver = false;
 
   /** The panel's frame from its top to the screen's foot, a margin in from every edge. */
   const panelFrame = (): Box => {
@@ -312,6 +320,7 @@ export function standBrowser(
     panel = undefined;
     for (const object of shown) object.destroy();
     shown = [];
+    raisedOver = false;
   };
 
   /** The scrim down, and the screen told it is no longer covered. */
@@ -324,10 +333,10 @@ export function standBrowser(
 
   overlay.scrolls({
     pan(way, delta) {
-      if (!large.standing) panel?.pan(way, delta);
+      if (!large.standing && !raisedOver) panel?.pan(way, delta);
     },
     wheel(by) {
-      if (!large.standing) panel?.wheel(by);
+      if (!large.standing && !raisedOver) panel?.wheel(by);
     },
   });
 
@@ -435,6 +444,21 @@ export function standBrowser(
           panel?.place(panelFrame(), offMiddle().x);
           panel?.show(true);
         },
+      };
+    },
+    raiseOver() {
+      downAround();
+      const from = shown.length;
+      const deaf = overlay.add.zone(0, 0, 1, 1).setOrigin(0, 0);
+      placedWhileUp(deaf, () => {
+        const { x, y, width, height } = heldByCamera(overlay.game).shown;
+        deaf.setPosition(x, y).setSize(width, height);
+      });
+      browser.carries(deaf.setInteractive());
+      raisedOver = true;
+      return () => {
+        for (const object of shown.splice(from)) object.destroy();
+        raisedOver = false;
       };
     },
   };

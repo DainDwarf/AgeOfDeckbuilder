@@ -7,12 +7,13 @@ import {
   tutorialsForgotten,
 } from '../src/rules/campaign';
 import { ageOf } from '../src/rules/catalogue';
-import { reckoned } from '../src/rules/chronicle';
-import { claimable, claimWaiting } from '../src/rules/city';
+import { apply, outcome, reckoned } from '../src/rules/chronicle';
+import { claimable, claimWaiting, warDeclared } from '../src/rules/city';
 import { enemyEntering, preparedAs } from '../src/rules/enemies';
 import { distance, type TileCoords, tileAt, tileKey } from '../src/rules/map';
 import { CORE_RESOURCES, RESOURCES } from '../src/rules/resources';
 import { freshCampaign } from '../src/rules/save';
+import { offered } from '../src/rules/schedule';
 import { chartedAt, inSight, tilesInFog } from '../src/rules/sight';
 import { type Chronicle, dealWaiting, onSettlePhase } from '../src/rules/state';
 import { unitAt } from '../src/rules/units';
@@ -23,6 +24,7 @@ import {
   chartedAs,
   enemiesInSight,
   firstInHand,
+  firstTrophyDealt,
   nearestFirst,
   nearestPrepared,
   type TutoredKind,
@@ -32,6 +34,7 @@ import {
   campKind,
   canvasOf,
   capstoneClosed,
+  chronicleOf,
   claimMarked,
   click,
   cultureGained,
@@ -47,13 +50,16 @@ import {
   inCityMode,
   inside,
   intoSettings,
+  kindLabelOnScreen,
   launchedAs,
   mainMenuOver,
   mainMenuThenContinue,
   mapFrame,
+  neutralCampaign,
   onScreen,
   openedOnCapstone,
   openSaved,
+  PAST_REST,
   pieceWornOf,
   playerCityTile,
   playersOf,
@@ -63,17 +69,22 @@ import {
   reading,
   readings,
   rested,
+  restedOnDeal,
   ringedLitAndInspecting,
   ringedTile,
+  seedOneFreed,
   settledOn,
   settlingOn,
   sitesOf,
   standing,
   summaryRead,
+  take,
   tileOnScreen,
+  tooltipUp,
   tutoredCampaign,
   unitEntered,
   WARRIOR,
+  waitGameClock,
   watch,
 } from './chronicle-screen';
 import { test } from './shared-page';
@@ -1011,6 +1022,98 @@ test('a chronicle opened with a camp holding its guard in sight beside the city,
   await expect
     .poll(async () => (await heldSave(page)).campaign)
     .toEqual(others.reduce(tutorialSeen, campaign));
+
+  expect(problems).toEqual([]);
+});
+
+/** How each of the named parts of a window stands: whether, where on the page, and how strongly drawn. */
+function stoodAs(read: (name: string) => Reading, names: readonly string[]) {
+  return names.map((name) => {
+    const { standing: stands, onScreen: at, strengths } = read(name);
+    return { name, stands, at, strengths };
+  });
+}
+
+test('a capture’s window dealing trophies raises the trophy’s tutorial over it once it stands whole, wearing the capture’s flag, beside the row of rewards and then the first trophy of the row; the window stands under it as it stood, a rest on a kind label raising no bubble and a press on a reward taking or inspecting nothing; Got it leaves it live as it stood, the take landing, and keeps the tutorial seen in the save', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = neutralCampaign(['trophy']);
+  const { chronicle: opened, city } = seedOneFreed();
+  const besieged = warDeclared(
+    unitEntered(opened, { type: WARRIOR, faction: 'player', tile: city }),
+  ).chronicle;
+  const dealt = outcome(apply(CATALOGUE, besieged, { type: 'end-turn' }));
+  const [deal] = dealt.deals;
+  const trophy = firstTrophyDealt(CATALOGUE, dealt);
+  if (deal?.of !== 'capture' || trophy === undefined) {
+    throw new Error('the neutral’s city’s capture deals no trophy');
+  }
+  const ids = offered(CATALOGUE, dealt, deal);
+  const faces = ids.map((_, at) => `deal-card-${at}`);
+  const counts = ids.flatMap((id, at) => (deal.rewards[id] > 1 ? [`deal-card-${at}-copies`] : []));
+  const window = ['deal-title', 'deal-lore', 'deal-minimize', ...faces, ...counts];
+  const first = faces[trophy];
+  expect(faces.length).toBeGreaterThan(1);
+  expect(counts.length).toBeGreaterThan(0);
+
+  await openSaved(page, dealt, campaign);
+  await restedOnDeal(page);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await rested(page);
+
+  const rewards = await tutorialBeside(page, [...window, 'tutorial-arrow', 'tutorial-sign']);
+  expect(rewards.read).toEqual({
+    name: text('tutorial.trophy.name'),
+    place: text('tutorial.place', { at: 1, of: 2 }),
+    paragraph: text('tutorial.trophy.rewards'),
+    button: text('tutorial.next'),
+  });
+  expect(rewards.thing('tutorial-sign').glyphsDrawn).toEqual([glyphFileOf('capture')]);
+  expect(rewards.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(faces.filter((face) => inside(rewards.thing(face).onScreen, rewards.panel))).toEqual([]);
+  const under = stoodAs(rewards.thing, window);
+  expect(under.every(({ stands }) => stands)).toBe(true);
+
+  const label = await kindLabelOnScreen(page, first);
+  await page.mouse.move(label.x, label.y, { steps: 5 });
+  await waitGameClock(page, PAST_REST);
+  expect(await tooltipUp(page, 'tooltip-overlay')).toBe(false);
+  const face = await onScreen(page, first);
+  await page.mouse.click(face.x, face.y, { button: 'right' });
+  await page.mouse.click(face.x, face.y);
+  await rested(page);
+  expect(await standing(page, 'inspection')).toBe(false);
+  expect(await chronicleOf(page)).toEqual(dealt);
+  expect((await tutorialBeside(page, [])).read).toEqual(rewards.read);
+
+  await click(page, 'tutorial-button');
+  const trophied = await tutorialReading(
+    page,
+    {
+      ...rewards.read,
+      place: text('tutorial.place', { at: 2, of: 2 }),
+      paragraph: text('tutorial.trophy.trophy'),
+      button: text('tutorial.got-it'),
+    },
+    [first, 'tutorial-arrow'],
+  );
+  expect(inside(trophied.thing(first).onScreen, trophied.panel)).toBe(false);
+  expect(trophied.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(trophied.panel).not.toEqual(rewards.panel);
+
+  await click(page, 'tutorial-button');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  await expect
+    .poll(async () => (await heldSave(page)).campaign)
+    .toEqual(tutorialSeen(campaign, 'trophy'));
+  await rested(page);
+  expect(stoodAs(await readings(page, window), window)).toEqual(under);
+
+  await take(page, trophy);
+  expect(await chronicleOf(page)).toEqual(
+    outcome(apply(CATALOGUE, dealt, { type: 'take', at: trophy })),
+  );
 
   expect(problems).toEqual([]);
 });

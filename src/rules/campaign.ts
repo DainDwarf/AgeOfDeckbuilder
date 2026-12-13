@@ -56,6 +56,7 @@ export const TUTORIALS = [
   'enemy',
   'site',
   'prepare',
+  'trophy',
 ] as const;
 
 export type Tutorial = (typeof TUTORIALS)[number];

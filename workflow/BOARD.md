@@ -13,6 +13,5 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The trophy's tutorial** — the chronicle screen raises the trophy's tutorial over the capture's window the first time a capture's window dealing a trophy stands whole, its first paragraph beside the row of rewards and its second beside the first trophy of the row, the window standing under it as it stood and hearing nothing until Got it, then live again; kept seen in the save; `e2e/tutorial.spec.ts` passes. Doc-impact: `docs/INTERFACE.md`, `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`. [board/the-trophys-tutorial.md](board/the-trophys-tutorial.md)
 - **The schedule's tutorials** — an event and its answers, a hazard, the capstone.
 - **The meta's tutorials** — the ending and each chronicle being a new colony, the technology tree with its goals and its pins, the launch screen, the collection and the deck; the first of them brings the tutorial to the meta screens, drawn and pressed as the chronicle screen's.

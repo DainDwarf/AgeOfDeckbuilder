@@ -5,6 +5,7 @@ import { claimWaiting } from '../rules/city';
 import { type PreparedAs, preparedAs } from '../rules/enemies';
 import { CENTRE, distance, type TileCoords, tileKey } from '../rules/map';
 import type { Resource } from '../rules/resources';
+import { offered } from '../rules/schedule';
 import { inSight, tilesInFog } from '../rules/sight';
 import { type Chronicle, type ChronicleCard, onSettlePhase } from '../rules/state';
 import { unitAt } from '../rules/units';
@@ -12,13 +13,53 @@ import type { MapSelection } from './map';
 
 /**
  * What the chronicle screen shows that the rules do not hold: city mode, the stock the bar reads on
- * its pill, and the map's selection, nothing while the claim or nothing is selected.
+ * its pill, the map's selection, nothing while the claim or nothing is selected, and whether the
+ * window of the chronicle's first deal stands whole on the scrim.
  */
 export type ScreenStanding = {
   readonly cityMode: boolean;
   readonly stockOnPill: Resource | undefined;
   readonly selection: MapSelection | undefined;
+  readonly dealWhole: boolean;
 };
+
+/** Where a tutorial's thing stands: on the chronicle screen, or in the deal window on the scrim. */
+export type StandsIn = 'screen' | 'window';
+
+/** Where the tutorial's thing stands. */
+export function standsIn(tutorial: Tutorial): StandsIn {
+  switch (tutorial) {
+    case 'settle-phase':
+    case 'city-mode':
+    case 'claim':
+    case 'stock':
+    case 'tile':
+    case 'unit':
+    case 'fog':
+    case 'unit-card':
+    case 'worker-action':
+    case 'camp':
+    case 'enemy':
+    case 'site':
+    case 'prepare':
+      return 'screen';
+    case 'trophy':
+      return 'window';
+  }
+}
+
+/**
+ * The place of the first trophy the chronicle's first deal deals, a capture's, in the order dealt;
+ * nothing where it deals none.
+ */
+export function firstTrophyDealt(catalogue: Catalogue, chronicle: Chronicle): number | undefined {
+  const [deal] = chronicle.deals;
+  if (deal?.of !== 'capture') return undefined;
+  const at = offered(catalogue, chronicle, deal).findIndex(
+    (id) => cardOf(catalogue, id).kind === 'trophy',
+  );
+  return at === -1 ? undefined : at;
+}
 
 /** A kind of card of the hand a tutorial talks about: a unit card, or an action card, played through a worker. */
 export type TutoredKind = Extract<CardKind, 'unit' | 'action'>;
@@ -134,6 +175,8 @@ function thingStands(
       return chartedAs(catalogue, chronicle, 'site').length > 0;
     case 'prepare':
       return enemies.some(({ prepares }) => prepares !== undefined);
+    case 'trophy':
+      return screen.dealWhole && firstTrophyDealt(catalogue, chronicle) !== undefined;
   }
 }
 
@@ -145,10 +188,11 @@ export type TutorialsMet = {
    */
   read(): void;
   /**
-   * The first tutorial waiting whose thing still stands and the campaign still raises, taken with
-   * those waiting before it; nothing where none is.
+   * The first tutorial waiting whose thing still stands, there, and the campaign still raises; nothing
+   * where none is. On the screen it is taken with those waiting before it, in the window alone, those
+   * before it waiting on behind the window.
    */
-  next(): Tutorial | undefined;
+  next(on: StandsIn): Tutorial | undefined;
 };
 
 /**
@@ -174,17 +218,29 @@ export function createTutorialsMet(
       waiting = [...waiting, ...met];
       stood = now;
     },
-    next() {
+    next(on) {
       if (waiting.length === 0) return undefined;
       const now = standing();
-      const at = waiting.findIndex((tutorial) => now.has(tutorial) && raises(tutorial));
-      if (at === -1) {
-        waiting = [];
-        return undefined;
+      const stands = (tutorial: Tutorial): boolean => now.has(tutorial) && raises(tutorial);
+      switch (on) {
+        case 'screen': {
+          const at = waiting.findIndex(stands);
+          if (at === -1) {
+            waiting = [];
+            return undefined;
+          }
+          const due = waiting[at];
+          waiting = waiting.slice(at + 1);
+          return due;
+        }
+        case 'window': {
+          const due = waiting.find(
+            (tutorial) => standsIn(tutorial) === 'window' && stands(tutorial),
+          );
+          waiting = waiting.filter((tutorial) => tutorial !== due);
+          return due;
+        }
       }
-      const due = waiting[at];
-      waiting = waiting.slice(at + 1);
-      return due;
     },
   };
 }

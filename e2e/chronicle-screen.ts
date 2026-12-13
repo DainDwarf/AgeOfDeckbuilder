@@ -4528,14 +4528,17 @@ export function neutralAge(): string {
   return found;
 }
 
-/** A new campaign with the technology that unlocks the age naming the neutral learned with its needs. */
-export function neutralCampaign(): Campaign {
+/**
+ * A new campaign with the technology that unlocks the age naming the neutral learned with its needs,
+ * every tutorial seen but those named.
+ */
+export function neutralCampaign(unseen: readonly Tutorial[] = []): Campaign {
   const age = neutralAge();
   const unlocker = Object.keys(CATALOGUE.technologies).find(
     (id) => ageUnlockedBy(CATALOGUE, id) === age,
   );
   if (unlocker === undefined) throw new Error(`no technology unlocks the age ${age}`);
-  return learnedWithNeeds(CATALOGUE, tutoredCampaign(), [unlocker]);
+  return learnedWithNeeds(CATALOGUE, tutoredCampaign(unseen), [unlocker]);
 }
 
 /**
