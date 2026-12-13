@@ -13,4 +13,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The meta's tutorials** — the ending and each chronicle being a new colony, the technology tree with its goals and its pins, the launch screen, the collection and the deck; the first of them brings the tutorial to the meta screens, drawn and pressed as the chronicle screen's.
+- **The ending's tutorial** — the ending's tutorial raised over the ending screen the first time it stands whole, its payout whole and End chronicle reacting, victory or defeat alike, wearing influence's sign, beside the payout and then End chronicle; kept seen in the save; `e2e/tutorial.spec.ts` passes. Doc-impact: `docs/CHRONICLE-SCREEN.md`. [board/the-endings-tutorial.md](board/the-endings-tutorial.md)
+- **The launch screen's tutorial** — the launch screen's choices and Launch, the first tutorial a new campaign meets, bringing the tutorial to the meta screens, drawn and pressed as the chronicle screen's; whether the launch panel's colony sentence stays once the ending's and the tree's tutorials say it.
+- **The tree's and the collection's tutorials** — the technology tree with its goals and its pins, saying each chronicle is a new colony and pointing the player at the goals (weighed against `docs/INTERFACE.md`'s "never what to do with it"), then the collection and the deck.
