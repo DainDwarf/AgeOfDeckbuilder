@@ -389,3 +389,17 @@ describe('the things the schedule’s tutorials talk about', () => {
     expect(standsOver('capstone', onTurn)).toBe(false);
   });
 });
+
+describe('the thing the ending’s tutorial talks about', () => {
+  it('the ending screen standing whole is the ending’s thing and no other window’s; a deal’s window, the landing’s window and none are not', () => {
+    const dealt = eventDealt();
+    expect(dealt.deals).toMatchObject([{ of: 'event' }]);
+
+    expect(standsOver('ending', dealt, { windowWhole: 'ending' })).toBe(true);
+    expect(standsOver('event', dealt, { windowWhole: 'ending' })).toBe(false);
+    expect(standsOver('capstone', dealt, { windowWhole: 'ending' })).toBe(false);
+    expect(standsOver('ending', dealt, { windowWhole: 'deal' })).toBe(false);
+    expect(standsOver('ending', dealt, { windowWhole: 'landing' })).toBe(false);
+    expect(standsOver('ending', dealt)).toBe(false);
+  });
+});

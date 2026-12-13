@@ -479,7 +479,10 @@ function buttonsOn(
   });
 }
 
-/** A button standing alone across a window, in the kit's gold or its bright silver, centred on `x` and `y`. */
+/**
+ * A button standing alone across a window, in the kit's gold or its bright silver, centred on `x` and
+ * `y`: its face, its label, and the box it is laid on.
+ */
 export function createButton(
   scene: Phaser.Scene,
   piece: ButtonPiece,
@@ -488,14 +491,15 @@ export function createButton(
   name: string,
   reads: string,
   pressed: () => void,
-): { face: Phaser.GameObjects.NineSlice; label: Phaser.GameObjects.Text } {
+): { face: Phaser.GameObjects.NineSlice; label: Phaser.GameObjects.Text; box: Box } {
   const box = {
     x: x - BUTTON_WIDTH / 2,
     y: y - BUTTON_HEIGHT / 2,
     width: BUTTON_WIDTH,
     height: BUTTON_HEIGHT,
   };
-  return buttonOn(scene, { name, reads, piece, pressed }, box);
+  const { face, label } = buttonOn(scene, { name, reads, piece, pressed }, box);
+  return { face, label, box };
 }
 
 /** Buttons side by side across a window's room, their middles on `y`. */

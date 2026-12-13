@@ -9,6 +9,7 @@ import { createLargeRibbon, type GlowShown } from './chrome';
 import type { RibbonPiece } from './chrome-kit';
 import {
   addText,
+  type Box,
   DESIGN_HEIGHT,
   DESIGN_WIDTH,
   offMiddle,
@@ -59,16 +60,21 @@ export type EndingScreen = {
   readonly raised: boolean;
   /**
    * The screen raised over the chronicle that has ended, rising with the scrim out of nothing and a
-   * little low, in its outcome's dress; settles once it has risen, however the rise ended, its payout
-   * coming from there.
+   * little low, in its outcome's dress, `whole` told once its payout stands whole and its button
+   * reacts; settles once it has risen, however the rise ended, its payout coming from there.
    */
-  raise(chronicle: Chronicle, ending: Ending): Promise<void>;
+  raise(chronicle: Chronicle, ending: Ending, whole: () => void): Promise<void>;
   /**
    * The rise cut short and the screen stood at its end, its payout whole and its button reacting; a
    * screen that has risen is left as it stands.
    */
   stand(): void;
+  /** The screen raised as it shows its payout and its button. */
+  shown(): EndingShown;
 };
+
+/** The ending screen as it shows its payout, its rows and the influence paid in all, and End chronicle. */
+export type EndingShown = { readonly payout: Box; readonly endChronicle: Box };
 
 /**
  * What of an ended chronicle its ending screen reads: how it ended, the capstone it was on, and what
@@ -90,12 +96,16 @@ type VictoryDress = {
   readonly middle: Point;
 };
 
-/** The ending screen drawn: its block, its button, its payout coming, and a victory's dress. */
+/**
+ * The ending screen drawn: its block, its button, its payout coming, a victory's dress, and the boxes
+ * of its payout and its button in the block.
+ */
 type Drawn = {
   readonly screen: Phaser.GameObjects.Container;
   readonly button: Phaser.GameObjects.NineSlice;
   readonly payout: PayoutComing;
   readonly victory: VictoryDress | undefined;
+  readonly boxes: EndingShown;
 };
 
 /** A victory's dress playing: its light and its first glints, then the glints that stay while Ambient animation is on. */
@@ -106,14 +116,15 @@ type VictoryPlaying = {
 };
 
 /**
- * The screen still rising: what it rises by, the edges' glow a defeat rises under, and a victory's
- * dress.
+ * The screen still rising: what it rises by, the edges' glow a defeat rises under, a victory's dress,
+ * and what is told once it stands whole.
  */
 type Rising = {
   readonly drawn: Drawn;
   readonly motions: readonly Phaser.Tweens.Tween[];
   readonly edges: GlowShown | undefined;
   readonly victory: VictoryPlaying | undefined;
+  readonly whole: () => void;
 };
 
 /** The ending screen on the browser: its button dead until its payout stands whole. */
@@ -125,23 +136,33 @@ export function standEnding(
   const { scene } = browser;
   let raisedYet = false;
   let rising: Rising | undefined;
+  /** The screen raised, drawn and centred on the screen; nothing until it is. */
+  let standing:
+    | { readonly drawn: Drawn; readonly centred: Phaser.GameObjects.Container }
+    | undefined;
+
+  /** End chronicle reacting, the payout standing whole: the screen stands whole, `whole` told. */
+  const reacting = (button: Phaser.GameObjects.NineSlice, whole: () => void): void => {
+    button.setInteractive();
+    whole();
+  };
 
   /** The payout coming from the screen standing whole, End chronicle reacting once it stands whole. */
-  const payOut = ({ screen, button, payout }: Drawn): void => {
-    const whole = payoutWholeAfter(payout.count);
-    if (whole === 0) {
-      button.setInteractive();
+  const payOut = ({ screen, button, payout }: Drawn, whole: () => void): void => {
+    const length = payoutWholeAfter(payout.count);
+    if (length === 0) {
+      reacting(button, whole);
       return;
     }
     const coming = scene.tweens.addCounter({
       from: 0,
-      to: whole,
-      duration: whole,
+      to: length,
+      duration: length,
       onUpdate: (counter) => {
         payout.at(counter.getValue() ?? 0);
       },
       onComplete: () => {
-        button.setInteractive();
+        reacting(button, whole);
       },
     });
     screen.once(Phaser.GameObjects.Events.DESTROY, () => {
@@ -159,7 +180,7 @@ export function standEnding(
     get raised() {
       return raisedYet;
     },
-    raise(chronicle, ending) {
+    raise(chronicle, ending, whole) {
       const on = endedOf(chronicle, ending);
       const climb = { duration: ENDING_RISE.length, ease: EASE };
       const scrimRisen = browser.raise(climb);
@@ -169,6 +190,7 @@ export function standEnding(
       const drawn = drawEnding(scene, catalogue, on, leave);
       drawn.payout.at(Number.NEGATIVE_INFINITY);
       const centred = scene.add.container(0, 0, [drawn.screen.setAlpha(0).setY(ENDING_RISE.under)]);
+      standing = { drawn, centred };
       browser.carries(
         placedWhileUp(centred, () => {
           const { x, y } = offMiddle();
@@ -191,17 +213,18 @@ export function standEnding(
         );
       }
       const victory = drawn.victory === undefined ? undefined : playVictory(scene, drawn.victory);
-      const state: Rising = { drawn, motions, edges, victory };
+      const state: Rising = { drawn, motions, edges, victory, whole };
       rising = state;
       // A wipe destroys the screen mid-rise, and a destroyed button throws at `setInteractive`.
       drawn.screen.once(Phaser.GameObjects.Events.DESTROY, () => {
         if (rising === state) rising = undefined;
+        if (standing?.drawn === drawn) standing = undefined;
         victory?.stop();
       });
       return Promise.all([scrimRisen, ended(rise)]).then(() => {
         if (rising !== state) return;
         rising = undefined;
-        payOut(drawn);
+        payOut(drawn, whole);
       });
     },
     stand() {
@@ -215,7 +238,17 @@ export function standEnding(
       edges?.strength(1);
       victory?.stand();
       drawn.payout.at(Number.POSITIVE_INFINITY);
-      drawn.button.setInteractive();
+      reacting(drawn.button, state.whole);
+    },
+    shown() {
+      if (standing === undefined) throw new Error('no ending screen stands');
+      const { drawn, centred } = standing;
+      const at = (box: Box): Box => ({
+        ...box,
+        x: box.x + centred.x,
+        y: box.y + centred.y + drawn.screen.y,
+      });
+      return { payout: at(drawn.boxes.payout), endChronicle: at(drawn.boxes.endChronicle) };
     },
   };
 }
@@ -300,7 +333,7 @@ function drawEnding(
     line.y + line.height + gap,
   );
 
-  const buttonY = payout.totalBottom + gap + BUTTON_HEIGHT / 2;
+  const buttonY = payout.box.y + payout.box.height + gap + BUTTON_HEIGHT / 2;
   const button = createButton(
     scene,
     'gold',
@@ -333,6 +366,10 @@ function drawEnding(
     screen,
     button: button.face,
     payout: coming,
+    boxes: {
+      payout: { ...payout.box, y: payout.box.y + lowered },
+      endChronicle: { ...button.box, y: button.box.y + lowered },
+    },
     victory:
       victory === undefined
         ? undefined

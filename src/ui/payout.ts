@@ -3,7 +3,7 @@ import { type Campaign, type Payment, paidAbandoned } from '../rules/campaign';
 import { achievementOf, type Catalogue } from '../rules/catalogue';
 import type { Chronicle } from '../rules/state';
 import { inCollectionOrder } from './collection-layout';
-import { addText, DESIGN_WIDTH, type SizedStyle } from './design-space';
+import { addText, type Box, DESIGN_WIDTH, type SizedStyle } from './design-space';
 import { crossingLine, faintRule } from './drawn-lines';
 import { css, LOOK } from './look';
 import { chipAt } from './resource-bar';
@@ -112,15 +112,15 @@ export type DrawnPayoutRow = {
 };
 
 /**
- * A payout drawn: everything it draws, its rows, the number of the influence paid in all, and how far
- * down the total's middle and its foot stand.
+ * A payout drawn: everything it draws, its rows, the number of the influence paid in all, how far
+ * down the total's middle stands, and the box about it all, from its top to the total's foot.
  */
 export type DrawnPayout = {
   readonly parts: readonly Positioned[];
   readonly rows: readonly DrawnPayoutRow[];
   readonly total: Phaser.GameObjects.Text;
   readonly totalMiddle: number;
-  readonly totalBottom: number;
+  readonly box: Box;
 };
 
 /**
@@ -177,6 +177,6 @@ export function drawPayout(
     rows: drawnRows,
     total,
     totalMiddle: y,
-    totalBottom: y + label.height / 2,
+    box: { x: left, y: top, width, height: y + label.height / 2 - top },
   };
 }

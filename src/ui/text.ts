@@ -185,6 +185,11 @@ const TEXT = {
     'The small number after each stock already counts what a strike will take.',
   'tutorial.capstone.panel':
     "The capstone is the age's final trial, and it has now landed. Passing it wins the age.",
+  'tutorial.ending.name': 'Ending',
+  'tutorial.ending.payout':
+    'Whether the chronicle ends in defeat or victory, each achievement reached learns its technology for the campaign and pays its influence.',
+  'tutorial.ending.end-chronicle':
+    'This chronicle is over. The next one is a new colony, where you can use what new technologies unlocked. New cards unlocked are not added to your deck, you need to edit it on the collection screen.',
   'kind.settle': 'Settle',
   'kind.unit': 'Unit',
   'kind.building': 'Building',

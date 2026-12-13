@@ -61,6 +61,7 @@ export const TUTORIALS = [
   'challenge',
   'hazard',
   'capstone',
+  'ending',
 ] as const;
 
 export type Tutorial = (typeof TUTORIALS)[number];

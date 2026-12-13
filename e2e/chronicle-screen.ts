@@ -2795,6 +2795,45 @@ export function defeatShown(page: Page): Promise<boolean> {
   return page.evaluate(endingWhole, 'defeat');
 }
 
+/**
+ * The chronicle opened on the campaign, `tutoredCampaign` unless one is given, and the play that wins
+ * it made: the ending screen rises from here.
+ */
+export async function playTheWin(
+  page: Page,
+  chronicle: Chronicle,
+  index: number,
+  tile: TileCoords,
+  campaign?: Campaign,
+): Promise<void> {
+  await openSaved(page, chronicle, campaign);
+  await dragOut(page, index);
+  await aimed(page);
+  await click(page, `tile-${tileKey(tile)}`);
+}
+
+/**
+ * The victory screen's payout held while its rows come: the overlay's tweens paused in the first frame
+ * its first row stands under the risen screen, so what follows lands while the rows come however slow
+ * the runner. `payoutLetGo` lets it come on.
+ */
+export async function payoutHeld(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const screen = window.named?.('victory')?.object as Phaser.GameObjects.Container | undefined;
+    const row = window.named?.('ending-row-0')?.object as Phaser.GameObjects.Text | undefined;
+    if (screen?.alpha !== 1 || row?.visible !== true) return false;
+    window.game?.scene.getScene('overlay').tweens.pauseAll();
+    return true;
+  });
+}
+
+/** The payout `payoutHeld` held let come on. */
+export async function payoutLetGo(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.game?.scene.getScene('overlay').tweens.resumeAll();
+  });
+}
+
 /** What the named text reads, and nothing where none of that name stands. */
 export async function textOf(page: Page, name: string): Promise<string | undefined> {
   return (await reading(page, name)).text;

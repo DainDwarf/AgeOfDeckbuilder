@@ -47,7 +47,7 @@ import {
   screenSize,
   UI_FONT,
 } from './design-space';
-import { type EndingOf, standEnding } from './ending-screen';
+import { type EndingOf, type EndingShown, standEnding } from './ending-screen';
 import { type AnswerShown, answerShown, capstoneShown, eventName } from './event-text';
 import { cardFace, cardFaceAtStart, type Face, namedFace, type SignsRead } from './face';
 import { css, LOOK } from './look';
@@ -106,11 +106,13 @@ export type Overlay = {
   bringBack(): void;
   /**
    * The window standing whole on the scrim, a tutorial over it or not: the deal window, not
-   * minimized, or the one the capstone's landing raises; nothing where neither does.
+   * minimized, the one the capstone's landing raises, or the ending screen; nothing where none does.
    */
   windowWhole(): TutoredWindow | undefined;
   /** The deal window standing as the screen shows it. */
   dealShown(): DealShown;
+  /** The ending screen raised as the screen shows it. */
+  endingShown(): EndingShown;
   /** The capstone's panel in the window its landing raises, as the screen shows it. */
   landingPanel(): Box;
   /**
@@ -257,8 +259,11 @@ type Raising = keyof RaisedWith;
 /** The capstone's window its landing raises. */
 type LandingWindow = Extract<Capstone, { readonly raised: 'landing' }>;
 
+/** The ending screen on the scrim for good, and whether it stands whole: its payout whole and End chronicle reacting. */
+type EndingOnScrim = { readonly stands: 'ending'; whole: boolean };
+
 /** A window a tutorial is raised over once it stands whole. */
-type Tutored = Dealing | LandingWindow;
+type Tutored = Dealing | LandingWindow | EndingOnScrim;
 
 /**
  * A tutorial on the scrim, or over the window it stands over, which the back key steps on and a press
@@ -274,7 +279,7 @@ type Tutoring = {
  * What the scrim carries: a pile's browse, the deal window, the capstone's window, a tutorial, or the
  * ending screen.
  */
-type Carried = Browsing | Dealing | Capstone | Tutoring | { readonly stands: 'ending' };
+type Carried = Browsing | Dealing | Capstone | Tutoring | EndingOnScrim;
 
 /** A tutorial due: as the screen shows it, and told once it has been seen. */
 export type DueTutorial = TutorialShown & { readonly seen: () => void };
@@ -827,10 +832,11 @@ export function createOverlay({
         return standing.whole ? standing : undefined;
       case 'capstone':
         return standing.raised === 'landing' && landingWhole(standing) ? standing : undefined;
+      case 'ending':
+        return standing.whole ? standing : undefined;
       case undefined:
       case 'browse':
       case 'tutorial':
-      case 'ending':
         return undefined;
     }
   };
@@ -1102,13 +1108,18 @@ export function createOverlay({
 
   /**
    * The ending screen raised as the chronicle ends, in the place of the deal it was waiting on, the
-   * deal's window minimized or not: it stands on the scrim for good.
+   * deal's window minimized or not: it stands on the scrim for good, the next tutorial due over it
+   * raised once it stands whole.
    */
   const raiseEnding = (chronicle: Chronicle, ending: Ending): Promise<void> => {
     if (standingDeal?.minimized !== undefined) minimizedDeal.hide();
     standingDeal = undefined;
-    carried = { stands: 'ending' };
-    return endingScreen.raise(chronicle, ending);
+    const screen: EndingOnScrim = { stands: 'ending', whole: false };
+    carried = screen;
+    return endingScreen.raise(chronicle, ending, () => {
+      screen.whole = true;
+      risen();
+    });
   };
 
   /** Whether the landing's window stands on the scrim, rising, whole or let go of, and not leaving it. */
@@ -1237,10 +1248,13 @@ export function createOverlay({
           return 'deal';
         case 'capstone':
           return 'landing';
+        case 'ending':
+          return 'ending';
         case undefined:
           return undefined;
       }
     },
+    endingShown: () => endingScreen.shown(),
     dealShown(): DealShown {
       if (standingDeal === undefined) throw new Error('no deal window stands');
       return standingDeal.shown();

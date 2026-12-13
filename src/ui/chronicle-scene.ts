@@ -941,6 +941,8 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
         return shownAbout([overlay.dealShown().entries[at]], screenSize());
       },
       capstonePanel: () => shownAbout([overlay.landingPanel()], screenSize()),
+      payout: () => shownAbout([overlay.endingShown().payout], screenSize()),
+      endChronicle: () => shownAbout([overlay.endingShown().endChronicle], screenSize()),
     };
 
     const endTurn = createEndTurnButton(this, ui.endTurn, tooltip.ui, {

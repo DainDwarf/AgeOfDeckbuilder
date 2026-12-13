@@ -3,6 +3,7 @@ import { CATALOGUE } from '../src/content/catalogue';
 import {
   type Campaign,
   everyTutorialSeen,
+  paidInto,
   type Tutorial,
   tutorialSeen,
   tutorialsForgotten,
@@ -42,6 +43,7 @@ import {
   claimMarked,
   click,
   cultureGained,
+  cursorOverCanvas,
   dealMinimized,
   dragOutOfFrame,
   endedTurn,
@@ -57,18 +59,24 @@ import {
   inside,
   intoSettings,
   kindLabelOnScreen,
+  landed,
   launchedAs,
   mainMenuOver,
   mainMenuThenContinue,
   mapFrame,
   neutralCampaign,
+  onDesignedSpeed,
   onScreen,
   openedOnCapstone,
   openSaved,
   PAST_REST,
+  payoutHeld,
+  payoutLetGo,
+  pieceWorn,
   pieceWornOf,
   playerCityTile,
   playersOf,
+  playTheWin,
   pressContinue,
   pressed,
   type Reading,
@@ -78,6 +86,7 @@ import {
   restedOnDeal,
   ringedLitAndInspecting,
   ringedTile,
+  screenOpened,
   seedOneFreed,
   settledOn,
   settlingOn,
@@ -90,6 +99,7 @@ import {
   tutoredAs,
   tutoredCampaign,
   unitEntered,
+  victoryShown,
   WARRIOR,
   waitGameClock,
   watch,
@@ -1458,6 +1468,87 @@ test('the capstone landing on an End turn press raises the capstone’s tutorial
   await capstoneClosed(page);
   expect(await chronicleOf(page)).toEqual(landed);
   expect(await standing(page, 'capstone')).toBe(false);
+
+  expect(problems).toEqual([]);
+});
+
+test('a chronicle played to its victory, on a campaign that has seen every tutorial but the ending’s, raises the ending’s tutorial over the ending screen once its payout stands whole and not while its rows come, wearing influence’s sign, beside the payout and then End chronicle; the screen stands under it as it stood, End chronicle taking no press and wearing no look under the pointer; Got it leaves End chronicle live, its press opening the campaign screen, and keeps the tutorial seen in the save', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = tutoredCampaign(['ending']);
+  const { chronicle, index, tile, won } = landed();
+  const paid = paidInto(CATALOGUE, campaign, won);
+  const count =
+    paid.achievements.length + paid.cards.filter(({ influence }) => influence > 0).length;
+  const rows = Array.from({ length: count }, (_, at) => `ending-row-${at}`);
+  const payout = [...rows, 'ending-total-label', 'ending-total'];
+  const screen = ['ending-line', ...payout, 'end-chronicle', 'end-chronicle-label'];
+  expect(rows.length).toBeGreaterThan(0);
+  onDesignedSpeed(page);
+
+  await playTheWin(page, chronicle, index, tile, campaign);
+  await payoutHeld(page);
+  await rested(page);
+  expect(await standing(page, 'tutorial')).toBe(false);
+  await payoutLetGo(page);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  expect(await victoryShown(page)).toBe(true);
+  await rested(page);
+
+  const told = await tutorialBeside(page, [...screen, 'tutorial-arrow', 'tutorial-sign']);
+  expect(told.read).toEqual({
+    name: text('tutorial.ending.name'),
+    place: text('tutorial.place', { at: 1, of: 2 }),
+    paragraph: text('tutorial.ending.payout'),
+    button: text('tutorial.next'),
+  });
+  expect(told.thing('tutorial-sign').glyphsDrawn).toEqual([glyphFileOf('influence')]);
+  expect(told.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(payout.filter((name) => inside(told.thing(name).onScreen, told.panel))).toEqual([]);
+  const under = stoodAs(told.thing, screen);
+  expect(under.every(({ stands }) => stands)).toBe(true);
+
+  const button = await onScreen(page, 'end-chronicle');
+  await page.mouse.move(button.x, button.y);
+  await rested(page);
+  expect(await cursorOverCanvas(page)).toBe('arrow');
+  expect(await pieceWorn(page, 'end-chronicle')).toEqual({ piece: 'gold', look: 'normal' });
+  await page.mouse.down();
+  await page.mouse.up();
+  await rested(page);
+  expect(await page.evaluate(() => window.game?.scene.isActive('campaign'))).toBe(false);
+  expect((await tutorialBeside(page, [])).read).toEqual(told.read);
+
+  await click(page, 'tutorial-button');
+  const ending = await tutorialReading(
+    page,
+    {
+      ...told.read,
+      place: text('tutorial.place', { at: 2, of: 2 }),
+      paragraph: text('tutorial.ending.end-chronicle'),
+      button: text('tutorial.got-it'),
+    },
+    ['end-chronicle', 'tutorial-arrow'],
+  );
+  expect(inside(ending.thing('end-chronicle').onScreen, ending.panel)).toBe(false);
+  expect(ending.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(ending.panel).not.toEqual(told.panel);
+
+  await click(page, 'tutorial-button');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  await expect
+    .poll(async () => (await heldSave(page)).campaign)
+    .toEqual(tutorialSeen(paid.campaign, 'ending'));
+  await rested(page);
+  expect(stoodAs(await readings(page, screen), screen)).toEqual(under);
+
+  await page.mouse.move(button.x, button.y);
+  await rested(page);
+  expect(await cursorOverCanvas(page)).toBe('pointing hand');
+  await page.mouse.down();
+  await page.mouse.up();
+  await screenOpened(page, 'campaign');
 
   expect(problems).toEqual([]);
 });

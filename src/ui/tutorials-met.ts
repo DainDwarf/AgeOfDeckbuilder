@@ -12,8 +12,11 @@ import { unitAt } from '../rules/units';
 import type { MapSelection } from './map';
 import { referencesIn } from './text-run';
 
-/** A window on the scrim a tutorial is raised over: the deal window, or the one the capstone's landing raises. */
-export type TutoredWindow = 'deal' | 'landing';
+/**
+ * A window on the scrim a tutorial is raised over: the deal window, the one the capstone's landing
+ * raises, or the ending screen.
+ */
+export type TutoredWindow = 'deal' | 'landing' | 'ending';
 
 /**
  * What the chronicle screen shows that the rules do not hold: city mode, the stock the bar reads on
@@ -54,6 +57,7 @@ export function standsIn(tutorial: Tutorial): StandsIn {
     case 'event':
     case 'challenge':
     case 'capstone':
+    case 'ending':
       return 'window';
   }
 }
@@ -214,6 +218,8 @@ function thingStands(
       return firstInHand(catalogue, chronicle, 'hazard') !== undefined;
     case 'capstone':
       return screen.windowWhole === 'landing';
+    case 'ending':
+      return screen.windowWhole === 'ending';
   }
 }
 

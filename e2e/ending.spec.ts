@@ -1,21 +1,16 @@
-import { expect, type Page } from '@playwright/test';
-import type Phaser from 'phaser';
+import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { paidInto } from '../src/rules/campaign';
 import { achievementOf } from '../src/rules/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
-import { type TileCoords, tileKey } from '../src/rules/map';
-import type { Chronicle } from '../src/rules/state';
 import { inCollectionOrder } from '../src/ui/collection-layout';
 import { css, LOOK } from '../src/ui/look';
 import { cardName, technologyName, text } from '../src/ui/text';
 import {
-  aimed,
   beforeTheFall,
   click,
   cursorOverCanvas,
   defeatShown,
-  dragOut,
   heldSave,
   influenceCardGaining,
   landed,
@@ -23,8 +18,11 @@ import {
   onDesignedSpeed,
   onScreen,
   openSaved,
+  payoutHeld,
+  payoutLetGo,
   playedOn,
   playedOut,
+  playTheWin,
   readings,
   rested,
   screenOpened,
@@ -37,19 +35,6 @@ import {
   withOnTop,
 } from './chronicle-screen';
 import { test } from './shared-page';
-
-/** The chronicle opened and the play that wins it made: the ending screen rises from here. */
-async function playTheWin(
-  page: Page,
-  chronicle: Chronicle,
-  index: number,
-  tile: TileCoords,
-): Promise<void> {
-  await openSaved(page, chronicle);
-  await dragOut(page, index);
-  await aimed(page);
-  await click(page, `tile-${tileKey(tile)}`);
-}
 
 test('the play that ends the chronicle pays it into the campaign: the ending screen reads what it paid, its achievements then the trophies it kept that carry influence, the save holds the campaign paid into and no chronicle, and the campaign screen its End chronicle opens reads the influence paid', async ({
   page,
@@ -182,15 +167,7 @@ test('End chronicle reacts to no press and reads an arrow while the payout’s r
   onDesignedSpeed(page);
 
   await playTheWin(page, chronicle, index, tile);
-  // The payout comes on the overlay's tweens, held in the first frame its first row stands, so the
-  // press below lands while the rows come however slow the runner.
-  await page.waitForFunction(() => {
-    const screen = window.named?.('victory')?.object as Phaser.GameObjects.Container | undefined;
-    const row = window.named?.('ending-row-0')?.object as Phaser.GameObjects.Text | undefined;
-    if (screen?.alpha !== 1 || row?.visible !== true) return false;
-    window.game?.scene.getScene('overlay').tweens.pauseAll();
-    return true;
-  });
+  await payoutHeld(page);
   expect(await victoryShown(page)).toBe(false);
 
   await rested(page);
@@ -205,9 +182,7 @@ test('End chronicle reacts to no press and reads an arrow while the payout’s r
   expect(await page.evaluate(() => window.game?.scene.isActive('campaign'))).toBe(false);
   expect(await cursorOverCanvas(page)).toBe('arrow');
 
-  await page.evaluate(() => {
-    window.game?.scene.getScene('overlay').tweens.resumeAll();
-  });
+  await payoutLetGo(page);
   await expect.poll(() => victoryShown(page)).toBe(true);
   await rested(page);
   expect(await cursorOverCanvas(page)).toBe('pointing hand');

@@ -122,6 +122,13 @@ export type TutorialThings = {
   readonly answerNamingChallenge: () => Box | undefined;
   /** The capstone's panel in the window the capstone's landing raises, as far as the screen shows it. */
   readonly capstonePanel: () => Box | undefined;
+  /**
+   * The payout of the ending screen standing, its rows and the influence paid in all, as far as the
+   * screen shows it.
+   */
+  readonly payout: () => Box | undefined;
+  /** The End chronicle button of the ending screen standing, as far as the screen shows it. */
+  readonly endChronicle: () => Box | undefined;
 };
 
 /**
@@ -302,6 +309,15 @@ function told(
         sign: 'capstone',
         name: text('capstone.word'),
         paragraphs: [{ says: text('tutorial.capstone.panel'), about: things.capstonePanel }],
+      };
+    case 'ending':
+      return {
+        sign: 'influence',
+        name: text('tutorial.ending.name'),
+        paragraphs: [
+          { says: text('tutorial.ending.payout'), about: things.payout },
+          { says: text('tutorial.ending.end-chronicle'), about: things.endChronicle },
+        ],
       };
   }
 }
