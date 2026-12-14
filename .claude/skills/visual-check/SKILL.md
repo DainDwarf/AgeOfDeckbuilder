@@ -17,10 +17,11 @@ Every browser call belongs to the `ui-check` agent: the Playwright driver script
 ## Steps
 
 1. **Get the app up** — the `run` skill.
-2. **Spawn `ui-check`** with the URL and a concrete checklist: what changed, what "correct" looks like, the exact path to reach it, what to capture. Brief the check, not the implementation.
-3. **End the turn.** The agent's report resumes you.
-4. **Relay its report** — per-step PASS/FAIL/CONCERN and anything flagged. Strip any caveat about the user's save; the agent drives its own empty profile and cannot reach it.
-5. **Hand the app to the user** for the feel check, with what to look at.
+2. **Forge the save the check opens on** (`npm run forge`), unless the check stands on a new campaign's first screens.
+3. **Spawn `ui-check`** with the URL, the forged file's path and a concrete checklist: what changed, what "correct" looks like, the exact path to reach it from that save, what to capture. Brief the check, not the implementation.
+4. **End the turn.** The agent's report resumes you.
+5. **Relay its report** — per-step PASS/FAIL/CONCERN and anything flagged. A finding is relayed as what the agent saw; a cause — an order, a layer, a missing state — is named only once read in the code and the `docs/` page that owns it. Strip any caveat about the user's save; the agent drives its own empty profile and cannot reach it.
+6. **Hand the app to the user** for the feel check, with what to look at.
 
 ## A rendering defect the agent saw
 
@@ -33,7 +34,7 @@ Never code around it inside the line being delivered, and never let it change wh
 
 ## Scope
 
-A check must be reachable in a few clicks from a fresh load. If it needs prior progress, the agent seeds a whole, coherent state directly — never plays to earn it. If it is only observable by playing through (an ending, many-turn behaviour), it is not automated: write the user precise manual instructions instead.
+A check opens on a forged save and is reached from it in a few presses. The agent never plays its way to a state: it plays no card and ends no turn to get somewhere, and the brief never asks it to. A state no forged save reaches in a few presses is not automated: it is left to its spec, or the user gets precise manual instructions instead.
 
 ## Colour work
 

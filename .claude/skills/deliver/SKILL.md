@@ -47,6 +47,7 @@ Spawn the `egress-reviewer` with: the diff (`git diff` plus the list of untracke
 
 - **Blocking findings** go back to the implementer agent that did the work, continued with SendMessage so it keeps its context, with the finding quoted. A fresh implementer is spawned only when that agent is gone. After two rejection rounds, stop and hand the disagreement to the user compressed to its inflexion point.
 - **What could be tidied** — an advisory finding or an implementer's discovery in the code or the tests that asks no design question — goes back to that implementer the same way and is tidied in the line, before the commit, and never offered as a follow-up line or parked; the commit names it, and the hand-back counts it.
+- **A dossier's sentence off the glossary or above a page's altitude** is tidied the same way, without asking: the glossary's term swapped in, the number or the content's name cut, the commit naming it and the hand-back counting it. Only a term the glossary does not hold goes to the user.
 - **Any other advisory finding** — one that touches a design page, a sentence the dossier wrote, or a choice the dossier made — is relayed in one line, not acted on unless the user says so.
 
 ## 5. Commit
