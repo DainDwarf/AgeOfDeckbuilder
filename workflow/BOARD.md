@@ -13,4 +13,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The tree's and the collection's tutorials** — the technology tree with its goals and its pins, saying each chronicle is a new colony and pointing the player at the goals (weighed against `docs/INTERFACE.md`'s "never what to do with it"), then the collection and the deck.
+- **The tree's and the collection's tutorials** — the campaign screen raises Campaign once its learnings have played (the tree, the first available technology with its reading standing, its round), the collection screen raises Collection as it opens (the collection, the first price, the civilizations) and Deck at the deck editing mode's first opening (the civilization's panel, the collection), each kept seen in the save; `e2e/tutorial.spec.ts` passes. Doc-impact: `docs/META-SCREENS.md`, `public/assets/LICENSES.md`. [board/the-tree-and-collection-tutorials.md](board/the-tree-and-collection-tutorials.md)
