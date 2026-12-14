@@ -14,7 +14,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The tutorials' read on every step** — the chronicle screen reads which tutorials' things stand, a sight read and a fog read among them, at every step of a play-out and every change of the selection, every tutorial seen or not: its cost is measured, and cut if it weighs.
+- **The tutorials' read on every step** — the claim's question is answered in one pass, the chronicle screen's tutorials read the things of the unseen tutorials alone and nothing once all are seen, a Reset tutorials mid-chronicle still raising nothing already standing; `npm test`, `npm run check` and `npm run lint` green. Doc-impact: none. [board/tutorials-read-on-every-step.md](board/tutorials-read-on-every-step.md)
 - **The slowest tests back from CI's limit** — twelve tests run 39 to 48 s of the 60 s CI gives a test, so a runner 1.3 times slow reds one whatever the change: they are brought back from the limit.
 - **The forge writes a chronicle in progress** — the save forge takes a seed, a persona and a turn and writes the chronicle played to there beside its campaign, so a visual check opens on a chronicle's state and never plays its way to it.
 - **The monument's subgoals** — the monument capstone's goal gets subgoals, and the other two capstones are thought about: do they need subgoals.
