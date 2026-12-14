@@ -6,7 +6,6 @@ import {
   type Choices,
   openingChoices,
   regionsReached,
-  tutorialSeen,
 } from '../rules/campaign';
 import { ageOf, type Catalogue } from '../rules/catalogue';
 import { NO_REFUSAL } from '../rules/state';
@@ -65,11 +64,11 @@ import { overlayOf } from './overlay-scene';
 import { abandonPayoutOf } from './payout';
 import { awayUnder, CLICKS, COVERED, NO_REACTION, onClick, RESTS, reactsTo } from './pointer';
 import { REGION_PIXELS, REGION_SHEET_KEY, ROUND_PIXELS, regionFramesOf } from './region-pictures';
-import { campaignHeld, keepCampaign, type Opening, savedOpening } from './save-entry';
+import { campaignHeld, type Opening, savedOpening } from './save-entry';
 import { type Made, mipmappedSide, paintMade, type Sheet } from './sheet';
 import { inspectedThrough, type Laying, layingOf, reactionsAround } from './stack';
 import { ageName, civilizationName, regionName, type TextKey, text } from './text';
-import { launchTutorialShown, raiseTutorial } from './tutorial';
+import { launchTutorialShown, tutorIfUnseen } from './tutorial';
 import { shownAbout } from './tutorial-layout';
 
 /** The key of the texture the time arrow's segments are painted into, and how many pixels a unit of it is. */
@@ -690,30 +689,25 @@ export class LaunchScreen extends Phaser.Scene {
     };
     show();
 
-    if (campaign.tutorialsSeen.includes('launch')) return;
-    const shown = launchTutorialShown({
-      timeArrow: () =>
-        shownAbout(
-          ages.map((age, at) => segmentBox(at, ages.length, age === chosen.age)),
-          screenSize(),
-        ),
-      regions: () =>
-        shownAbout(
-          slots.flatMap((slot) => slot.boxes()),
-          screenSize(),
-        ),
-      civilizations: () =>
-        shownAbout(
-          piles.map(({ pile }) => pile.box),
-          screenSize(),
-        ),
-      launch: () => panel.launch,
-    });
-    tutor(
-      (browser, closed) => raiseTutorial(browser, shown, 'screen', closed),
-      () => {
-        keepCampaign(tutorialSeen(campaignHeld(), 'launch'));
-      },
+    tutorIfUnseen(tutor, 'launch', () =>
+      launchTutorialShown({
+        timeArrow: () =>
+          shownAbout(
+            ages.map((age, at) => segmentBox(at, ages.length, age === chosen.age)),
+            screenSize(),
+          ),
+        regions: () =>
+          shownAbout(
+            slots.flatMap((slot) => slot.boxes()),
+            screenSize(),
+          ),
+        civilizations: () =>
+          shownAbout(
+            piles.map(({ pile }) => pile.box),
+            screenSize(),
+          ),
+        launch: () => panel.launch,
+      }),
     );
   }
 }

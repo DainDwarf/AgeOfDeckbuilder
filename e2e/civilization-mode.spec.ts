@@ -9,7 +9,6 @@ import {
   removedFrom,
   unaffordableIn,
 } from '../src/rules/campaign';
-import { freshCampaign } from '../src/rules/save';
 import type { CardId } from '../src/rules/state';
 import { deckRowsOf } from '../src/ui/collection-layout';
 import { cardName, civilizationName, text } from '../src/ui/text';
@@ -32,6 +31,7 @@ import {
   stackDimmed,
   standing,
   textOf,
+  tutoredCampaign,
   watch,
   wonCampaign,
 } from './chronicle-screen';
@@ -43,8 +43,8 @@ const ACROSS = 8;
 /** How far sideways a press held on a stack moves, in design units: past the drag slack, and then some. */
 const SIDEWAYS = 40;
 
-/** A new campaign, and the civilization it owns first. */
-const CAMPAIGN = freshCampaign(CATALOGUE);
+/** A new campaign that has seen every tutorial, and the civilization it owns first. */
+const CAMPAIGN = tutoredCampaign();
 const [[CIVILIZATION]] = Object.entries(CAMPAIGN.civilizations);
 
 /**

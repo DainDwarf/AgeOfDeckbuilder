@@ -13,7 +13,12 @@ import type { MapSelection } from './map';
 import { referencesIn } from './text-run';
 
 /** The tutorials a screen of the meta raises. */
-const META_TUTORIALS = ['launch'] as const satisfies readonly Tutorial[];
+const META_TUTORIALS = [
+  'launch',
+  'campaign',
+  'collection',
+  'deck',
+] as const satisfies readonly Tutorial[];
 
 /** A tutorial the chronicle screen raises: every one a screen of the meta does not. */
 export type ChronicleTutorial = Exclude<Tutorial, (typeof META_TUTORIALS)[number]>;

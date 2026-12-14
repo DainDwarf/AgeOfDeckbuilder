@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
+import { type Tutorial, tutorialSeen } from '../rules/campaign';
 import type { PreparedAs } from '../rules/enemies';
 import { balancedWrap } from './balanced-wrap';
-import type { Browser, StandingTutorial } from './browse';
+import type { Browser, Browsing, StandingTutorial } from './browse';
 import type { CastSymbol } from './cast';
 import { createChromeButton, createChromePanel, PANEL_RIMS, standChromePanel } from './chrome';
 import { CLOSE_STYLE, HUNG_NAME_STYLE } from './city-panel';
@@ -19,6 +20,7 @@ import type { CardStat } from './face';
 import { glyphOf } from './glyphs';
 import { type BarReading, css, LOOK } from './look';
 import { onClick } from './pointer';
+import { campaignHeld, keepCampaign } from './save-entry';
 import { text } from './text';
 import { type Arrow, arrowBetween, holeAbout, panelBeside } from './tutorial-layout';
 import type { ChronicleTutorial, StandsIn, TutoredKind } from './tutorials-met';
@@ -171,6 +173,83 @@ export function launchTutorialShown(things: LaunchThings): TutorialShown {
       { says: text('tutorial.launch.region'), about: things.regions },
       { says: text('tutorial.launch.civilization'), about: things.civilizations },
       { says: text('tutorial.launch.launch'), about: things.launch },
+    ],
+  };
+}
+
+/** What the campaign screen's tutorial talks about, each read off the screen as it stands. */
+export type CampaignThings = {
+  /** The tree, every medallion the room shows. */
+  readonly tree: () => Box | undefined;
+  /**
+   * The first available technology the room shows, in the tree's order: its medallion, with its
+   * reading where it stands; nothing where the room shows none.
+   */
+  readonly available: () => Box | undefined;
+  /** That technology's round, where its pin's edge and badge stand, worn or not; nothing where the room shows none. */
+  readonly round: () => Box | undefined;
+  /** That technology's reading standing beside its round as the pointer raises it, or down. */
+  readonly reading: (raised: boolean) => void;
+};
+
+/**
+ * The campaign screen's tutorial as the campaign screen shows it, talking about its things: the first
+ * available technology's reading stands while its paragraph is laid, and goes down as any other is.
+ */
+export function campaignTutorialShown(things: CampaignThings): TutorialShown {
+  const paragraphs = [
+    { says: text('tutorial.campaign.tree'), about: things.tree, reading: false },
+    { says: text('tutorial.campaign.available'), about: things.available, reading: true },
+    { says: text('tutorial.campaign.pin'), about: things.round, reading: false },
+  ];
+  return {
+    sign: 'campaign-screen',
+    name: text('navbar.campaign'),
+    paragraphs: paragraphs.map(({ says, about, reading }) => ({
+      says,
+      about: () => {
+        things.reading(reading);
+        return about();
+      },
+    })),
+  };
+}
+
+/** What the collection's tutorial talks about, each read off the screen as it stands. */
+export type CollectionThings = {
+  readonly collection: () => Box;
+  /** The price of the collection's first card, as far as the screen shows it. */
+  readonly firstPrice: () => Box | undefined;
+  readonly civilizations: () => Box;
+};
+
+/** The collection's tutorial as the collection screen shows it, talking about its things. */
+export function collectionTutorialShown(things: CollectionThings): TutorialShown {
+  return {
+    sign: 'unlocked-card',
+    name: text('navbar.collection'),
+    paragraphs: [
+      { says: text('tutorial.collection.collection'), about: things.collection },
+      { says: text('tutorial.collection.price'), about: things.firstPrice },
+      { says: text('tutorial.collection.civilizations'), about: things.civilizations },
+    ],
+  };
+}
+
+/** What the deck's tutorial talks about, each read off the screen as it stands. */
+export type DeckThings = {
+  readonly civilization: () => Box;
+  readonly collection: () => Box;
+};
+
+/** The deck's tutorial as the deck editing mode shows it, talking about its things. */
+export function deckTutorialShown(things: DeckThings): TutorialShown {
+  return {
+    sign: 'draw-pile',
+    name: text('collection.deck'),
+    paragraphs: [
+      { says: text('tutorial.deck.civilization'), about: things.civilization },
+      { says: text('tutorial.deck.collection'), about: things.collection },
     ],
   };
 }
@@ -344,6 +423,24 @@ function told(
         ],
       };
   }
+}
+
+/**
+ * A screen of the meta's tutorial raised through its browse's door where the campaign the save holds
+ * has not seen it, and kept seen in the save once it closes.
+ */
+export function tutorIfUnseen(
+  tutor: Browsing['tutor'],
+  tutorial: Tutorial,
+  shown: () => TutorialShown,
+): void {
+  if (campaignHeld().tutorialsSeen.includes(tutorial)) return;
+  tutor(
+    (browser, closed) => raiseTutorial(browser, shown(), 'screen', closed),
+    () => {
+      keepCampaign(tutorialSeen(campaignHeld(), tutorial));
+    },
+  );
 }
 
 /**

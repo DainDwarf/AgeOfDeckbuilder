@@ -50,6 +50,7 @@ import {
   holdDesignSpace,
   onResize,
   ownBoxOf,
+  screenSize,
   stratumOf,
   UI_FONT,
 } from './design-space';
@@ -75,6 +76,14 @@ import { awayUnder, COVERED, onClick } from './pointer';
 import { campaignHeld, keepCampaign } from './save-entry';
 import { type Laying, layingOf } from './stack';
 import { cardName, civilizationName, text } from './text';
+import {
+  type CollectionThings,
+  collectionTutorialShown,
+  type DeckThings,
+  deckTutorialShown,
+  tutorIfUnseen,
+} from './tutorial';
+import { shownAbout } from './tutorial-layout';
 
 /** How far a panel's paper stands inside its share of the room at its sides and foot, and under the navbar's foot. */
 const PAPER_IN = 4;
@@ -294,6 +303,10 @@ type StackMoves = {
  */
 type CollectionSide = Showing & {
   readonly panel: Panel;
+  /** Its paper as it stands. */
+  paper(): Box;
+  /** The price of its first card, as far as the screen shows it. */
+  firstPrice(): Box | undefined;
   /** Stood on the place, its stacks `across` to a line from the next lay. */
   stand(place: Place, across: number): void;
   /**
@@ -330,9 +343,20 @@ function collectionSideOf(
     readonly price: LinePrice;
   }>(holder);
   let at = first;
+  /** The price of the first card as the last lay laid it, and nothing before the first lay. */
+  let firstPrice: LinePrice | undefined;
 
   return {
     panel,
+    paper: () => at.place.paper,
+    firstPrice() {
+      if (firstPrice === undefined) return undefined;
+      const { box } = firstPrice.held();
+      return shownAbout(
+        [{ ...box, x: box.x + panel.across, y: box.y - panel.offset }],
+        screenSize(),
+      );
+    },
     stand(place, across) {
       if (place === at.place && across === at.across) return;
       at = { place, across };
@@ -366,6 +390,7 @@ function collectionSideOf(
           return { root: stack.root, stack, price };
         },
       );
+      firstPrice = laid.at(0)?.price;
       const cells = standing.map(
         (shown, place): Cell =>
           ({ left, top }) => {
@@ -420,7 +445,7 @@ function collectionViewOf(
   root: Phaser.GameObjects.Container,
   sideOn: SideOn,
   campaign: Campaign,
-): ModeView<'collection'> {
+): ModeView<'collection'> & { readonly things: CollectionThings } {
   const { scene } = screen;
   const { right, across } = shapeOf('collection');
   const sides = sidesOf(right);
@@ -490,6 +515,11 @@ function collectionViewOf(
       panel.toTop();
     },
     lay,
+    things: {
+      collection: side.paper,
+      firstPrice: side.firstPrice,
+      civilizations: () => sides.right.paper,
+    },
   };
 }
 
@@ -503,7 +533,7 @@ function deckEditingViewOf(
   sideOn: SideOn,
   first: ModeOf<'deck editing'>,
   campaign: Campaign,
-): ModeView<'deck editing'> {
+): ModeView<'deck editing'> & { readonly things: DeckThings } {
   const { scene, catalogue } = screen;
   const { right, across } = shapeOf('deck editing');
   const sides = sidesOf(right);
@@ -606,6 +636,10 @@ function deckEditingViewOf(
       panel.toTop();
     },
     lay,
+    things: {
+      civilization: () => sides.right.paper,
+      collection: side.paper,
+    },
   };
 }
 
@@ -719,7 +753,11 @@ export class CollectionScreen extends Phaser.Scene {
     /** Whether either scrim stands over the screen, or a change of screen covers it. */
     let covered = false;
     const overlay = overlayOf(this);
-    const { large, open: browse } = standBrowse(overlay, CATALOGUE, (up) => {
+    const {
+      large,
+      open: browse,
+      tutor,
+    } = standBrowse(overlay, CATALOGUE, (up) => {
       covered = away('overlay', up);
     });
     resetMenu(this, (under) => {
@@ -756,8 +794,7 @@ export class CollectionScreen extends Phaser.Scene {
     });
 
     let side: CollectionSide | undefined;
-    let collectionView: ModeView<'collection'> | undefined;
-    let deckEditingView: ModeView<'deck editing'> | undefined;
+    let deckEditingView: ReturnType<typeof deckEditingViewOf> | undefined;
     let civilizationView: ModeView<'civilization'> | undefined;
     const sideOn: SideOn = (place, across) => {
       side ??= collectionSideOf(screen, root, { place, across });
@@ -767,7 +804,6 @@ export class CollectionScreen extends Phaser.Scene {
     const openedIn = (mode: Mode, campaign: Campaign): View => {
       switch (mode.shows) {
         case 'collection':
-          collectionView ??= collectionViewOf(screen, root, sideOn, campaign);
           collectionView.open(campaign, mode);
           return collectionView;
         case 'deck editing':
@@ -799,6 +835,10 @@ export class CollectionScreen extends Phaser.Scene {
         for (const part of leaving) if (!coming.parts.includes(part)) part.show(false);
         shown = coming;
         for (const part of coming.parts) if (!leaving.includes(part)) part.show(true);
+        if (mode.shows === 'deck editing' && deckEditingView !== undefined) {
+          const { things } = deckEditingView;
+          tutorIfUnseen(tutor, 'deck', () => deckTutorialShown(things));
+        }
       },
       edit: (move) => {
         keepCampaign(move(campaignHeld()));
@@ -816,6 +856,8 @@ export class CollectionScreen extends Phaser.Scene {
       },
     };
 
+    const collectionView = collectionViewOf(screen, root, sideOn, campaignHeld());
     screen.open({ shows: 'collection' });
+    tutorIfUnseen(tutor, 'collection', () => collectionTutorialShown(collectionView.things));
   }
 }

@@ -56,6 +56,7 @@ function colourOf(symbol: CastSymbol): number {
     case 'hazard':
     case 'capstone':
     case 'unlocked-card':
+    case 'campaign-screen':
     case 'draw-pile':
     case 'discard-pile':
     case 'exhaust-pile':
@@ -124,6 +125,7 @@ function outlinedOf(symbol: CastSymbol): boolean {
     case 'hazard':
     case 'capstone':
     case 'unlocked-card':
+    case 'campaign-screen':
     case 'move':
     case 'action':
     case 'sight':

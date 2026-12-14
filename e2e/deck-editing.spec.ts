@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { addedTo, type Campaign, civilizationIn, removedFrom } from '../src/rules/campaign';
-import { freshCampaign } from '../src/rules/save';
 import type { CardId } from '../src/rules/state';
 import { stacksOf } from '../src/ui/collection-layout';
 import { cardName, civilizationName, text } from '../src/ui/text';
@@ -25,12 +24,13 @@ import {
   rested,
   saved,
   standing,
+  tutoredCampaign,
   watch,
 } from './chronicle-screen';
 import { ownBoot, test } from './shared-page';
 
-/** A new campaign, as the bare address with no save opens on. */
-const CAMPAIGN = freshCampaign(CATALOGUE);
+/** The new campaign the collection screen opens on. */
+const CAMPAIGN = tutoredCampaign();
 
 /** The civilization a new campaign owns first, and its sections by id, as a chronicle is launched on it. */
 const [[CIVILIZATION, OWNED]] = Object.entries(CAMPAIGN.civilizations);
@@ -58,7 +58,7 @@ function rowsOf(ids: readonly CardId[]): { id: CardId; copies: number }[] {
   }));
 }
 
-/** The collection screen a bare boot's navbar opens, in the deck editing mode on its first civilization. */
+/** The collection screen the main menu opens on the campaign, in the deck editing mode on its first civilization. */
 async function openDeck(page: Page): Promise<void> {
   await openCollection(page);
   await pilePressed(page, CIVILIZATION);

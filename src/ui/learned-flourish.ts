@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { OUT_OF_NOTHING } from './animation-speed';
+import { ended } from './card-motion';
 import { addText, type Point, UI_FONT } from './design-space';
 import { strokeAlong } from './drawn-lines';
 import type { RibbonSize } from './ending-shape';
@@ -221,12 +222,13 @@ function settled(change: MedallionChange): void {
 
 /**
  * The learnings played on the tree as their play times them from the screen's first frame, on the
- * scene's own tweens, the lights standing over everything `root` holds so far.
+ * scene's own tweens, the lights standing over everything `root` holds so far; settled once the last
+ * has played.
  */
 export function playLearnings(
   scene: Phaser.Scene,
   { play, changes, root, links, ribbons, check, linked }: LearningOnTree,
-): void {
+): Promise<void> {
   const changeOf = (technology: string): MedallionChange => {
     const change = changes.get(technology);
     if (change === undefined) throw new Error(`the technology ${technology} changes no medallion`);
@@ -318,7 +320,7 @@ export function playLearnings(
     for (const { draw } of ribbonsAt) draw(moment);
     drawLinks(moment);
   };
-  const ended = (): void => {
+  const cleared = (): void => {
     gold.destroy();
     lights.destroy();
     for (const { canvas } of lightsAt) scene.textures.remove(canvas);
@@ -327,7 +329,7 @@ export function playLearnings(
   };
 
   drawAt(-OUT_OF_NOTHING);
-  scene.tweens.addCounter({
+  const playing = scene.tweens.addCounter({
     from: -OUT_OF_NOTHING,
     to: play.end,
     duration: play.end + OUT_OF_NOTHING,
@@ -336,7 +338,8 @@ export function playLearnings(
     },
     onComplete: () => {
       drawAt(play.end);
-      ended();
+      cleared();
     },
   });
+  return ended(playing);
 }

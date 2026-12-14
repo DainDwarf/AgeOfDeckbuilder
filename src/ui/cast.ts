@@ -43,6 +43,7 @@ export type CastSymbol =
   | 'hazard'
   | 'capstone'
   | 'unlocked-card'
+  | 'campaign-screen'
   | PileKind
   | ButtonSign
   | LinkSign;
@@ -78,6 +79,7 @@ const GLYPH_FILES: Readonly<Record<CastSymbol, string>> = {
   hazard: 'material-design-icons/alert.svg',
   capstone: 'game-icons/laurel-crown.svg',
   'unlocked-card': 'material-design-icons/cards.svg',
+  'campaign-screen': 'material-design-icons/map-marker-path.svg',
   'draw-pile': 'game-icons/stack.svg',
   'discard-pile': 'game-icons/card-discard.svg',
   'exhaust-pile': 'material-design-icons/archive.svg',

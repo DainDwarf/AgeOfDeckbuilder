@@ -282,10 +282,11 @@ ownBoot(
   'over the campaign screen, the import gone through stands the main menu on the save the file holds, which the campaign screen then reads',
   async ({ page }) => {
     const problems = watch(page);
-    const opened = freshCampaign(CATALOGUE);
+    const opened = tutoredCampaign();
     const campaign = wonCampaign();
     expect(campaign.influence).not.toBe(opened.influence);
     await readNames(page);
+    await plantCampaign(page, opened);
     await page.goto('/');
     await fromMainMenu(page, 'campaign');
     expect(await textOf(page, 'reading-influence-value')).toBe(String(opened.influence));

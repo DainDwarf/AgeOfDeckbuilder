@@ -1,7 +1,6 @@
 import { expect } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { bought, type Campaign, priceOf, unaffordableIn } from '../src/rules/campaign';
-import { freshCampaign } from '../src/rules/save';
 import { DEFAULTS } from '../src/ui/bindings';
 import { PANEL } from '../src/ui/chrome-kit';
 import { browseOf, SCROLLBAR_ROOM, stacksOf } from '../src/ui/collection-layout';
@@ -34,6 +33,7 @@ import {
   standing,
   textOf,
   titleOf,
+  tutoredCampaign,
   watch,
   wheel,
   wonCampaign,
@@ -43,8 +43,8 @@ import { ownBoot, test } from './shared-page';
 /** The browse a right click on a pile raises. */
 const BROWSE = 'civilization-browse';
 
-/** A new campaign, as the bare address with no save opens on. */
-const CAMPAIGN = freshCampaign(CATALOGUE);
+/** The new campaign the collection screen opens on. */
+const CAMPAIGN = tutoredCampaign();
 
 /** The collection's stacks in the order the screen stands them in. */
 const STACKS = stacksOf(CATALOGUE, CAMPAIGN.collection, cardName);

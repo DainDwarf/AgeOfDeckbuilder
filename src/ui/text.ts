@@ -198,6 +198,20 @@ const TEXT = {
     'A civilization is the city you settle and the deck you draw from.',
   'tutorial.launch.launch':
     'Launch opens a new chronicle on these choices. Each chronicle is a new colony. Whether it stands or falls, the campaign keeps what it reaches.',
+  'tutorial.campaign.tree':
+    "This is your campaign's technology tree, age by age. A technology is learned when a chronicle of its age reaches its achievement.",
+  'tutorial.campaign.available':
+    'An available technology can be learned now, by one of your chronicles reaching its achievement. Its reading tells that achievement, what it unlocks and the influence it pays.',
+  'tutorial.campaign.pin':
+    "You choose which technologies are pinned. A pinned technology's achievement is shown on the chronicle screen.",
+  'tutorial.collection.collection': 'This is your collection: every card you own.',
+  'tutorial.collection.price': 'You can spend influence to buy more copies of a card.',
+  'tutorial.collection.civilizations':
+    "New cards are not added to your decks by themselves. Each civilization's deck is edited here.",
+  'tutorial.deck.civilization':
+    "Here you edit the civilization's deck for your next chronicle. A chronicle in progress keeps the cards it was dealt.",
+  'tutorial.deck.collection':
+    'A card of the collection is added to the deck up to the copies you own. One copy can stand in several decks at once.',
   'kind.settle': 'Settle',
   'kind.unit': 'Unit',
   'kind.building': 'Building',

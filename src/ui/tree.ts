@@ -15,10 +15,12 @@ import {
 import { CHROME_SHEET_KEY, KIT_BADGE } from './chrome-kit';
 import {
   addText,
+  type Box,
   groundWash,
   MARGIN,
   onResize,
   type Stratum,
+  screenSize,
   shadowedBy,
   UI_FONT,
 } from './design-space';
@@ -79,6 +81,8 @@ import {
   stopped,
   WASH,
 } from './tree-layout';
+import type { CampaignThings } from './tutorial';
+import { shownAbout } from './tutorial-layout';
 
 /** How far under the round the name's middle stands, and under the name's the line's. */
 const NAME_DROP = 13;
@@ -260,6 +264,10 @@ function createLine(
 export type TreeView = {
   /** A scrim risen over the screen, or the last fallen. */
   cover(under: boolean): void;
+  /** `then` told once every learning the tree plays has played: at once where it plays none. */
+  played(then: () => void): void;
+  /** What the campaign screen's tutorial talks about, its first available technology taken as the room shows it now. */
+  tutorialThings(): CampaignThings;
 };
 
 /**
@@ -408,6 +416,27 @@ export function createTree(
     else hovered?.();
   };
 
+  /** Where a technology's reading that tall stands beside its round, the tree as it stands: its box on the screen. */
+  const readingBox = (medallion: Medallion, height: number): Box => {
+    const at = readingAt(
+      { x: medallion.x - scroll, y: medallion.y + ROUND / 2 },
+      { width: READING_WIDTH, height },
+      ROOM,
+    );
+    return { x: ROOM.x + at.x, y: ROOM.y + at.y, width: READING_WIDTH, height };
+  };
+
+  /** A technology's reading standing beside its round, the one standing before it down. */
+  const standReading = (
+    medallion: Medallion,
+    { reading, height }: { reading: Phaser.GameObjects.Container; height: number },
+  ): void => {
+    lower();
+    const box = readingBox(medallion, height);
+    reading.setPosition(box.x - ROOM.x + scroll, box.y - ROOM.y).setVisible(true);
+    standing = reading;
+  };
+
   /** What the round of a learned or an available technology reacts to: its reading, and the right click. */
   const pressOn = (
     medallion: Medallion,
@@ -417,14 +446,7 @@ export function createTree(
   ): void => {
     const raise = (): void => {
       if (carrying || covered) return;
-      lower();
-      const at = readingAt(
-        { x: medallion.x - scroll, y: medallion.y + ROUND / 2 },
-        { width: READING_WIDTH, height: reading.height },
-        ROOM,
-      );
-      reading.reading.setPosition(at.x + scroll, at.y).setVisible(true);
-      standing = reading.reading;
+      standReading(medallion, reading);
     };
     onHover(
       press,
@@ -513,6 +535,18 @@ export function createTree(
     return { marks, wear };
   };
 
+  /** Each available technology's medallion as it is drawn: its holder, its pin's badge and its reading. */
+  const availables = new Map<
+    string,
+    {
+      readonly medallion: Medallion;
+      readonly holder: Phaser.GameObjects.Container;
+      readonly badge: Phaser.GameObjects.Image;
+      readonly reading: { reading: Phaser.GameObjects.Container; height: number };
+    }
+  >();
+  const holders: Phaser.GameObjects.Container[] = [];
+
   /** A medallion as the campaign stands, beside what it stood as before the learnings; how it changes, where it does. */
   const drawMedallion = (medallion: Medallion): MedallionChange | undefined => {
     const { technology, state } = medallion;
@@ -521,6 +555,7 @@ export function createTree(
     if (was === undefined) throw new Error(`the technology ${technology} stood on no medallion`);
     const holder = scene.add.container(medallion.x, medallion.y).setName(id).setData('state', was);
     root.add(holder);
+    holders.push(holder);
 
     const unknown =
       was === 'unknown'
@@ -562,6 +597,9 @@ export function createTree(
     holder.add([round, picture, veil, ...(passing ?? []), ...words, press]);
     if (learnedOne) reactsTo(press, () => RESTS);
     const pin = learnedOne ? undefined : pinnable(holder, press, technology, id);
+    if (pin !== undefined) {
+      availables.set(technology, { medallion, holder, badge: pin.marks.badge, reading });
+    }
     if (was === state) return undefined;
 
     press.disableInteractive();
@@ -588,17 +626,18 @@ export function createTree(
     const change = drawMedallion(medallion);
     if (change !== undefined) changes.set(medallion.technology, change);
   }
-  if (order.length > 0) {
-    playLearnings(scene, {
-      play: learnedPlayOf(catalogue, stood, tree, order),
-      changes,
-      root,
-      links,
-      ribbons,
-      check: medallionLearned(order[0]).check,
-      linked: () => drawLinks(tree.links),
-    });
-  }
+  const playing =
+    order.length === 0
+      ? undefined
+      : playLearnings(scene, {
+          play: learnedPlayOf(catalogue, stood, tree, order),
+          changes,
+          root,
+          links,
+          ribbons,
+          check: medallionLearned(order[0]).check,
+          linked: () => drawLinks(tree.links),
+        });
   root.add(readings);
 
   const place = (): void => {
@@ -656,6 +695,55 @@ export function createTree(
       covered = under;
       if (under) lower();
       else hovered?.();
+    },
+    played(then) {
+      if (playing === undefined) then();
+      else void playing.then(then);
+    },
+    tutorialThings() {
+      const first = [...availables.values()]
+        .filter(
+          ({ medallion: { x } }) => x - ROUND / 2 >= scroll && x + ROUND / 2 <= scroll + ROOM.width,
+        )
+        .sort((one, other) => one.medallion.column - other.medallion.column)[0];
+      const screen = screenSize();
+      return {
+        tree: () =>
+          shownAbout(
+            holders.map((holder) => holder.getBounds()),
+            screen,
+          ),
+        available: () =>
+          first === undefined
+            ? undefined
+            : shownAbout(
+                [
+                  first.holder.getBounds(),
+                  ...(standing === first.reading.reading
+                    ? [readingBox(first.medallion, first.reading.height)]
+                    : []),
+                ],
+                screen,
+              ),
+        round: () => {
+          if (first === undefined) return undefined;
+          const { holder, badge } = first;
+          const reach = ROUND / 2 + PIN_EDGE / 2;
+          const middle = { x: ROOM.x - scroll + holder.x, y: ROOM.y + holder.y + ROUND / 2 };
+          return shownAbout(
+            [
+              { x: middle.x - reach, y: middle.y - reach, width: 2 * reach, height: 2 * reach },
+              badge.getBounds(),
+            ],
+            screen,
+          );
+        },
+        reading(raised) {
+          if (raised) {
+            if (first !== undefined) standReading(first.medallion, first.reading);
+          } else lower();
+        },
+      };
     },
   };
 }

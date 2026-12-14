@@ -3,7 +3,6 @@ import { CATALOGUE } from '../src/content/catalogue';
 import { addedTo, civilizationIn, removedFrom } from '../src/rules/campaign';
 import { cardOf } from '../src/rules/catalogue';
 import { tileKey } from '../src/rules/map';
-import { freshCampaign } from '../src/rules/save';
 import type { CardId, Chronicle } from '../src/rules/state';
 import {
   BADGES,
@@ -37,6 +36,7 @@ import {
   selectionShown,
   settledOn,
   standing,
+  tutoredCampaign,
   watch,
 } from './chronicle-screen';
 import { test } from './shared-page';
@@ -176,7 +176,7 @@ test('in the deck editing mode a left click on the rim rising over a stack’s c
   page,
 }) => {
   const problems = watch(page);
-  const fresh = freshCampaign(CATALOGUE);
+  const fresh = tutoredCampaign();
   const [civilization] = Object.keys(fresh.civilizations);
   const { cards } = civilizationIn(CATALOGUE, fresh, civilization);
   const [first] = stacksOf(CATALOGUE, fresh.collection, cardName).filter(

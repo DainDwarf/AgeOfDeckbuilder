@@ -1434,9 +1434,9 @@ export async function collectionOpened(page: Page): Promise<void> {
   await fromMainMenu(page, 'collection');
 }
 
-/** The collection screen the main menu opens, on a new campaign or the one handed. */
-export async function openCollection(page: Page, campaign?: Campaign): Promise<void> {
-  await mainMenuOn(page, campaign === undefined ? undefined : { campaign });
+/** The collection screen the main menu opens on the campaign. */
+export async function openCollection(page: Page, campaign = tutoredCampaign()): Promise<void> {
+  await mainMenuOn(page, { campaign });
   await collectionOpened(page);
 }
 
@@ -1541,16 +1541,16 @@ function saveOf(
 }
 
 /**
- * The main menu a boot stands on, finding the save handed, and none where none is handed; on a page
- * booted to share, the save kept through Import's door, a new campaign where none is handed.
+ * The main menu a boot stands on, finding the save handed; on a page booted to share, the save kept
+ * through Import's door.
  */
-async function mainMenuOn(page: Page, save?: Save): Promise<void> {
+async function mainMenuOn(page: Page, save: Save): Promise<void> {
   if (SHARED.has(page)) {
-    await keptThroughImport(page, save ?? { campaign: freshCampaign(CATALOGUE) });
+    await keptThroughImport(page, save);
     return;
   }
   await readNames(page);
-  if (save !== undefined) await kept(page, writeSave(CATALOGUE, save.campaign, save.chronicle));
+  await kept(page, writeSave(CATALOGUE, save.campaign, save.chronicle));
   await page.goto('/');
 }
 

@@ -1,8 +1,10 @@
 import { expect, type Page } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import {
+  available,
   type Campaign,
   everyTutorialSeen,
+  learningsShown,
   openingChoices,
   paidInto,
   type Tutorial,
@@ -21,9 +23,10 @@ import { chartedAt, inSight, tilesInFog } from '../src/rules/sight';
 import { type Chronicle, dealWaiting, onSettlePhase } from '../src/rules/state';
 import { unitAt } from '../src/rules/units';
 import { glyphFileOf } from '../src/ui/cast';
+import { stacksOf } from '../src/ui/collection-layout';
 import { dealtAnswerTexts } from '../src/ui/event-text';
 import { css, darkeningOf, LOOK } from '../src/ui/look';
-import { buildingName, text, unitName } from '../src/ui/text';
+import { buildingName, cardName, text, unitName } from '../src/ui/text';
 import {
   chartedAs,
   enemiesInSight,
@@ -69,17 +72,21 @@ import {
   mainMenuShown,
   mainMenuThenContinue,
   mapFrame,
+  medallion,
   neutralCampaign,
   onDesignedSpeed,
   onScreen,
+  openCollection,
   openedOnCapstone,
   openLaunch,
   openSaved,
   PAST_REST,
+  paidWin,
   payoutHeld,
   payoutLetGo,
   pieceWorn,
   pieceWornOf,
+  pilePressed,
   playerCityTile,
   playersOf,
   playTheWin,
@@ -102,6 +109,7 @@ import {
   take,
   tileOnScreen,
   tooltipUp,
+  treeStands,
   tutoredAs,
   tutoredCampaign,
   unitEntered,
@@ -1569,6 +1577,14 @@ function clearOf(one: Frame, other: Frame): boolean {
   );
 }
 
+/** The things a paragraph talks about that the tutorial's panel stands over. */
+function covered(
+  shown: Awaited<ReturnType<typeof tutorialBeside>>,
+  things: readonly string[],
+): string[] {
+  return things.filter((name) => !clearOf(shown.thing(name).boundsOnScreen, shown.panel));
+}
+
 test('on a campaign that has seen every tutorial but the launch screen’s, Chronicle on the main menu opens the launch screen under its tutorial, named Chronicle and wearing the sign End turn wears on the settle phase, beside the time arrow, the regions’ row, the civilizations’ row and Launch in turn; under it a press on Launch and on the navbar’s Campaign opens nothing, and the back key takes the next paragraph; Got it leaves the screen live and keeps the tutorial seen in the save, the back key leaving for the main menu once it is closed, and Chronicle there raising none', async ({
   page,
 }) => {
@@ -1578,11 +1594,6 @@ test('on a campaign that has seen every tutorial but the launch screen’s, Chro
   const ages = Object.keys(CATALOGUE.ages).map((id) => `launch-age-${id}`);
   const regions = Object.keys(ageOf(CATALOGUE, age).regions).map((id) => `launch-region-${id}`);
   const piles = Object.keys(campaign.civilizations).map((id) => `launch-civilization-${id}`);
-  /** The things a paragraph talks about that the panel stands over. */
-  const covered = (
-    shown: Awaited<ReturnType<typeof tutorialBeside>>,
-    things: readonly string[],
-  ): string[] => things.filter((name) => !clearOf(shown.thing(name).boundsOnScreen, shown.panel));
 
   await openLaunch(page, campaign);
   await expect.poll(() => standing(page, 'tutorial')).toBe(true);
@@ -1667,6 +1678,247 @@ test('on a campaign that has seen every tutorial but the launch screen’s, Chro
   await fromMainMenu(page, 'launch');
   expect(await standing(page, 'tutorial')).toBe(false);
   await launchedFromScreen(page);
+
+  expect(problems).toEqual([]);
+});
+
+test('on a campaign a won chronicle paid into, that has seen every tutorial but the campaign screen’s, the campaign screen plays its learnings and only then raises its tutorial, named Campaign and wearing the map marker path, beside the tree, the first available technology the room shows with its reading standing, and that technology’s round with its reading down; under it a press on a round and on the navbar’s Collection changes nothing and raises no reading, and the back key takes the next paragraph; Got it leaves the screen live and keeps the tutorial seen in the save, and the campaign screen opened again raises none', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = tutoredAs(paidWin(), ['campaign']);
+  const shown = learningsShown(campaign);
+  expect(campaign.unshown).not.toEqual([]);
+  const availables = Object.keys(CATALOGUE.technologies).filter((id) =>
+    available(CATALOGUE, id, campaign.technologies),
+  );
+  const rounds = availables.map((id) => `${medallion(id)}-round`);
+  const readingsOf = availables.map((id) => `${medallion(id)}-reading`);
+
+  await openLaunch(page, campaign);
+  await click(page, 'navbar-campaign');
+  const whilePlaying = await page.waitForFunction(() =>
+    window.game?.scene.isActive('campaign') === true &&
+    window.named?.('tree-learning') !== undefined
+      ? { tutored: window.named?.('tutorial') !== undefined }
+      : false,
+  );
+  expect(await whilePlaying.jsonValue()).toEqual({ tutored: false });
+  await page.waitForFunction(treeStands);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await rested(page);
+
+  const tree = await tutorialBeside(page, ['tutorial-sign', ...rounds, ...readingsOf]);
+  expect(tree.read).toEqual({
+    name: text('navbar.campaign'),
+    place: text('tutorial.place', { at: 1, of: 3 }),
+    paragraph: text('tutorial.campaign.tree'),
+    button: text('tutorial.next'),
+  });
+  expect(tree.thing('tutorial-sign').glyphsDrawn).toEqual([glyphFileOf('campaign-screen')]);
+  expect(readingsOf.filter((name) => tree.thing(name).standing)).toEqual([]);
+  const canvas = await canvasOf(page);
+  const leftOf = (id: string): number => tree.thing(`${medallion(id)}-round`).boundsOnScreen.x;
+  const shownInRoom = availables.filter((id) => {
+    const { x, width } = tree.thing(`${medallion(id)}-round`).boundsOnScreen;
+    return x >= canvas.left && x + width <= canvas.right;
+  });
+  const leftmost = Math.min(...shownInRoom.map(leftOf));
+  const [pressedOn] = shownInRoom;
+  if (pressedOn === undefined) throw new Error('the room shows no available technology');
+
+  await click(page, `${medallion(pressedOn)}-round`);
+  await click(page, 'navbar-collection');
+  await rested(page);
+  expect(await page.evaluate(changeOver)).toBe(true);
+  expect(await page.evaluate(() => window.game?.scene.isActive('collection'))).toBe(false);
+  expect(await standing(page, `${medallion(pressedOn)}-reading`)).toBe(false);
+  expect((await heldSave(page)).campaign).toEqual(shown);
+  expect((await tutorialBeside(page, [])).read).toEqual(tree.read);
+
+  await page.keyboard.press('Escape');
+  const technology = await tutorialReading(
+    page,
+    {
+      ...tree.read,
+      place: text('tutorial.place', { at: 2, of: 3 }),
+      paragraph: text('tutorial.campaign.available'),
+    },
+    [
+      ...rounds,
+      ...availables.map((id) => `${medallion(id)}-name`),
+      ...readingsOf,
+      'tutorial-arrow',
+    ],
+  );
+  const [first, ...more] = availables.filter(
+    (id) => technology.thing(`${medallion(id)}-reading`).standing,
+  );
+  expect(more).toEqual([]);
+  if (first === undefined) throw new Error('no reading stands on the second paragraph');
+  expect(shownInRoom).toContain(first);
+  expect(leftOf(first)).toBe(leftmost);
+  const round = `${medallion(first)}-round`;
+  const reading = `${medallion(first)}-reading`;
+  expect(technology.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(covered(technology, [round, `${medallion(first)}-name`, reading])).toEqual([]);
+
+  await click(page, 'tutorial-button');
+  const pin = await tutorialReading(
+    page,
+    {
+      ...tree.read,
+      place: text('tutorial.place', { at: 3, of: 3 }),
+      paragraph: text('tutorial.campaign.pin'),
+      button: text('tutorial.got-it'),
+    },
+    [round, ...readingsOf, 'tutorial-arrow'],
+  );
+  expect(readingsOf.filter((name) => pin.thing(name).standing)).toEqual([]);
+  expect(pin.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(covered(pin, [round])).toEqual([]);
+
+  await click(page, 'tutorial-button');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  await expect
+    .poll(async () => (await heldSave(page)).campaign)
+    .toEqual(tutorialSeen(shown, 'campaign'));
+  await rested(page);
+  const at = await onScreen(page, round);
+  await page.mouse.move(at.x, at.y);
+  await expect.poll(() => standing(page, reading)).toBe(true);
+
+  await page.keyboard.press('Escape');
+  await mainMenuShown(page);
+  await fromMainMenu(page, 'campaign');
+  expect(await standing(page, 'tutorial')).toBe(false);
+
+  expect(problems).toEqual([]);
+});
+
+test('on a campaign that has seen every tutorial but the collection’s and the deck’s, the collection screen opens under the collection’s tutorial, named Collection and wearing the sign a medallion’s line reads for a card unlocked, beside the collection, its first card’s price and the civilizations’ panel in turn; under it a press on a pile and on the navbar’s Campaign changes nothing, and the back key takes the next paragraph; Got it leaves the screen live, and a press on a pile opens the deck editing mode under the deck’s tutorial, named Deck and wearing the draw pile’s sign, beside the civilization’s panel and then the collection, under which a press on a stack and on the way back to the collection mode changes nothing; Got it leaves the mode live, each kept seen in the save and raised no more', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = tutoredCampaign(['collection', 'deck']);
+  const [stack] = stacksOf(CATALOGUE, campaign.collection, cardName);
+  const [civilization] = Object.keys(campaign.civilizations);
+  if (stack === undefined || civilization === undefined) {
+    throw new Error('the new campaign holds no card or no civilization');
+  }
+  const first = stack.id;
+  const price = `collection-card-${first}-buy`;
+  const pile = `collection-civilization-${civilization}`;
+
+  await openCollection(page, campaign);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await rested(page);
+
+  const owned = await tutorialBeside(page, ['tutorial-sign']);
+  expect(owned.read).toEqual({
+    name: text('navbar.collection'),
+    place: text('tutorial.place', { at: 1, of: 3 }),
+    paragraph: text('tutorial.collection.collection'),
+    button: text('tutorial.next'),
+  });
+  expect(owned.thing('tutorial-sign').glyphsDrawn).toEqual([glyphFileOf('unlocked-card')]);
+
+  await click(page, pile);
+  await click(page, 'navbar-campaign');
+  await rested(page);
+  expect(await page.evaluate(changeOver)).toBe(true);
+  expect(await page.evaluate(() => window.game?.scene.isActive('campaign'))).toBe(false);
+  expect(await standing(page, 'deck-editing-mode')).toBe(false);
+  expect((await tutorialBeside(page, [])).read).toEqual(owned.read);
+
+  await page.keyboard.press('Escape');
+  const priced = await tutorialReading(
+    page,
+    {
+      ...owned.read,
+      place: text('tutorial.place', { at: 2, of: 3 }),
+      paragraph: text('tutorial.collection.price'),
+    },
+    [price, 'tutorial-arrow'],
+  );
+  expect(priced.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(covered(priced, [price])).toEqual([]);
+
+  await click(page, 'tutorial-button');
+  const civilizations = await tutorialReading(
+    page,
+    {
+      ...owned.read,
+      place: text('tutorial.place', { at: 3, of: 3 }),
+      paragraph: text('tutorial.collection.civilizations'),
+      button: text('tutorial.got-it'),
+    },
+    ['civilizations-panel-paper', 'tutorial-arrow'],
+  );
+  expect(civilizations.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(covered(civilizations, ['civilizations-panel-paper'])).toEqual([]);
+
+  await click(page, 'tutorial-button');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  const collectionSeen = tutorialSeen(campaign, 'collection');
+  await expect.poll(async () => (await heldSave(page)).campaign).toEqual(collectionSeen);
+  await rested(page);
+
+  await pilePressed(page, civilization);
+  await expect.poll(() => standing(page, 'tutorial')).toBe(true);
+  await rested(page);
+  const deck = await tutorialBeside(page, [
+    'tutorial-sign',
+    'civilization-panel-paper',
+    'tutorial-arrow',
+  ]);
+  expect(deck.read).toEqual({
+    name: text('collection.deck'),
+    place: text('tutorial.place', { at: 1, of: 2 }),
+    paragraph: text('tutorial.deck.civilization'),
+    button: text('tutorial.next'),
+  });
+  expect(deck.thing('tutorial-sign').glyphsDrawn).toEqual([glyphFileOf('draw-pile')]);
+  expect(deck.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(covered(deck, ['civilization-panel-paper'])).toEqual([]);
+
+  await click(page, `collection-card-${first}`);
+  await click(page, 'collection-to-collection');
+  await rested(page);
+  expect(await standing(page, 'deck-editing-mode')).toBe(true);
+  expect((await heldSave(page)).campaign).toEqual(collectionSeen);
+  expect((await tutorialBeside(page, [])).read).toEqual(deck.read);
+
+  await page.keyboard.press('Escape');
+  const beside = await tutorialReading(
+    page,
+    {
+      ...deck.read,
+      place: text('tutorial.place', { at: 2, of: 2 }),
+      paragraph: text('tutorial.deck.collection'),
+      button: text('tutorial.got-it'),
+    },
+    ['collection-panel-paper', 'tutorial-arrow'],
+  );
+  expect(beside.thing('tutorial-arrow').commandsHeld).toBeGreaterThan(0);
+  expect(covered(beside, ['collection-panel-paper'])).toEqual([]);
+
+  await click(page, 'tutorial-button');
+  await expect.poll(() => standing(page, 'tutorial')).toBe(false);
+  await expect
+    .poll(async () => (await heldSave(page)).campaign)
+    .toEqual(tutorialSeen(collectionSeen, 'deck'));
+  await rested(page);
+  await click(page, 'collection-to-collection');
+  await expect.poll(() => standing(page, 'collection-mode')).toBe(true);
+  await rested(page);
+  await pilePressed(page, civilization);
+  expect(await standing(page, 'tutorial')).toBe(false);
+
+  await page.keyboard.press('Escape');
+  await mainMenuShown(page);
+  await fromMainMenu(page, 'collection');
+  expect(await standing(page, 'tutorial')).toBe(false);
 
   expect(problems).toEqual([]);
 });

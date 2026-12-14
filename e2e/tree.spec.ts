@@ -9,7 +9,6 @@ import {
   technologyOf,
   victoryTechnologyOf,
 } from '../src/rules/catalogue';
-import { freshCampaign } from '../src/rules/save';
 import { paintingOf, paintingToComeOf } from '../src/ui/age-paintings';
 import { DEFAULTS } from '../src/ui/bindings';
 import { buildingFace, cardFaceAtStart, type Face } from '../src/ui/face';
@@ -27,6 +26,7 @@ import {
   resizedTo,
   rested,
   standing,
+  tutoredCampaign,
   unlocksRead,
   waitGameClock,
   watch,
@@ -58,7 +58,7 @@ const [SEVERAL, SEVERAL_CARDS] = (() => {
 function severalAvailable() {
   const campaign = learnedWithNeeds(
     CATALOGUE,
-    freshCampaign(CATALOGUE),
+    tutoredCampaign(),
     technologyOf(CATALOGUE, SEVERAL).needs,
   );
   expect(available(CATALOGUE, SEVERAL, campaign.technologies)).toBe(true);
