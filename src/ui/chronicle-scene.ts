@@ -852,14 +852,19 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     const answerTexts = (): string[] => dealtAnswerTexts(CATALOGUE, this.current);
 
     const tutorialsMet = createTutorialsMet(
-      () =>
-        thingsStanding(CATALOGUE, this.current, {
-          cityMode,
-          stockOnPill: bar.stockOnPill(),
-          selection: selectionRead(),
-          windowWhole: overlay.windowWhole(),
-          answerTexts: answerTexts(),
-        }),
+      (among) =>
+        thingsStanding(
+          CATALOGUE,
+          this.current,
+          {
+            cityMode,
+            stockOnPill: bar.stockOnPill(),
+            selection: selectionRead(),
+            windowWhole: overlay.windowWhole(),
+            answerTexts,
+          },
+          among,
+        ),
       (tutorial) => !campaignHeld().tutorialsSeen.includes(tutorial),
     );
 

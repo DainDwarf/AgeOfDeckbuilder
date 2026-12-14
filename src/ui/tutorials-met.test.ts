@@ -45,13 +45,20 @@ import {
   thingsStanding,
 } from './tutorials-met';
 
-/** The tutorials met over the things `standing` holds, the campaign raising those `raised` holds. */
+/**
+ * The tutorials met over the things `standing` holds, the campaign raising those `raised` holds, each
+ * reading's tutorials asked pushed onto `asked`.
+ */
 function metOver(
   standing: ReadonlySet<ChronicleTutorial>,
   raised: ReadonlySet<Tutorial> = new Set(TUTORIALS),
+  asked: ChronicleTutorial[][] = [],
 ): TutorialsMet {
   return createTutorialsMet(
-    () => new Set(standing),
+    (among) => {
+      asked.push([...among]);
+      return new Set(among.filter((tutorial) => standing.has(tutorial)));
+    },
     (tutorial) => raised.has(tutorial),
   );
 }
@@ -128,6 +135,28 @@ describe('the tutorials met on the chronicle screen', () => {
     met.read();
     expect(drained(met)).toEqual(['enemy']);
   });
+
+  it('read the thing of no tutorial the campaign has seen, and nothing at all once every one is seen', () => {
+    const standing = new Set<ChronicleTutorial>(['stock', 'claim']);
+    const raised = new Set<Tutorial>(TUTORIALS);
+    raised.delete('claim');
+    const asked: ChronicleTutorial[][] = [];
+    const met = metOver(standing, raised, asked);
+    met.read();
+    expect(drained(met)).toEqual(['stock']);
+    standing.delete('stock');
+    met.read();
+    standing.add('stock');
+    met.read();
+    expect(asked).not.toEqual([]);
+    expect(asked.flat()).not.toContain('claim');
+
+    raised.clear();
+    asked.length = 0;
+    met.read();
+    expect(drained(met)).toEqual([]);
+    expect(asked).toEqual([]);
+  });
 });
 
 /**
@@ -139,14 +168,19 @@ function standsOver(
   chronicle: Chronicle,
   screen: Partial<ScreenStanding> = {},
 ): boolean {
-  return thingsStanding(CATALOGUE, chronicle, {
-    cityMode: false,
-    stockOnPill: undefined,
-    selection: undefined,
-    windowWhole: undefined,
-    answerTexts: [],
-    ...screen,
-  }).has(tutorial);
+  return thingsStanding(
+    CATALOGUE,
+    chronicle,
+    {
+      cityMode: false,
+      stockOnPill: undefined,
+      selection: undefined,
+      windowWhole: undefined,
+      answerTexts: () => [],
+      ...screen,
+    },
+    [tutorial],
+  ).has(tutorial);
 }
 
 /** The map's selection the unit is. */
@@ -365,11 +399,13 @@ describe('the things the schedule’s tutorials talk about', () => {
     expect(cardOf(CATALOGUE, 'PH_Hunger').kind).toBe('hazard');
     expect(dealt.deals).toMatchObject([{ of: 'event' }]);
 
-    expect(standsOver('challenge', dealt, { windowWhole: 'deal', answerTexts: naming })).toBe(true);
+    expect(standsOver('challenge', dealt, { windowWhole: 'deal', answerTexts: () => naming })).toBe(
+      true,
+    );
     expect(firstNamingChallenge(CATALOGUE, naming)).toBe(1);
-    expect(standsOver('challenge', dealt, { answerTexts: naming })).toBe(false);
+    expect(standsOver('challenge', dealt, { answerTexts: () => naming })).toBe(false);
     expect(
-      standsOver('challenge', dealt, { windowWhole: 'deal', answerTexts: [hazard, paid] }),
+      standsOver('challenge', dealt, { windowWhole: 'deal', answerTexts: () => [hazard, paid] }),
     ).toBe(false);
     expect(firstNamingChallenge(CATALOGUE, [hazard, paid])).toBeUndefined();
   });

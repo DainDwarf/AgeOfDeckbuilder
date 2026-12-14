@@ -455,9 +455,9 @@ export function cityCommand(
 
 /** Whether one of the tiles the city may claim is one it can pay for. */
 export function claimWaiting(catalogue: Catalogue, chronicle: Chronicle): boolean {
-  return claimable(catalogue, chronicle, 'player').some(
-    (tile) => cityCommand(catalogue, chronicle, tile) !== undefined,
-  );
+  const [tile] = claimable(catalogue, chronicle, 'player');
+  // `claimable` offers no held tile, so its cost is the claim's, one price whichever tile it takes.
+  return tile !== undefined && unaffordable(chronicle, tileCost(chronicle, tile)).length === 0;
 }
 
 /** Whether the city has one population idle and holds a tile nobody stands on to put it to. */

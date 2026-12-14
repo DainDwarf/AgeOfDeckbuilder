@@ -46,7 +46,7 @@ export type ScreenStanding = {
   readonly selection: MapSelection | undefined;
   readonly windowWhole: TutoredWindow | undefined;
   /** The texts the answers of the chronicle's first deal read, in the order dealt; none where it deals no event. */
-  readonly answerTexts: readonly string[];
+  readonly answerTexts: () => readonly string[];
 };
 
 /** Where a tutorial's thing stands: on the chronicle screen, or in a window on the scrim. */
@@ -166,30 +166,33 @@ export function nearestPrepared(
   return nearestFirst(chronicle, prepared)[0];
 }
 
-/** Every tutorial whose thing stands on the chronicle screen standing on the chronicle. */
+/** Each of these tutorials whose thing stands on the chronicle screen standing on the chronicle. */
 export function thingsStanding(
   catalogue: Catalogue,
   chronicle: Chronicle,
   screen: ScreenStanding,
+  among: readonly ChronicleTutorial[],
 ): ReadonlySet<ChronicleTutorial> {
-  const enemies = enemiesInSight(catalogue, chronicle);
+  let enemies: EnemySeen[] | undefined;
+  const enemiesSeen = (): readonly EnemySeen[] => {
+    enemies ??= enemiesInSight(catalogue, chronicle);
+    return enemies;
+  };
   return new Set(
-    CHRONICLE_TUTORIALS.filter((tutorial) =>
-      thingStands(catalogue, tutorial, chronicle, screen, enemies),
-    ),
+    among.filter((tutorial) => thingStands(catalogue, tutorial, chronicle, screen, enemiesSeen)),
   );
 }
 
 /**
  * Whether the tutorial's thing stands on the chronicle screen standing on the chronicle, the enemies
- * in sight read.
+ * in sight read off `enemiesSeen`.
  */
 function thingStands(
   catalogue: Catalogue,
   tutorial: ChronicleTutorial,
   chronicle: Chronicle,
   screen: ScreenStanding,
-  enemies: readonly EnemySeen[],
+  enemiesSeen: () => readonly EnemySeen[],
 ): boolean {
   switch (tutorial) {
     case 'settle-phase':
@@ -219,11 +222,11 @@ function thingStands(
     case 'camp':
       return chartedAs(catalogue, chronicle, 'camp').length > 0;
     case 'enemy':
-      return enemies.length > 0;
+      return enemiesSeen().length > 0;
     case 'site':
       return chartedAs(catalogue, chronicle, 'site').length > 0;
     case 'prepare':
-      return enemies.some(({ prepares }) => prepares !== undefined);
+      return enemiesSeen().some(({ prepares }) => prepares !== undefined);
     case 'trophy':
       return screen.windowWhole === 'deal' && firstTrophyDealt(catalogue, chronicle) !== undefined;
     case 'event':
@@ -231,7 +234,7 @@ function thingStands(
     case 'challenge':
       return (
         screen.windowWhole === 'deal' &&
-        firstNamingChallenge(catalogue, screen.answerTexts) !== undefined
+        firstNamingChallenge(catalogue, screen.answerTexts()) !== undefined
       );
     case 'hazard':
       return firstInHand(catalogue, chronicle, 'hazard') !== undefined;
@@ -245,8 +248,9 @@ function thingStands(
 /** The tutorials met on the chronicle screen, waiting their turn in the order met. */
 export type TutorialsMet = {
   /**
-   * Each tutorial whose thing stands now and stood not at the last reading met, and waiting behind
-   * those met before it where the campaign raises it; the first reading meets every thing standing.
+   * Each tutorial the campaign raises whose thing stands now and stood not at the last reading met,
+   * and waiting behind those met before it; the first reading meets every thing standing, and one the
+   * campaign raised not at the last reading meets nothing.
    */
   read(): void;
   /**
@@ -258,33 +262,37 @@ export type TutorialsMet = {
 };
 
 /**
- * The tutorials met, those whose things stand read by `standing` as the screen stands, and which the
- * campaign `raises`.
+ * The tutorials met, those of the tutorials asked whose things stand read by `standing` as the screen
+ * stands, and which the campaign `raises`.
  */
 export function createTutorialsMet(
-  standing: () => ReadonlySet<ChronicleTutorial>,
+  standing: (among: readonly ChronicleTutorial[]) => ReadonlySet<ChronicleTutorial>,
   raises: (tutorial: ChronicleTutorial) => boolean,
 ): TutorialsMet {
+  const standingOf = (among: readonly ChronicleTutorial[]): ReadonlySet<ChronicleTutorial> =>
+    among.length === 0 ? new Set() : standing(among);
+  let asked: ReadonlySet<ChronicleTutorial> = new Set(CHRONICLE_TUTORIALS);
   let stood: ReadonlySet<ChronicleTutorial> = new Set();
   let waiting: readonly ChronicleTutorial[] = [];
   return {
     read() {
-      const now = standing();
-      const met = CHRONICLE_TUTORIALS.filter(
+      const raised = CHRONICLE_TUTORIALS.filter(raises);
+      const now = standingOf(raised);
+      const met = raised.filter(
         (tutorial) =>
           now.has(tutorial) &&
+          asked.has(tutorial) &&
           !stood.has(tutorial) &&
-          raises(tutorial) &&
           !waiting.includes(tutorial),
       );
       waiting = [...waiting, ...met];
+      asked = new Set(raised);
       stood = now;
     },
     next(on) {
       if (waiting.length === 0) return undefined;
-      const now = standing();
-      const stands = (tutorial: ChronicleTutorial): boolean =>
-        now.has(tutorial) && raises(tutorial);
+      const now = standingOf(waiting.filter(raises));
+      const stands = (tutorial: ChronicleTutorial): boolean => now.has(tutorial);
       switch (on) {
         case 'screen': {
           const at = waiting.findIndex(stands);
