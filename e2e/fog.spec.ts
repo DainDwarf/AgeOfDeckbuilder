@@ -10,6 +10,7 @@ import { walked } from '../src/rules/stages';
 import type { Chronicle } from '../src/rules/state';
 import { reachable, relationsOf, type UnitStats, unitAt } from '../src/rules/units';
 import { freshUnitFace } from '../src/ui/face';
+import { KILLED_FADE } from '../src/ui/killed-flourish';
 import { LOOK } from '../src/ui/look';
 import { text } from '../src/ui/text';
 import {
@@ -246,7 +247,7 @@ test('an attack that kills the unit whose sight alone held its tiles plays befor
   await heldClock(page);
   await click(page, 'end-turn');
 
-  await framesUntil(page, fading, 'the fade', tileKey(alone));
+  await framesUntil(page, fading, 'the fade', tileKey(alone), KILLED_FADE / 2);
   expect((await readings(page, [face]))(face).tint).not.toBe(LOOK.fog);
 
   await page.clock.resume();

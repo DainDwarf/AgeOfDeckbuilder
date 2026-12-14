@@ -135,7 +135,7 @@ test('a click on the city’s tile while the mode is still coming in acts at onc
   await clockAhead(page, FRAME);
   expect(await ringedTile(page)).toBe(tileKey(city));
   await page.mouse.click(at.x, at.y);
-  await framesUntil(page, noneAssigned, 'the population off the city’s tile');
+  await framesUntil(page, noneAssigned, 'the population off the city’s tile', undefined, FRAME);
   const read = await readings(page, ['city-mode-population-piece']);
   expect(read('city-mode-population-piece').strengths[0]).toBeLessThan(1);
   expect(await chronicleOf(page)).toEqual(unassigned);

@@ -9,6 +9,7 @@ import {
   beforeTheDeal,
   chronicleOf,
   endedOnHeldClock,
+  FRAME,
   firstSeed,
   framesUntil,
   readings,
@@ -18,6 +19,12 @@ import {
 
 const BANNER = 'turn-banner';
 const WORDS = 'turn-banner-title';
+
+/**
+ * The stride the play-out under the banner is followed at: it ends a few frames before the banner's
+ * fade does, and a longer stride carries it past the fade.
+ */
+const UNDER_BANNER = FRAME;
 
 /** The chronicle the end of turn leaves, and whether it lands the capstone on its way. */
 function endedOn(chronicle: Chronicle): { next: Chronicle; landing: boolean } {
@@ -74,7 +81,14 @@ test('a turn ended onto a turn that opens on no window lands the banner reading 
   const { next } = endedOn(opened);
 
   await endedOnHeldClock(page, opened);
-  await framesUntil(page, liveUnderBanner, 'the hand live under the banner');
+  await framesUntil(page, bannerStanding, 'the banner');
+  await framesUntil(
+    page,
+    liveUnderBanner,
+    'the hand live under the banner',
+    undefined,
+    UNDER_BANNER,
+  );
   expect(await chronicleOf(page)).toEqual(next);
   expect(await bannerReads(page)).toBe(text('chronicle.turn', { turn: next.turn }));
 
@@ -96,7 +110,7 @@ test('a turn ended onto a deal lands the banner reading that turn with no dealâ€
   await framesUntil(page, bannerStanding, 'the banner');
   expect(await bannerReads(page)).toBe(text('chronicle.turn', { turn: next.turn }));
 
-  await framesUntil(page, bannerGoneOrDeal, 'the banner gone');
+  await framesUntil(page, bannerGoneOrDeal, 'the banner gone', undefined, UNDER_BANNER);
   expect(await page.evaluate(bannerAndDeal)).toEqual({ banner: false, deal: true });
   expect(await chronicleOf(page)).toEqual(next);
 

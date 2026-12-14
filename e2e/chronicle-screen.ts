@@ -1780,19 +1780,21 @@ export async function clockAhead(page: Page, span: number): Promise<void> {
 }
 
 /**
- * The page's clock moved on a frame at a time until `done` answers in the page, handed `arg`, the
- * chronicle screen drawing a frame at each.
+ * The clock moved a stride at a time until `done` answers in the page, handed `arg`, a frame drawn at
+ * each. A check true on a motion's start frame catches it there on any stride, that frame dropping its
+ * delta (`BaseTween.js:561-562`); one true only once it has moved lands up to a stride inside it.
  */
 export async function framesUntil<T = undefined>(
   page: Page,
   done: (arg: T) => boolean,
   what: string,
   arg?: T,
+  stride = CLOCK_STEP,
 ): Promise<void> {
   for (let took = 0; !(await page.evaluate(done as (handed: unknown) => boolean, arg)); ) {
     if (took > 3000) throw new Error(`${what} never came`);
-    await clockAhead(page, FRAME);
-    took += FRAME;
+    await clockAhead(page, stride);
+    took += stride;
   }
 }
 
@@ -1857,7 +1859,7 @@ export async function clockHeldOn(
 }
 
 /**
- * A left click on the named object, the clock moved on a frame at a time until the next stands and a
+ * A left click on the named object, the clock moved on a stride at a time until the next stands and a
  * frame more, so its objects take a press.
  */
 async function walkedOn(page: Page, name: string, next: string): Promise<void> {
@@ -2461,10 +2463,13 @@ export async function resizedOnHeldClock(
 ): Promise<void> {
   const { width, height } = await backingOf(page);
   await page.setViewportSize(size);
-  await framesUntil(page, backingLeft, 'the backing store of the window resized', {
-    width,
-    height,
-  });
+  await framesUntil(
+    page,
+    backingLeft,
+    'the backing store of the window resized',
+    { width, height },
+    FRAME,
+  );
   await begun(page);
 }
 

@@ -9,6 +9,7 @@ import { charted, inSight } from '../src/rules/sight';
 import { type Change, type Stage, walked } from '../src/rules/stages';
 import { assignedTo, type Chronicle, holderOf } from '../src/rules/state';
 import { LOOK } from '../src/ui/look';
+import { PAINTING_CHANGE } from '../src/ui/map-walk';
 import {
   barReadingOn,
   begun,
@@ -158,7 +159,7 @@ test('a population assigned while the border gives way and the claimed tile’s 
 
   await openedOnHeldClock(page, paid);
   await claimedOnScreen(page, tile);
-  await framesUntil(page, partlyGivenWay, 'the border giving way');
+  await framesUntil(page, partlyGivenWay, 'the border giving way', undefined, PAINTING_CHANGE / 2);
 
   const at = await tileOnScreen(page, first);
   await page.mouse.click(at.x, at.y);

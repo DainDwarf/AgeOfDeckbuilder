@@ -4,6 +4,7 @@ import { unitsToAct } from '../src/rules/chronicle';
 import { AMBIENT_ANIMATION_ENTRY, serialiseAmbientAnimation } from '../src/ui/ambient-animation';
 import { BOB_TO_REST, CAPSTONE_BREATH, SELECTION_BREATH, UNIT_BOB } from '../src/ui/breath';
 import { STANDING_GLINT } from '../src/ui/ending-shape';
+import { FLOURISH } from '../src/ui/flourish';
 import { text } from '../src/ui/text';
 import {
   AMBIENT_ANIMATION_ROW,
@@ -192,11 +193,9 @@ test('with Ambient animation off, a victory plays its first glints along its rib
 
   await plantedOff(page);
   await playedOnHeldClock(page, landed());
-  for (let waited = 0; !(await page.evaluate(namedStanding, 'victory')); waited += RISE_STEP) {
-    if (waited > 20_000) throw new Error('the victory never rose');
-    await clockAhead(page, RISE_STEP);
-  }
-  await framesUntil(page, glintsOn, 'the first glints');
+  await framesUntil(page, namedStanding, 'the victory', 'victory');
+  // A glint shows over half the flourish: a stride as long as that can pass over every one.
+  await framesUntil(page, glintsOn, 'the first glints', undefined, FLOURISH.length / 4);
   await framesUntil(page, glintsOff, 'the first glints gone');
   // Two of the standing glints' cycles: a glint kept with Ambient animation off would show in them.
   for (let gone = 0; gone < 2 * STANDING_GLINT.cycle; gone += RISE_STEP) {
