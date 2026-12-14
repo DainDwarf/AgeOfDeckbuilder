@@ -1,6 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const url = 'http://localhost:5173';
+// The suite's own port, and its own server each run: a dev server left running serves a module it
+// has hot-updated under a second address, and a spec's in-page import then reaches another instance
+// than the page's.
+const PORT = 5273;
+const url = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -15,5 +19,5 @@ export default defineConfig({
   workers: process.env.CI ? 1 : 4,
   retries: 0,
   forbidOnly: !!process.env.CI,
-  webServer: { command: 'npm run dev', url, reuseExistingServer: true },
+  webServer: { command: `npm run dev -- --port ${PORT}`, url, reuseExistingServer: false },
 });
