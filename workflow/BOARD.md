@@ -8,6 +8,7 @@ Before intake: `- **Title** — what it is about.` After intake: `- **Title** �
 
 The look's pool — the ideas each rung takes, the fits and colour readings accepted until this version, the cursor finding — is [`LOOK.md`](LOOK.md), read at each rung's cut and deleted at the close.
 
+- **Phaser 4.3.0** — the game moved from 4.2.1 to 4.3.0, its cut opening on a probe, the bump pushed on a throwaway branch for CI's reds and a look at the strokes, whose joins now come to a point: the two traps its fixes disarm (the batch held to one texture unit, the diamond drawn as a turned Rectangle), `docs/PHASER.md`'s citations read again, and with them its claim that a restored context makes a texture anew with its mipmaps, which the 4.2.1 source denies, the two trap comments that repeat it and the listener that leans on it.
 - **Sound and music** — last, so a version closed early still looks whole.
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
@@ -15,4 +16,3 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 - **The forge writes a chronicle in progress** — the save forge takes a seed, a persona and a turn and writes the chronicle played to there beside its campaign, so a visual check opens on a chronicle's state and never plays its way to it.
 - **The monument's subgoals** — the monument capstone's goal gets subgoals, and the other two capstones are thought about: do they need subgoals.
-- **A restored context's mipmaps** — `docs/PHASER.md` _Textures_ says a restored context makes a texture anew with its mipmaps and the Phaser source says otherwise: the claim tested on a lost context, then the page, the two trap comments that repeat it and the listener that leans on it put right together.
