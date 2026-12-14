@@ -14,5 +14,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The forge writes a chronicle in progress** — the save forge takes a seed, a persona and a turn and writes the chronicle played to there beside its campaign, so a visual check opens on a chronicle's state and never plays its way to it.
 - **The monument's subgoals** — the monument capstone's goal gets subgoals, and the other two capstones are thought about: do they need subgoals.
