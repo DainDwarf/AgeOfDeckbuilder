@@ -15,6 +15,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 ## Lines
 
 - **A page per test again** — the specs go back to a page booted for each test and the shared page of one opening per spec file is taken out: it saved nothing on CI, and its set-back, which reaches the app's modules by bare address, is the likely cause of the proof runs that failed on a dev server left running.
-- **The slowest tests back from CI's limit** — twelve tests run 39 to 48 s of the 60 s CI gives a test, so a runner 1.3 times slow reds one whatever the change: they are brought back from the limit, the tutorials' reads looked at first, which run on every step of a play-out and every frame and were never measured.
+- **The tutorials' read on every step** — the chronicle screen reads which tutorials' things stand, a sight read and a fog read among them, at every step of a play-out and every change of the selection, every tutorial seen or not: its cost is measured, and cut if it weighs.
+- **The slowest tests back from CI's limit** — twelve tests run 39 to 48 s of the 60 s CI gives a test, so a runner 1.3 times slow reds one whatever the change: they are brought back from the limit.
 - **The forge writes a chronicle in progress** — the save forge takes a seed, a persona and a turn and writes the chronicle played to there beside its campaign, so a visual check opens on a chronicle's state and never plays its way to it.
 - **The monument's subgoals** — the monument capstone's goal gets subgoals, and the other two capstones are thought about: do they need subgoals.
