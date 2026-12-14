@@ -12,3 +12,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
+
+- **The monument's subgoals** — the monument capstone's goal gets subgoals, and the other two capstones are thought about: do they need subgoals.
+- **A restored context's mipmaps** — `docs/PHASER.md` _Textures_ says a restored context makes a texture anew with its mipmaps and the Phaser source says otherwise: the claim tested on a lost context, then the page, the two trap comments that repeat it and the listener that leans on it put right together.
