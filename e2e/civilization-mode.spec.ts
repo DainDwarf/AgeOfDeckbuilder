@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import {
   addedTo,
@@ -35,7 +35,6 @@ import {
   watch,
   wonCampaign,
 } from './chronicle-screen';
-import { test } from './shared-page';
 
 /** How many stacks a line holds in the civilization mode. */
 const ACROSS = 8;

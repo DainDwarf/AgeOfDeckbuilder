@@ -1,4 +1,4 @@
-import { expect, type JSHandle, type Page } from '@playwright/test';
+import { expect, type JSHandle, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { aimOf } from '../src/rules/cards';
@@ -49,7 +49,6 @@ import {
   withOnTop,
   wornAsDrawn,
 } from './chronicle-screen';
-import { ownBoot, test } from './shared-page';
 
 /** In the page: whether a line of the map's borders stands partly faded, neither gone nor whole. */
 function partlyGivenWay(): boolean {
@@ -86,98 +85,95 @@ function firstClaim(chronicle: Chronicle): TileCoords {
   return tile;
 }
 
-ownBoot(
-  'a claim in city mode lands at once, the tile held, selected and read, and the border ends as the rules draw it',
-  async ({ page }) => {
-    const problems = watch(page);
-    const paid = culturePaid();
-    const tile = firstClaim(paid);
-    const claimed = outcome(apply(CATALOGUE, paid, { type: 'claim', tile }));
-    expect(claimed.held).toContainEqual(tile);
-    onDesignedSpeed(page);
+test('a claim in city mode lands at once, the tile held, selected and read, and the border ends as the rules draw it', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const paid = culturePaid();
+  const tile = firstClaim(paid);
+  const claimed = outcome(apply(CATALOGUE, paid, { type: 'claim', tile }));
+  expect(claimed.held).toContainEqual(tile);
+  onDesignedSpeed(page);
 
-    await openedOnHeldClock(page, paid);
-    await claimedOnScreen(page, tile);
-    await begun(page);
+  await openedOnHeldClock(page, paid);
+  await claimedOnScreen(page, tile);
+  await begun(page);
 
-    const read = await readings(page, ['reading-culture-value', 'assigned']);
-    expect(await playing(page)).toBe(false);
-    expect(await chronicleOf(page)).toEqual(claimed);
-    expect(await ringedTile(page)).toBe(tileKey(tile));
-    expect(read('reading-culture-value').text).toBe(barReadingOn(claimed, 'culture'));
-    expect(read('assigned').count).toBe(claimed.assigned.length);
+  const read = await readings(page, ['reading-culture-value', 'assigned']);
+  expect(await playing(page)).toBe(false);
+  expect(await chronicleOf(page)).toEqual(claimed);
+  expect(await ringedTile(page)).toBe(tileKey(tile));
+  expect(read('reading-culture-value').text).toBe(barReadingOn(claimed, 'culture'));
+  expect(read('assigned').count).toBe(claimed.assigned.length);
 
-    await page.clock.resume();
-    expect(await borderColours(page)).toEqual(borderStretches(wornAsDrawn(claimed)));
+  await page.clock.resume();
+  expect(await borderColours(page)).toEqual(borderStretches(wornAsDrawn(claimed)));
 
-    expect(problems).toEqual([]);
-  },
-);
+  expect(problems).toEqual([]);
+});
 
-ownBoot(
-  'a press on another tile while the claimed tile’s flourish plays selects that tile with its rim at once, and the claimed tile’s rim never comes',
-  async ({ page }) => {
-    const problems = watch(page);
-    const paid = culturePaid();
-    const tile = firstClaim(paid);
-    const city = tileKey(playerCityTile(paid));
-    onDesignedSpeed(page);
+test('a press on another tile while the claimed tile’s flourish plays selects that tile with its rim at once, and the claimed tile’s rim never comes', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const paid = culturePaid();
+  const tile = firstClaim(paid);
+  const city = tileKey(playerCityTile(paid));
+  onDesignedSpeed(page);
 
-    await openedOnHeldClock(page, paid);
-    await claimedOnScreen(page, tile);
-    await framesUntil(page, flourishing, 'the flourish');
-    const at = await tileOnScreen(page, playerCityTile(paid));
-    await page.mouse.click(at.x, at.y);
-    await clockAhead(page, FRAME);
-    expect(await page.evaluate(flourishing)).toBe(true);
-    expect(await ringedTile(page)).toBe(city);
-    expect(await page.evaluate(rimOn, city)).toBe(true);
+  await openedOnHeldClock(page, paid);
+  await claimedOnScreen(page, tile);
+  await framesUntil(page, flourishing, 'the flourish');
+  const at = await tileOnScreen(page, playerCityTile(paid));
+  await page.mouse.click(at.x, at.y);
+  await clockAhead(page, FRAME);
+  expect(await page.evaluate(flourishing)).toBe(true);
+  expect(await ringedTile(page)).toBe(city);
+  expect(await page.evaluate(rimOn, city)).toBe(true);
 
-    await framesUntil(page, noFlourish, 'the flourish ending');
-    await clockAhead(page, FRAME);
-    expect(await ringedTile(page)).toBe(city);
-    expect(await page.evaluate(rimOn, city)).toBe(true);
+  await framesUntil(page, noFlourish, 'the flourish ending');
+  await clockAhead(page, FRAME);
+  expect(await ringedTile(page)).toBe(city);
+  expect(await page.evaluate(rimOn, city)).toBe(true);
 
-    expect(problems).toEqual([]);
-  },
-);
+  expect(problems).toEqual([]);
+});
 
-ownBoot(
-  'a population assigned while the border gives way and the claimed tile’s flourish plays is assigned at once, and both go on',
-  async ({ page }) => {
-    const problems = watch(page);
-    const bare = settledOn(1);
-    const first = firstClaim(culturePaid(bare));
-    const once = claimedAt(bare, first);
-    if (once === undefined) throw new Error('seed 1 claims no tile on its turn 1');
-    expect(assignedTo(once, first)).toBe(false);
-    const peopled = arrived(arrived(once, 'player').chronicle, 'player').chronicle;
-    const paid = culturePaid(peopled);
-    const tile = firstClaim(paid);
-    const claimed = outcome(apply(CATALOGUE, paid, { type: 'claim', tile }));
-    const assigned = outcome(apply(CATALOGUE, claimed, { type: 'assign', tile: first }));
-    expect(assignedTo(assigned, first)).toBe(true);
-    onDesignedSpeed(page);
+test('a population assigned while the border gives way and the claimed tile’s flourish plays is assigned at once, and both go on', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const bare = settledOn(1);
+  const first = firstClaim(culturePaid(bare));
+  const once = claimedAt(bare, first);
+  if (once === undefined) throw new Error('seed 1 claims no tile on its turn 1');
+  expect(assignedTo(once, first)).toBe(false);
+  const peopled = arrived(arrived(once, 'player').chronicle, 'player').chronicle;
+  const paid = culturePaid(peopled);
+  const tile = firstClaim(paid);
+  const claimed = outcome(apply(CATALOGUE, paid, { type: 'claim', tile }));
+  const assigned = outcome(apply(CATALOGUE, claimed, { type: 'assign', tile: first }));
+  expect(assignedTo(assigned, first)).toBe(true);
+  onDesignedSpeed(page);
 
-    await openedOnHeldClock(page, paid);
-    await claimedOnScreen(page, tile);
-    await framesUntil(page, partlyGivenWay, 'the border giving way');
+  await openedOnHeldClock(page, paid);
+  await claimedOnScreen(page, tile);
+  await framesUntil(page, partlyGivenWay, 'the border giving way');
 
-    const at = await tileOnScreen(page, first);
-    await page.mouse.click(at.x, at.y);
-    await clockAhead(page, FRAME);
-    await page.mouse.click(at.x, at.y);
-    await clockAhead(page, FRAME);
-    expect(await chronicleOf(page)).toEqual(assigned);
-    expect(await page.evaluate(partlyGivenWay)).toBe(true);
-    expect(flourishOn(await flourishesShown(page), tile, LOOK.civilization)).toBe(true);
+  const at = await tileOnScreen(page, first);
+  await page.mouse.click(at.x, at.y);
+  await clockAhead(page, FRAME);
+  await page.mouse.click(at.x, at.y);
+  await clockAhead(page, FRAME);
+  expect(await chronicleOf(page)).toEqual(assigned);
+  expect(await page.evaluate(partlyGivenWay)).toBe(true);
+  expect(flourishOn(await flourishesShown(page), tile, LOOK.civilization)).toBe(true);
 
-    await framesUntil(page, borderWhole, 'the border standing whole');
-    expect(await borderColours(page)).toEqual(borderStretches(wornAsDrawn(assigned)));
+  await framesUntil(page, borderWhole, 'the border standing whole');
+  expect(await borderColours(page)).toEqual(borderStretches(wornAsDrawn(assigned)));
 
-    expect(problems).toEqual([]);
-  },
-);
+  expect(problems).toEqual([]);
+});
 
 /** Whether a stage is a tile taken into the border of `whose`. */
 function takenBy(

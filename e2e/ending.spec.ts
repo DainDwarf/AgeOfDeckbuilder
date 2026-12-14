@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { paidInto } from '../src/rules/campaign';
 import { achievementOf } from '../src/rules/catalogue';
@@ -34,7 +34,6 @@ import {
   watch,
   withOnTop,
 } from './chronicle-screen';
-import { test } from './shared-page';
 
 test('the play that ends the chronicle pays it into the campaign: the ending screen reads what it paid, its achievements then the trophies it kept that carry influence, the save holds the campaign paid into and no chronicle, and the campaign screen its End chronicle opens reads the influence paid', async ({
   page,

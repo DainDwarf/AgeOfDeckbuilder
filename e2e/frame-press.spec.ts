@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { addedTo, civilizationIn, removedFrom } from '../src/rules/campaign';
 import { cardOf } from '../src/rules/catalogue';
@@ -39,7 +39,6 @@ import {
   tutoredCampaign,
   watch,
 } from './chronicle-screen';
-import { test } from './shared-page';
 
 /** Where the middle of the oval rim's rise over a card's top stands, in its own space at that width. */
 function rimOf(width: number): { x: number; y: number } {

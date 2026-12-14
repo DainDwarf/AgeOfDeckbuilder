@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { ageOf, type Entering, entered, unitKind } from '../src/rules/catalogue';
@@ -42,7 +42,6 @@ import {
   waitGameClock,
   watch,
 } from './chronicle-screen';
-import { test } from './shared-page';
 
 /** A tile on bare map, clear of the resource bar, the piles and the hand; the opening never sees it. */
 const BARE = { q: 0, r: -3 };

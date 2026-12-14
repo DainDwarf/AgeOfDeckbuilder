@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { openingChoices } from '../src/rules/campaign';
 import { gained } from '../src/rules/cards';
@@ -96,7 +96,6 @@ import {
   wellWorn,
   workerStepped,
 } from './chronicle-screen';
-import { ownBoot, test } from './shared-page';
 
 /** What a reading stands on while its act in city mode waits: a button's gold, in its own look. */
 const ON_THE_GOLD: PieceWorn = { piece: 'gold', look: 'normal' };
@@ -701,33 +700,32 @@ test('the pointer resting on a reading of the panel raises its tooltip: food’s
   expect(problems).toEqual([]);
 });
 
-ownBoot(
-  'End turn pressed in city mode leaves the mode and the end of turn plays out at once, over the frame going, which is down after',
-  async ({ page }) => {
-    const problems = watch(page);
-    onDesignedSpeed(page);
+test('End turn pressed in city mode leaves the mode and the end of turn plays out at once, over the frame going, which is down after', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  onDesignedSpeed(page);
 
-    await clockInstalled(page);
-    await openSaved(page, bareTurn());
-    await page.keyboard.press('c');
-    await expect.poll(() => inCityMode(page)).toBe(true);
+  await clockInstalled(page);
+  await openSaved(page, bareTurn());
+  await page.keyboard.press('c');
+  await expect.poll(() => inCityMode(page)).toBe(true);
 
-    await heldClock(page);
-    await click(page, 'end-turn');
-    await begun(page);
-    const midway = await page.evaluate(() => {
-      const scene = window.game?.scene.getScene<ChronicleScene>('ui');
-      const panel = window.named?.('city-mode-panel')?.object;
-      return [scene?.playing, panel?.input?.enabled, window.readName?.('city-frame').shows];
-    });
-    expect(midway).toEqual([true, false, { value: true }]);
-    await page.clock.resume();
-    await playedOut(page);
-    expect(await inCityMode(page)).toBe(false);
+  await heldClock(page);
+  await click(page, 'end-turn');
+  await begun(page);
+  const midway = await page.evaluate(() => {
+    const scene = window.game?.scene.getScene<ChronicleScene>('ui');
+    const panel = window.named?.('city-mode-panel')?.object;
+    return [scene?.playing, panel?.input?.enabled, window.readName?.('city-frame').shows];
+  });
+  expect(midway).toEqual([true, false, { value: true }]);
+  await page.clock.resume();
+  await playedOut(page);
+  expect(await inCityMode(page)).toBe(false);
 
-    expect(problems).toEqual([]);
-  },
-);
+  expect(problems).toEqual([]);
+});
 
 test('while the end of turn plays out, neither the city key, nor a press on culture or idle, nor a left click on the city’s own tile once selected enters city mode', async ({
   page,

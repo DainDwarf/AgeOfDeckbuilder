@@ -14,7 +14,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **A page per test again** — `e2e/shared-page.ts` is gone and every test boots a page of its own, the save and the fastest speed planted before its load; nothing in `e2e/` reaches the game's modules from inside the page; `DOGMAS.md` _Testing_ holds no shared page; CI green. Doc-impact: `DOGMAS.md`. [board/a-page-per-test-again.md](board/a-page-per-test-again.md)
 - **The tutorials' read on every step** — the chronicle screen reads which tutorials' things stand, a sight read and a fog read among them, at every step of a play-out and every change of the selection, every tutorial seen or not: its cost is measured, and cut if it weighs.
 - **The slowest tests back from CI's limit** — twelve tests run 39 to 48 s of the 60 s CI gives a test, so a runner 1.3 times slow reds one whatever the change: they are brought back from the limit.
 - **The forge writes a chronicle in progress** — the save forge takes a seed, a persona and a turn and writes the chronicle played to there beside its campaign, so a visual check opens on a chronicle's state and never plays its way to it.

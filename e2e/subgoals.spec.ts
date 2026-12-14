@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { gained } from '../src/rules/cards';
 import { apply, outcome, subgoalsOn } from '../src/rules/chronicle';
@@ -31,7 +31,6 @@ import {
   watch,
   withOnTop,
 } from './chronicle-screen';
-import { ownBoot } from './shared-page';
 
 /** The technology whose achievement declares subgoals: building the Shelter. */
 const SETTLEMENT = 'settlement';
@@ -142,55 +141,54 @@ function oneUnderTheStock(): {
   });
 }
 
-ownBoot(
-  'Settlement’s row reads its three subgoals under its goal, each checked under a flourish as it comes to be met and the stock’s unchecked as it falls back under, and a chronicle opened from a save reads its checks at rest',
-  async ({ page }) => {
-    const problems = watch(page);
-    const { chronicle, tile, claimed, stocked, hungry } = oneUnderTheStock();
-    const claims = metBetween(chronicle, claimed);
-    expect(claims).toHaveLength(1);
-    const [claim] = claims;
-    expect(metBetween(claimed, stocked)).toEqual([STOCK]);
-    expect(metBetween(stocked, hungry)).toEqual([]);
-    expect(checksOn(hungry)).toEqual(checksOn(claimed));
-    onDesignedSpeed(page);
-    await clockInstalled(page);
+test('Settlement’s row reads its three subgoals under its goal, each checked under a flourish as it comes to be met and the stock’s unchecked as it falls back under, and a chronicle opened from a save reads its checks at rest', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { chronicle, tile, claimed, stocked, hungry } = oneUnderTheStock();
+  const claims = metBetween(chronicle, claimed);
+  expect(claims).toHaveLength(1);
+  const [claim] = claims;
+  expect(metBetween(claimed, stocked)).toEqual([STOCK]);
+  expect(metBetween(stocked, hungry)).toEqual([]);
+  expect(checksOn(hungry)).toEqual(checksOn(claimed));
+  onDesignedSpeed(page);
+  await clockInstalled(page);
 
-    await openSaved(page, stocked);
-    expect(await checksShown(page, stocked)).toEqual(checksOn(stocked));
-    expect(await page.evaluate(flourishesShown)).toEqual([]);
+  await openSaved(page, stocked);
+  expect(await checksShown(page, stocked)).toEqual(checksOn(stocked));
+  expect(await page.evaluate(flourishesShown)).toEqual([]);
 
-    await openSaved(page, chronicle);
-    expect(subgoalsRead(chronicle).every(({ met }) => !met)).toBe(true);
-    expect(await checksShown(page, chronicle)).toEqual(checksOn(chronicle));
-    const lines = subgoalsRead(chronicle).map(({ id }) => lineOf(id));
-    const laid = await readings(page, [`${ROW}-goal`, ...lines]);
-    const tops = [`${ROW}-goal`, ...lines].map((name) => laid(name).boundsOnScreen.y);
-    expect(tops).toEqual([...tops].sort((one, other) => one - other));
-    for (const line of lines) {
-      expect(laid(line).boundsOnScreen.x).toBeGreaterThan(laid(`${ROW}-goal`).boundsOnScreen.x);
-    }
+  await openSaved(page, chronicle);
+  expect(subgoalsRead(chronicle).every(({ met }) => !met)).toBe(true);
+  expect(await checksShown(page, chronicle)).toEqual(checksOn(chronicle));
+  const lines = subgoalsRead(chronicle).map(({ id }) => lineOf(id));
+  const laid = await readings(page, [`${ROW}-goal`, ...lines]);
+  const tops = [`${ROW}-goal`, ...lines].map((name) => laid(name).boundsOnScreen.y);
+  expect(tops).toEqual([...tops].sort((one, other) => one - other));
+  for (const line of lines) {
+    expect(laid(line).boundsOnScreen.x).toBeGreaterThan(laid(`${ROW}-goal`).boundsOnScreen.x);
+  }
 
-    await heldClock(page);
-    await claimedOnScreen(page, tile);
-    await framesUntil(page, flourishing, 'the claim’s flourish', `flourish-${lineOf(claim)}`);
-    await begun(page);
-    const playing = await readings(page, [`${ROW}-count`, `${lineOf(claim)}-check`]);
-    expect(playing(`${ROW}-count`).text).toBe(checksOn(claimed).count);
-    expect(playing(`${lineOf(claim)}-check`).standing).toBe(true);
+  await heldClock(page);
+  await claimedOnScreen(page, tile);
+  await framesUntil(page, flourishing, 'the claim’s flourish', `flourish-${lineOf(claim)}`);
+  await begun(page);
+  const playing = await readings(page, [`${ROW}-count`, `${lineOf(claim)}-check`]);
+  expect(playing(`${ROW}-count`).text).toBe(checksOn(claimed).count);
+  expect(playing(`${lineOf(claim)}-check`).standing).toBe(true);
 
-    await page.clock.resume();
-    await expect.poll(() => checksShown(page, claimed)).toEqual(checksOn(claimed));
-    expect(await chronicleOf(page)).toEqual(claimed);
+  await page.clock.resume();
+  await expect.poll(() => checksShown(page, claimed)).toEqual(checksOn(claimed));
+  expect(await chronicleOf(page)).toEqual(claimed);
 
-    await dragOut(page, idsOf(claimed.hand).indexOf(STORES));
-    await expect.poll(() => checksShown(page, stocked)).toEqual(checksOn(stocked));
+  await dragOut(page, idsOf(claimed.hand).indexOf(STORES));
+  await expect.poll(() => checksShown(page, stocked)).toEqual(checksOn(stocked));
 
-    await dragOut(page, idsOf(stocked.hand).indexOf(HUNGER));
-    expect(await page.evaluate(flourishesShown)).toEqual([]);
-    await expect.poll(() => checksShown(page, hungry)).toEqual(checksOn(hungry));
-    expect(await chronicleOf(page)).toEqual(hungry);
+  await dragOut(page, idsOf(stocked.hand).indexOf(HUNGER));
+  expect(await page.evaluate(flourishesShown)).toEqual([]);
+  await expect.poll(() => checksShown(page, hungry)).toEqual(checksOn(hungry));
+  expect(await chronicleOf(page)).toEqual(hungry);
 
-    expect(problems).toEqual([]);
-  },
-);
+  expect(problems).toEqual([]);
+});

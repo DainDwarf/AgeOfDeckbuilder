@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import {
   anythingByHand,
@@ -36,7 +36,6 @@ import {
   WARRIOR,
   watch,
 } from './chronicle-screen';
-import { test } from './shared-page';
 
 const CAMPAIGN = campaignWith([RAFT]);
 

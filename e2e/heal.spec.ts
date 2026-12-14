@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { gained } from '../src/rules/cards';
 import { cardOf, unitKind } from '../src/rules/catalogue';
@@ -23,7 +23,6 @@ import {
   WARRIOR,
   watch,
 } from './chronicle-screen';
-import { test } from './shared-page';
 
 const CAMPAIGN = campaignWith([HEAL]);
 

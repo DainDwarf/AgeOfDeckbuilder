@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { openingChoices, pinned, unpinned } from '../src/rules/campaign';
 import { achievementOf, capstoneOf, firstAge } from '../src/rules/catalogue';
@@ -58,7 +58,6 @@ import {
   watch,
   wonCampaign,
 } from './chronicle-screen';
-import { test } from './shared-page';
 
 /** The technology whose achievement counts the hunts played. */
 const HUNTING = 'trapping';

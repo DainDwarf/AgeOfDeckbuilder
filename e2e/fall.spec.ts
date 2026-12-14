@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import {
@@ -9,7 +9,6 @@ import {
   stoppedTurn,
   watch,
 } from './chronicle-screen';
-import { test } from './shared-page';
 
 test('the enemy that reaches the city captures it, and the chronicle ends on the defeat screen', async ({
   page,

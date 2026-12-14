@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { available, openingChoices } from '../src/rules/campaign';
 import { earningOf, technologyOf } from '../src/rules/catalogue';
@@ -19,7 +19,6 @@ import {
   unlocksRead,
   watch,
 } from './chronicle-screen';
-import { test } from './shared-page';
 
 /** The technology this spec learns, and the region it unlocks. */
 const RAFT = 'raft';

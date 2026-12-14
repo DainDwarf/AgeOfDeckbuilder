@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { freshCampaign } from '../src/rules/save';
@@ -29,7 +29,6 @@ import {
   watch,
   wonCampaign,
 } from './chronicle-screen';
-import { test } from './shared-page';
 
 /** What the navbar's influence reads. */
 function influenceReads(page: Page): Promise<string | undefined> {

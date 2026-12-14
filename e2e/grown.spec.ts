@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { growthThreshold } from '../src/rules/city';
@@ -17,7 +17,6 @@ import {
   stoppedTurn,
   watch,
 } from './chronicle-screen';
-import { test } from './shared-page';
 
 /** Whether the player's city grows as the chronicle's turn ends, from short of its growth threshold. */
 function grows(chronicle: Chronicle): boolean {

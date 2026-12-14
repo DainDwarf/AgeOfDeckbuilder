@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { walked } from '../src/rules/stages';
@@ -15,7 +15,6 @@ import {
   settledOn,
   watch,
 } from './chronicle-screen';
-import { test } from './shared-page';
 
 /**
  * The first seed's first turn whose draw pile holds fewer cards than the hand, so its end deals the

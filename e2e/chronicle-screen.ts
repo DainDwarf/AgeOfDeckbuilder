@@ -83,7 +83,6 @@ import {
 import { buildingKind, featureKind, improvementKind } from '../src/rules/map-kinds';
 import { RESOURCES, type Resource } from '../src/rules/resources';
 import { freshCampaign, readSave, type Save, type SaveRead, writeSave } from '../src/rules/save';
-import { writeSaveFile } from '../src/rules/save-file';
 import { addedToDrawPileTop, answerRefusal, offered, unitDamaged } from '../src/rules/schedule';
 import { charted, chartedAt, inSight } from '../src/rules/sight';
 import { type Aimed, followed, unchanged, walked } from '../src/rules/stages';
@@ -112,8 +111,6 @@ import { tileYield } from '../src/rules/yields';
 import {
   ANIMATION_SPEED_ENTRY,
   ANIMATION_SPEEDS,
-  type AnimationSpeed,
-  parseAnimationSpeed,
   serialiseAnimationSpeed,
 } from '../src/ui/animation-speed';
 import { type Bindings, DEFAULTS, STORED, serialiseControls, UPRIGHT } from '../src/ui/bindings';
@@ -248,8 +245,6 @@ declare global {
     glyphIn?: (mark: Phaser.GameObjects.GameObject) => Phaser.GameObjects.Image;
     /** `hear` called at each frame of the map standing, until the map stops. */
     onMapFrame?: (hear: () => void) => void;
-    /** The keys held down on a page booted to share, by their place, and the mouse buttons held. */
-    heldDown?: () => { keys: string[]; buttons: number };
   }
 }
 
@@ -544,7 +539,7 @@ export async function capstoneClosed(page: Page): Promise<void> {
   await rested(page);
 }
 
-/** The pages `onDesignedSpeed` took out of the plant, until the next test on a page booted to share. */
+/** The pages `onDesignedSpeed` took out of the plant. */
 const ON_DESIGNED_SPEED = new WeakSet<Page>();
 
 /**
@@ -555,20 +550,8 @@ export function onDesignedSpeed(page: Page): void {
   ON_DESIGNED_SPEED.add(page);
 }
 
-/** The pages `bootedToShare` booted, which load no page again and open through the game's doors. */
-const SHARED = new WeakSet<Page>();
-
-/**
- * Throws on a page booted to share, which loads nothing again: what is planted for a load, a clock
- * installed before one, or a load itself asks for a page booted of its own.
- */
-function notShared(page: Page): void {
-  if (SHARED.has(page)) throw new Error('a page booted to share loads nothing again: boot one');
-}
-
 /** The text written under the entry at every load of the pages this one loads from now on. */
 export async function plantEntry(page: Page, entry: string, text: string): Promise<void> {
-  notShared(page);
   await page.addInitScript(
     ({ entry, text }) => {
       window.localStorage.setItem(entry, text);
@@ -577,11 +560,10 @@ export async function plantEntry(page: Page, entry: string, text: string): Promi
   );
 }
 
-const FASTEST = ANIMATION_SPEEDS[ANIMATION_SPEEDS.length - 1];
-
 /** The fastest speed the player can set, kept as the one the pages this one loads from now on find. */
 async function plantFastestSpeed(page: Page): Promise<void> {
-  await plantEntry(page, ANIMATION_SPEED_ENTRY, serialiseAnimationSpeed(FASTEST));
+  const fastest = ANIMATION_SPEEDS[ANIMATION_SPEEDS.length - 1];
+  await plantEntry(page, ANIMATION_SPEED_ENTRY, serialiseAnimationSpeed(fastest));
 }
 
 /**
@@ -589,7 +571,6 @@ async function plantFastestSpeed(page: Page): Promise<void> {
  * speed unless `onDesignedSpeed` took the page.
  */
 export async function readNames(page: Page): Promise<void> {
-  notShared(page);
   if (!ON_DESIGNED_SPEED.has(page)) await plantFastestSpeed(page);
   await page.addInitScript(() => {
     const within = (
@@ -1346,7 +1327,6 @@ export async function pressed(
 
 /** The text kept as the save the next page this one loads finds; a page after it finds what play left. */
 async function kept(page: Page, text: string): Promise<void> {
-  notShared(page);
   await page.addInitScript(
     ({ entry, saved, mark }) => {
       // An init script runs again at every load of the page, and would write over what play kept.
@@ -1523,7 +1503,11 @@ export async function plantSaved(
   campaign?: Campaign,
   choices?: Choices,
 ): Promise<void> {
-  const save = saveOf(chronicle, campaign, choices);
+  await plantSave(page, saveOf(chronicle, campaign, choices));
+}
+
+/** The save kept as the one the next page finds, and that page given the names. */
+async function plantSave(page: Page, save: Save): Promise<void> {
   await readNames(page);
   await kept(page, writeSave(CATALOGUE, save.campaign, save.chronicle));
 }
@@ -1540,17 +1524,9 @@ function saveOf(
   return { campaign, chronicle: { chronicle, civilization: choices.civilization } };
 }
 
-/**
- * The main menu a boot stands on, finding the save handed; on a page booted to share, the save kept
- * through Import's door.
- */
+/** The main menu a boot stands on, finding the save handed. */
 async function mainMenuOn(page: Page, save: Save): Promise<void> {
-  if (SHARED.has(page)) {
-    await keptThroughImport(page, save);
-    return;
-  }
-  await readNames(page);
-  await kept(page, writeSave(CATALOGUE, save.campaign, save.chronicle));
+  await plantSave(page, save);
   await page.goto('/');
 }
 
@@ -1584,163 +1560,6 @@ export async function openLaunch(page: Page, campaign = tutoredCampaign()): Prom
 export async function openCampaign(page: Page, campaign = tutoredCampaign()): Promise<void> {
   await mainMenuOn(page, { campaign });
   await fromMainMenu(page, 'campaign');
-}
-
-// The instances the game runs on only from a server that has hot-swapped nothing: one that has
-// serves the game the swapped module's importers under a `?t=` query.
-/** The game's own modules, at the addresses the dev server serves them at. */
-const MODULES = {
-  saveEntry: '/src/ui/save-entry.ts',
-  chronicleScene: '/src/ui/chronicle-scene.ts',
-  overlayScene: '/src/ui/overlay-scene.ts',
-  animationSpeed: '/src/ui/animation-speed.ts',
-  interfaceSize: '/src/ui/interface-size.ts',
-  bindings: '/src/ui/bindings.ts',
-  ambientAnimation: '/src/ui/ambient-animation.ts',
-  debugConsole: '/src/ui/debug-console.ts',
-} as const;
-
-/**
- * The page booted bare onto the main menu for the tests of one spec file to share, given the names,
- * the fastest speed and `window.heldDown`.
- */
-export async function bootedToShare(page: Page): Promise<void> {
-  await readNames(page);
-  await page.addInitScript(() => {
-    const keys = new Set<string>();
-    let buttons = 0;
-    // A key dispatched by a spec may carry no place, and no place can be let go of.
-    window.addEventListener('keydown', ({ code }) => code !== '' && keys.add(code), true);
-    window.addEventListener('keyup', ({ code }) => keys.delete(code), true);
-    for (const type of ['pointerdown', 'pointermove', 'pointerup'] as const) {
-      window.addEventListener(
-        type,
-        (event) => {
-          buttons = event.buttons;
-        },
-        true,
-      );
-    }
-    window.heldDown = () => ({ keys: [...keys], buttons });
-  });
-  SHARED.add(page);
-  await page.goto('/');
-  await mainMenuShown(page);
-}
-
-/** The mouse buttons by their bit in `buttons`. */
-const BUTTON_BITS = [
-  [1, 'left'],
-  [2, 'right'],
-  [4, 'middle'],
-] as const;
-
-/**
- * The page booted to share set back before a test as a bare boot finds it: each key and mouse button
- * the last test held let go of, the pointer off the page, the window at the design's size, each
- * setting through its own door, and the console as it began.
- */
-export async function setBack(page: Page): Promise<void> {
-  ON_DESIGNED_SPEED.delete(page);
-  const held = await page.evaluate(() => {
-    if (window.heldDown === undefined) throw new Error('the page was not booted to share');
-    return window.heldDown();
-  });
-  for (const code of held.keys) await page.keyboard.up(code);
-  for (const [bit, button] of BUTTON_BITS) {
-    if ((held.buttons & bit) !== 0) await page.mouse.up({ button });
-  }
-  // A pointer that has never moved stands on nothing (src/ui/pointer.ts); one off the page does too.
-  await page.mouse.move(-1, -1);
-  const size = page.viewportSize();
-  if (size?.width !== DESIGN_WINDOW.width || size.height !== DESIGN_WINDOW.height) {
-    await resizedTo(page, DESIGN_WINDOW);
-  }
-  await settingsSetBack(page, FASTEST);
-  // Only the chronicle screen rising puts the console back: a meta screen opens on its history.
-  await page.evaluate(async (modules) => {
-    const scene = window.game?.scene.getScene('console');
-    if (scene === undefined || scene === null) throw new Error('the game is not running');
-    const debug = (await import(modules.debugConsole)) as typeof import('../src/ui/debug-console');
-    debug.resetConsole(scene);
-  }, MODULES);
-}
-
-/**
- * Each setting set back through the door the player sets it by to what a bare boot reads, the speed
- * to the one handed: the speed and the interface size pressed on, the controls to Default, and
- * Ambient animation pressed where it reads otherwise than the system asks.
- */
-async function settingsSetBack(page: Page, speed: AnimationSpeed): Promise<void> {
-  await page.evaluate(
-    async ({ modules, speed }) => {
-      const game = window.game;
-      if (game === undefined) throw new Error('the game is not running');
-      const speeds = (await import(
-        modules.animationSpeed
-      )) as typeof import('../src/ui/animation-speed');
-      const sizes = (await import(
-        modules.interfaceSize
-      )) as typeof import('../src/ui/interface-size');
-      const controls = (await import(modules.bindings)) as typeof import('../src/ui/bindings');
-      const ambient = (await import(
-        modules.ambientAnimation
-      )) as typeof import('../src/ui/ambient-animation');
-      while (speeds.animationSpeed() !== speed) speeds.pressAnimationSpeed(game.scene);
-      const bareSize = sizes.parseInterfaceSize(null);
-      while (sizes.interfaceSize() !== bareSize) sizes.pressInterfaceSize(game.scale);
-      const set = JSON.stringify([controls.bindings(), controls.inverted()]);
-      if (set !== JSON.stringify([controls.DEFAULTS, controls.UPRIGHT])) controls.restoreDefaults();
-      const lessAsked = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (ambient.ambientAnimation() !== ambient.ambientAnimationOf(null, lessAsked)) {
-        ambient.pressAmbientAnimation();
-      }
-    },
-    { modules: MODULES, speed },
-  );
-  await rested(page);
-}
-
-/**
- * The save kept as Import save keeps a save file, the main menu standing anew on it in place of the
- * screen standing: `chosen` and `mainMenuStands` in `src/ui/menu-scene.ts`. The speed is set to the
- * designed one first where `onDesignedSpeed` took the page.
- */
-async function keptThroughImport(page: Page, save: Save): Promise<void> {
-  if (ON_DESIGNED_SPEED.has(page)) await settingsSetBack(page, parseAnimationSpeed(null));
-  await page.evaluate(
-    async ({ modules, text }) => {
-      const game = window.game;
-      if (game === undefined) throw new Error('the game is not running');
-      const entry = (await import(modules.saveEntry)) as typeof import('../src/ui/save-entry');
-      const overlay = (await import(
-        modules.overlayScene
-      )) as typeof import('../src/ui/overlay-scene');
-      const { save } = entry.readSaveFileText(text);
-      if (save === undefined) throw new Error('Import save refuses the save file');
-      entry.keepSave(save);
-      if (game.scene.isActive('ui')) game.scene.getScene<ChronicleScene>('ui').leave('main-menu');
-      else overlay.openMetaScreen(game, 'main-menu');
-    },
-    { modules: MODULES, text: writeSaveFile(CATALOGUE, save.campaign, save.chronicle) },
-  );
-  await mainMenuShown(page);
-}
-
-/** The chronicle the save holds opened as Continue opens it on the main menu: `continueOf` in `src/ui/main-menu.ts`. */
-async function openedThroughContinue(page: Page): Promise<void> {
-  await page.evaluate(async (modules) => {
-    const game = window.game;
-    if (game === undefined) throw new Error('the game is not running');
-    const entry = (await import(modules.saveEntry)) as typeof import('../src/ui/save-entry');
-    const scene = (await import(
-      modules.chronicleScene
-    )) as typeof import('../src/ui/chronicle-scene');
-    const saved = entry.savedOpening();
-    if (saved === undefined) throw new Error('the save holds no chronicle to continue');
-    scene.openChronicle(game, saved);
-  }, MODULES);
-  await chronicleScreenShown(page);
 }
 
 /** Whether each option named stands selected, in one question to the page. */
@@ -1827,15 +1646,13 @@ export function medallionReads(page: Page, technology: string): Promise<Medallio
 
 /** Opens the chronicle the save holds straight, as the address word `continue` does. */
 export async function continued(page: Page): Promise<void> {
-  notShared(page);
   await page.goto('/?continue=1');
   await chronicleScreenShown(page);
 }
 
 /**
- * Opens the chronicle the save holds under the capstone's window every resumed chronicle opens
- * under: kept through Import's door and opened through Continue's on a page booted to share,
- * planted and continued by address on one of its own.
+ * Opens the chronicle as the save the boot finds, planted as `plantSaved` plants it, under the
+ * capstone's window every resumed chronicle opens under.
  */
 export async function openedOnCapstone(
   page: Page,
@@ -1843,13 +1660,8 @@ export async function openedOnCapstone(
   campaign?: Campaign,
   choices?: Choices,
 ): Promise<void> {
-  if (SHARED.has(page)) {
-    await keptThroughImport(page, saveOf(chronicle, campaign, choices));
-    await openedThroughContinue(page);
-  } else {
-    await plantSaved(page, chronicle, campaign, choices);
-    await continued(page);
-  }
+  await plantSaved(page, chronicle, campaign, choices);
+  await continued(page);
   await expect.poll(() => standing(page, 'capstone')).toBe(true);
   await rested(page);
 }
@@ -1870,7 +1682,6 @@ export async function openSaved(
  * chronicle opens under waited for.
  */
 export async function reloadedOnCapstone(page: Page): Promise<void> {
-  notShared(page);
   await page.reload();
   await chronicleScreenShown(page);
   await expect.poll(() => standing(page, 'capstone')).toBe(true);
@@ -1908,9 +1719,8 @@ export async function heldClock(page: Page): Promise<void> {
   await page.clock.pauseAt(now + 1000);
 }
 
-/** The page's clock installed, before the page opens: never on a page booted to share. */
+/** The page's clock installed, before the page opens. */
 export async function clockInstalled(page: Page): Promise<void> {
-  notShared(page);
   await page.clock.install();
 }
 

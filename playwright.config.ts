@@ -1,8 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// The suite's own port, and its own server each run: a dev server left running serves a module it
-// has hot-updated under a second address, and a spec's in-page import then reaches another instance
-// than the page's.
+// The suite starts its own server each run, so it takes a port of its own: Playwright refuses to
+// start on a port a dev server left running holds.
 const PORT = 5273;
 const url = `http://localhost:${PORT}`;
 

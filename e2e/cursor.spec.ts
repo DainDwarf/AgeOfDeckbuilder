@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { aimOf, playedByNothing } from '../src/rules/cards';
 import { cardOf } from '../src/rules/catalogue';
@@ -31,7 +31,6 @@ import {
   WORKER,
   watch,
 } from './chronicle-screen';
-import { ownBoot, test } from './shared-page';
 
 /** How far a press is moved to drag what it holds: past the drag slack, in design units. */
 const DRAGGED = 40;
@@ -241,10 +240,10 @@ test('on a deal the not-allowed sign stands over the answer the city cannot pay 
   expect(problems).toEqual([]);
 });
 
-ownBoot.describe('on a screen of two device pixels to the CSS pixel', () => {
-  ownBoot.use({ deviceScaleFactor: 2 });
+test.describe('on a screen of two device pixels to the CSS pixel', () => {
+  test.use({ deviceScaleFactor: 2 });
 
-  ownBoot('the pointer takes the 64 pixel picture, drawn across the same 32', async ({ page }) => {
+  test('the pointer takes the 64 pixel picture, drawn across the same 32', async ({ page }) => {
     const problems = watch(page);
     const { chronicle } = town();
     await openSaved(page, chronicle);

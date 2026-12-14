@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { type Campaign, paidAbandoned } from '../src/rules/campaign';
 import { type Chronicle, onSettlePhase } from '../src/rules/state';
@@ -30,7 +30,6 @@ import {
   windowRowsOf,
   wonCampaign,
 } from './chronicle-screen';
-import { test } from './shared-page';
 
 const WARNING = 'abandon-warning';
 
