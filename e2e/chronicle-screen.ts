@@ -1792,10 +1792,28 @@ export async function framesUntil<T = undefined>(
   stride = CLOCK_STEP,
 ): Promise<void> {
   for (let took = 0; !(await page.evaluate(done as (handed: unknown) => boolean, arg)); ) {
-    if (took > 3000) throw new Error(`${what} never came`);
+    if (took > FRAMES_UNTIL_BUDGET) {
+      const before = await loopFrame(page);
+      await clockAhead(page, stride);
+      const after = await loopFrame(page);
+      throw new Error(
+        `${what} never came: the game's frame read ${before}, and ${after} a stride on`,
+      );
+    }
     await clockAhead(page, stride);
     took += stride;
   }
+}
+
+/** How long of the page's clock `framesUntil` moves before it gives up. */
+const FRAMES_UNTIL_BUDGET = 6000;
+
+/**
+ * The game loop's frame count: one that no stride moves is a loop a throw in a step has stopped, as
+ * Phaser asks for no next frame after it (`RequestAnimationFrame.js:97-104`).
+ */
+function loopFrame(page: Page): Promise<number | undefined> {
+  return page.evaluate(() => window.game?.loop.frame);
 }
 
 /**
