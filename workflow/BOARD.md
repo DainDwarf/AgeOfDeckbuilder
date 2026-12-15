@@ -12,11 +12,12 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The interface's sounds** — a press on a button and a window coming and going are heard, every sound of the game going through one table whose loudness a Sound window of Settings sets.
-- **The early ages' music** — a chronicle of the Nomadic Age or of the Stone Age plays one playlist the two share, a few pieces one after another, each loaded as it is wanted and never at the boot.
+- **The interface's sounds** — a press on a button is heard, the press's sound or the switch's, every sound of the game going through one table whose loudness the Sound effects row of a Sound window of Settings sets and the browser keeps; `npm run check`, `npm test` and `npm run lint` pass, `e2e/sound.spec.ts` passes, and the pack has its entry in the licence record. Doc-impact: `docs/INTERFACE.md`, `docs/PHASER.md`. [board/the-interfaces-sounds.md](board/the-interfaces-sounds.md)
+- **The Sound window's sliders** — the Sound window's loudness rows become sliders, dragged.
+- **The early ages' music** — a chronicle of the Nomadic Age or of the Stone Age plays one playlist the two share, a few pieces one after another, each loaded as it is wanted and never at the boot; the Sound window gains Music's row and Mute in background, which stops all sound while the game's window is not in front.
 - **Combat's sounds** — a blow, near or far, a unit killed, a capture and war declared.
 - **The city's sounds** — a building built, an improvement placed, the city settled, a tile claimed, softly, a population arriving, a population killed and a unit entering the map.
-- **City mode's sounds** — city mode coming in and going.
+- **City mode's and the windows' sounds** — city mode coming in and going, and a window coming and going: the menu, a browse and a card shown large.
 - **The cards' and the turn's sounds** — the shuffle, the draw, income's yields and the turn's banner.
 - **The windows' and the ledger's sounds** — a deal's window rising, an event's as a reward's, the capstone's window and its landing, and an achievement reached.
 - **The ending's stingers** — a victory's and a defeat's, the music lowering under them.
