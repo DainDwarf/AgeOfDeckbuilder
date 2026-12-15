@@ -188,9 +188,6 @@ game.scene.add('screen-change', ScreenChange);
 game.scene.add('console', DebugConsole);
 game.events.once(Phaser.Core.Events.READY, () => {
   const renderer = game.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
-  // A batch shader built for several textures tears a rotated Text (docs/PHASER.md). Not the config's
-  // `maxTextures`: that caps the units every draw binds, and at one the browse's mask binds nothing.
-  renderer.renderNodes.setMaxParallelTextureUnits(1);
   drawSheets(game.textures, SHEETS, decoded, WHOLES);
   washMarble(game.textures);
   const filter = (): void => {
