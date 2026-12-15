@@ -71,7 +71,7 @@ export function createRefusalNote(scene: Phaser.Scene, on: Stratum): RefusalNote
   };
 
   // A note this press raised stands: the hand's and a window's are raised before the scene hears the
-  // release that raises them (phaser/src/input/InputPlugin.js:2041, :2069).
+  // release that raises them (phaser/src/input/InputPlugin.js:2213, :2241).
   const pressReactedTo = (press: Press): void => {
     const pressing = held.get(press);
     if (pressing === undefined) return;

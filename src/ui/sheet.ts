@@ -395,7 +395,7 @@ export function paintMade(
 function drawSheet(textures: Phaser.Textures.TextureManager, decoded: Decoded, drawn: Sheet): void {
   const { key, files, rasterised, retouched = [], tinted = [], made = [], side } = drawn;
   // A canvas keeps the settings of its first context. Without `willReadFrequently`, which the canvas
-  // texture's own context asks for (`src/textures/CanvasTexture.js:86`), the sheet paints and reads
+  // texture's own context asks for (`src/textures/CanvasTexture.js:87`), the sheet paints and reads
   // back different pixels.
   const context = blankCanvas(side, side, { willReadFrequently: true });
   const sheetCanvas: SheetCanvas = { sheet: drawn, context, cuts: [] };

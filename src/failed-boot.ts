@@ -45,7 +45,7 @@ function failed(event: ErrorEvent): void {
   game.destroy(true);
   // `destroy` only flags the game for its next step: a READY handler that threw left no loop to take it,
   // and before READY the loop starts later, while a step now throws on the unbuilt system scene
-  // (phaser/src/core/Game.js:398, :456, :716; phaser/src/scene/SceneManager.js:1728).
+  // (phaser/src/core/Game.js:417, :579, :844; phaser/src/scene/SceneManager.js:1731).
   if (game.scene.isBooted) game.step(0, 0);
 }
 

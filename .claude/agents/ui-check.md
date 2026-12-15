@@ -119,7 +119,7 @@ Errors and warnings are always checked. A clean screenshot over a throwing conso
 Three lines are expected noise and are not findings:
 
 - `debug: [vite] connecting...` / `[vite] connected.` — the dev server's hot-reload socket.
-- `log: %cPhaser v4.2.1 (WebGL | Web Audio)…` — Phaser's startup banner.
+- `log: %cPhaser v4.3.0 (WebGL | Web Audio)…` — Phaser's startup banner.
 - `warning: [.WebGL-…]GL Driver Message (OpenGL, Performance, …): GPU stall due to ReadPixels` — headless Chromium reacting to your own screenshot.
 
 Anything else is reported. Every `pageerror` and every `error` line is a FAIL, whatever the pictures look like.

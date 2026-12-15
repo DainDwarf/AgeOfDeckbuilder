@@ -184,8 +184,8 @@ function paintLine(
   line.setVisible(stretches.length > 0);
 }
 
-// A Graphics strokes 2 units wide or less with neither joins nor caps (docs/PHASER.md), and below
-// full strength two strokes over one point stand stronger than one: each edge's piece is filled.
+// Strokes stroked apart meet unjoined, and below full strength stand stronger where they overlap
+// (docs/PHASER.md): each edge's piece is filled.
 /** An edge's piece filled, in triangles fanned from its first point. */
 function filledPiece(graphics: Phaser.GameObjects.Graphics, { points }: EdgePiece): void {
   const [from, ...rest] = points;

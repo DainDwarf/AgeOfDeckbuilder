@@ -513,7 +513,7 @@ export function createCityPanel(
           .setPosition(to.x - root.x - from.x * scaleX, to.y - root.y - from.y * scaleY)
           .setAlpha(share);
       }
-      // Phaser hit-tests nothing drawn at no strength (`InputManager.js:842`), and the panel takes a
+      // Phaser hit-tests nothing drawn at no strength (`InputManager.js:843`), and the panel takes a
       // press from the one entering the mode.
       const strength = panelRestAt(share);
       for (const object of rest) object.setAlpha(taking ? Math.max(strength, UNSEEN) : strength);

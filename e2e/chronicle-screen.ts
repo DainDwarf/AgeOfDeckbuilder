@@ -634,7 +634,7 @@ export async function readNames(page: Page): Promise<void> {
     };
 
     // A stop keeps the scene's emitter and takes off only the transitions' listeners
-    // (phaser/src/scene/Systems.js:772-788): a listener left on would hear every opening after.
+    // (phaser/src/scene/Systems.js:774-790): a listener left on would hear every opening after.
     window.onMapFrame = (hear) => {
       const map = window.game?.scene.getScene('map');
       if (map === undefined || map === null) throw new Error('no chronicle screen stands');
@@ -1200,7 +1200,7 @@ export async function readNames(page: Page): Promise<void> {
         }),
         answerNameOnScreen: answer(() => partOnScreen('name', `${name} is no answer`)),
         // A TileSprite's texture coordinate at a point of its own is its tile position plus the
-        // point over its tile scale (`renderNodes/texturer/TexturerTileSprite.js:93-102`).
+        // point over its tile scale (`renderNodes/texturer/TexturerTileSprite.js:94-103`).
         repeat: answer(() => {
           const tiled = found().object as Partial<Phaser.GameObjects.TileSprite>;
           if (tiled.type !== 'TileSprite') throw new Error(`${name} repeats nothing`);
@@ -1782,7 +1782,7 @@ export async function clockAhead(page: Page, span: number): Promise<void> {
 /**
  * The clock moved a stride at a time until `done` answers in the page, handed `arg`, a frame drawn at
  * each. A check true on a motion's start frame catches it there on any stride, that frame dropping its
- * delta (`BaseTween.js:561-562`); one true only once it has moved lands up to a stride inside it.
+ * delta (`BaseTween.js:579-580`); one true only once it has moved lands up to a stride inside it.
  */
 export async function framesUntil<T = undefined>(
   page: Page,
@@ -1837,7 +1837,7 @@ export async function claimedOnScreen(page: Page, tile: TileCoords): Promise<voi
 
 /**
  * Two frames drawn after the press that began a motion: a tween's first frame moves it nothing
- * (`BaseTween.js:561`, `TweenData.js:264`), so it counts from the second, a frame either way.
+ * (`BaseTween.js:579`, `TweenData.js:265`), so it counts from the second, a frame either way.
  */
 export async function begun(page: Page): Promise<void> {
   await clockAhead(page, FRAME);
@@ -2288,7 +2288,7 @@ function takersAt(page: Page, at: { x: number; y: number }): Promise<string[]> {
       object === undefined ||
       (object.visible !== false && shown((object.parentContainer ?? null) as Taker | null));
     // Every object made interactive is in a list the input plugin keeps private
-    // (phaser/src/input/InputPlugin.js:304, :525).
+    // (phaser/src/input/InputPlugin.js:347, :657).
     const { _list: takers } = scene.input as unknown as { _list: Taker[] };
     return takers
       .filter((object) => object.input?.enabled === true && shown(object))

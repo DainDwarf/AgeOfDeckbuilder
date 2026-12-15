@@ -46,7 +46,7 @@ export function droppedWithScene(scene: Phaser.Scene, key: string): void {
     scene.textures.remove(key);
   };
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, drop);
-  // Removing a key no texture stands under warns on the console (`TextureManager.js:303-314`).
+  // Removing a key no texture stands under warns on the console (`TextureManager.js:306-317`).
   scene.textures.once(Phaser.Textures.Events.REMOVE_KEY + key, () => {
     scene.events.off(Phaser.Scenes.Events.SHUTDOWN, drop);
   });

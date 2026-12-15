@@ -626,8 +626,8 @@ export function showReckoning(
   { count, taken }: Reckoned,
   space: number,
 ): void {
-  // Each of the two writes compares before it redraws (phaser/src/gameobjects/text/Text.js:651-656,
-  // phaser/src/gameobjects/text/TextStyle.js:625-635).
+  // Each of the two writes compares before it redraws (phaser/src/gameobjects/text/Text.js:653-658,
+  // phaser/src/gameobjects/text/TextStyle.js:661-671).
   reckoning.setText(signedCount(count)).setFontStyle(taken ? ON_THE_PILL : '');
   const after = ownBoxOf(value);
   const start = after.x + after.width + space;

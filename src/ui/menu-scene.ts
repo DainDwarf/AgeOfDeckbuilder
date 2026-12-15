@@ -371,8 +371,8 @@ function download(name: string, text: string): void {
 }
 
 // The browser opens its file window only inside a press of the player's: the screen reacts to a
-// button's release from inside the DOM's own mouseup (phaser/src/input/mouse/MouseManager.js:412,
-// phaser/src/input/InputPlugin.js:2041), so nothing between the release and the click may await.
+// button's release from inside the DOM's own mouseup (phaser/src/input/mouse/MouseManager.js:413,
+// phaser/src/input/InputPlugin.js:2213), so nothing between the release and the click may await.
 /** The browser's own file window, and the text of the file chosen in it once read; none chosen, nothing. */
 function chooseFile(chosen: (text: string) => void): void {
   const input = document.createElement('input');

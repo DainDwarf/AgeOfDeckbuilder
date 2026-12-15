@@ -85,7 +85,7 @@ test('a city’s last population taken by a strike as the turn ends raises no en
     `population-${key}-number`,
   );
   expect(await page.evaluate(endingRaised)).toBe(false);
-  // A frame at a time: a tween's start frame drops its delta, however long the frame (`BaseTween.js:561-562`).
+  // A frame at a time: a tween's start frame drops its delta, however long the frame (`BaseTween.js:579-580`).
   for (let held = 0; held < FLOURISH.length / 2; held += FRAME) await clockAhead(page, FRAME);
   expect(await page.evaluate(endingRaised)).toBe(false);
   expect((await lossShown(page, key)).red).not.toEqual([]);

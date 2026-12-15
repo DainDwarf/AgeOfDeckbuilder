@@ -132,9 +132,8 @@ function screenOnCanvas(game: Phaser.Game): Box {
   };
 }
 
-// A filter camera takes the camera's scroll and zoom, stands at the canvas's corner whatever its place,
-// and lays its sheet down there (`Filters.js:252`, `:536-554`, `renderNodes/Camera.js:143-150`): a
-// panel's mask and the map's filtered layers hold only while every camera is cut at that corner.
+// A mask's source drawn loose is cut without its camera's place (docs/PHASER.md): a panel's mask
+// holds only while every camera is cut at the canvas's corner.
 /**
  * Where a camera holding the design space is cut on the backing store, the whole of it, and what it
  * shows, in the design space's units from its top left corner: the design space and, on a screen
@@ -352,7 +351,7 @@ export function followFactor(scene: Phaser.Scene): void {
 export function holdDesignSpace(scene: Phaser.Scene, camera: Phaser.Cameras.Scene2D.Camera): void {
   onResize(scene, () => {
     // Not left to Phaser's camera manager, which resizes a camera only where it filled the canvas the
-    // RESIZE names as the old one (`CameraManager.js:694-697`).
+    // RESIZE names as the old one (`CameraManager.js:729-732`).
     const { cut, shown } = heldByCamera(scene.game);
     camera
       .setViewport(cut.x, cut.y, cut.width, cut.height)

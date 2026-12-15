@@ -16,7 +16,7 @@ What the game **is**: the standing design. Not a journal of how it came to be �
 - [`LOOK.md`](LOOK.md) — the look: the hands its pictures are painted in and each one's job, how the map, the pieces and the cards wear them, and the packs' terms.
 - [`ages/`](ages/NOMADIC.md) — one content page per age, under the design pages' legend: what the age is made of, with no number on it. [`ages/NOMADIC.md`](ages/NOMADIC.md) is the first, [`ages/STONE.md`](ages/STONE.md) the second.
 - [`GLOSSARY.md`](GLOSSARY.md) — the closed vocabulary of gameplay terms and the synonyms each one forbids.
-- [`PHASER.md`](PHASER.md) — the platform: what Phaser 4.2.1 does that its bundled pages do not say, each fact with its source in the pinned package.
+- [`PHASER.md`](PHASER.md) — the platform: what Phaser 4.3.0 does that its bundled pages do not say, each fact with its source in the pinned package.
 - [`SIMULATOR.md`](SIMULATOR.md) — the headless simulator: what it plays, what a persona may read, and what its numbers can say.
 - [`ASSET-SOURCES.md`](ASSET-SOURCES.md) — where free art, sound, music and fonts come from, with each site's licence terms. Browsed for creativity fuel; used when the look is built.
 

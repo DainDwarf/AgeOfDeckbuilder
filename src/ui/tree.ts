@@ -315,7 +315,7 @@ export function createTree(
         .setOrigin(0, 0)
         .setName(`${name}-${fades ? 'fade' : 'painting'}`);
       // The corners' alphas ramp across the quad the crop keeps, not the whole painting
-      // (`renderNodes/submitter/SubmitterQuad.js:162-165`, `texturer/TexturerImage.js:118-131`).
+      // (`renderNodes/submitter/SubmitterQuad.js:180-183`, `texturer/TexturerImage.js:119-132`).
       if (fades) piece.setAlpha(0, 1, 0, 1);
       ground.add(piece);
       pieces[part] = piece;

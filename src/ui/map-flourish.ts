@@ -223,7 +223,7 @@ export function killedFlourishMark(
 
 /** A flourish's group shown under that name, over every flourish playing beside it. */
 function shownOnTop(layer: Phaser.GameObjects.Layer, name: string): void {
-  // A Layer sorts by depth only when a sort is queued (`src/gameobjects/layer/Layer.js:296-304`),
+  // A Layer sorts by depth only when a sort is queued (`src/gameobjects/layer/Layer.js:326-334`),
   // and a border flourish's depth stands it over this one.
   layer.displayList.bringToTop(layer);
   layer.displayList.queueDepthSort();

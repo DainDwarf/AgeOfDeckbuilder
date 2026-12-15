@@ -235,7 +235,7 @@ export function asGlyph(
 
 /** A text drawn over the dark outline a glyph wears, as wide round it. */
 export function outlinedAsGlyphs(label: Phaser.GameObjects.Text): Phaser.GameObjects.Text {
-  // A Text strokes before it fills (`Text.js:1443`, `:1477`): half its stroke shows round it.
+  // A Text strokes before it fills (`Text.js:1468`, `:1502`): half its stroke shows round it.
   return label.setStroke(css(LOOK.glyphOutline), 2 * OUTLINE);
 }
 

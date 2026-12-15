@@ -293,7 +293,7 @@ function paintBox(image: Phaser.GameObjects.Image): Phaser.Geom.Rectangle {
  * stands in, unscaled and unturned, or the map's own origin.
  */
 export function placeReadAbout(image: Phaser.GameObjects.Image): Point {
-  // Typed as always there, and null outside a container (`GameObject.js:120`).
+  // Typed as always there, and null outside a container (`GameObject.js:121`).
   const parent = image.parentContainer as Phaser.GameObjects.Container | null;
   return parent === null ? { x: 0, y: 0 } : { x: parent.x, y: parent.y };
 }

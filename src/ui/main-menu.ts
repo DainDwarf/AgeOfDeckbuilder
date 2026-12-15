@@ -83,7 +83,7 @@ type Continue = {
 function continueOf(scene: Phaser.Scene, saved: ReturnType<typeof savedOpening>): Continue {
   const middle = DESIGN_WIDTH / 2;
   const reads = saved === undefined ? '' : whereChronicleStands(saved.resumed);
-  // Empty, still one full line tall (phaser/src/gameobjects/text/GetTextSize.js:74-75): greyed keeps the height.
+  // Empty, still one full line tall (phaser/src/gameobjects/text/GetTextSize.js:75-76): greyed keeps the height.
   const line = addText(scene, middle, 0, reads, LINE_STYLE)
     .setOrigin(0.5, 0)
     .setName('main-menu-continue-line')

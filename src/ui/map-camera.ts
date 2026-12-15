@@ -172,7 +172,7 @@ export function createMapCamera(
     const size = screenSize();
     const { mapFrame: frame } = trayNow();
     // Not left to Phaser's camera manager, which resizes a camera only where it filled the canvas the
-    // RESIZE names as the old one (`CameraManager.js:694-697`).
+    // RESIZE names as the old one (`CameraManager.js:729-732`).
     camera.setViewport(cut.x, cut.y, cut.width, cut.height);
     camera.setZoom(factor * zoom);
     const kept = keptNear(centre);

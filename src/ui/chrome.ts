@@ -72,7 +72,7 @@ function lay(
   const room = 2 * margin;
   slice.setSlices(box.width / scale + room, box.height / scale + room, left, right, top, bottom);
   // `setSlices` leaves the display origin a hit test reads where the old size put it
-  // (phaser/src/gameobjects/nineslice/NineSlice.js:428-502, phaser/src/input/InputManager.js:966).
+  // (phaser/src/gameobjects/nineslice/NineSlice.js:431-505, phaser/src/input/InputManager.js:967).
   slice.updateDisplayOrigin();
   return slice.setScale(scale).setPosition(box.x + box.width / 2, box.y + box.height / 2);
 }

@@ -55,8 +55,7 @@ export type PathView = {
 /** One stroke of a line: how wide, in the context's units, its colour and its strength. */
 export type Stroke = { readonly width: number; readonly colour: number; readonly strength: number };
 
-// A Graphics strokes 2 units wide or less without joins or caps (docs/PHASER.md): a round end or
-// join is a canvas's.
+// A Graphics stroke ends square (docs/PHASER.md): a round end is a canvas's.
 /** Strokes what is traced on the context in each stroke in turn, round at its ends and joins. */
 export function strokedRound(
   context: CanvasRenderingContext2D,

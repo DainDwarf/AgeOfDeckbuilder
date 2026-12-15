@@ -656,8 +656,8 @@ export function createMapView(
   const path = createPath(scene, pathGroup);
   const logRings = createLogRings(scene, group(strata.selection, 'log-rings'));
   const marks = group(strata.units, 'units');
-  // A Layer's alpha fades each child apart (`LayerWebGLRenderer.js:96`), one part showing through
-  // another; its filter camera's alpha fades what it composites whole (`renderNodes/Camera.js:312`).
+  // A Layer's alpha fades each child apart (`LayerWebGLRenderer.js:102`), one part showing through
+  // another; its filter camera's alpha fades what it composites whole (`renderNodes/Camera.js:317`).
   marks.enableFilters().filterCamera.setAlpha(LOOK.unitsInCityMode);
   const growLights = group(strata.units, 'grow-lights');
   const cityBadgeLayer = group(strata.units, 'city-badges');

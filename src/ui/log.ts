@@ -158,7 +158,7 @@ export function createLog(
   );
 
   // A Text keeps its context's font synced from its last draw (phaser/src/gameobjects/text/Text.js:
-  // 1348, :1360, :1482), so these measure what a line lays without drawing.
+  // 1373, :1385, :1507), so these measure what a line lays without drawing.
   const rulers = {
     words: addText(scene, 0, 0, ' ', WORDS_STYLE).setVisible(false),
     names: addText(scene, 0, 0, ' ', NAME_STYLE).setVisible(false),

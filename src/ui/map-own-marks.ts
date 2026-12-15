@@ -396,7 +396,7 @@ export function improvementLyingOf(
 }
 
 // A motion tweens a mark's `scale`, which Phaser reads as the mean of its two and writes to both
-// (`Transform.js:125-135`): a ditch's two scales, one signed, ride on the image in its container.
+// (`Transform.js:126-136`): a ditch's two scales, one signed, ride on the image in its container.
 /** The ditches the improvements of a face run from the river, whatever the tile carries. */
 export function ditchesOf(
   face: Pick<Tile, 'improvements'>,
@@ -593,8 +593,8 @@ export function fadeGlyphs(
   { layer }: { readonly layer: Phaser.GameObjects.Layer },
   strength: number,
 ): void {
-  // A Layer's alpha fades each child apart (`LayerWebGLRenderer.js:96`); its filter camera's alpha
-  // fades what it composites whole (`renderNodes/Camera.js:312`), at a pass of its own.
+  // A Layer's alpha fades each child apart (`LayerWebGLRenderer.js:102`); its filter camera's alpha
+  // fades what it composites whole (`renderNodes/Camera.js:317`), at a pass of its own.
   layer.setFiltersForceComposite(strength < 1).filterCamera.setAlpha(strength);
 }
 

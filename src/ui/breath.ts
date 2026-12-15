@@ -59,7 +59,7 @@ function cycling(scene: Phaser.Scene, length: number, moved: (cycles: number) =>
   let passed = 0;
   let at = 0;
   let tween: Phaser.Tweens.Tween;
-  // A repeat hands its update the end it wrapped from, a whole cycle on (`TweenData.js:326-359`).
+  // A repeat hands its update the end it wrapped from, a whole cycle on (`TweenData.js:327-360`).
   const next = (): void => {
     tween = atWallClock(
       scene,
@@ -105,7 +105,7 @@ export function cycle(
   return held(scene, () => cycling(scene, length, moved), still);
 }
 
-// Long: a cycle's tween moves nothing on its first frame (`BaseTween.js:561`, `TweenData.js:264`),
+// Long: a cycle's tween moves nothing on its first frame (`BaseTween.js:579`, `TweenData.js:265`),
 // so each new cycle loses the clock a frame.
 /** How long one cycle of a clock counting seconds runs, in milliseconds. */
 const CLOCK_CYCLE = 60_000;

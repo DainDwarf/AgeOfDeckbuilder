@@ -135,7 +135,7 @@ export function asRiverMouth(
 }
 
 // Phaser scales an object before it turns it, and a container's transform over its child's
-// (`TransformMatrix.js:892-907`, `ContainerWebGLRenderer.js:42-55`): the straight is pressed on the
+// (`TransformMatrix.js:893-917`, `ContainerWebGLRenderer.js:43-56`): the straight is pressed on the
 // regular lattice and squashed onto the map's by its container.
 /**
  * A container holding one image from the river sheet made to wear his straight river pressed into
