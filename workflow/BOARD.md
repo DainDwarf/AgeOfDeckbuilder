@@ -13,4 +13,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **A restored context keeps a texture's filter** — `docs/PHASER.md`'s claim that a restored context makes a texture anew with its mipmaps corrected, the trap comments that repeat it cut, and the listeners cut down to what a restore does lose.
+- **A restored context keeps a texture's filter** — `docs/PHASER.md` _Textures_ says a restored context remakes a texture with the filter it was last given and a canvas's `refresh` gives back the config's, no comment under `src/` says a restore brings the mipmaps back, the marble's and the disc shadow's filter are set once, and the one restore listener left re-applies the anisotropy alone. Doc-impact: `docs/PHASER.md`. [board/restored-context-keeps-filter.md](board/restored-context-keeps-filter.md)
