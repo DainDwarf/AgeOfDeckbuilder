@@ -12,7 +12,8 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The early ages' music** — a chronicle of the Nomadic Age or of the Stone Age plays one playlist the two share, a few pieces one after another, each loaded as it is wanted and never at the boot; the Sound window gains Music's row and Mute in background, which stops all sound while the game's window is not in front.
+- **The early ages' music** — a chronicle of the Nomadic Age or of the Stone Age plays the playlist the two share, eight pieces prepared in the store, one after another, each fetched as its turn comes and never at the boot; the Sound window lists Music, Sound effects, Mute in background and Streamer mode, each kept in the browser; Credits names the music's two makers; `e2e/sound.spec.ts` proves it. Doc-impact: `docs/INTERFACE.md`, `docs/PHASER.md`, `docs/ASSET-SOURCES.md`. [board/the-early-ages-music.md](board/the-early-ages-music.md)
+- **Every asset in the store** — every pack the game ships sits in the store, none in the public repository, and the dogma says so: "everything in the store is an easier rule to follow, and I don't like the idea of being an extra source of publicly available place for those artist's work".
 - **Combat's sounds** — a blow, near or far, a unit killed, a capture and war declared.
 - **The city's sounds** — a building built, an improvement placed, the city settled, a tile claimed, softly, a population arriving, a population killed and a unit entering the map.
 - **City mode's and the windows' sounds** — city mode coming in and going, and a window coming and going: the menu, a browse and a card shown large.
