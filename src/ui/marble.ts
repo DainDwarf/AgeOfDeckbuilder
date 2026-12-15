@@ -48,7 +48,10 @@ export function createMarble(
   };
 }
 
-/** The marble's texture made anew under its key as a canvas, its file painted under the marble's wash. */
+/**
+ * The marble's texture made anew under its key as a canvas, its file painted under the marble's wash,
+ * and read without its mipmaps, which draw a line along a TileSprite's every seam (docs/PHASER.md).
+ */
 export function washMarble(textures: Phaser.Textures.TextureManager): void {
   const file = textures.get(MARBLE_FILE.key).getSourceImage() as HTMLImageElement;
   textures.remove(MARBLE_FILE.key);
@@ -59,12 +62,5 @@ export function washMarble(textures: Phaser.Textures.TextureManager): void {
   context.fillStyle = cssWash({ colour: LOOK.scrim.colour, strength: LOOK.marbleWash });
   context.fillRect(0, 0, file.width, file.height);
   washed.refresh();
-}
-
-/**
- * The marble's texture read without its mipmaps, which draw a line along a TileSprite's every seam;
- * a restored context makes it anew with them (docs/PHASER.md).
- */
-export function filterMarble(textures: Phaser.Textures.TextureManager): void {
-  textures.get(MARBLE_FILE.key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+  washed.setFilter(Phaser.Textures.FilterMode.LINEAR);
 }

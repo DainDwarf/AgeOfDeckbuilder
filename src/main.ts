@@ -24,7 +24,7 @@ import { css, LOOK } from './ui/look';
 import { MainMenu } from './ui/main-menu';
 import { MAIN_MENU_PICTURE } from './ui/main-menu-picture';
 import { MapScene } from './ui/map-scene';
-import { filterMarble, washMarble } from './ui/marble';
+import { washMarble } from './ui/marble';
 import { MARBLE_FILE } from './ui/marble-picture';
 import {
   BUILDING_SHEET,
@@ -190,13 +190,11 @@ game.events.once(Phaser.Core.Events.READY, () => {
   const renderer = game.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
   drawSheets(game.textures, SHEETS, decoded, WHOLES);
   washMarble(game.textures);
-  const filter = (): void => {
+  filterAnisotropically(renderer, game.textures, SHEETS);
+  // A restored context makes every texture anew without the anisotropy (docs/PHASER.md).
+  renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, () => {
     filterAnisotropically(renderer, game.textures, SHEETS);
-    filterMarble(game.textures);
-  };
-  filter();
-  // A restored context makes every texture anew, without the filter (docs/PHASER.md).
-  renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, filter);
+  });
   // The screen the boot opens reaches into the scenes started ahead of it as it is created: one started
   // after it has no handle yet to be reached by, and the boot throws.
   game.scene.start('console');

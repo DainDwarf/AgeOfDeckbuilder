@@ -12,5 +12,3 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
-
-- **A restored context keeps a texture's filter** — `docs/PHASER.md` _Textures_ says a restored context remakes a texture with the filter it was last given and a canvas's `refresh` gives back the config's, no comment under `src/` says a restore brings the mipmaps back, the marble's and the disc shadow's filter are set once, and the one restore listener left re-applies the anisotropy alone. Doc-impact: `docs/PHASER.md`. [board/restored-context-keeps-filter.md](board/restored-context-keeps-filter.md)

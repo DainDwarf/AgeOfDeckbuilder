@@ -263,15 +263,7 @@ export function createDiscShadow(
   for (const hexagon of hexagons) tracedPolygon(context, hexagon);
   for (let lay = 0; lay < laid; lay++) context.fill();
   texture.refresh();
-  const unmipped = (): void => {
-    texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
-  };
-  unmipped();
-  // A restored context makes the texture anew with its mipmaps (docs/PHASER.md).
-  scene.renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, unmipped);
-  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-    scene.renderer.off(Phaser.Renderer.Events.RESTORE_WEBGL, unmipped);
-  });
+  texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
   const painted = { x: origin.x, y: origin.y, width, height };
   return beyondBoxes(painted, inside)
     .flatMap((piece) => boxNear(piece, hexagons, room) ?? [])
