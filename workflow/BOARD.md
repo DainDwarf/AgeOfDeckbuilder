@@ -8,7 +8,17 @@ Before intake: `- **Title** — what it is about.` After intake: `- **Title** �
 
 The look's pool — the ideas each rung takes, the fits and colour readings accepted until this version, the cursor finding — is [`LOOK.md`](LOOK.md), read at each rung's cut and deleted at the close.
 
-- **Sound and music** — last, so a version closed early still looks whole.
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
+
+- **The interface's sounds** — a press on a button and a window coming and going are heard, every sound of the game going through one table whose loudness a Sound window of Settings sets.
+- **The early ages' music** — a chronicle of the Nomadic Age or of the Stone Age plays one playlist the two share, a few pieces one after another, each loaded as it is wanted and never at the boot.
+- **Combat's sounds** — a blow, near or far, a unit killed, a capture and war declared.
+- **The city's sounds** — a building built, an improvement placed, the city settled, a tile claimed, softly, a population arriving, a population killed and a unit entering the map.
+- **City mode's sounds** — city mode coming in and going.
+- **The cards' and the turn's sounds** — the shuffle, the draw, income's yields and the turn's banner.
+- **The windows' and the ledger's sounds** — a deal's window rising, an event's as a reward's, the capstone's window and its landing, and an achievement reached.
+- **The ending's stingers** — a victory's and a defeat's, the music lowering under them.
+- **The meta's music and sounds** — the screens of the meta play a music of their own, and a technology learned and a card bought are heard.
+- **A card played and a unit's walk, as a test** — each heard over whole turns, then kept, kept as an option off by default, or dropped.

@@ -1,6 +1,6 @@
 # Interface
 
-> How any screen is worked: the menu and what it lists, the keys and how they are rebound, the address, a failed boot, a refused save, the tutorials, the debug console, the window, a change of screen, and what stands over what. A design page, under [`DESIGN.md`](DESIGN.md)'s legend. How any screen is pressed is [`PRESSES.md`](PRESSES.md)'s; what a press does to a thing only a chronicle has is [`CHRONICLE-SCREEN.md`](CHRONICLE-SCREEN.md)'s and [`MAP-SCREEN.md`](MAP-SCREEN.md)'s, and to one only the meta has, [`META-SCREENS.md`](META-SCREENS.md)'s.
+> How any screen is worked: the menu and what it lists, the keys and how they are rebound, the address, a failed boot, a refused save, the tutorials, the debug console, the window, a change of screen, what is heard, and what stands over what. A design page, under [`DESIGN.md`](DESIGN.md)'s legend. How any screen is pressed is [`PRESSES.md`](PRESSES.md)'s; what a press does to a thing only a chronicle has is [`CHRONICLE-SCREEN.md`](CHRONICLE-SCREEN.md)'s and [`MAP-SCREEN.md`](MAP-SCREEN.md)'s, and to one only the meta has, [`META-SCREENS.md`](META-SCREENS.md)'s.
 
 ## The menu ✅
 
@@ -61,6 +61,10 @@ The screen is laid out in units, 1280 by 720 at the least, and drawn at the wind
 **Between the navbar's three screens the navbar stands still.** The press sinks the pressed button in its well and lifts the one that stood, at once, and the room under the navbar alone fades out and in, the navbar standing whole over it, its reading and its Menu button among it.
 
 **From the press on, the screen being left reacts to nothing**, a key no more than a press, the navbar standing still among it, and the pointer wears the arrow over it; the screen opened reacts from the first frame it is drawn, while it fades in, and what it raises as it opens fades in with it. A window standing over the screen as its press goes through — the menu's, the launch warning — goes down at the press, and the screen fades out without it. A press that changes screen again while the screen opened fades in fades it out from where the dark then stands. The debug console stands over the dark.
+
+## What is heard ✅
+
+**Everything heard is a sound effect, a stinger or music, and none of it is heard but as the player's settings say.** A **sound effect** marks a moment for the ear, under the music. A **stinger** is a short phrase of music that marks a moment over the music, which lowers under it. **Music** plays under both: a chronicle plays its age's, a few pieces one after another, and the screens of the meta play their own.
 
 ## What stands over what ✅
 
