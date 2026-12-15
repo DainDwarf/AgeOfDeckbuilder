@@ -42,6 +42,7 @@ import { css, darkeningOf, LOOK } from './look';
 import {
   CLICKS,
   hitPointInWorld,
+  lostFocusLetsGo,
   NO_REACTION,
   onHover,
   onLetGoOffCanvas,
@@ -477,7 +478,7 @@ export type ChromeSlider = {
 /**
  * A slider of the kit named `name`, its track's right end at `right` and its middle on `y`: a left
  * press on it, `height` tall, takes hold as it lands, `moved` hearing the share the pointer stands the
- * handle at, then and at each move, until `letGo` hears the press let go wherever it is.
+ * handle at until `letGo` hears the player let go, wherever, and not a lost focus.
  */
 export function createChromeSlider(
   scene: Phaser.Scene,
@@ -548,7 +549,7 @@ export function createChromeSlider(
     if (grip === undefined) return;
     grip = undefined;
     light();
-    letGo();
+    if (!lostFocusLetsGo()) letGo();
   });
 
   return {

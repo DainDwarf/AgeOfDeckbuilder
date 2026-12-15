@@ -20,14 +20,29 @@ export function letGoOfPress(game: Phaser.Game): void {
   );
 }
 
+let lettingGoOnBlur = false;
+
 /**
  * The release the browser withholds: a window that loses focus mid-press delivers no `mouseup`, so
  * Phaser's drag stays in flight and the next press starts nothing.
  */
 export function releaseOnBlur(game: Phaser.Game): void {
   game.events.on(Phaser.Core.Events.BLUR, () => {
-    letGoOfPress(game);
+    // Phaser hands the window's `mouseup` to every scene before `dispatchEvent` returns
+    // (phaser/src/input/mouse/MouseManager.js:426-437, phaser/src/input/InputManager.js:772-782,
+    // :525-546), so the flag stands through every let-go this one causes.
+    lettingGoOnBlur = true;
+    try {
+      letGoOfPress(game);
+    } finally {
+      lettingGoOnBlur = false;
+    }
   });
+}
+
+/** Whether a press let go now is let go because the game's window lost focus, and not by the player. */
+export function lostFocusLetsGo(): boolean {
+  return lettingGoOnBlur;
 }
 
 /** Which moves landing on an interactive object of a scene it keeps from the scenes beneath. */
