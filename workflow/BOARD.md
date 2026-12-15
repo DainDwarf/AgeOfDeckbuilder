@@ -13,5 +13,5 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The batch back on its texture units** — the batch no longer held to one texture unit, now that 4.3.0 fixes the tear it worked around: a rotated Text whole under software drawing, and the software frame measured before and after.
+- **The batch back on its texture units** — `src/main.ts` no longer holds the batch to one texture unit, `docs/PHASER.md` holds no entry on the rotated Text's tear and states what the batch's units cost, a rotated card's text stands whole under software drawing, and CI's time on the delivered commit is read against the runs before it. Doc-impact: `docs/PHASER.md`. [board/batch-back-on-texture-units.md](board/batch-back-on-texture-units.md)
 - **A restored context keeps a texture's filter** — `docs/PHASER.md`'s claim that a restored context makes a texture anew with its mipmaps corrected, the trap comments that repeat it cut, and the listeners cut down to what a restore does lose.
