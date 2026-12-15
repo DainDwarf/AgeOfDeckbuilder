@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOUDNESSES, loudnessAfter, parseLoudness, serialiseLoudness } from './sound-effects';
+import { LOUDNESSES, loudnessAt, parseLoudness, serialiseLoudness } from './sound-effects';
 
 describe('the sound effects’ loudness kept in the browser', () => {
   it('comes back as it was left', () => {
@@ -15,10 +15,12 @@ describe('the sound effects’ loudness kept in the browser', () => {
   it('stands at 50% when what was kept is not one of the loudnesses', () => {
     for (const kept of [
       '',
-      '10',
-      '60',
+      '12',
+      '62',
+      '05',
       '101',
-      '-25',
+      '105',
+      '-5',
       '25.5',
       '0.5',
       'loud',
@@ -30,12 +32,21 @@ describe('the sound effects’ loudness kept in the browser', () => {
   });
 });
 
-describe('a press on the sound effects’ loudness', () => {
-  it('moves it to the next loudness, and 100% back to 0%', () => {
-    expect(loudnessAfter(0)).toBe(25);
-    expect(loudnessAfter(25)).toBe(50);
-    expect(loudnessAfter(50)).toBe(75);
-    expect(loudnessAfter(75)).toBe(100);
-    expect(loudnessAfter(100)).toBe(0);
+describe('a place along the sound effects’ slider', () => {
+  it('stands for 0% at its start, 100% at its end, and the nearest step of 5% between', () => {
+    expect(loudnessAt(0)).toBe(0);
+    expect(loudnessAt(1)).toBe(100);
+    expect(loudnessAt(0.5)).toBe(50);
+    expect(loudnessAt(0.26)).toBe(25);
+    expect(loudnessAt(0.28)).toBe(30);
+    expect(loudnessAt(0.02)).toBe(0);
+    expect(loudnessAt(0.98)).toBe(100);
+  });
+
+  it('stands for 0% before its start and 100% past its end, however far', () => {
+    expect(loudnessAt(-0.01)).toBe(0);
+    expect(loudnessAt(-40)).toBe(0);
+    expect(loudnessAt(1.01)).toBe(100);
+    expect(loudnessAt(40)).toBe(100);
   });
 });

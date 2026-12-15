@@ -22,12 +22,21 @@ import {
   RIM,
   type RibbonPiece,
   SHADOW_MARGIN,
+  SLIDER_HANDLE,
+  SLIDER_TRACK,
   STEEL,
   WINDOW_BAND,
   WINDOW_BAND_FOOT,
   WINDOW_RIM,
 } from './chrome-kit';
-import { addText, type Box, ownBoxOf, type SizedStyle, UI_FONT } from './design-space';
+import {
+  addText,
+  type Box,
+  ownBoxOf,
+  pointUnderCamera,
+  type SizedStyle,
+  UI_FONT,
+} from './design-space';
 import { asGlyph, glyphMark, SIGN_SHARE } from './glyphs';
 import { css, darkeningOf, LOOK } from './look';
 import {
@@ -38,6 +47,7 @@ import {
   onLetGoOffCanvas,
   pressedWhere,
   reactsTo,
+  tookHold,
 } from './pointer';
 import type { SoundName } from './sounds';
 import { text } from './text';
@@ -448,6 +458,109 @@ export function createPressableWell(
     () => well.light(false),
   );
   return well;
+}
+
+/**
+ * A slider's measures: how long its track stands and how thick, how wide its handle, how far past
+ * each end of its track a press lands on it, and how far inside the track its fill stands, as a share
+ * of the track's thickness.
+ */
+const SLIDER = { length: 200, thick: 8, handle: 22, reach: 4, fillInset: 0.2 };
+
+/** A slider of the kit: its parts, and its handle stood again. */
+export type ChromeSlider = {
+  readonly parts: readonly Phaser.GameObjects.GameObject[];
+  /** The handle's middle stood that share of its way from the track's start to its end, the fill up to it. */
+  stand(share: number): void;
+};
+
+/**
+ * A slider of the kit named `name`, its track's right end at `right` and its middle on `y`: a left
+ * press on it, `height` tall, takes hold as it lands, `moved` hearing the share the pointer stands the
+ * handle at, then and at each move, until `letGo` hears the press let go wherever it is.
+ */
+export function createChromeSlider(
+  scene: Phaser.Scene,
+  name: string,
+  { right, y, height }: { readonly right: number; readonly y: number; readonly height: number },
+  { moved, letGo }: { readonly moved: (share: number) => void; readonly letGo: () => void },
+): ChromeSlider {
+  const { length, thick, handle: across, reach, fillInset } = SLIDER;
+  const left = right - length;
+  const middle = left + length / 2;
+  /** How far the handle's middle runs, from half a handle inside the track's start to half a handle inside its end. */
+  const travel = length - across;
+  const inset = fillInset * thick;
+
+  const track = sliceOf(scene, SLIDER_TRACK).setName(`${name}-track`);
+  fit(track, SLIDER_TRACK, { x: left, y: y - thick / 2, width: length, height: thick });
+  const { colour, strength } = LOOK.sliderFill;
+  const fill = scene.add
+    .rectangle(left + inset, y, 1, thick - 2 * inset, colour, strength)
+    .setOrigin(0, 0.5)
+    .setRounded(thick / 2 - inset)
+    .setName(`${name}-fill`);
+  const handle = sliceOf(scene, SLIDER_HANDLE).setName(`${name}-handle`);
+  fit(handle, SLIDER_HANDLE, { x: -across / 2, y: y - across / 2, width: across, height: across });
+  const veil = scene.add
+    .circle(0, y, across / 2, LOOK.underPointer.colour, LOOK.underPointer.strength)
+    .setVisible(false)
+    .setName(`${name}-veil`);
+  const press = scene.add
+    .zone(middle, y, length + 2 * reach, height)
+    .setName(name)
+    .setInteractive();
+  reactsTo(press, () => ({ takesHold: true }));
+
+  /** The share the handle stands at, and how far right of the handle's middle the pointer took it while held. */
+  let stood = 0;
+  let grip: number | undefined;
+  const light = (): void => {
+    veil.setVisible(hover.hovered || grip !== undefined);
+  };
+  const hover = onHover(press, light, light);
+
+  /** How far right of the track's middle the pointer stands, in the slider's own units. */
+  const along = (pointer: Phaser.Input.Pointer): number => {
+    const world = pointUnderCamera(scene.cameras.main, pointer.x, pointer.y);
+    return press.getWorldTransformMatrix().applyInverse(world.x, world.y).x;
+  };
+  const handleAlong = (): number => (stood - 0.5) * travel;
+  const shareAt = (at: number): number => at / travel + 0.5;
+
+  press.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+    if (pressOf(pointer) !== 'left') return;
+    const at = along(pointer);
+    const off = at - handleAlong();
+    grip = Math.abs(off) <= across / 2 ? off : 0;
+    tookHold('left');
+    light();
+    moved(shareAt(at - grip));
+  });
+  const followed = (pointer: Phaser.Input.Pointer): void => {
+    if (grip !== undefined) moved(shareAt(along(pointer) - grip));
+  };
+  scene.input.on('pointermove', followed);
+  press.once('destroy', () => {
+    scene.input.off('pointermove', followed);
+  });
+  onLeftLetGo(scene, press, () => {
+    if (grip === undefined) return;
+    grip = undefined;
+    light();
+    letGo();
+  });
+
+  return {
+    parts: [track, fill, handle, veil, press],
+    stand(share) {
+      stood = share;
+      const at = left + across / 2 + share * travel;
+      handle.setX(at);
+      veil.setX(at);
+      fill.setVisible(share > 0).setSize(at - fill.x, thick - 2 * inset);
+    },
+  };
 }
 
 /** The kit's counter chip, drawn nowhere until `placeChromeCounter` lays it. */

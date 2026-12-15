@@ -1,11 +1,13 @@
 import { expect, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
-import { loudnessAfter, parseLoudness } from '../src/ui/sound-effects';
+import { loudnessAt, parseLoudness } from '../src/ui/sound-effects';
 import { text } from '../src/ui/text';
 import {
   click,
   mainMenuShown,
   onScreen,
+  pieceOnScreenOf,
+  readings,
   readNames,
   rested,
   standing,
@@ -65,10 +67,24 @@ function loudnessRead(loudness: number): string {
   return text('sound.loudness', { loudness });
 }
 
-/** A press on the Sound effects row, waited for until it reads that loudness. */
-async function pressedTo(page: Page, loudness: number): Promise<void> {
-  await click(page, ROW);
+/** The Sound effects row waited for until it reads that loudness. */
+async function reads(page: Page, loudness: number): Promise<void> {
   await expect.poll(() => textOf(page, `${ROW}-label`)).toBe(loudnessRead(loudness));
+}
+
+/**
+ * Where the Sound effects slider's handle runs across the page, its middle half a handle inside each
+ * end of the track, the height of the track's middle, and the share of the run a point across stands at.
+ */
+async function sliderOnScreen(
+  page: Page,
+): Promise<{ from: number; to: number; y: number; shareOf: (x: number) => number }> {
+  const read = await readings(page, [`${ROW}-track`, `${ROW}-handle`]);
+  const track = pieceOnScreenOf(read(`${ROW}-track`));
+  const handle = pieceOnScreenOf(read(`${ROW}-handle`));
+  const from = track.x + handle.width / 2;
+  const to = track.x + track.width - handle.width / 2;
+  return { from, to, y: track.y + track.height / 2, shareOf: (x) => (x - from) / (to - from) };
 }
 
 test('a press on a button is heard as the press and one on a row of Graphics as the switch; a press on a greyed button, a key and a press dragged off its button are heard as nothing', async ({
@@ -107,36 +123,45 @@ test('a press on a button is heard as the press and one on a row of Graphics as 
   expect(problems).toEqual([]);
 });
 
-test('Sound lists the Sound effects row, reading 50% until it is pressed; a press moves it to the next loudness, heard as the switch, a reload opens on it, and at 0% a press is heard as nothing', async ({
+test('Sound lists the Sound effects row, reading 50% until its slider is moved; a press on the track reads the loudness of that place as it lands and is heard as the switch once let go, the handle dragged past the track’s start reads 0% and is heard as nothing, and a reload opens on the loudness kept', async ({
   page,
 }) => {
   const problems = watch(page);
-  const first = parseLoudness(null);
-  const kept = loudnessAfter(first);
   await readNames(page);
   await page.goto('/');
   await mainMenuRecorded(page);
 
   await opened(page, 'main-menu-settings', 'settings');
   await opened(page, 'settings-sound', 'sound');
-  expect(await textOf(page, `${ROW}-label`)).toBe(loudnessRead(first));
-  await pressedTo(page, kept);
+  expect(await textOf(page, `${ROW}-label`)).toBe(loudnessRead(parseLoudness(null)));
+
+  const slider = await sliderOnScreen(page);
+  const landed = Math.round(slider.from + 0.8 * (slider.to - slider.from));
+  const pressed = loudnessAt(slider.shareOf(landed));
+  await page.mouse.move(landed, slider.y);
+  await page.mouse.down();
+  await reads(page, pressed);
+  expect(await soundsPlayed(page)).toEqual(['press', 'press']);
+  await page.mouse.up();
+  await expect.poll(() => soundsPlayed(page)).toEqual(['press', 'press', 'switch']);
+
+  await rested(page);
+  const handle = await onScreen(page, `${ROW}-handle`);
+  const dropped = Math.round(slider.from - 60 * handle.unit);
+  const dragged = loudnessAt(slider.shareOf(dropped));
+  await page.mouse.move(handle.x, handle.y);
+  await page.mouse.down();
+  await page.mouse.move(dropped, handle.y - 40 * handle.unit, { steps: 4 });
+  await reads(page, dragged);
+  await page.mouse.up();
+  await rested(page);
   expect(await soundsPlayed(page)).toEqual(['press', 'press', 'switch']);
 
   await page.reload();
   await mainMenuRecorded(page);
   await opened(page, 'main-menu-settings', 'settings');
   await opened(page, 'settings-sound', 'sound');
-  expect(await textOf(page, `${ROW}-label`)).toBe(loudnessRead(kept));
-
-  const heard = ['press', 'press'];
-  for (let loudness = loudnessAfter(kept); ; loudness = loudnessAfter(loudness)) {
-    await pressedTo(page, loudness);
-    if (loudness === 0) break;
-    heard.push('switch');
-  }
-  await opened(page, 'sound-back', 'settings');
-  expect(await soundsPlayed(page)).toEqual(heard);
+  expect(await textOf(page, `${ROW}-label`)).toBe(loudnessRead(dragged));
 
   expect(problems).toEqual([]);
 });

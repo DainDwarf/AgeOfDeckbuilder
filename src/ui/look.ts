@@ -32,7 +32,10 @@ export type Look = {
    * to it, and the health the attack would remove on its health bar.
    */
   readonly attack: number;
-  /** The veil a pile's round and a well a press lands on wear under the pointer, under their words and signs. */
+  /**
+   * The veil a pile's round, a well a press lands on and a slider's handle wear under the pointer,
+   * under their words and signs.
+   */
   readonly underPointer: Wash;
   /** The strength the sign of a pile holding no card is darkened by. */
   readonly emptyPileSign: number;
@@ -184,6 +187,8 @@ export type Look = {
   readonly deckRowFaint: number;
   readonly scrollbarTrack: number;
   readonly scrollbarThumb: number;
+  /** What a slider's track is filled in from its start to its handle's middle: how much the slider stands at. */
+  readonly sliderFill: Wash;
   /** The strength a stack of the collection stands at whose every copy the deck holds. */
   readonly whollyHeld: number;
   /** The edge around the city section's row of a deck. */
@@ -382,6 +387,7 @@ export const LOOK: Look = {
   deckRowFaint: 0.62,
   scrollbarTrack: 0x2c3340,
   scrollbarThumb: 0x9aa1a9,
+  sliderFill: { colour: 0xd9a441, strength: 0.8 },
   whollyHeld: 0.5,
   cityRowEdge: 0xd4d7db,
   cardEdge: 0x6f757d,

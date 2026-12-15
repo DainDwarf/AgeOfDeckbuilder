@@ -137,6 +137,20 @@ export const COUNTER: Fitted = {
   height: 104,
 };
 
+/** The kit's slider's track, its rounded ends inside its side cuts. */
+export const SLIDER_TRACK: Fitted = {
+  frame: `${KIT}/slider_track.png`,
+  cuts: { left: 26, top: 24, right: 26, bottom: 24 },
+  height: 28,
+};
+
+/** The kit's slider's handle, its cuts meeting in its middle: a box as wide as tall draws it round. */
+export const SLIDER_HANDLE: Fitted = {
+  frame: `${KIT}/slider_handle.png`,
+  cuts: { left: 52, top: 52, right: 52, bottom: 52 },
+  height: 84,
+};
+
 /** The kit's red badge, drawn whole: its frame, and how wide its file of 88 pixels is inside its shadow. */
 export const KIT_BADGE = { frame: `${KIT}/badge_normal.png`, width: 88 - 2 * SHADOW_MARGIN };
 
@@ -458,15 +472,22 @@ const BUTTON_FILES: readonly Retouched[] = [
 
 export const CHROME_SHEET: Sheet = {
   key: CHROME_SHEET_KEY,
+  // The sheet is cut row by row in this order (`roomIn`): another order may leave the frames made
+  // after the files no room on it. A button's file left out is refused as the sheet is drawn, its
+  // retouch among `BUTTON_FILES` finding no file to retouch (`drawSheet`).
   files: [
     PANEL.frame,
     MODAL,
-    ...BUTTON_FILES.map(({ file }) => file),
+    ...Object.values(BUTTONS.gold.looks),
+    SLIDER_TRACK.frame,
+    ...Object.values(BUTTONS.silver.looks),
     INACTIVE_TAB.frame,
     COUNTER.frame,
     KIT_BADGE.frame,
     RIBBON.frame,
     FIELD.frame,
+    STEEL.frame,
+    SLIDER_HANDLE.frame,
     BANNER,
   ],
   retouched: [

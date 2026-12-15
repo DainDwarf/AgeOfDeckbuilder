@@ -12,7 +12,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The Sound window's sliders** — the Sound window's Sound effects row is a slider of the kit's, dragged, setting the loudness by steps of 5% and heard once as it is let go; `e2e/sound.spec.ts` proves it. Doc-impact: `docs/INTERFACE.md`, `docs/PRESSES.md`, `docs/LOOK.md`. [board/the-sound-windows-sliders.md](board/the-sound-windows-sliders.md)
 - **The early ages' music** — a chronicle of the Nomadic Age or of the Stone Age plays one playlist the two share, a few pieces one after another, each loaded as it is wanted and never at the boot; the Sound window gains Music's row and Mute in background, which stops all sound while the game's window is not in front.
 - **Combat's sounds** — a blow, near or far, a unit killed, a capture and war declared.
 - **The city's sounds** — a building built, an improvement placed, the city settled, a tile claimed, softly, a population arriving, a population killed and a unit entering the map.

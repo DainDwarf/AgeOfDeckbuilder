@@ -301,22 +301,32 @@ export function boxAcross(box: Box, across: (x: number, y: number) => Point): Bo
   return { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y };
 }
 
+// A camera turns about the middle of its viewport, which is where `centerOn` puts what it holds; a
+// viewport narrower than the canvas stands off the canvas's origin by the camera's own x and y.
+// `stratumOf`'s `onCanvas` turns this back and stays in step with it.
+/** Where a canvas point falls in the world the camera paints, read off the camera as it stands. */
+export function pointUnderCamera(
+  camera: Phaser.Cameras.Scene2D.Camera,
+  x: number,
+  y: number,
+): Point {
+  const half = { x: camera.width / 2, y: camera.height / 2 };
+  return {
+    x: camera.scrollX + half.x + (x - camera.x - half.x) / camera.zoomX,
+    y: camera.scrollY + half.y + (y - camera.y - half.y) / camera.zoomY,
+  };
+}
+
 /** One stratum and the camera it is painted by, for whoever stands something on it. */
 export function stratumOf(
   layer: Phaser.GameObjects.Layer,
   camera: Phaser.Cameras.Scene2D.Camera,
 ): Stratum {
-  // A camera turns about the middle of its viewport, which is where `centerOn` puts what it holds;
-  // a viewport narrower than the canvas stands off the canvas's origin by the camera's own x and y.
   return {
     layer,
     camera,
     at(x, y) {
-      const half = { x: camera.width / 2, y: camera.height / 2 };
-      return {
-        x: camera.scrollX + half.x + (x - camera.x - half.x) / camera.zoomX,
-        y: camera.scrollY + half.y + (y - camera.y - half.y) / camera.zoomY,
-      };
+      return pointUnderCamera(camera, x, y);
     },
     onCanvas(x, y) {
       const half = { x: camera.width / 2, y: camera.height / 2 };

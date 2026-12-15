@@ -21,6 +21,7 @@ import type { ButtonSign } from './cast';
 import {
   type ChromeWindow,
   createChromeButton,
+  createChromeSlider,
   createChromeWindow,
   createLitWell,
   createPressableWell,
@@ -62,8 +63,13 @@ import { drawPayout, type Payout, type PayoutLook } from './payout';
 import { onClick, onHover } from './pointer';
 import { campaignHeld } from './save-entry';
 import { pointInBox } from './scroll';
-import { pressSoundEffects, soundEffectsLoudness } from './sound-effects';
-import type { SoundName } from './sounds';
+import {
+  LOUDNESSES,
+  loudnessAt,
+  setSoundEffectsLoudness,
+  soundEffectsLoudness,
+} from './sound-effects';
+import { playSound, type SoundName } from './sounds';
 import { lightingReactions } from './stack';
 import { type TextKey, text } from './text';
 import { STANDOFF, type Tooltip } from './tooltip';
@@ -155,8 +161,8 @@ const WINDOWS: Record<
   {
     readonly title: TextKey;
     readonly lines?: readonly TextKey[];
-    /** The rows a press turns, top down, over the buttons. */
-    readonly turnedRows?: readonly TurnedRowAt[];
+    /** The rows of settings, top down, over the buttons. */
+    readonly settingRows?: readonly SettingRowAt[];
     /** The buttons listed one under the other, in order, or the two laid side by side. */
     readonly buttons?: readonly MenuPress[];
     readonly pair?: readonly [MenuPress, MenuPress];
@@ -180,13 +186,13 @@ const WINDOWS: Record<
   controls: { title: 'menu.controls', from: 'settings' },
   graphics: {
     title: 'menu.graphics',
-    turnedRows: [fullscreenRow, sizeRow, speedRow, ambientRow],
+    settingRows: [fullscreenRow, sizeRow, speedRow, ambientRow],
     buttons: ['back'],
     from: 'settings',
   },
   sound: {
     title: 'menu.sound',
-    turnedRows: [soundEffectsRow],
+    settingRows: [soundEffectsRow],
     buttons: ['back'],
     from: 'settings',
   },
@@ -570,10 +576,10 @@ function buttonsLaid(
   }
 }
 
-/** How far down a window's body its buttons stand, under the rows a press turns where it holds any. */
+/** How far down a window's body its buttons stand, under its rows of settings where it holds any. */
 function rowsAbove(which: MenuWindow): number {
-  const { turnedRows } = WINDOWS[which];
-  return turnedRows === undefined ? 0 : rowsHeight(turnedRows.length) + PADDING;
+  const { settingRows } = WINDOWS[which];
+  return settingRows === undefined ? 0 : rowsHeight(settingRows.length) + PADDING;
 }
 
 /** How far below the title a window's own content reaches, the padding above it included. */
@@ -863,16 +869,39 @@ function sizeRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameObject[
   );
 }
 
-/** The Sound effects row, reading how loud the sound effects are, a press moving it to the next. */
+/**
+ * The Sound effects row: its slider setting how loud the sound effects are, its track ending a little
+ * left of the room the loudness is read in at the row's right end, heard as the switch as it is let go.
+ */
 function soundEffectsRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameObject[] {
-  return keptRow(
+  const name = 'sound-sound-effects';
+  const reads = (loudness: number): string => text('sound.loudness', { loudness });
+  const reading = addText(scene, ROW_RIGHT, y, reads(LOUDNESSES[LOUDNESSES.length - 1]), WELL_STYLE)
+    .setOrigin(1, 0.5)
+    .setName(`${name}-label`);
+  const read = (): void => {
+    reading.setText(reads(soundEffectsLoudness()));
+    slider.stand(soundEffectsLoudness() / 100);
+  };
+  const slider = createChromeSlider(
     scene,
-    y,
-    'sound-sound-effects',
-    text('sound.sound-effects'),
-    () => text('sound.loudness', { loudness: soundEffectsLoudness() }),
-    pressSoundEffects,
+    name,
+    // Measured before `read` sets the loudness: the reading stands at 100%, its widest, until then.
+    { right: ROW_RIGHT - ownBoxOf(reading).width - 10, y, height: ROW_HEIGHT },
+    {
+      moved: (share) => {
+        const loudness = loudnessAt(share);
+        if (loudness === soundEffectsLoudness()) return;
+        setSoundEffectsLoudness(loudness);
+        read();
+      },
+      letGo: () => {
+        playSound(scene.game, 'switch');
+      },
+    },
   );
+  read();
+  return [rowLabel(scene, text('sound.sound-effects'), y), ...slider.parts, reading];
 }
 
 /** The Fullscreen row, a press asking the browser and the row reading what it did. */
@@ -900,14 +929,14 @@ function fullscreenRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameO
   return parts;
 }
 
-/** A row a press turns, its middle on `y`: its parts. */
-type TurnedRowAt = (scene: Phaser.Scene, y: number) => Phaser.GameObjects.GameObject[];
+/** A row of a setting, its middle on `y`: its parts. */
+type SettingRowAt = (scene: Phaser.Scene, y: number) => Phaser.GameObjects.GameObject[];
 
-/** The rows a press turns in a window, top down from `top`. */
-function layTurnedRows(
+/** The rows of settings in a window, top down from `top`. */
+function laySettingRows(
   scene: Phaser.Scene,
   root: Phaser.GameObjects.Container,
-  rows: readonly TurnedRowAt[],
+  rows: readonly SettingRowAt[],
   top: number,
 ): void {
   rows.forEach((row, index) => {
@@ -1269,7 +1298,7 @@ function layWindow(
     root.add(ruleOver(scene, links, 'menu-links-rule'));
     root.add(linksRow(scene, links + LINKS_RULE_ROOM, on));
   }
-  if (shape.turnedRows !== undefined) layTurnedRows(scene, root, shape.turnedRows, body);
+  if (shape.settingRows !== undefined) laySettingRows(scene, root, shape.settingRows, body);
 
   const asked = { root, chrome, top, height };
   if (credits !== undefined) {
