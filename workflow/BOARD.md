@@ -13,6 +13,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **Phaser 4.3.0** — the pin moved from 4.2.1 to 4.3.0, shapes and strokes drawn as 4.3.0 draws them, and `docs/PHASER.md` read again on it: every citation on 4.3.0's lines, each entry whose mechanism changed restated, the entries a fix made moot gone, the diamond's among them.
+- **Phaser 4.3.0** — `package.json` pins 4.3.0 with the lockfile to match, every citation in `docs/PHASER.md` points at 4.3.0's line for its claim, the diamond's entry and every other a fix made moot gone, the texture unit's and the restored context's entries left to their lines, no page or trap comment naming 4.2.1, and check, test and lint green. Doc-impact: `docs/PHASER.md`, `docs/index.md`. [board/phaser-4-3-0.md](board/phaser-4-3-0.md)
 - **The batch back on its texture units** — the batch no longer held to one texture unit, now that 4.3.0 fixes the tear it worked around: a rotated Text whole under software drawing, and the software frame measured before and after.
 - **A restored context keeps a texture's filter** — `docs/PHASER.md`'s claim that a restored context makes a texture anew with its mipmaps corrected, the trap comments that repeat it cut, and the listeners cut down to what a restore does lose.
