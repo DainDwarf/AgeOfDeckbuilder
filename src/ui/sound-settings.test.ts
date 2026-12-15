@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { LOUDNESSES, loudnessAt, parseLoudness, serialiseLoudness } from './sound-effects';
+import {
+  LOUDNESSES,
+  loudnessAt,
+  parseLoudness,
+  serialiseLoudness,
+  switchedOf,
+} from './sound-settings';
+import { serialiseSwitch } from './storage';
 
-describe('the sound effects’ loudness kept in the browser', () => {
+describe('a loudness kept in the browser', () => {
   it('comes back as it was left', () => {
     for (const loudness of LOUDNESSES) {
       expect(parseLoudness(serialiseLoudness(loudness))).toBe(loudness);
@@ -32,7 +39,7 @@ describe('the sound effects’ loudness kept in the browser', () => {
   });
 });
 
-describe('a place along the sound effects’ slider', () => {
+describe('a place along a loudness’s slider', () => {
   it('stands for 0% at its start, 100% at its end, and the nearest step of 5% between', () => {
     expect(loudnessAt(0)).toBe(0);
     expect(loudnessAt(1)).toBe(100);
@@ -48,5 +55,21 @@ describe('a place along the sound effects’ slider', () => {
     expect(loudnessAt(-40)).toBe(0);
     expect(loudnessAt(1.01)).toBe(100);
     expect(loudnessAt(40)).toBe(100);
+  });
+});
+
+describe('Mute in background and Streamer mode kept in the browser', () => {
+  it('read On and Off until the player turns them, and where what was kept is neither on nor off', () => {
+    for (const kept of [null, '', 'true', 'On', '1', '{"on":false}']) {
+      expect(switchedOf('mute-in-background', kept)).toBe(true);
+      expect(switchedOf('streamer-mode', kept)).toBe(false);
+    }
+  });
+
+  it('come back as they were turned', () => {
+    for (const on of [true, false]) {
+      expect(switchedOf('mute-in-background', serialiseSwitch(on))).toBe(on);
+      expect(switchedOf('streamer-mode', serialiseSwitch(on))).toBe(on);
+    }
   });
 });

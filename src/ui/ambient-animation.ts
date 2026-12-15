@@ -1,4 +1,4 @@
-import { store, stored } from './storage';
+import { serialiseSwitch, store, stored, switchKept } from './storage';
 
 /**
  * Where the browser keeps Ambient animation once the player has pressed it, apart from what the
@@ -11,13 +11,7 @@ export const AMBIENT_ANIMATION_ENTRY = 'age-of-deckbuilder.ambient-animation';
  * unless the system asks for less motion. What is kept and reads neither is as if nothing were.
  */
 export function ambientAnimationOf(kept: string | null, lessAsked: boolean): boolean {
-  if (kept === 'on') return true;
-  if (kept === 'off') return false;
-  return !lessAsked;
-}
-
-export function serialiseAmbientAnimation(on: boolean): string {
-  return on ? 'on' : 'off';
+  return switchKept(kept, !lessAsked);
 }
 
 /** What the browser keeps and what the system asks as last heard, read the first time either is asked for. */
@@ -55,7 +49,7 @@ export function ambientAnimation(): boolean {
 
 /** Ambient animation turned to what it does not read, and kept: the system is followed no more. */
 export function pressAmbientAnimation(): void {
-  const kept = serialiseAmbientAnimation(!ambientAnimation());
+  const kept = serialiseSwitch(!ambientAnimation());
   store(AMBIENT_ANIMATION_ENTRY, kept);
   changed({ ...readNow(), kept });
 }

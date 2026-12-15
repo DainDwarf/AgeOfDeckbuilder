@@ -139,6 +139,20 @@ Every pack in this folder is recorded here the moment it enters the repository, 
 - **Licence:** CC0 1.0, <http://creativecommons.org/publicdomain/zero/1.0/>, as the pack's `License.txt` has it: "Credit (Kenney or www.kenney.nl) would be nice but is not mandatory." No credit is required; the Credits window gives one.
 - **Credit:** Sound effects: Kenney, [kenney.nl](https://kenney.nl)
 
+## Kevin MacLeod's music
+
+- **What:** five pieces in `store/kevin-macleod/`: _Black Bird_, _Firesong_, _Lotus_, _Rite of Passage_ and _The Sky of our Ancestors_. Each is changed from his file: re-encoded to Ogg Vorbis, the silence at its two ends cut, its loudness lowered.
+- **From:** Kevin MacLeod, <https://incompetech.com/music/royalty-free/>, each piece's page by its ISRC there, USUAN1100599, USUAN1100598, USUAN1900019, USUAN1100829 and USUAN1700056; released from 2009 to 2019, the mp3 files as downloaded on 2026-12-15.
+- **Licence:** CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>, as each piece's page has it: "Licensed under Creative Commons: By Attribution 4.0 License". Credit is required: each title, his name, his site, the licence, and that the files were changed, which this entry says. A video that plays his music may be claimed for it: the game leaves his pieces out under Streamer mode.
+- **Credit:** Music: Kevin MacLeod, [incompetech.com](https://incompetech.com): "Black Bird", "Firesong", "Lotus", "Rite of Passage" and "The Sky of our Ancestors", CC BY 4.0
+
+## Primeval
+
+- **What:** three pieces of Preston Peak's pack in `store/primeval/`: _Bony Village_, _Encountering the Beasts_ and _Exploring Pangaea_. Each is changed from his file: its loop laid three times end to end and faded over its last seconds, re-encoded to Ogg Vorbis, its loudness changed.
+- **From:** Preston Peak, <https://ppeak.itch.io/primeval>, the pack's WAV files as downloaded on 2026-12-15.
+- **Licence:** his own terms, as the pack's page has them: a commercial game may use the music, edited, looped and cut, and ship it as a part of the game; never resold, sublicensed or handed out as audio files on their own, and never registered with a system that claims videos. The page says "No AI was used in the creation of this music pack." Credit is asked: "Music by Preston Peak". The files sit in the store, never in this repository.
+- **Credit:** Music: Preston Peak, [ppeak.itch.io](https://ppeak.itch.io/primeval)
+
 ## ambientCG's Marble 016
 
 - **What:** a photograph of polished black marble, repeating without a seam, 2048 by 2048 pixels, in `marble/`: `marble016-color.jpg`, the pack's colour map alone, the pack's other maps and files left out.

@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { assetAt } from './sheet';
-import { soundEffectsLoudness } from './sound-effects';
+import { loudnessOf } from './sound-settings';
 
 /** A sound of the game, by its name. */
 export type SoundName = 'press' | 'switch';
@@ -55,7 +55,7 @@ export function takeSounds(game: Phaser.Game, decoded: SoundsDecoded): void {
  * nothing where the setting stands at 0% or the browser could not decode the sound's file.
  */
 export function playSound(game: Phaser.Game, name: SoundName): void {
-  const setting = soundEffectsLoudness();
+  const setting = loudnessOf('sound-effects');
   // Phaser throws on a key its audio cache does not hold (docs/PHASER.md).
   if (setting === 0 || !game.cache.audio.exists(name)) return;
   const { loudness, drift } = SOUNDS[name];

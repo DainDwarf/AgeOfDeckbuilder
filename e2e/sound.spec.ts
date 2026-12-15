@@ -1,17 +1,32 @@
 import { expect, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
-import { loudnessAt, parseLoudness } from '../src/ui/sound-effects';
-import { text } from '../src/ui/text';
+import { CATALOGUE } from '../src/content/catalogue';
+import { type Piece, PLAYLISTS, playlistOf } from '../src/ui/playlist';
 import {
+  loudnessAt,
+  parseLoudness,
+  type SoundSetting,
+  type Switched,
+  switchedOf,
+} from '../src/ui/sound-settings';
+import { text } from '../src/ui/text';
+import { learnedWithNeeds, technologiesReaching } from '../tools/learned-with-needs';
+import {
+  capstoneClosed,
   click,
+  launchedAs,
+  mainMenuOver,
   mainMenuShown,
+  onOffRead,
   onScreen,
   pieceOnScreenOf,
+  pressContinue,
   readings,
   readNames,
   rested,
   standing,
   textOf,
+  tutoredCampaign,
   watch,
 } from './chronicle-screen';
 
@@ -22,7 +37,21 @@ declare global {
   }
 }
 
-const ROW = 'sound-sound-effects';
+/** The Sound window's rows, by the setting each sets. */
+const ROWS: Record<SoundSetting, string> = {
+  music: 'sound-music',
+  'sound-effects': 'sound-sound-effects',
+  'mute-in-background': 'sound-mute-in-background',
+  'streamer-mode': 'sound-streamer-mode',
+};
+
+/** The rows in the order the window lists them. */
+const LISTED = [
+  ROWS.music,
+  ROWS['sound-effects'],
+  ROWS['mute-in-background'],
+  ROWS['streamer-mode'],
+];
 
 /** Every sound the game's sound manager is asked to play from now on recorded by its name, and played. */
 async function recordSounds(page: Page): Promise<void> {
@@ -62,29 +91,76 @@ async function opened(page: Page, button: string, opens: string): Promise<void> 
   await rested(page);
 }
 
-/** What the Sound effects row reads at that loudness. */
+/** The Sound window opened from the main menu standing, through Settings. */
+async function soundOpened(page: Page): Promise<void> {
+  await opened(page, 'main-menu-settings', 'settings');
+  await opened(page, 'settings-sound', 'sound');
+}
+
+/** What a loudness's row reads at that loudness. */
 function loudnessRead(loudness: number): string {
   return text('sound.loudness', { loudness });
 }
 
-/** The Sound effects row waited for until it reads that loudness. */
-async function reads(page: Page, loudness: number): Promise<void> {
-  await expect.poll(() => textOf(page, `${ROW}-label`)).toBe(loudnessRead(loudness));
+/** The loudness's row waited for until it reads that loudness. */
+async function reads(page: Page, row: string, loudness: number): Promise<void> {
+  await expect.poll(() => textOf(page, `${row}-label`)).toBe(loudnessRead(loudness));
 }
 
 /**
- * Where the Sound effects slider's handle runs across the page, its middle half a handle inside each
- * end of the track, the height of the track's middle, and the share of the run a point across stands at.
+ * How far down the page each row stands and what each reads, in the order the window lists them, in
+ * one question to the page.
+ */
+async function rowsRead(page: Page): Promise<{ downs: number[]; reads: string[] }> {
+  const seen = await readings(page, [...LISTED, ...LISTED.map((row) => `${row}-label`)]);
+  return {
+    downs: LISTED.map((row) => seen(row).boundsOnScreen.y),
+    reads: LISTED.map((row) => seen(`${row}-label`).text ?? ''),
+  };
+}
+
+/**
+ * Where a loudness's slider's handle runs across the page, its middle half a handle inside each end of
+ * the track, the height of the track's middle, and the share of the run a point across stands at.
  */
 async function sliderOnScreen(
   page: Page,
+  row: string,
 ): Promise<{ from: number; to: number; y: number; shareOf: (x: number) => number }> {
-  const read = await readings(page, [`${ROW}-track`, `${ROW}-handle`]);
-  const track = pieceOnScreenOf(read(`${ROW}-track`));
-  const handle = pieceOnScreenOf(read(`${ROW}-handle`));
+  const read = await readings(page, [`${row}-track`, `${row}-handle`]);
+  const track = pieceOnScreenOf(read(`${row}-track`));
+  const handle = pieceOnScreenOf(read(`${row}-handle`));
   const from = track.x + handle.width / 2;
   const to = track.x + track.width - handle.width / 2;
   return { from, to, y: track.y + track.height / 2, shareOf: (x) => (x - from) / (to - from) };
+}
+
+/** Every piece of every playlist, once. */
+const PIECES: readonly Piece[] = [...new Set(Object.values(PLAYLISTS).flat())];
+
+/** The piece of a playlist an address fetches, and nothing for any other address. */
+function pieceAt(url: string): Piece | undefined {
+  const { pathname } = new URL(url);
+  return PIECES.find(({ file }) => pathname.endsWith(`/assets/${file}`));
+}
+
+/**
+ * The pieces of the playlists the page asks for from now on, each once, in the order first asked for;
+ * those the server answered, and those it refused.
+ */
+function piecesAsked(page: Page): { asked: Piece[]; answered: Set<Piece>; refused: Piece[] } {
+  const seen = { asked: [] as Piece[], answered: new Set<Piece>(), refused: [] as Piece[] };
+  page.on('request', (request) => {
+    const piece = pieceAt(request.url());
+    if (piece !== undefined && !seen.asked.includes(piece)) seen.asked.push(piece);
+  });
+  page.on('response', (response) => {
+    const piece = pieceAt(response.url());
+    if (piece === undefined) return;
+    if (response.ok()) seen.answered.add(piece);
+    else seen.refused.push(piece);
+  });
+  return seen;
 }
 
 test('a press on a button is heard as the press and one on a row of Graphics as the switch; a press on a greyed button, a key and a press dragged off its button are heard as nothing', async ({
@@ -123,7 +199,7 @@ test('a press on a button is heard as the press and one on a row of Graphics as 
   expect(problems).toEqual([]);
 });
 
-test('Sound lists the Sound effects row, reading 50% until its slider is moved; a press on the track reads the loudness of that place as it lands and is heard as the switch once let go, the handle dragged past the track’s start reads 0% and is heard as nothing, and a reload opens on the loudness kept', async ({
+test('Sound lists Music, Sound effects, Mute in background and Streamer mode, reading 50%, 50%, On and Off until the player turns them; a press on Sound effects’ track reads the loudness of that place as it lands and is heard as the switch once let go, the handle dragged past the track’s start reads 0% and is heard as nothing, and a reload opens on the loudness kept', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -131,37 +207,141 @@ test('Sound lists the Sound effects row, reading 50% until its slider is moved; 
   await page.goto('/');
   await mainMenuRecorded(page);
 
-  await opened(page, 'main-menu-settings', 'settings');
-  await opened(page, 'settings-sound', 'sound');
-  expect(await textOf(page, `${ROW}-label`)).toBe(loudnessRead(parseLoudness(null)));
+  await soundOpened(page);
+  const listed = await rowsRead(page);
+  expect(listed.downs).toEqual([...listed.downs].sort((one, other) => one - other));
+  expect(new Set(listed.downs).size).toBe(LISTED.length);
+  expect(listed.reads).toEqual([
+    loudnessRead(parseLoudness(null)),
+    loudnessRead(parseLoudness(null)),
+    onOffRead(switchedOf('mute-in-background', null)),
+    onOffRead(switchedOf('streamer-mode', null)),
+  ]);
 
-  const slider = await sliderOnScreen(page);
+  const row = ROWS['sound-effects'];
+  const slider = await sliderOnScreen(page, row);
   const landed = Math.round(slider.from + 0.8 * (slider.to - slider.from));
   const pressed = loudnessAt(slider.shareOf(landed));
   await page.mouse.move(landed, slider.y);
   await page.mouse.down();
-  await reads(page, pressed);
+  await reads(page, row, pressed);
   expect(await soundsPlayed(page)).toEqual(['press', 'press']);
   await page.mouse.up();
   await expect.poll(() => soundsPlayed(page)).toEqual(['press', 'press', 'switch']);
 
   await rested(page);
-  const handle = await onScreen(page, `${ROW}-handle`);
+  const handle = await onScreen(page, `${row}-handle`);
   const dropped = Math.round(slider.from - 60 * handle.unit);
   const dragged = loudnessAt(slider.shareOf(dropped));
   await page.mouse.move(handle.x, handle.y);
   await page.mouse.down();
   await page.mouse.move(dropped, handle.y - 40 * handle.unit, { steps: 4 });
-  await reads(page, dragged);
+  await reads(page, row, dragged);
   await page.mouse.up();
   await rested(page);
   expect(await soundsPlayed(page)).toEqual(['press', 'press', 'switch']);
 
   await page.reload();
   await mainMenuRecorded(page);
-  await opened(page, 'main-menu-settings', 'settings');
-  await opened(page, 'settings-sound', 'sound');
-  expect(await textOf(page, `${ROW}-label`)).toBe(loudnessRead(dragged));
+  await soundOpened(page);
+  expect(await textOf(page, `${row}-label`)).toBe(loudnessRead(dragged));
+
+  expect(problems).toEqual([]);
+});
+
+test('a press on Music’s track reads the loudness of that place and is heard as the switch once let go; a press on Mute in background and on Streamer mode turns each, heard as the switch; and a reload opens on what was kept', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  await readNames(page);
+  await page.goto('/');
+  await mainMenuRecorded(page);
+  await soundOpened(page);
+
+  const slider = await sliderOnScreen(page, ROWS.music);
+  const landed = Math.round(slider.from + 0.3 * (slider.to - slider.from));
+  const pressed = loudnessAt(slider.shareOf(landed));
+  await page.mouse.move(landed, slider.y);
+  await page.mouse.down();
+  await reads(page, ROWS.music, pressed);
+  await page.mouse.up();
+  await expect.poll(() => soundsPlayed(page)).toEqual(['press', 'press', 'switch']);
+
+  await rested(page);
+  const turned = (setting: Switched): string => onOffRead(!switchedOf(setting, null));
+  for (const setting of ['mute-in-background', 'streamer-mode'] as const) {
+    await click(page, ROWS[setting]);
+    await expect.poll(() => textOf(page, `${ROWS[setting]}-label`)).toBe(turned(setting));
+  }
+  expect(await soundsPlayed(page)).toEqual(['press', 'press', 'switch', 'switch', 'switch']);
+
+  await page.reload();
+  await mainMenuRecorded(page);
+  await soundOpened(page);
+  expect((await rowsRead(page)).reads).toEqual([
+    loudnessRead(pressed),
+    loudnessRead(parseLoudness(null)),
+    turned('mute-in-background'),
+    turned('streamer-mode'),
+  ]);
+
+  expect(problems).toEqual([]);
+});
+
+test('no piece of a playlist is asked for at the boot or on the main menu; a chronicle opened asks for one piece of its age’s playlist and no other, and the one opened next, Streamer mode turned on meanwhile, asks for another that no video may be claimed for', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const age = Object.keys(CATALOGUE.ages)
+    .filter((each) => playlistOf(each).length > 0)
+    .at(-1);
+  if (age === undefined) throw new Error('no age of the catalogue holds a playlist');
+  const playlist = playlistOf(age);
+  const campaign = learnedWithNeeds(
+    CATALOGUE,
+    tutoredCampaign(),
+    technologiesReaching(CATALOGUE, age),
+  );
+  const pieces = piecesAsked(page);
+  const { asked } = pieces;
+  /** Every piece asked for waited for until the server answers it, and none refused. */
+  const answered = async (): Promise<void> => {
+    await expect.poll(() => asked.every((piece) => pieces.answered.has(piece))).toBe(true);
+    expect(pieces.refused).toEqual([]);
+  };
+
+  await mainMenuOver(page, launchedAs(1, campaign), campaign);
+  await rested(page);
+  expect(asked).toEqual([]);
+
+  await pressContinue(page);
+  await expect.poll(() => asked.length).toBe(1);
+  expect(playlist).toContain(asked[0]);
+  await answered();
+  await expect.poll(() => standing(page, 'capstone')).toBe(true);
+  await rested(page);
+  await capstoneClosed(page);
+  await opened(page, 'menu-button', 'menu');
+  await click(page, 'menu-main-menu');
+  await mainMenuShown(page);
+  await rested(page);
+  expect(asked).toHaveLength(1);
+
+  await soundOpened(page);
+  await click(page, ROWS['streamer-mode']);
+  await expect
+    .poll(() => textOf(page, `${ROWS['streamer-mode']}-label`))
+    .toBe(onOffRead(!switchedOf('streamer-mode', null)));
+  for (const window of ['sound', 'settings']) {
+    await page.keyboard.press('Escape');
+    await expect.poll(() => standing(page, window)).toBe(false);
+  }
+
+  await pressContinue(page);
+  await expect.poll(() => asked.length).toBe(2);
+  expect(playlist).toContain(asked[1]);
+  expect(asked[1].claimed).toBe(false);
+  await answered();
 
   expect(problems).toEqual([]);
 });

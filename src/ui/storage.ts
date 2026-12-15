@@ -37,6 +37,18 @@ export function store(key: string, text: string): void {
   }
 }
 
+/** A setting a press turns on or off, as the browser keeps it. */
+export function serialiseSwitch(on: boolean): string {
+  return on ? 'on' : 'off';
+}
+
+/** A setting a press turns on or off, as kept: `unkept` where nothing kept reads on or off. */
+export function switchKept(kept: string | null, unkept: boolean): boolean {
+  if (kept === 'on') return true;
+  if (kept === 'off') return false;
+  return unkept;
+}
+
 /** Nothing kept under the key any more. */
 export function unstore(key: string): void {
   try {

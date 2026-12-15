@@ -1,11 +1,11 @@
 import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
 import { unitsToAct } from '../src/rules/chronicle';
-import { AMBIENT_ANIMATION_ENTRY, serialiseAmbientAnimation } from '../src/ui/ambient-animation';
+import { AMBIENT_ANIMATION_ENTRY } from '../src/ui/ambient-animation';
 import { BOB_TO_REST, CAPSTONE_BREATH, SELECTION_BREATH, UNIT_BOB } from '../src/ui/breath';
 import { STANDING_GLINT } from '../src/ui/ending-shape';
 import { FLOURISH } from '../src/ui/flourish';
-import { text } from '../src/ui/text';
+import { serialiseSwitch } from '../src/ui/storage';
 import {
   AMBIENT_ANIMATION_ROW,
   beforeTheLanding,
@@ -26,6 +26,7 @@ import {
   landed,
   landingWhole,
   namedStanding,
+  onOffRead,
   openSaved,
   plantEntry,
   playedOnHeldClock,
@@ -47,12 +48,7 @@ const LABEL = `${ROW}-label`;
 
 /** The pages this one loads from now on opening with Ambient animation off, kept as a press keeps it. */
 async function plantedOff(page: Page): Promise<void> {
-  await plantEntry(page, AMBIENT_ANIMATION_ENTRY, serialiseAmbientAnimation(false));
-}
-
-/** What the row reads, On or Off. */
-function reads(on: boolean): string {
-  return text(on ? 'graphics.on' : 'graphics.off');
+  await plantEntry(page, AMBIENT_ANIMATION_ENTRY, serialiseSwitch(false));
 }
 
 /** The strength each part of the glow round the folded ledger's tab stands at. */
@@ -84,27 +80,27 @@ test('Ambient animation reads Off where the system asks for less motion and On w
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openSaved(page, opened);
   await intoGraphics(page);
-  expect(await textOf(page, LABEL)).toBe(reads(false));
+  expect(await textOf(page, LABEL)).toBe(onOffRead(false));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await expect.poll(() => textOf(page, LABEL)).toBe(reads(true));
+  await expect.poll(() => textOf(page, LABEL)).toBe(onOffRead(true));
 
   await click(page, ROW);
-  await expect.poll(() => textOf(page, LABEL)).toBe(reads(false));
+  await expect.poll(() => textOf(page, LABEL)).toBe(onOffRead(false));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await rested(page);
-  expect(await textOf(page, LABEL)).toBe(reads(false));
+  expect(await textOf(page, LABEL)).toBe(onOffRead(false));
 
   await reloadedOnCapstone(page);
   await capstoneClosed(page);
   await intoGraphics(page);
-  expect(await textOf(page, LABEL)).toBe(reads(false));
+  expect(await textOf(page, LABEL)).toBe(onOffRead(false));
 
   await click(page, ROW);
-  await expect.poll(() => textOf(page, LABEL)).toBe(reads(true));
+  await expect.poll(() => textOf(page, LABEL)).toBe(onOffRead(true));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await rested(page);
-  expect(await textOf(page, LABEL)).toBe(reads(true));
+  expect(await textOf(page, LABEL)).toBe(onOffRead(true));
 
   expect(problems).toEqual([]);
 });
@@ -126,9 +122,9 @@ test('turned Off under the menu while the units still to act bob and the selecte
   await swayed(page, [enemy], lit);
 
   await walkedIntoGraphics(page);
-  expect(await textOf(page, LABEL)).toBe(reads(true));
+  expect(await textOf(page, LABEL)).toBe(onOffRead(true));
   await click(page, ROW);
-  expect(await textOf(page, LABEL)).toBe(reads(false));
+  expect(await textOf(page, LABEL)).toBe(onOffRead(false));
   expect(await selectedRim(page)).toEqual(rim);
   await clockAhead(page, BOB_TO_REST + UNIT_BOB);
   await swayed(page, [...lit, enemy], []);
@@ -137,7 +133,7 @@ test('turned Off under the menu while the units still to act bob and the selecte
   expect(await selectedRim(page)).toEqual(rim);
 
   await click(page, ROW);
-  expect(await textOf(page, LABEL)).toBe(reads(true));
+  expect(await textOf(page, LABEL)).toBe(onOffRead(true));
   expect(await selectedRim(page)).toEqual(rim);
   await clockAhead(page, SELECTION_BREATH / 4);
   expect(await selectedRim(page)).not.toEqual(rim);
@@ -174,7 +170,7 @@ test('with Ambient animation off, a capstone landing with the ledger folded brin
   await walkedIntoGraphics(page);
   expect(await tabGlow(page)).toEqual(steady);
   await click(page, ROW);
-  expect(await textOf(page, LABEL)).toBe(reads(true));
+  expect(await textOf(page, LABEL)).toBe(onOffRead(true));
   expect(await tabGlow(page)).toEqual(steady);
   await clockAhead(page, CAPSTONE_BREATH / 2);
   const deepest = await tabGlow(page);

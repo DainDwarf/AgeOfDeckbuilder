@@ -1,8 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
-import { AMBIENT_ANIMATION_ENTRY, serialiseAmbientAnimation } from '../src/ui/ambient-animation';
+import { AMBIENT_ANIMATION_ENTRY } from '../src/ui/ambient-animation';
 import { css, darkeningOf, LOOK } from '../src/ui/look';
 import { MAIN_MENU_PICTURE, MAIN_MENU_SLIDE, slideTimeAt } from '../src/ui/main-menu-picture';
 import type { NavbarScreen } from '../src/ui/navbar';
+import { serialiseSwitch } from '../src/ui/storage';
 import { text } from '../src/ui/text';
 import { buildVersion } from '../tools/version';
 import {
@@ -128,7 +129,7 @@ test('the main menu opens on its picture standing where its slide starts, its mi
   page,
 }) => {
   const problems = watch(page);
-  await plantEntry(page, AMBIENT_ANIMATION_ENTRY, serialiseAmbientAnimation(false));
+  await plantEntry(page, AMBIENT_ANIMATION_ENTRY, serialiseSwitch(false));
   await readNames(page);
 
   await page.setViewportSize(DESIGN_WINDOW);

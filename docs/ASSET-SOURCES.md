@@ -20,7 +20,8 @@ Licence shorthand: **CC0** needs nothing; **CC BY** needs the author credited, w
 
 ## Music
 
-- [Incompetech](https://incompetech.com/music/royalty-free/) — Kevin MacLeod's catalogue, CC BY with the attribution string the site generates per title.
+- [Incompetech](https://incompetech.com/music/royalty-free/) — Kevin MacLeod's catalogue, CC BY with the attribution string the site generates per title, and a video that plays a piece of his may be claimed for it: his pieces are left out under Streamer mode.
+- [Primeval](https://ppeak.itch.io/primeval) — Preston Peak's prehistoric loops, his own terms: in a game, credited, never handed out on their own, and no one may register them for claims.
 - [OpenGameArt music](https://opengameart.org/art-search-advanced?field_art_type_tid%5B%5D=12) — many CC0 and CC BY loops.
 
 ## Fonts

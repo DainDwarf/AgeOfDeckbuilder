@@ -1889,6 +1889,11 @@ async function walkedOn(page: Page, name: string, next: string): Promise<void> {
 /** The Graphics window's Ambient animation row, which a press on turns it. */
 export const AMBIENT_ANIMATION_ROW = 'graphics-ambient-animation';
 
+/** What a row a press turns on or off reads, On or Off. */
+export function onOffRead(on: boolean): string {
+  return text(on ? 'graphics.on' : 'graphics.off');
+}
+
 /** From the chronicle screen into Graphics on the held clock, the way the player walks there. */
 export async function walkedIntoGraphics(page: Page): Promise<void> {
   await walkedOn(page, 'menu-button', 'menu');

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ambientAnimationOf, serialiseAmbientAnimation } from './ambient-animation';
+import { ambientAnimationOf } from './ambient-animation';
+import { serialiseSwitch } from './storage';
 
 describe('Ambient animation', () => {
   it('reads what the system asks for while nothing is kept: off where it asks for less motion, on otherwise', () => {
@@ -10,7 +11,7 @@ describe('Ambient animation', () => {
   it('once pressed, comes back as it was kept, whatever the system asks', () => {
     for (const on of [true, false]) {
       for (const lessAsked of [true, false]) {
-        expect(ambientAnimationOf(serialiseAmbientAnimation(on), lessAsked)).toBe(on);
+        expect(ambientAnimationOf(serialiseSwitch(on), lessAsked)).toBe(on);
       }
     }
   });

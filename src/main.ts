@@ -36,6 +36,7 @@ import {
 } from './ui/marks';
 import { medallionSheet } from './ui/medallion-picture';
 import { MenuScene } from './ui/menu-scene';
+import { followMusic } from './ui/music';
 import { OverlayScene, standMetaScreen } from './ui/overlay-scene';
 import { followPointer, releaseOnBlur } from './ui/pointer';
 import { regionSheet } from './ui/region-pictures';
@@ -211,3 +212,4 @@ followPixelRatio(game);
 followPointer(game);
 releaseOnBlur(game);
 readMouseKeys(game);
+followMusic(game, CATALOGUE);

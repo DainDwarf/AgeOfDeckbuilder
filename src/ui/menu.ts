@@ -64,11 +64,15 @@ import { onClick, onHover } from './pointer';
 import { campaignHeld } from './save-entry';
 import { pointInBox } from './scroll';
 import {
+  type Heard,
   LOUDNESSES,
   loudnessAt,
-  setSoundEffectsLoudness,
-  soundEffectsLoudness,
-} from './sound-effects';
+  loudnessOf,
+  pressSwitched,
+  type Switched,
+  setLoudness,
+  switchedOn,
+} from './sound-settings';
 import { playSound, type SoundName } from './sounds';
 import { lightingReactions } from './stack';
 import { type TextKey, text } from './text';
@@ -192,7 +196,12 @@ const WINDOWS: Record<
   },
   sound: {
     title: 'menu.sound',
-    settingRows: [soundEffectsRow],
+    settingRows: [
+      (scene, y) => loudnessRow(scene, y, 'music'),
+      (scene, y) => loudnessRow(scene, y, 'sound-effects'),
+      (scene, y) => switchedRow(scene, y, 'mute-in-background'),
+      (scene, y) => switchedRow(scene, y, 'streamer-mode'),
+    ],
     buttons: ['back'],
     from: 'settings',
   },
@@ -828,6 +837,11 @@ function keptRow(
   return parts;
 }
 
+/** What a row a press turns on or off reads, On or Off. */
+function onOffRead(on: boolean): string {
+  return text(on ? 'graphics.on' : 'graphics.off');
+}
+
 /** The Ambient animation row, reading whether what loops by itself moves, a press turning it. */
 function ambientRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameObject[] {
   return keptRow(
@@ -835,7 +849,7 @@ function ambientRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameObje
     y,
     'graphics-ambient-animation',
     text('graphics.ambient-animation'),
-    () => text(ambientAnimation() ? 'graphics.on' : 'graphics.off'),
+    () => onOffRead(ambientAnimation()),
     pressAmbientAnimation,
     onAmbientAnimation,
   );
@@ -870,18 +884,23 @@ function sizeRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameObject[
 }
 
 /**
- * The Sound effects row: its slider setting how loud the sound effects are, its track ending a little
- * left of the room the loudness is read in at the row's right end, heard as the switch as it is let go.
+ * A loudness's row: its slider setting how loud that kind of what is heard is, its track ending a
+ * little left of the room the loudness is read in at the row's right end, heard as the switch as it is
+ * let go.
  */
-function soundEffectsRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameObject[] {
-  const name = 'sound-sound-effects';
+function loudnessRow(
+  scene: Phaser.Scene,
+  y: number,
+  heard: Heard,
+): Phaser.GameObjects.GameObject[] {
+  const name = `sound-${heard}`;
   const reads = (loudness: number): string => text('sound.loudness', { loudness });
   const reading = addText(scene, ROW_RIGHT, y, reads(LOUDNESSES[LOUDNESSES.length - 1]), WELL_STYLE)
     .setOrigin(1, 0.5)
     .setName(`${name}-label`);
   const read = (): void => {
-    reading.setText(reads(soundEffectsLoudness()));
-    slider.stand(soundEffectsLoudness() / 100);
+    reading.setText(reads(loudnessOf(heard)));
+    slider.stand(loudnessOf(heard) / 100);
   };
   const slider = createChromeSlider(
     scene,
@@ -891,8 +910,8 @@ function soundEffectsRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.Gam
     {
       moved: (share) => {
         const loudness = loudnessAt(share);
-        if (loudness === soundEffectsLoudness()) return;
-        setSoundEffectsLoudness(loudness);
+        if (loudness === loudnessOf(heard)) return;
+        setLoudness(heard, loudness);
         read();
       },
       letGo: () => {
@@ -901,7 +920,25 @@ function soundEffectsRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.Gam
     },
   );
   read();
-  return [rowLabel(scene, text('sound.sound-effects'), y), ...slider.parts, reading];
+  return [rowLabel(scene, text(`sound.${heard}`), y), ...slider.parts, reading];
+}
+
+/** A row of the Sound window reading whether its setting is on, a press turning it. */
+function switchedRow(
+  scene: Phaser.Scene,
+  y: number,
+  setting: Switched,
+): Phaser.GameObjects.GameObject[] {
+  return keptRow(
+    scene,
+    y,
+    `sound-${setting}`,
+    text(`sound.${setting}`),
+    () => onOffRead(switchedOn(setting)),
+    () => {
+      pressSwitched(setting);
+    },
+  );
 }
 
 /** The Fullscreen row, a press asking the browser and the row reading what it did. */
@@ -916,7 +953,7 @@ function fullscreenRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameO
     },
   );
   const read = (): void => {
-    label.setText(text(scene.scale.isFullscreen ? 'graphics.on' : 'graphics.off'));
+    label.setText(onOffRead(scene.scale.isFullscreen));
   };
   read();
   const unheard = [Phaser.Scale.Events.ENTER_FULLSCREEN, Phaser.Scale.Events.LEAVE_FULLSCREEN].map(

@@ -467,7 +467,10 @@ const TEXT = {
   'graphics.ambient-animation': 'Ambient animation',
   'graphics.on': 'On',
   'graphics.off': 'Off',
+  'sound.music': 'Music',
   'sound.sound-effects': 'Sound effects',
+  'sound.mute-in-background': 'Mute in background',
+  'sound.streamer-mode': 'Streamer mode',
   'sound.loudness': '{loudness}%',
   'gameplay.skip-tutorials': 'Skip tutorials',
   'gameplay.reset-tutorials': 'Reset tutorials', // glossary exception: reset
