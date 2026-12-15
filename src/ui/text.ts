@@ -411,6 +411,7 @@ const TEXT = {
   'menu.settings': 'Settings',
   'menu.controls': 'Controls',
   'menu.graphics': 'Graphics',
+  'menu.sound': 'Sound',
   'menu.gameplay': 'Gameplay',
   'menu.main-menu': 'Main menu',
   'menu.manage-save': 'Manage Save',
@@ -466,6 +467,8 @@ const TEXT = {
   'graphics.ambient-animation': 'Ambient animation',
   'graphics.on': 'On',
   'graphics.off': 'Off',
+  'sound.sound-effects': 'Sound effects',
+  'sound.loudness': '{loudness}%',
   'gameplay.skip-tutorials': 'Skip tutorials',
   'gameplay.reset-tutorials': 'Reset tutorials', // glossary exception: reset
   'key.arrow-up': '↑',

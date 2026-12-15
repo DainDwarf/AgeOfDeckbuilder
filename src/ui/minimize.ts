@@ -47,7 +47,7 @@ export function createMinimizeButton(
   const button = createSquareButton(
     scene,
     on,
-    { symbol: 'minimize-button', name, laid: () => besideRibbon(ribbon()), live },
+    { symbol: 'minimize-button', name, laid: () => besideRibbon(ribbon()), live, sound: 'switch' },
     { tooltip, reads: text('button.minimize') },
     pressed,
   );
@@ -75,7 +75,7 @@ export function createMinimized(
 ): Minimized {
   const { scene } = on.layer;
   const titling = createRibbon(scene, '', WINDOW_TITLE, WINDOW_RIBBON, 'minimized-deal');
-  const ribbon = reactsTo(takesThePointer(titling.ribbon), () => CLICKS);
+  const ribbon = reactsTo(takesThePointer(titling.ribbon), () => ({ ...CLICKS, sound: 'switch' }));
   on.layer.add([ribbon, titling.title]);
   onClick(ribbon, bringBack);
   onClick(ribbon, bringBack, 'right');

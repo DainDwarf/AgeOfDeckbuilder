@@ -49,7 +49,7 @@ export function createDisplayButton(
   const button = createSquareButton(
     scene,
     on,
-    { symbol, name: symbol, laid: () => cornerNow()[at] },
+    { symbol, name: symbol, laid: () => cornerNow()[at], sound: 'switch' },
     { tooltip, reads: text(reads) },
     switched,
   );

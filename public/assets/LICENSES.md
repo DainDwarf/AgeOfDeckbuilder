@@ -132,6 +132,13 @@ Every pack in this folder is recorded here the moment it enters the repository, 
 - **Licence:** CC0 1.0, <http://creativecommons.org/publicdomain/zero/1.0/>, as the pack's `license.txt` has it: "Credit (Kenney or www.kenney.nl) would be nice but is not mandatory." No credit is required; the Credits window gives one.
 - **Credit:** Particles: Kenney, [kenney.nl](https://kenney.nl)
 
+## Kenney's UI Audio
+
+- **What:** two sound effects in `kenney-ui-audio/`, Kenney's licence file beside them: `mouseclick1` and `switch4`.
+- **From:** Kenney Vleugels, <https://kenney.nl/assets/ui-audio>, the pack its licence file names UI SFX Set, the Ogg files as released.
+- **Licence:** CC0 1.0, <http://creativecommons.org/publicdomain/zero/1.0/>, as the pack's `License.txt` has it: "Credit (Kenney or www.kenney.nl) would be nice but is not mandatory." No credit is required; the Credits window gives one.
+- **Credit:** Sound effects: Kenney, [kenney.nl](https://kenney.nl)
+
 ## ambientCG's Marble 016
 
 - **What:** a photograph of polished black marble, repeating without a seam, 2048 by 2048 pixels, in `marble/`: `marble016-color.jpg`, the pack's colour map alone, the pack's other maps and files left out.

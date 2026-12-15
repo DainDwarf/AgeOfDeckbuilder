@@ -12,7 +12,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The interface's sounds** — a press on a button is heard, the press's sound or the switch's, every sound of the game going through one table whose loudness the Sound effects row of a Sound window of Settings sets and the browser keeps; `npm run check`, `npm test` and `npm run lint` pass, `e2e/sound.spec.ts` passes, and the pack has its entry in the licence record. Doc-impact: `docs/INTERFACE.md`, `docs/PHASER.md`. [board/the-interfaces-sounds.md](board/the-interfaces-sounds.md)
 - **The Sound window's sliders** — the Sound window's loudness rows become sliders, dragged.
 - **The early ages' music** — a chronicle of the Nomadic Age or of the Stone Age plays one playlist the two share, a few pieces one after another, each loaded as it is wanted and never at the boot; the Sound window gains Music's row and Mute in background, which stops all sound while the game's window is not in front.
 - **Combat's sounds** — a blow, near or far, a unit killed, a capture and war declared.

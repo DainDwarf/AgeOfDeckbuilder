@@ -111,6 +111,7 @@ export function createFoldTab(
     'silver',
     { x: 0, y: 0, width: 1, height: 1 },
     `${name}-tab`,
+    { sound: 'switch' },
   );
   const sign = glyphOf(scene, 'fold-tab', TAB.sign).setName(`${name}-tab-sign`);
   const tally = addText(scene, 0, 0, '', TALLY_STYLE).setOrigin(0.5).setName(`${name}-tally`);

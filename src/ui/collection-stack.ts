@@ -347,7 +347,7 @@ function lineButtonOf(
   let shown = true;
   return {
     box,
-    held: () => ({ box: placed(box()), reactions, press: press() }),
+    held: () => ({ box: placed(box()), reactions, press: press(), sound: 'press' }),
     show(on) {
       if (on === shown) return;
       shown = on;

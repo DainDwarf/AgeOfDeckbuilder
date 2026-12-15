@@ -288,7 +288,7 @@ async function tutorialButtons(page: Page) {
   }));
 }
 
-test('Settings lists Gameplay third, Skip tutorials over Reset tutorials and Back, both live while one tutorial is seen; Skip tutorials marks every tutorial seen and stands greyed, reacting to no press, and the capstone’s window closes onto no settle phase’s tutorial; Reset tutorials forgets them all and stands greyed, Skip tutorials live again, and the next opening raises the settle phase’s tutorial', async ({
+test('Settings lists Gameplay last, Skip tutorials over Reset tutorials and Back, both live while one tutorial is seen; Skip tutorials marks every tutorial seen and stands greyed, reacting to no press, and the capstone’s window closes onto no settle phase’s tutorial; Reset tutorials forgets them all and stands greyed, Skip tutorials live again, and the next opening raises the settle phase’s tutorial', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -299,7 +299,7 @@ test('Settings lists Gameplay third, Skip tutorials over Reset tutorials and Bac
   await click(page, 'main-menu-settings');
   await expect.poll(() => standing(page, 'settings')).toBe(true);
   await rested(page);
-  const listed = ['settings-controls', 'settings-graphics', 'settings-gameplay'];
+  const listed = ['settings-controls', 'settings-graphics', 'settings-sound', 'settings-gameplay'];
   const settings = await readings(page, [...listed, 'settings-gameplay-label']);
   const downward = listed.map((name) => settings(name).onScreen.y);
   expect(downward).toEqual([...downward].sort((one, other) => one - other));

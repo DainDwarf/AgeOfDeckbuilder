@@ -289,7 +289,7 @@ export function createCityPanel(
     const aims = aimsTheClaim(stock);
     const pointing = (): Pointing => {
       if (!aims) return RESTS;
-      return city.claims() ? { clicks: true, rests: true } : NO_REACTION;
+      return city.claims() ? { clicks: true, sound: 'press', rests: true } : NO_REACTION;
     };
     tipped(hover, () => readingTip(chronicleRead(), stock), pointing);
     tipped(

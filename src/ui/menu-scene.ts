@@ -228,6 +228,7 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
         case 'settings':
         case 'controls':
         case 'graphics':
+        case 'sound':
         case 'gameplay':
         case 'credits':
           raise(press);

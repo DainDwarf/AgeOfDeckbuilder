@@ -362,7 +362,7 @@ function createPile(
   };
   onResize(scene, place);
 
-  reactsTo(press, () => CLICKS);
+  reactsTo(press, () => ({ ...CLICKS, sound: 'press' }));
   onHover(
     press,
     () => {

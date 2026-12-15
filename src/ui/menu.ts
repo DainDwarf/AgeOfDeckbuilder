@@ -62,6 +62,8 @@ import { drawPayout, type Payout, type PayoutLook } from './payout';
 import { onClick, onHover } from './pointer';
 import { campaignHeld } from './save-entry';
 import { pointInBox } from './scroll';
+import { pressSoundEffects, soundEffectsLoudness } from './sound-effects';
+import type { SoundName } from './sounds';
 import { lightingReactions } from './stack';
 import { type TextKey, text } from './text';
 import { STANDOFF, type Tooltip } from './tooltip';
@@ -81,6 +83,7 @@ export type MenuWindow =
   | 'settings'
   | 'controls'
   | 'graphics'
+  | 'sound'
   | 'gameplay'
   | 'manage-save'
   | 'credits'
@@ -99,6 +102,7 @@ export type MenuPress =
   | 'settings'
   | 'controls'
   | 'graphics'
+  | 'sound'
   | 'gameplay'
   | 'skip-tutorials'
   | 'reset-tutorials'
@@ -117,6 +121,7 @@ const LABELS: Record<MenuPress, TextKey> = {
   settings: 'menu.settings',
   controls: 'menu.controls',
   graphics: 'menu.graphics',
+  sound: 'menu.sound',
   gameplay: 'menu.gameplay',
   'skip-tutorials': 'gameplay.skip-tutorials',
   'reset-tutorials': 'gameplay.reset-tutorials',
@@ -167,11 +172,21 @@ const WINDOWS: Record<
     linked: true,
     versioned: true,
   },
-  settings: { title: 'menu.settings', buttons: ['controls', 'graphics', 'gameplay'], from: 'menu' },
+  settings: {
+    title: 'menu.settings',
+    buttons: ['controls', 'graphics', 'sound', 'gameplay'],
+    from: 'menu',
+  },
   controls: { title: 'menu.controls', from: 'settings' },
   graphics: {
     title: 'menu.graphics',
     turnedRows: [fullscreenRow, sizeRow, speedRow, ambientRow],
+    buttons: ['back'],
+    from: 'settings',
+  },
+  sound: {
+    title: 'menu.sound',
+    turnedRows: [soundEffectsRow],
     buttons: ['back'],
     from: 'settings',
   },
@@ -397,6 +412,7 @@ function liveOf(press: MenuPress): (() => boolean) | undefined {
     case 'settings':
     case 'controls':
     case 'graphics':
+    case 'sound':
     case 'gameplay':
     case 'credits':
     case 'main-menu':
@@ -592,26 +608,27 @@ function wellRead(
   return { label, parts: [well.face, well.veil, label] };
 }
 
-/** A well a press turns on the box, named `name`, its words on its middle. */
+/** A well a press turns on the box, named `name`, its words on its middle, heard as the switch. */
 function wellOn(
   scene: Phaser.Scene,
   box: Box,
   name: string,
   pressed: () => void,
 ): { label: Phaser.GameObjects.Text; parts: Phaser.GameObjects.GameObject[] } {
-  const well = createPressableWell(scene, box, name);
+  const well = createPressableWell(scene, box, name, 'switch');
   onClick(well.face, pressed);
   return wellRead(scene, box, name, well);
 }
 
 /**
- * A well a press turns on the box, named `name`, its words on its middle, held by the panel it stands
- * in: lighter while the panel points at it, a left click through the panel turning it.
+ * A well on the box, named `name`, its words on its middle, held by the panel it stands in: lighter
+ * while the panel points at it, a left click through the panel pressing it, heard as the sound.
  */
 function heldWellOn(
   scene: Phaser.Scene,
   box: Box,
   name: string,
+  sound: SoundName,
   pressed: () => void,
 ): {
   well: LitWell;
@@ -620,7 +637,7 @@ function heldWellOn(
   held: Held;
 } {
   const well = createLitWell(scene, box, name);
-  const held = { box, reactions: lightingReactions((on) => well.light(on)), press: pressed };
+  const held = { box, reactions: lightingReactions((on) => well.light(on)), press: pressed, sound };
   return { well, ...wellRead(scene, box, name, well), held };
 }
 
@@ -708,7 +725,7 @@ function layControls(
               height: ROW_HEIGHT,
             };
             const name = `controls-${control}-${slot}`;
-            const drawn = heldWellOn(scene, box, name, () => {
+            const drawn = heldWellOn(scene, box, name, 'press', () => {
               listening = { control, slot };
               paint();
             });
@@ -720,11 +737,17 @@ function layControls(
       }
       case 'wheel': {
         const { wheeled } = row;
-        const drawn = heldWellOn(scene, turningBox(y), `controls-wheel-${wheeled}`, () => {
-          listening = undefined;
-          invert(wheeled);
-          paint();
-        });
+        const drawn = heldWellOn(
+          scene,
+          turningBox(y),
+          `controls-wheel-${wheeled}`,
+          'switch',
+          () => {
+            listening = undefined;
+            invert(wheeled);
+            paint();
+          },
+        );
         wheels.push({ wheeled, label: drawn.label });
         held.push(drawn.held);
         return [rowLabel(scene, text(WHEEL_READS[wheeled].row), y), ...drawn.parts];
@@ -837,6 +860,18 @@ function sizeRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameObject[
     () => {
       pressInterfaceSize(scene.scale);
     },
+  );
+}
+
+/** The Sound effects row, reading how loud the sound effects are, a press moving it to the next. */
+function soundEffectsRow(scene: Phaser.Scene, y: number): Phaser.GameObjects.GameObject[] {
+  return keptRow(
+    scene,
+    y,
+    'sound-sound-effects',
+    text('sound.sound-effects'),
+    () => text('sound.loudness', { loudness: soundEffectsLoudness() }),
+    pressSoundEffects,
   );
 }
 
@@ -1022,6 +1057,7 @@ function makersLaid(scene: Phaser.Scene, line: MakersLine, name: string, on: Pre
         box: { x, y: rows[row].y, width, height: rows[row].height },
         reactions: lightingReactions((lit) => rule.setSize(width, lit ? 2 : 1)),
         press: () => on.open(opens),
+        sound: 'press',
       })),
   };
 }
@@ -1115,7 +1151,7 @@ function linkOn(
   box: Box,
   on: Linking,
 ): Phaser.GameObjects.GameObject[] {
-  const { face, veil } = createPressableWell(scene, box, sign);
+  const { face, veil } = createPressableWell(scene, box, sign, 'press');
   const mark = asGlyph(glyphMark(scene), sign, SIGN_SHARE * box.height)
     .setPosition(box.x + box.width / 2, box.y + box.height / 2)
     .setName(`${sign}-sign`);
@@ -1402,7 +1438,7 @@ export type SquareButton = SignButton & {
 /**
  * A square of the kit's bright silver on the stratum wearing the symbol's sign, its face named `name`,
  * on the box `laid` answers after every change of window; the rest on it raises `reads` under it on
- * the tooltip, and a left click on it does what `pressed` does while `live` holds.
+ * the tooltip, and a left click on it does what `pressed` does while `live` holds, heard as `sound`.
  */
 export function createSquareButton(
   scene: Phaser.Scene,
@@ -1412,16 +1448,18 @@ export function createSquareButton(
     name,
     laid,
     live = () => true,
+    sound,
   }: {
     readonly symbol: ButtonSign;
     readonly name: string;
     readonly laid: () => Box;
     readonly live?: () => boolean;
+    readonly sound: SoundName;
   },
   { tooltip, reads }: { readonly tooltip: Tooltip; readonly reads: string },
   pressed: () => void,
 ): SquareButton {
-  const button = createSignButton(scene, 'silver', symbol, laid(), name, { live });
+  const button = createSignButton(scene, 'silver', symbol, laid(), name, { live, sound });
   on.layer.add([button.face, button.sign]);
   onClick(button.face, () => {
     if (live()) pressed();
@@ -1459,7 +1497,7 @@ export function createMenuButton(scene: Phaser.Scene, on: Stratum, tooltip: Tool
   createSquareButton(
     scene,
     on,
-    { symbol: 'menu-button', name: 'menu-button', laid: () => cornerNow().menu },
+    { symbol: 'menu-button', name: 'menu-button', laid: () => cornerNow().menu, sound: 'press' },
     { tooltip, reads: text('menu.menu') },
     () => {
       raiseMenu(scene);

@@ -5,6 +5,7 @@ import { type Box, heldByCamera, type Point, placedWhileUp } from './design-spac
 import { fillAlong } from './drawn-lines';
 import { LOOK } from './look';
 import { assetAt } from './sheet';
+import { playSound, type SoundName } from './sounds';
 
 /**
  * Whatever the pointer is holding, let go of where it stands: Phaser reads a `mouseup` on the
@@ -93,9 +94,19 @@ export function onLetGoOffCanvas(scene: Phaser.Scene, letGo: (press: Press) => v
   };
 }
 
+/** The sound a click on the object is heard as now: none where it reacts to no click, or is heard as none. */
+function soundOf(
+  target: Phaser.GameObjects.GameObject,
+  pointer: Phaser.Input.Pointer,
+): SoundName | undefined {
+  const pointing = reacting.get(target)?.(pointer);
+  return pointing?.clicks === true ? pointing.sound : undefined;
+}
+
 /**
- * A click: one press landed and released on the same object, not a drag of the object it began. A
- * bare `pointerup` is no click: Phaser hands it to whatever the pointer is on (docs/PHASER.md).
+ * A click: one press landed and released on the same object, not a drag of the object it began, heard
+ * as the object's sound once it has done what it does. A bare `pointerup` is no click: Phaser hands it
+ * to whatever the pointer is on (docs/PHASER.md).
  */
 export function onClick(
   target: Phaser.GameObjects.GameObject,
@@ -123,7 +134,9 @@ export function onClick(
   target.on('pointerup', (pointer: Phaser.Input.Pointer) => {
     if (!pressed || pressOf(pointer) !== press) return;
     if (from !== undefined && (strayed || dragged(scene, from, pointer))) return;
+    const sound = soundOf(target, pointer);
     handler(pointer);
+    if (sound !== undefined) playSound(scene.game, sound);
   });
   const moved = (pointer: Phaser.Input.Pointer): void => {
     if (pressed && from !== undefined && dragged(scene, from, pointer)) strayed = true;
@@ -283,13 +296,15 @@ export type Commanded = 'step' | 'attack' | 'aim';
 /**
  * What a press or a rest on a thing would do now: whether the screen shows a refusal on it, the
  * command a left click on it is, whether a held press takes hold of it, whether it reacts to a left
- * click, and whether a rest on it raises anything.
+ * click and the sound a click it reacts to is heard as, and whether a rest on it raises anything.
  */
 export type Pointing = {
   readonly refused?: boolean;
   readonly commands?: Commanded;
   readonly takesHold?: boolean;
   readonly clicks?: boolean;
+  /** Heard on a click of either button an `onClick` on the object takes, the right as the left. */
+  readonly sound?: SoundName;
   readonly rests?: boolean;
 };
 

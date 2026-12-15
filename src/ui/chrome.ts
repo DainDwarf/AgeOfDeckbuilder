@@ -39,6 +39,7 @@ import {
   pressedWhere,
   reactsTo,
 } from './pointer';
+import type { SoundName } from './sounds';
 import { text } from './text';
 
 /**
@@ -432,10 +433,15 @@ export function createLitWell(scene: Phaser.Scene, box: Box, name: string): LitW
   };
 }
 
-/** A lit well whose face takes the pointer, reacting to a left click, lighter under the pointer. */
-export function createPressableWell(scene: Phaser.Scene, box: Box, name: string): PressableWell {
+/** A lit well whose face takes the pointer, reacting to a left click heard as the sound, lighter under the pointer. */
+export function createPressableWell(
+  scene: Phaser.Scene,
+  box: Box,
+  name: string,
+  sound: SoundName,
+): PressableWell {
   const well = createLitWell(scene, box, name);
-  reactsTo(takesThePointer(well.face), () => CLICKS);
+  reactsTo(takesThePointer(well.face), () => ({ ...CLICKS, sound }));
   onHover(
     well.face,
     () => well.light(true),
@@ -602,14 +608,15 @@ export type ChromeButton = {
 };
 
 /**
- * Whether a button is live, whether it wears the kit's steel in its piece's place and in no look, and
- * where else on its surface its face takes the pointer than on its own box.
+ * Whether a button is live, whether it wears the kit's steel in its piece's place and in no look, where
+ * else on its surface its face takes the pointer than on its own box, and the sound its click is heard as.
  */
 export type ButtonReach = {
   // Read while the button is built, so whatever it reads is declared before the button is made.
   readonly live?: () => boolean;
   readonly steel?: () => boolean;
   readonly reaches?: (x: number, y: number) => boolean;
+  readonly sound?: SoundName;
 };
 
 /**
@@ -650,11 +657,11 @@ export function createChromeButton(
   piece: ButtonPiece,
   laidOn: Box,
   name: string,
-  { live = () => true, steel = () => false, reaches }: ButtonReach = {},
+  { live = () => true, steel = () => false, reaches, sound = 'press' }: ButtonReach = {},
 ): ChromeButton {
   let box = laidOn;
   const face = takesThePointer(sliceOf(scene, buttonIn(piece, 'normal')).setName(name), reaches);
-  reactsTo(face, () => (live() ? CLICKS : NO_REACTION));
+  reactsTo(face, () => (live() ? { ...CLICKS, sound } : NO_REACTION));
   let latched = false;
   let held = false;
 

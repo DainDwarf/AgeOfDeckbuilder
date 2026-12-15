@@ -43,6 +43,7 @@ import { FLARE_FILE, RING_FILE } from './ui/row-flourish';
 import { type Saved, savedOpening } from './ui/save-entry';
 import { openFirst, ScreenChange } from './ui/screen-change';
 import { assetAt, decodedFiles, drawSheets, type Sheet, type WholeFile } from './ui/sheet';
+import { decodedSounds, takeSounds } from './ui/sounds';
 
 // The e2e suite and browser-console debugging observe the running game through this handle;
 // it is optional because the window exists before the game does.
@@ -147,8 +148,9 @@ const WHOLES: readonly WholeFile[] = [
 ];
 
 // Before the game: a Text keeps the fallback's measures for a face loaded after it (docs/PHASER.md).
-const [decoded] = await Promise.all([
+const [decoded, sounds] = await Promise.all([
   decodedFiles(SHEETS, WHOLES),
+  decodedSounds(),
   loadFace('SourceSans3-Regular.ttf.woff2', '400'),
   loadFace('SourceSans3-Bold.ttf.woff2', '700'),
   fetchCursors(),
@@ -190,6 +192,7 @@ game.events.once(Phaser.Core.Events.READY, () => {
   const renderer = game.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
   drawSheets(game.textures, SHEETS, decoded, WHOLES);
   washMarble(game.textures);
+  takeSounds(game, sounds);
   filterAnisotropically(renderer, game.textures, SHEETS);
   // A restored context makes every texture anew without the anisotropy (docs/PHASER.md).
   renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, () => {
