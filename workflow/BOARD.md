@@ -8,8 +8,11 @@ Before intake: `- **Title** — what it is about.` After intake: `- **Title** �
 
 The look's pool — the ideas each rung takes, the fits and colour readings accepted until this version, the cursor finding — is [`LOOK.md`](LOOK.md), read at each rung's cut and deleted at the close.
 
-- **Phaser 4.3.0** — the game moved from 4.2.1 to 4.3.0, its cut opening on a probe, the bump pushed on a throwaway branch for CI's reds and a look at the strokes, whose joins now come to a point: the two traps its fixes disarm (the batch held to one texture unit, the diamond drawn as a turned Rectangle), `docs/PHASER.md`'s citations read again, and with them its claim that a restored context makes a texture anew with its mipmaps, which the 4.2.1 source denies, the two trap comments that repeat it and the listener that leans on it.
 - **Sound and music** — last, so a version closed early still looks whole.
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
+
+- **Phaser 4.3.0** — the pin moved from 4.2.1 to 4.3.0, shapes and strokes drawn as 4.3.0 draws them, and `docs/PHASER.md` read again on it: every citation on 4.3.0's lines, each entry whose mechanism changed restated, the entries a fix made moot gone, the diamond's among them.
+- **The batch back on its texture units** — the batch no longer held to one texture unit, now that 4.3.0 fixes the tear it worked around: a rotated Text whole under software drawing, and the software frame measured before and after.
+- **A restored context keeps a texture's filter** — `docs/PHASER.md`'s claim that a restored context makes a texture anew with its mipmaps corrected, the trap comments that repeat it cut, and the listeners cut down to what a restore does lose.
