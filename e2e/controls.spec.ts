@@ -10,6 +10,8 @@ import {
   intoControls,
   launchedAs,
   liftedName,
+  mapHeldBy,
+  mapHeldThrough,
   nameOnScreen,
   offsetOf,
   onScreen,
@@ -73,36 +75,6 @@ const LISTED = [
   'back',
 ];
 
-/** How far the map moved down the screen under a press held for a dozen frames. */
-async function heldThrough(
-  page: Page,
-  down: () => Promise<void>,
-  up: () => Promise<void>,
-): Promise<number> {
-  const before = await tileOnScreen(page, BARE);
-  await down();
-  for (let frame = 0; frame < 12; frame++) await rested(page);
-  await up();
-  await rested(page);
-  await rested(page);
-  return (await tileOnScreen(page, BARE)).y - before.y;
-}
-
-/** How far the map moved down the screen under a key held, under a modifier or not. */
-function heldBy(page: Page, key: string, under?: string): Promise<number> {
-  return heldThrough(
-    page,
-    async () => {
-      if (under !== undefined) await page.keyboard.down(under);
-      await page.keyboard.down(key);
-    },
-    async () => {
-      await page.keyboard.up(key);
-      if (under !== undefined) await page.keyboard.up(under);
-    },
-  );
-}
-
 /**
  * One press of a place, under a layout that prints something else on it. Playwright's own keyboard
  * prints what the US layout does on the place it types, so a press the two disagree on is sent to
@@ -119,8 +91,9 @@ function sendKey(page: Page, type: 'keydown' | 'keyup', code: string, key: strin
 
 /** How far the map moved down the screen under such a place held. */
 function heldAs(page: Page, code: string, key: string): Promise<number> {
-  return heldThrough(
+  return mapHeldThrough(
     page,
+    BARE,
     () => sendKey(page, 'keydown', code, key),
     () => sendKey(page, 'keyup', code, key),
   );
@@ -134,8 +107,9 @@ async function heldByButton(
 ): Promise<number> {
   const over = await tileOnScreen(page, BARE);
   await page.mouse.move(over.x, over.y);
-  return heldThrough(
+  return mapHeldThrough(
     page,
+    BARE,
     async () => {
       if (under !== undefined) await page.keyboard.down(under);
       await page.mouse.down({ button });
@@ -211,8 +185,8 @@ test('a slot takes the next key pressed, and keeps it across a reload', async ({
   await expect.poll(() => standing(page, 'menu')).toBe(false);
 
   // The frame pans up, so what stands on the map comes down the screen.
-  expect(await heldBy(page, 'k')).toBeGreaterThan(40);
-  expect(Math.abs(await heldBy(page, 'ArrowUp'))).toBeLessThan(1);
+  expect(await mapHeldBy(page, BARE, 'k')).toBeGreaterThan(40);
+  expect(Math.abs(await mapHeldBy(page, BARE, 'ArrowUp'))).toBeLessThan(1);
 
   expect(problems).toEqual([]);
 });
@@ -344,7 +318,7 @@ test('a slot takes the Tab key, which the game holds on to', async ({ page }) =>
   await outOfControls(page);
 
   // The frame pans up, so what stands on the map comes down the screen.
-  expect(await heldBy(page, 'Tab')).toBeGreaterThan(40);
+  expect(await mapHeldBy(page, BARE, 'Tab')).toBeGreaterThan(40);
 
   expect(problems).toEqual([]);
 });
@@ -402,9 +376,9 @@ test("a chord is the browser's, and binds nothing", async ({ page }) => {
   // The button pans the frame down, so what stands on the map goes up the screen.
   expect(await heldByButton(page, 'middle')).toBeLessThan(-40);
 
-  expect(Math.abs(await heldBy(page, 'k', 'Control'))).toBeLessThan(1);
+  expect(Math.abs(await mapHeldBy(page, BARE, 'k', 'Control'))).toBeLessThan(1);
   // The frame pans back up, so what stands on the map comes down the screen again.
-  expect(await heldBy(page, 'k')).toBeGreaterThan(40);
+  expect(await mapHeldBy(page, BARE, 'k')).toBeGreaterThan(40);
 
   expect(problems).toEqual([]);
 });
@@ -530,12 +504,12 @@ test('under a browse the map hears no pan, no zoom and no notch, and a pan key h
   await browse(page, 'draw-pile');
   await rested(page);
   const risen = await tileOnScreen(page, BARE);
-  for (let frame = 0; frame < 12; frame++) await rested(page);
+  await waitGameClock(page, 200);
   const held = await tileOnScreen(page, BARE);
   await page.keyboard.up('w');
   expect(Math.abs(held.y - risen.y)).toBeLessThan(1);
 
-  expect(Math.abs(await heldBy(page, 'w'))).toBeLessThan(1);
+  expect(Math.abs(await mapHeldBy(page, BARE, 'w'))).toBeLessThan(1);
   expect(await grewBy(page, () => page.keyboard.press('='))).toBeCloseTo(1, 2);
   expect(await grewBy(page, () => page.mouse.wheel(0, -100))).toBeCloseTo(1, 2);
 

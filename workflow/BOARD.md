@@ -12,7 +12,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The chord spec's timeout** — the map's hold waits a span of the game's clock in one page question where it waited twelve rests, one hold in the shared screen module that `controls.spec` and `console.spec` both press through: `controls.spec`'s "a chord is the browser's, and binds nothing" asks the page at most 65 questions where it asked 107, every test of the two specs asserts what it asserts today, and the report gives that test's local time before and after in one sitting. Doc-impact: none. [board/the-chord-specs-timeout.md](board/the-chord-specs-timeout.md)
 - **Combat's sounds** — a blow, near or far, a unit killed, a capture and war declared.
 - **The city's sounds** — a building built, an improvement placed, the city settled, a tile claimed, softly, a population arriving, a population killed and a unit entering the map.
 - **City mode's and the windows' sounds** — city mode coming in and going, and a window coming and going: the menu, a browse and a card shown large.

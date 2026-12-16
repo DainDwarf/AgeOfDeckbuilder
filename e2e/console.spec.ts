@@ -24,6 +24,7 @@ import {
   freeFor,
   heldSave,
   launchedAs,
+  mapHeldBy,
   marksIn,
   onDesignedSpeed,
   openCampaign,
@@ -149,17 +150,6 @@ async function enteredScreen(page: Page): Promise<{
   return { ...read, held: readSave(CATALOGUE, save).chronicle?.chronicle };
 }
 
-/** How far the map moved down the screen under a key held for a dozen frames. */
-async function heldBy(page: Page, key: string): Promise<number> {
-  const before = await tileOnScreen(page, BARE);
-  await page.keyboard.down(key);
-  for (let frame = 0; frame < 12; frame++) await rested(page);
-  await page.keyboard.up(key);
-  await rested(page);
-  await rested(page);
-  return (await tileOnScreen(page, BARE)).y - before.y;
-}
-
 test('the key above Tab opens the console, which then holds the keyboard', async ({ page }) => {
   const problems = watch(page);
 
@@ -167,7 +157,7 @@ test('the key above Tab opens the console, which then holds the keyboard', async
   expect(await shows(page, 'console')).toBe(false);
 
   // The frame pans up under the pan key, so what stands on the map comes down the screen.
-  expect(await heldBy(page, 'w')).toBeGreaterThan(40);
+  expect(await mapHeldBy(page, BARE, 'w')).toBeGreaterThan(40);
 
   await consoleKey(page);
   expect(await shows(page, 'console')).toBe(true);
@@ -178,7 +168,7 @@ test('the key above Tab opens the console, which then holds the keyboard', async
   expect(laid.highest).toBeGreaterThanOrEqual(laid.bar);
 
   // The key is the console's now: it types, and the map stands exactly where it was.
-  expect(Math.abs(await heldBy(page, 'w'))).toBeLessThan(1);
+  expect(Math.abs(await mapHeldBy(page, BARE, 'w'))).toBeLessThan(1);
   expect(await typedLine(page)).toBe('> w');
 
   await page.keyboard.press('Backspace');
@@ -191,7 +181,7 @@ test('the key above Tab opens the console, which then holds the keyboard', async
   await consoleKey(page);
   expect(await shows(page, 'console')).toBe(false);
   // The key is the map's again; the frame pans down, so what stands on it goes up the screen.
-  expect(await heldBy(page, 's')).toBeLessThan(-40);
+  expect(await mapHeldBy(page, BARE, 's')).toBeLessThan(-40);
 
   await consoleKey(page);
   expect(await shows(page, 'console')).toBe(true);

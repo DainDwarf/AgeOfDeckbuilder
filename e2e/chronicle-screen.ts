@@ -5856,6 +5856,43 @@ export async function heldFor(
   return offsetOf(page, panel);
 }
 
+/** How far the map moved down the screen, read on that tile, under a press held a span of the game's clock. */
+export async function mapHeldThrough(
+  page: Page,
+  tile: TileCoords,
+  down: () => Promise<void>,
+  up: () => Promise<void>,
+): Promise<number> {
+  const before = await tileOnScreen(page, tile);
+  await down();
+  await waitGameClock(page, 200);
+  await up();
+  await rested(page);
+  await rested(page);
+  return (await tileOnScreen(page, tile)).y - before.y;
+}
+
+/** How far the map moved down the screen, read on that tile, under a key held, under a modifier or not. */
+export function mapHeldBy(
+  page: Page,
+  tile: TileCoords,
+  key: string,
+  under?: string,
+): Promise<number> {
+  return mapHeldThrough(
+    page,
+    tile,
+    async () => {
+      if (under !== undefined) await page.keyboard.down(under);
+      await page.keyboard.down(key);
+    },
+    async () => {
+      await page.keyboard.up(key);
+      if (under !== undefined) await page.keyboard.up(under);
+    },
+  );
+}
+
 /** The keys the pan-down and pan-up controls stand on first, by their codes. */
 export function panKeys(): { down: string; up: string } {
   const [down] = DEFAULTS['pan-down'];
