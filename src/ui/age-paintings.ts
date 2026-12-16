@@ -11,7 +11,7 @@ const AGE_PAINTINGS: readonly { readonly age: string; readonly painting: AgePain
     age: 'nomadic',
     painting: {
       key: 'painting-nomadic',
-      file: 'paintings/cole-savage-state.jpg',
+      file: 'store/paintings/cole-savage-state.jpg',
       width: 2560,
       height: 1591,
       cutOffLeft: 0.57,
@@ -22,7 +22,7 @@ const AGE_PAINTINGS: readonly { readonly age: string; readonly painting: AgePain
     age: 'stone',
     painting: {
       key: 'painting-stone',
-      file: 'paintings/constable-stonehenge.jpg',
+      file: 'store/paintings/constable-stonehenge.jpg',
       width: 2440,
       height: 1564,
       cutOffLeft: 0.5,
@@ -33,7 +33,7 @@ const AGE_PAINTINGS: readonly { readonly age: string; readonly painting: AgePain
     age: 'bronze',
     painting: {
       key: 'painting-bronze',
-      file: 'paintings/turner-ulysses-polyphemus.jpg',
+      file: 'store/paintings/turner-ulysses-polyphemus.jpg',
       width: 2560,
       height: 1666,
       cutOffLeft: 0.5,

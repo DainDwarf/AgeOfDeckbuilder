@@ -75,7 +75,7 @@ const first = firstScreen();
 
 /** One weight of the face fetched and in the document: a file that cannot be fetched rejects. */
 async function loadFace(file: string, weight: string): Promise<void> {
-  const source = `url(${assetAt(`fonts/source-sans-3/${file}`)})`;
+  const source = `url(${assetAt(`store/fonts/source-sans-3/${file}`)})`;
   const face = new FontFace(UI_FAMILY, source, { weight });
   document.fonts.add(await face.load());
 }

@@ -18,12 +18,15 @@ import {
 import type { WholeFile } from './sheet';
 
 /** Kenney's flare, a texture of its own whole. */
-export const FLARE_FILE: WholeFile = { key: 'flare-01', file: 'kenney-particle-pack/flare_01.png' };
+export const FLARE_FILE: WholeFile = {
+  key: 'flare-01',
+  file: 'store/kenney-particle-pack/flare_01.png',
+};
 
 /** Kenney's ring, a texture of its own whole. */
 export const RING_FILE: WholeFile = {
   key: 'circle-02',
-  file: 'kenney-particle-pack/circle_02.png',
+  file: 'store/kenney-particle-pack/circle_02.png',
 };
 
 /** The line of light along an achievement's row, in the ledger's units. */

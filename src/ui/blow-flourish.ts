@@ -15,9 +15,9 @@ export function blowMarkOf(range: number): BlowMark {
 
 /** Kenney's slash, trace and star a blow is marked with, each a texture of its own whole. */
 export const BLOW_FILES = {
-  slash: { key: 'blow-slash-03', file: 'kenney-particle-pack/slash_03.png' },
-  streak: { key: 'blow-trace-01', file: 'kenney-particle-pack/trace_01.png' },
-  glint: { key: 'glint-star-08', file: 'kenney-particle-pack/star_08.png' },
+  slash: { key: 'blow-slash-03', file: 'store/kenney-particle-pack/slash_03.png' },
+  streak: { key: 'blow-trace-01', file: 'store/kenney-particle-pack/trace_01.png' },
+  glint: { key: 'glint-star-08', file: 'store/kenney-particle-pack/star_08.png' },
 } as const satisfies Record<BlowMark | 'glint', WholeFile>;
 
 /** The box the slash's mark fills in its file, as shares of the file's side: its middle, and how tall it stands. */

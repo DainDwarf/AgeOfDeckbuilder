@@ -41,9 +41,9 @@ export function smokeAt(progress: number, width: number): ParticleAt[] {
 
 /** Kenney's dirt the bits are thrown as, each a texture of its own whole. */
 export const DIRT_FILES: readonly WholeFile[] = [
-  { key: 'bits-dirt-01', file: 'kenney-particle-pack/dirt_01.png' },
-  { key: 'bits-dirt-02', file: 'kenney-particle-pack/dirt_02.png' },
-  { key: 'bits-dirt-03', file: 'kenney-particle-pack/dirt_03.png' },
+  { key: 'bits-dirt-01', file: 'store/kenney-particle-pack/dirt_01.png' },
+  { key: 'bits-dirt-02', file: 'store/kenney-particle-pack/dirt_02.png' },
+  { key: 'bits-dirt-03', file: 'store/kenney-particle-pack/dirt_03.png' },
 ];
 
 /**

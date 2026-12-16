@@ -51,10 +51,10 @@ export function builtLightAt(progress: number): number {
 
 /** Kenney's puffs the dust is thrown as, each a texture of its own whole. */
 export const DUST_FILES: readonly WholeFile[] = [
-  { key: 'dust-white-puff-00', file: 'kenney-smoke-particles/whitePuff00.png' },
-  { key: 'dust-white-puff-08', file: 'kenney-smoke-particles/whitePuff08.png' },
-  { key: 'dust-white-puff-17', file: 'kenney-smoke-particles/whitePuff17.png' },
-  { key: 'dust-smoke-05', file: 'kenney-particle-pack/smoke_05.png' },
+  { key: 'dust-white-puff-00', file: 'store/kenney-smoke-particles/whitePuff00.png' },
+  { key: 'dust-white-puff-08', file: 'store/kenney-smoke-particles/whitePuff08.png' },
+  { key: 'dust-white-puff-17', file: 'store/kenney-smoke-particles/whitePuff17.png' },
+  { key: 'dust-smoke-05', file: 'store/kenney-particle-pack/smoke_05.png' },
 ];
 
 /** The puff each of the dust's is, in the order `puffsAt` answers them: the four in turn. */

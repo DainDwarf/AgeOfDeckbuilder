@@ -34,8 +34,8 @@ const GLINT_LENGTH = 0.5;
 
 /** Kenney's two stars, each a texture of its own whole. */
 export const GLINT_FILES: readonly WholeFile[] = [
-  { key: 'glint-star-06', file: 'kenney-particle-pack/star_06.png' },
-  { key: 'glint-star-01', file: 'kenney-particle-pack/star_01.png' },
+  { key: 'glint-star-06', file: 'store/kenney-particle-pack/star_06.png' },
+  { key: 'glint-star-01', file: 'store/kenney-particle-pack/star_01.png' },
 ];
 
 /** A share held to between 0 and 1. */

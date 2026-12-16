@@ -12,8 +12,8 @@ export type SoundName = 'press' | 'switch';
 const SOUNDS: Readonly<
   Record<SoundName, { readonly file: string; readonly loudness: number; readonly drift: number }>
 > = {
-  press: { file: 'kenney-ui-audio/mouseclick1.ogg', loudness: 0.6, drift: 300 },
-  switch: { file: 'kenney-ui-audio/switch4.ogg', loudness: 0.6, drift: 300 },
+  press: { file: 'store/kenney-ui-audio/mouseclick1.ogg', loudness: 0.6, drift: 300 },
+  switch: { file: 'store/kenney-ui-audio/switch4.ogg', loudness: 0.6, drift: 300 },
 };
 
 /** The sounds decoded, by name; one the browser cannot play is missing. */

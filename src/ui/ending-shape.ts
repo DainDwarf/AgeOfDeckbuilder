@@ -23,7 +23,7 @@ export const VICTORY_LIGHT_FROM = 1000;
 /** Kenney's burst, the glow a victory's ribbon stands in, a texture of its own whole. */
 export const VICTORY_GLOW_FILE: WholeFile = {
   key: 'glow-star-09',
-  file: 'kenney-particle-pack/star_09.png',
+  file: 'store/kenney-particle-pack/star_09.png',
 };
 
 /** How wide the glow behind a victory's ribbon stands, and how strong. */
