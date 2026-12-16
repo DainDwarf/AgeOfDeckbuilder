@@ -12,7 +12,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **Combat's sounds** — a blow is heard as its flourish starts, one sound from a unit whose range is one and another from a unit of a longer range, a unit killed as a third and a capture as a fourth, each through the game's one table of sounds, the near blow drawn from two takes; the five prepared files stand in the store with their two entries in the licence record, Credits names their makers, `npm run check`, `npm test` and `npm run lint` pass and `e2e/sound.spec.ts` proves it. Doc-impact: `docs/INTERFACE.md`. [board/combats-sounds.md](board/combats-sounds.md)
 - **The city's sounds** — a building built, an improvement placed, the city settled, a tile claimed, softly, a population arriving, a population killed and a unit entering the map.
 - **City mode's and the windows' sounds** — city mode coming in and going, and a window coming and going: the menu, a browse and a card shown large.
 - **The cards' and the turn's sounds** — the shuffle, the draw, income's yields and the turn's banner.

@@ -1,6 +1,7 @@
 import { bell, easedOut, FLOURISH, type ParticleAt } from './flourish';
 import { type Bits, dirtsInTurn } from './killed-flourish';
 import type { WholeFile } from './sheet';
+import type { SoundName } from './sounds';
 
 /** How long a blow's light and its bits play, at the designed speed. */
 export const BLOW = { light: 260, bits: 390 } as const;
@@ -19,6 +20,12 @@ export const BLOW_FILES = {
   streak: { key: 'blow-trace-01', file: 'store/kenney-particle-pack/trace_01.png' },
   glint: { key: 'glint-star-08', file: 'store/kenney-particle-pack/star_08.png' },
 } as const satisfies Record<BlowMark | 'glint', WholeFile>;
+
+/** The sound a blow laid as each mark is heard as. */
+export const BLOW_SOUNDS: Readonly<Record<BlowMark, SoundName>> = {
+  slash: 'near-blow',
+  streak: 'far-blow',
+};
 
 /** The box the slash's mark fills in its file, as shares of the file's side: its middle, and how tall it stands. */
 export const SLASH_BOX = { x: 0.558, y: 0.501, tall: 0.615 } as const;

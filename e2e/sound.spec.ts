@@ -1,6 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
+import type { Campaign } from '../src/rules/campaign';
+import { damageOf } from '../src/rules/catalogue';
+import { apply, outcome } from '../src/rules/chronicle';
+import { sameTile } from '../src/rules/map';
+import { unitDamaged } from '../src/rules/schedule';
+import { walked } from '../src/rules/stages';
+import type { Chronicle } from '../src/rules/state';
+import { type Unit, unitAt, unitOf } from '../src/rules/units';
 import { type Piece, PLAYLISTS, playlistOf } from '../src/ui/playlist';
 import {
   loudnessAt,
@@ -9,32 +17,55 @@ import {
   type Switched,
   switchedOf,
 } from '../src/ui/sound-settings';
+import { SOUNDS, type SoundName } from '../src/ui/sounds';
 import { text } from '../src/ui/text';
 import { learnedWithNeeds, technologiesReaching } from '../tools/learned-with-needs';
 import {
+  ARCHER,
+  campBuiltBeside,
   capstoneClosed,
   click,
+  dragTiles,
+  enemyBesideCity,
+  firstSeed,
+  foughtInFog,
+  guardedOn,
   launchedAs,
   mainMenuOver,
   mainMenuShown,
   onOffRead,
   onScreen,
+  openSaved,
   pieceOnScreenOf,
+  playersOf,
   pressContinue,
   readings,
   readNames,
   rested,
+  restedOnDeal,
+  seenAt,
   standing,
+  stoppedTurn,
   textOf,
   tutoredCampaign,
+  WARRIOR,
+  warriorBesideAHurtEnemy,
   watch,
 } from './chronicle-screen';
 
 declare global {
   interface Window {
-    /** The name of every sound the game's sound manager was asked to play since `recordSounds`. */
+    /** The key of every sound the game's sound manager was asked to play since `recordSounds`. */
     soundsPlayed?: string[];
   }
+}
+
+/** The sound of the game's table that holds the key among its takes. */
+function soundOf(key: string): SoundName {
+  const names = Object.keys(SOUNDS) as SoundName[];
+  const name = names.find((each) => SOUNDS[each].takes.includes(key));
+  if (name === undefined) throw new Error(`no sound of the game's table holds ${key}`);
+  return name;
 }
 
 /** The Sound window's rows, by the setting each sets. */
@@ -53,7 +84,7 @@ const LISTED = [
   ROWS['streamer-mode'],
 ];
 
-/** Every sound the game's sound manager is asked to play from now on recorded by its name, and played. */
+/** Every sound the game's sound manager is asked to play from now on recorded by its key, and played. */
 async function recordSounds(page: Page): Promise<void> {
   await page.evaluate(() => {
     const game = window.game;
@@ -69,13 +100,14 @@ async function recordSounds(page: Page): Promise<void> {
   });
 }
 
-/** The names of the sounds played since `recordSounds`, in the order they were played. */
-function soundsPlayed(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+/** The sounds played since `recordSounds`, by their names, in the order they were played. */
+async function soundsPlayed(page: Page): Promise<SoundName[]> {
+  const keys = await page.evaluate(() => {
     const played = window.soundsPlayed;
     if (played === undefined) throw new Error('no sound is recorded');
     return [...played];
   });
+  return keys.map(soundOf);
 }
 
 /** The main menu a bare boot stands on, every sound played from then on recorded. */
@@ -342,6 +374,109 @@ test('no piece of a playlist is asked for at the boot or on the main menu; a chr
   expect(playlist).toContain(asked[1]);
   expect(asked[1].claimed).toBe(false);
   await answered();
+
+  expect(problems).toEqual([]);
+});
+
+/**
+ * The first seed's turn 1 with an archer of the player's on the city's tile and an enemy beside it
+ * that the archer's attack does not kill, and the two units.
+ */
+function archerBesideAnEnemy(): { chronicle: Chronicle; archer: Unit; enemy: Unit } {
+  const beside = firstSeed('stands an enemy beside its city', (seed) =>
+    enemyBesideCity(guardedOn(seed, ARCHER)),
+  );
+  const [archer] = playersOf(beside.chronicle);
+  const { enemy } = beside;
+  const attack = { type: 'attack', unit: archer.id, tile: enemy.tile } as const;
+  if (unitAt(outcome(apply(CATALOGUE, beside.chronicle, attack)).units, enemy.tile) === undefined) {
+    throw new Error('the archer kills the enemy at its full health');
+  }
+  return { ...beside, archer };
+}
+
+/**
+ * `foughtInFog`'s chronicle, the unit attacked hurt so the attack kills it, a warrior of the player's
+ * on the age's camp built beside the city; its end of turn captures the camp in sight, and attacks
+ * and kills out of it alone. And its campaign.
+ */
+function capturedBesideAKillInFog(): { chronicle: Chronicle; campaign: Campaign } {
+  const { chronicle, campaign, attack } = foughtInFog();
+  const attacker = unitAt(attack.before.units, attack.attacker);
+  const target = unitAt(attack.before.units, attack.target);
+  if (attacker === undefined || target === undefined) throw new Error('the attack names no unit');
+  const damage = damageOf(CATALOGUE, attack.before.units, attacker);
+  const standing = unitOf(chronicle.units, target.id);
+  if (standing === undefined) throw new Error('the unit attacked stands nowhere at the start');
+  const hurt = unitDamaged(chronicle, standing.tile, standing.stats.health - damage).chronicle;
+  const camped = campBuiltBeside(hurt, (tile) => ({ type: WARRIOR, faction: 'player', tile }));
+  if (camped === undefined) throw new Error('no tile beside the city takes the camp');
+
+  const stages = [...walked(apply(CATALOGUE, camped.chronicle, { type: 'end-turn' }))];
+  const captures = stages.some(
+    (stage) =>
+      stage.kind === 'group' && stage.name === 'capture' && sameTile(stage.tile, camped.camp),
+  );
+  const kills = stages.some((stage) => stage.kind === 'change' && stage.name === 'killed');
+  const played = stages.some(
+    (stage) =>
+      (stage.kind === 'group' &&
+        stage.name === 'attack' &&
+        (seenAt(stage, stage.attacker) || seenAt(stage, stage.target))) ||
+      (stage.kind === 'change' && stage.name === 'killed' && seenAt(stage, stage.tile)),
+  );
+  if (!captures || !kills || played) {
+    throw new Error('the end of turn does not capture the camp beside a kill in the fog alone');
+  }
+  return { chronicle: camped.chronicle, campaign };
+}
+
+/** The page opened on the chronicle, every sound played from then on recorded. */
+async function openedRecorded(
+  page: Page,
+  chronicle: Chronicle,
+  campaign?: Campaign,
+): Promise<void> {
+  await openSaved(page, chronicle, campaign);
+  await recordSounds(page);
+}
+
+test('an attack in sight from a unit whose range is one that kills is heard as the near blow, then as the unit killed', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { chronicle, warrior, enemy } = warriorBesideAHurtEnemy();
+
+  await openedRecorded(page, chronicle);
+  await dragTiles(page, warrior.tile, enemy.tile);
+  expect(await soundsPlayed(page)).toEqual(['near-blow', 'killed']);
+
+  expect(problems).toEqual([]);
+});
+
+test('an attack in sight from a unit of a longer range is heard as the far blow', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { chronicle, archer, enemy } = archerBesideAnEnemy();
+
+  await openedRecorded(page, chronicle);
+  await dragTiles(page, archer.tile, enemy.tile);
+  expect(await soundsPlayed(page)).toEqual(['far-blow']);
+
+  expect(problems).toEqual([]);
+});
+
+test('an end of turn that captures a camp in sight and kills a unit out of sight is heard as its press, then as the capture alone', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { chronicle, campaign } = capturedBesideAKillInFog();
+
+  await openedRecorded(page, chronicle, campaign);
+  await stoppedTurn(page);
+  await restedOnDeal(page);
+  expect(await soundsPlayed(page)).toEqual(['press', 'capture']);
 
   expect(problems).toEqual([]);
 });

@@ -12,7 +12,7 @@ import {
   holderOf,
 } from '../rules/state';
 import { pathTo, type Unit, unitAt, unitOf } from '../rules/units';
-import { BLOW, type BlowMark, blowMarkOf } from './blow-flourish';
+import { BLOW, BLOW_SOUNDS, type BlowMark, blowMarkOf } from './blow-flourish';
 import { flourishStart } from './border-flourish';
 import { BUILT_FLOURISH_LATE, BUILT_STAMP, builtFoot, builtStampAt } from './built-flourish';
 import { type Capture, captureLeaving, cityCaptured, opensCapture } from './capture-flourish';
@@ -79,6 +79,7 @@ import {
 } from './map-own-marks';
 import { PAINTING_CHANGE, strengthsOn, walkLength } from './map-walk';
 import { TILE_WIDTH } from './marks';
+import { playSound } from './sounds';
 import { riseStrengthAt, YIELD_RISE, yieldGapsIn, yieldRiseOf } from './yield-rise';
 
 /** How long a mark the map paints takes to scale up from nothing, and to shrink to it, at the designed speed. */
@@ -935,9 +936,10 @@ export function createMapMotion(
 
   /**
    * The flourish of a blow landing on the unit attacked on `target` from a unit on `from`, as that
-   * mark, starting at once and lasting as long as its bits.
+   * mark, starting at once, heard as that mark's sound, and lasting as long as its bits.
    */
   const blowFlourishOver = (from: TileCoords, target: TileCoords, blow: BlowMark): void => {
+    playSound(scene.game, BLOW_SOUNDS[blow]);
     playFlourish(
       spareBlowFlourishes,
       view.blowFlourishMark,
@@ -947,8 +949,9 @@ export function createMapMotion(
     );
   };
 
-  /** The flourish of a unit killed on a tile, where it stood, starting at once. */
+  /** The flourish of a unit killed on a tile, where it stood, starting at once, heard. */
   const killedFlourishOver = (tile: TileCoords): void => {
+    playSound(scene.game, 'killed');
     playFlourish(
       spareKilledFlourishes,
       view.killedFlourishMark,
@@ -958,12 +961,13 @@ export function createMapMotion(
   };
 
   /**
-   * The flourish of a capture on its tile, starting at once, its dust thrown from the foot of the
-   * building the map draws standing there; and its end.
+   * The flourish of a capture on its tile, starting at once, heard, its dust thrown from the foot of
+   * the building the map draws standing there; and its end.
    */
   const captureFlourishOver = ({ tile, by }: Capture): Promise<FlourishEnd> => {
     const building = paintedBoxOf(view.buildingPaintingsOn(tile));
     const foot = builtFoot(positionOf(tile), TILE_WIDTH, building, undefined);
+    playSound(scene.game, 'capture');
     return playFlourish(
       spareCaptureFlourishes,
       view.captureFlourishMark,

@@ -4,10 +4,8 @@ import { type Campaign, learnedInto, openingChoices } from '../src/rules/campaig
 import { aimOf, gained } from '../src/rules/cards';
 import { cardOf, entered } from '../src/rules/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
-import { neighbours, type TileCoords, tileKey } from '../src/rules/map';
+import { tileKey } from '../src/rules/map';
 import { addedToDrawPileTop } from '../src/rules/schedule';
-import { inSight } from '../src/rules/sight';
-import { type Group, walked } from '../src/rules/stages';
 import type { Chronicle } from '../src/rules/state';
 import { unitAt, unitOf } from '../src/rules/units';
 import { withAge } from '../src/ui/launch-layout';
@@ -19,15 +17,17 @@ import {
   technologiesReaching,
 } from '../tools/learned-with-needs';
 import {
+  type Attack,
   aimed,
   aimLine,
+  attacksAtTheEndOfTurn,
   chronicleOf,
   click,
   cursorOverCanvas,
   endTurn,
   enemyBesideCity,
-  enemyEnteredOn,
   firstSeed,
+  foughtInFog,
   inHand,
   LEDGER_PANEL,
   LEDGER_TAB,
@@ -37,7 +37,6 @@ import {
   logRead,
   mapFrame,
   middleOnScreen,
-  neutralInFog,
   offsetOf,
   offTheFrameMiddle,
   onScreen,
@@ -48,6 +47,7 @@ import {
   type RingShown,
   readings,
   rested,
+  seenAt,
   settledOn,
   squeezed,
   standing,
@@ -70,22 +70,6 @@ const SIGN = 'log-tab-sign';
 /** The ledger's rows' panel and the frame they scroll in. */
 const LEDGER_ROWS = `${LEDGER_PANEL}-rows`;
 const LEDGER_FRAME = `${LEDGER_PANEL}-rows-frame`;
-
-type Attack = Extract<Group, { readonly name: 'attack' }>;
-
-/** Every attack the end of turn makes on the chronicle, in the order it plays them. */
-function attacksAtTheEndOfTurn(chronicle: Chronicle): Attack[] {
-  return [...walked(apply(CATALOGUE, chronicle, { type: 'end-turn' }))].filter(
-    (stage): stage is Attack => stage.kind === 'group' && stage.name === 'attack',
-  );
-}
-
-/** Whether the map draws the tile live on the chronicle it stands on as the attack plays, or on the one it leaves. */
-function seenAt(attack: Attack, tile: TileCoords): boolean {
-  return [attack.before, attack.chronicle].some((chronicle) =>
-    inSight(CATALOGUE, chronicle).has(tileKey(tile)),
-  );
-}
 
 /**
  * Every way the log may read the attack, by the rules' own reading of it: the attacker and the unit
@@ -158,25 +142,6 @@ function ringsOf(attack: Attack): RingShown[] {
       return { tile: tileKey(tile), colour: LOOK.logRing[unit.faction] };
     })
     .sort((one, other) => one.tile.localeCompare(other.tile));
-}
-
-/**
- * The chronicle `neutralInFog` stands, an enemy entered out of sight beside the neutral's unit in
- * the fog, whose end of turn makes an attack the map plays on neither of its tiles; the attack.
- */
-function foughtInFog(): { chronicle: Chronicle; campaign: Campaign; attack: Attack } {
-  const { chronicle, campaign, fog } = neutralInFog();
-  const seen = inSight(CATALOGUE, chronicle);
-  for (const beside of neighbours(fog)) {
-    if (seen.has(tileKey(beside)) || unitAt(chronicle.units, beside) !== undefined) continue;
-    const beset = enemyEnteredOn(chronicle, beside);
-    if (beset === undefined) continue;
-    const attack = attacksAtTheEndOfTurn(beset.chronicle).find(
-      (each) => !seenAt(each, each.attacker) && !seenAt(each, each.target),
-    );
-    if (attack !== undefined) return { chronicle: beset.chronicle, campaign, attack };
-  }
-  throw new Error('no enemy entered beside the neutral’s unit in the fog fights out of sight');
 }
 
 /** Where the entry stands among the log's, -1 where it holds none. */

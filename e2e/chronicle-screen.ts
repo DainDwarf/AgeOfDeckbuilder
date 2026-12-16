@@ -85,7 +85,14 @@ import { RESOURCES, type Resource } from '../src/rules/resources';
 import { freshCampaign, readSave, type Save, type SaveRead, writeSave } from '../src/rules/save';
 import { addedToDrawPileTop, answerRefusal, offered, unitDamaged } from '../src/rules/schedule';
 import { charted, chartedAt, inSight } from '../src/rules/sight';
-import { type Aimed, followed, unchanged, walked } from '../src/rules/stages';
+import {
+  type Aimed,
+  followed,
+  type Group,
+  type Stage,
+  unchanged,
+  walked,
+} from '../src/rules/stages';
 import {
   type CardId,
   type Chronicle,
@@ -4171,11 +4178,11 @@ export function campBuiltBeside(
   return { chronicle: unitEntered(placed, planted(camp)), camp };
 }
 
-/** The seed's turn 1 with a warrior of the player's entered on the city's tile. */
-export function guardedOn(seed: number): Chronicle {
+/** The seed's turn 1 with a unit of the player's of the kind, a warrior unless named, entered on the city's tile. */
+export function guardedOn(seed: number, kind = WARRIOR): Chronicle {
   const settled = settledOn(seed);
   const city = playerCityTile(settled);
-  return entered(CATALOGUE, settled, { type: WARRIOR, faction: 'player', tile: city }).chronicle;
+  return entered(CATALOGUE, settled, { type: kind, faction: 'player', tile: city }).chronicle;
 }
 
 /**
@@ -4831,6 +4838,41 @@ export function neutralInFog(): { chronicle: Chronicle; campaign: Campaign; fog:
   const kept = chartedAt(CATALOGUE, unitDamaged(entered, fog, 1).chronicle, fog);
   const unseen = unitDamaged(kept, fog, 1).chronicle;
   return { chronicle: warDeclared(unseen).chronicle, campaign, fog };
+}
+
+export type Attack = Extract<Group, { readonly name: 'attack' }>;
+
+/** Every attack the end of turn makes on the chronicle, in the order it plays them. */
+export function attacksAtTheEndOfTurn(chronicle: Chronicle): Attack[] {
+  return [...walked(apply(CATALOGUE, chronicle, { type: 'end-turn' }))].filter(
+    (stage): stage is Attack => stage.kind === 'group' && stage.name === 'attack',
+  );
+}
+
+/** Whether the map draws the tile live on the chronicle it stands on as the stage plays, or on the one it leaves. */
+export function seenAt(stage: Stage, tile: TileCoords): boolean {
+  return [stage.before, stage.chronicle].some((chronicle) =>
+    inSight(CATALOGUE, chronicle).has(tileKey(tile)),
+  );
+}
+
+/**
+ * The chronicle `neutralInFog` stands, an enemy entered out of sight beside the neutral's unit in
+ * the fog, whose end of turn makes an attack the map plays on neither of its tiles; the attack.
+ */
+export function foughtInFog(): { chronicle: Chronicle; campaign: Campaign; attack: Attack } {
+  const { chronicle, campaign, fog } = neutralInFog();
+  const seen = inSight(CATALOGUE, chronicle);
+  for (const beside of neighbours(fog)) {
+    if (seen.has(tileKey(beside)) || unitAt(chronicle.units, beside) !== undefined) continue;
+    const beset = enemyEnteredOn(chronicle, beside);
+    if (beset === undefined) continue;
+    const attack = attacksAtTheEndOfTurn(beset.chronicle).find(
+      (each) => !seenAt(each, each.attacker) && !seenAt(each, each.target),
+    );
+    if (attack !== undefined) return { chronicle: beset.chronicle, campaign, attack };
+  }
+  throw new Error('no enemy entered beside the neutral’s unit in the fog fights out of sight');
 }
 
 /** Whether a unit of the kind stands on the tile ashore with nobody on it. */

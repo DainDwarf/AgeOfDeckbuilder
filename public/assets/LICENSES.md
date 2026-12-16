@@ -139,6 +139,20 @@ Every pack in this folder is recorded here the moment it enters the repository, 
 - **Licence:** CC0 1.0, <http://creativecommons.org/publicdomain/zero/1.0/>, as the pack's `License.txt` has it: "Credit (Kenney or www.kenney.nl) would be nice but is not mandatory." No credit is required; the Credits window gives one.
 - **Credit:** Sound effects: Kenney, [kenney.nl](https://kenney.nl)
 
+## Kenney's RPG Audio
+
+- **What:** two sound effects in `store/kenney-rpg-audio/`, Kenney's licence file beside them: `knifeSlice` and `knifeSlice2`. Each is changed from his file: the silence it opens on cut, its loudness changed, encoded to Ogg Vorbis again.
+- **From:** Kenney Vleugels, <https://kenney.nl/assets/rpg-audio>, the Ogg files as released.
+- **Licence:** CC0 1.0, <http://creativecommons.org/publicdomain/zero/1.0/>, as the pack's `License.txt` has it: "Credit (Kenney or www.kenney.nl) would be nice but is not mandatory." No credit is required; the Credits window gives one.
+- **Credit:** Sound effects: Kenney, [kenney.nl](https://kenney.nl)
+
+## Freesound
+
+- **What:** three sound effects in `store/freesound/`, each a recording its maker gave to Freesound, its number there in its name: `whoosh-427823`, Kinoton's; `male-death-345456`, Artmasterrich's; and `tom-roll-556196`, Soothsayer Orchestra's. Each is changed from its maker's file: the silence it opens on cut, its loudness changed, encoded to Ogg Vorbis.
+- **From:** <https://freesound.org/people/Kinoton/sounds/427823/>, given on 2018-05-09; <https://freesound.org/people/Artmasterrich/sounds/345456/>, given on 2016-05-08; <https://freesound.org/people/SOOTHSAYER_ORCHESTRA/sounds/556196/>, given on 2021-01-31; the WAV file of each as downloaded on 2026-12-16.
+- **Licence:** CC0 1.0, <http://creativecommons.org/publicdomain/zero/1.0/>, as each sound's page has it: "Creative Commons 0". No credit is required; the Credits window gives one. Each was given before 2022 and its page says how it was recorded, which is what shows that no generative model made it.
+- **Credit:** Sound effects: Kinoton, Artmasterrich and Soothsayer Orchestra, [freesound.org](https://freesound.org)
+
 ## Kevin MacLeod's music
 
 - **What:** five pieces in `store/kevin-macleod/`: _Black Bird_, _Firesong_, _Lotus_, _Rite of Passage_ and _The Sky of our Ancestors_. Each is changed from his file: re-encoded to Ogg Vorbis, the silence at its two ends cut, its loudness lowered.
