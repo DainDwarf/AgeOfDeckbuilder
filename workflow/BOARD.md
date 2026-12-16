@@ -12,7 +12,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **Every asset in the store** — every pack the game ships sits in the store, none in the public repository, and the dogma says so: "everything in the store is an easier rule to follow, and I don't like the idea of being an extra source of publicly available place for those artist's work".
+- **Every asset in the store** — `public/assets/` holds `LICENSES.md` and the store alone, every pack the game ships sitting in the store under its own folder, the code reaching each file there, and `DOGMAS.md` _Stack_ saying every pack enters the store. Doc-impact: `DOGMAS.md`, `README.md`, `docs/LOOK.md`. [board/every-asset-in-the-store.md](board/every-asset-in-the-store.md)
 - **Combat's sounds** — a blow, near or far, a unit killed, a capture and war declared.
 - **The city's sounds** — a building built, an improvement placed, the city settled, a tile claimed, softly, a population arriving, a population killed and a unit entering the map.
 - **City mode's and the windows' sounds** — city mode coming in and going, and a window coming and going: the menu, a browse and a card shown large.
