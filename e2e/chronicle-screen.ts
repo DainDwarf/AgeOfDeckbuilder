@@ -6106,8 +6106,9 @@ export async function dragBetween(
   page: Page,
   from: { x: number; y: number },
   to: { x: number; y: number },
+  mouseSteps?: number,
 ): Promise<void> {
-  await carriedBetween(page, from, to);
+  await carriedBetween(page, from, to, mouseSteps);
   await page.mouse.up();
 }
 
@@ -6140,11 +6141,12 @@ export async function carriedBetween(
   page: Page,
   from: { x: number; y: number },
   to: { x: number; y: number },
+  mouseSteps = 5,
 ): Promise<void> {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 5 });
-  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: mouseSteps });
+  await page.mouse.move(to.x, to.y, { steps: mouseSteps });
 }
 
 /** The same gesture onto a tile the unit lands on, waited out until it stands there. */

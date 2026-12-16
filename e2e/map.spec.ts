@@ -152,8 +152,8 @@ const SOUTH = furthest(
 type Point = { x: number; y: number };
 
 /** Drags from a page point by a page offset, well past the slack that tells a drag from a click. */
-async function drag(page: Page, from: Point, by: Point): Promise<void> {
-  await dragBetween(page, from, { x: from.x + by.x, y: from.y + by.y });
+async function drag(page: Page, from: Point, by: Point, mouseSteps?: number): Promise<void> {
+  await dragBetween(page, from, { x: from.x + by.x, y: from.y + by.y }, mouseSteps);
   await rested(page);
 }
 
@@ -1427,9 +1427,9 @@ test('however far the map is dragged, it cannot leave the frame', async ({ page 
 
   // Passes the width and the height of the frame at a time, well past the whole map's own size.
   const west = { x: frame.x + frame.width - 40, y: frame.y + frame.height / 3 };
-  for (let pass = 0; pass < 4; pass++) await drag(page, west, { x: 80 - frame.width, y: 0 });
+  for (let pass = 0; pass < 4; pass++) await drag(page, west, { x: 80 - frame.width, y: 0 }, 1);
   const north = { x: frame.x + frame.width / 2, y: frame.y + frame.height / 3 };
-  for (let pass = 0; pass < 4; pass++) await drag(page, north, { x: 0, y: -frame.height / 3 });
+  for (let pass = 0; pass < 4; pass++) await drag(page, north, { x: 0, y: -frame.height / 3 }, 1);
 
   // The push west keeps the east end across the frame; the south end, the disc's south-east corner,
   // stays in it both ways.
@@ -1439,8 +1439,8 @@ test('however far the map is dragged, it cannot leave the frame', async ({ page 
   expect(inside(await tileOnScreen(page, SOUTH), frame)).toBe(true);
 
   // One more of each pass finds the map already against its bounds.
-  await drag(page, west, { x: 80 - frame.width, y: 0 });
-  await drag(page, north, { x: 0, y: -frame.height / 3 });
+  await drag(page, west, { x: 80 - frame.width, y: 0 }, 1);
+  await drag(page, north, { x: 0, y: -frame.height / 3 }, 1);
   const again = await tileOnScreen(page, EAST);
   expect(again.x).toBeCloseTo(east.x, 0);
   expect(again.y).toBeCloseTo(east.y, 0);

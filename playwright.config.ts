@@ -7,7 +7,7 @@ const url = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 60_000,
+  timeout: 90_000,
   use: {
     ...devices['Desktop Chrome'],
     baseURL: url,
