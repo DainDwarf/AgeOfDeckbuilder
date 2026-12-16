@@ -241,18 +241,42 @@ test('a rest on a link of the menu raises its name under it, a right click opens
   expect(problems).toEqual([]);
 });
 
-test('an address on the Credits list is the pointing hand under the pointer, its underline thicker there, and a left click opens its site in a new tab, Credits standing as it was', async ({
-  page,
-  baseURL,
-}) => {
+/**
+ * How many addresses each test walks: the list shared evenly among as few tests as walk four at the
+ * most, an address costing seconds and the whole list in one test passing CI's limit.
+ */
+const ADDRESSES_A_TEST = Math.ceil(ADDRESSES.length / Math.ceil(ADDRESSES.length / 4));
+
+test('the Credits list holds an address', () => {
+  expect(ADDRESSES).not.toEqual([]);
+});
+
+for (let from = 0; from < ADDRESSES.length; from += ADDRESSES_A_TEST) {
+  const walked = ADDRESSES.slice(from, from + ADDRESSES_A_TEST);
+  test(`addresses ${from + 1} to ${from + walked.length} of the Credits list, top down: each is the pointing hand under the pointer, its underline thicker there, and a left click opens its site in a new tab, Credits standing as it was`, async ({
+    page,
+    baseURL,
+  }) => {
+    await addressesWalked(page, baseURL ?? '', walked);
+  });
+}
+
+/**
+ * Each address, scrolled to on Credits opened over the chronicle screen: the pointing hand under the
+ * pointer, its underline thicker there, and a left click opening its site, Credits standing.
+ */
+async function addressesWalked(
+  page: Page,
+  server: string,
+  addresses: readonly Address[],
+): Promise<void> {
   const problems = watch(page);
-  await openedOn(page, baseURL ?? '');
+  await openedOn(page, server);
   await menuRaised(page);
   await creditsOpened(page);
   const title = await onScreen(page, 'credits-title');
 
-  expect(ADDRESSES).not.toEqual([]);
-  for (const address of ADDRESSES) {
+  for (const address of addresses) {
     await scrolledInto(page, 'credits', address.rule);
     await page.mouse.move(title.x, title.y);
     await rested(page);
@@ -267,7 +291,7 @@ test('an address on the Credits list is the pointing hand under the pointer, its
   }
 
   expect(problems).toEqual([]);
-});
+}
 
 test('on the least screen Credits stands clear of its top and foot alike, its list scrolling under the wheel between the band and a rule over Licences and Back, which hold still; an address cut at rest opens once scrolled to, a drag of the list opens nothing, and on a screen that holds it Credits stands whole, wearing no rule and no scrollbar', async ({
   page,
