@@ -66,7 +66,7 @@ import { tileYield } from '../rules/yields';
 import type { Press } from './bindings';
 import { type Bob, unitBob } from './bob';
 import { AIM_BREATH, type Breath, breathe, SELECTION_BREATH } from './breath';
-import { builtFoot } from './built-flourish';
+import { BROUGHT, type Brought, builtFoot } from './built-flourish';
 import { stopMotion } from './card-motion';
 import {
   barBetween,
@@ -544,25 +544,34 @@ function tinted(images: readonly Mark[], dark: TileDark): void {
  */
 type BuildPart = 'building' | 'lying' | 'ditch' | 'patch' | 'growing';
 
-/** A mark of that kind's part in a build, and whether its coming makes the tile's change a build. */
-function inBuild(kind: FaceMarkKind): { readonly part: BuildPart; readonly builds: boolean } {
+/** A mark of that kind's part in a build, and what the build it makes of the tile's change brings, where it makes one. */
+function inBuild(kind: FaceMarkKind): {
+  readonly part: BuildPart;
+  readonly brings: Brought | undefined;
+} {
   switch (kind) {
-    case 'building':
     case 'city-building':
-      return { part: 'building', builds: true };
+      return { part: 'building', brings: 'settle' };
+    case 'building':
+      return { part: 'building', brings: 'building' };
     case 'improvement':
-      return { part: 'growing', builds: true };
+      return { part: 'growing', brings: 'improvement' };
     case 'improvement-lying':
-      return { part: 'lying', builds: false };
+      return { part: 'lying', brings: undefined };
     case 'ditch':
-      return { part: 'ditch', builds: false };
+      return { part: 'ditch', brings: undefined };
     case 'building-patch':
-      return { part: 'patch', builds: false };
+      return { part: 'patch', brings: undefined };
     case 'feature-lying':
     case 'feature':
     case 'site-pointer':
-      return { part: 'growing', builds: false };
+      return { part: 'growing', brings: undefined };
   }
+}
+
+/** What a build brings among the marks coming, and nothing where they make no build. */
+function broughtBy(coming: readonly FaceMark[]): Brought | undefined {
+  return BROUGHT.find((brought) => coming.some(({ kind }) => inBuild(kind).brings === brought));
 }
 
 /** The object of that name the group shows, nothing where it shows none: a pool keeps a name on what it hid. */
@@ -2329,10 +2338,12 @@ export function createMapView(
           shownAs(mark).map((object) => ({ mark: object, x: slot })),
         ),
       }),
-      coming: (stamping) =>
-        stamping && coming.some(({ kind }) => inBuild(kind).builds)
-          ? builtOn(coord, coming, dark)
-          : { growing: coming.flatMap((mark) => mark.paint(dark)), built: undefined },
+      coming: (stamping) => {
+        const brought = stamping ? broughtBy(coming) : undefined;
+        return brought === undefined
+          ? { growing: coming.flatMap((mark) => mark.paint(dark)), built: undefined }
+          : builtOn(coord, coming, brought, dark);
+      },
     };
   };
 
@@ -2340,7 +2351,12 @@ export function createMapView(
    * The marks a build brings onto a tile, painted where they stand: the paintings of a building and
    * whatever an improvement lies as, stamped and lit, the patch under the building, and the rest growing.
    */
-  const builtOn = (coord: TileCoords, coming: readonly FaceMark[], dark: TileDark): Coming => {
+  const builtOn = (
+    coord: TileCoords,
+    coming: readonly FaceMark[],
+    brought: Brought,
+    dark: TileDark,
+  ): Coming => {
     const parts: Record<BuildPart, Mark[]> = {
       building: [],
       lying: [],
@@ -2357,8 +2373,7 @@ export function createMapView(
       paintedBoxOf(lying.flatMap(paintingsIn)),
     );
     const stamped = [...building, ...lying, ...ditch];
-    const settles = coming.some(({ kind }) => kind === 'city-building');
-    return { growing, built: { stamped, patch, lit: stamped.flatMap(paintingsIn), foot, settles } };
+    return { growing, built: { brought, stamped, patch, lit: stamped.flatMap(paintingsIn), foot } };
   };
 
   /**

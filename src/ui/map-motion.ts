@@ -14,7 +14,14 @@ import {
 import { pathTo, type Unit, unitAt, unitOf } from '../rules/units';
 import { BLOW, BLOW_SOUNDS, type BlowMark, blowMarkOf } from './blow-flourish';
 import { flourishStart } from './border-flourish';
-import { BUILT_FLOURISH_LATE, BUILT_STAMP, builtFoot, builtStampAt } from './built-flourish';
+import {
+  type Brought,
+  BUILT_FLOURISH_LATE,
+  BUILT_SOUNDS,
+  BUILT_STAMP,
+  builtFoot,
+  builtStampAt,
+} from './built-flourish';
 import { type Capture, captureLeaving, cityCaptured, opensCapture } from './capture-flourish';
 import { EASE, ended } from './card-motion';
 import type { CastSymbol } from './cast';
@@ -109,16 +116,15 @@ export type FaceChange =
 export type Coming = { readonly growing: readonly Mark[]; readonly built: Built | undefined };
 
 /**
- * What a build brings: the marks stamped, the patch fading in under them, the paintings its flourish
- * lights, each at rest, the foot its dust is thrown from, and whether it is the settle, a city's own
- * building among what is stamped.
+ * What a build brings: which thing it is, the marks stamped, the patch fading in under them, the
+ * paintings its flourish lights, each at rest, and the foot its dust is thrown from.
  */
 export type Built = {
+  readonly brought: Brought;
   readonly stamped: readonly Mark[];
   readonly patch: readonly Mark[];
   readonly lit: readonly Phaser.GameObjects.Image[];
   readonly foot: Point;
-  readonly settles: boolean;
 };
 
 /**
@@ -511,9 +517,9 @@ export function createMapMotion(
   };
 
   /**
-   * The arrival: every unit the map was not already showing grows onto its tile; where a unit made of
-   * a population is among them, under its dip's token, the glint playing over it as it grows, and
-   * the touch-down waiting for the dip too.
+   * The arrival: every unit the map was not already showing grows onto its tile, heard once where one
+   * of the player's is among them; where a unit made of a population is among them, under its dip's
+   * token, the glint playing over it as it grows, and the touch-down waiting for the dip too.
    */
   const arriving = (chronicle: Chronicle, made?: UnitComing): Promise<void> | undefined => {
     const arrived = arrivals(chronicle);
@@ -525,6 +531,7 @@ export function createMapMotion(
     if (madeOn !== undefined && arrived.some((unit) => sameTile(unit.tile, madeOn))) {
       unitMadeFlourishOver(madeOn);
     }
+    if (arrived.some(({ faction }) => faction === 'player')) playSound(scene.game, 'unit-entered');
 
     return Promise.all([
       ended(scene.tweens.add({ targets: entering, scale: 1, duration: SCALE_UP, ease: EASE })),
@@ -618,7 +625,7 @@ export function createMapMotion(
    */
   const stamp = (built: Built, token: symbol, by: Tiled): Promise<void> => {
     builtFlourishOver(by.tile, built);
-    if (built.settles) settledOver(by);
+    if (built.brought === 'settle') settledOver(by);
     const { stamped, patch } = built;
     const rests = stamped.map(({ scale }) => scale);
     const drawAt = (elapsed: number): void => {
@@ -809,7 +816,7 @@ export function createMapMotion(
 
   /**
    * A flourish drawn in its group over its length, from `delay` on at the designed speed, the group
-   * hidden until then, waited on by nothing, and `end` told how it ended.
+   * hidden until then and `started` told then, waited on by nothing, and `end` told how it ended.
    */
   const flourished = (
     layer: Phaser.GameObjects.Layer,
@@ -817,6 +824,7 @@ export function createMapMotion(
     end: (how: FlourishEnd) => void,
     delay = 0,
     length: number = FLOURISH.length,
+    started: () => void = () => {},
   ): Phaser.Tweens.Tween => {
     drawAt(0);
     // A border flourish's first frame draws its line's first point.
@@ -827,6 +835,7 @@ export function createMapMotion(
       to: 1,
       duration: length,
       delay,
+      onStart: started,
       onUpdate: (counter) => {
         layer.setVisible(true);
         drawAt(counter.getValue() ?? 0);
@@ -885,8 +894,8 @@ export function createMapMotion(
 
   /**
    * A flourish drawn on marks taken from the spares handed, made where none is spare, from `delay` on
-   * at the designed speed over its length, waited on by nothing, its marks spare once it ends; and its
-   * end.
+   * at the designed speed over its length, `started` told then, waited on by nothing, its marks spare
+   * once it ends; and its end.
    */
   const playFlourish = <M extends { readonly layer: Phaser.GameObjects.Layer }>(
     spares: M[],
@@ -894,6 +903,7 @@ export function createMapMotion(
     shown: (mark: M) => (progress: number) => void,
     delay: number,
     length?: number,
+    started?: () => void,
   ): Promise<FlourishEnd> => {
     const mark = spares.pop() ?? made();
     return new Promise((done) => {
@@ -908,6 +918,7 @@ export function createMapMotion(
         },
         delay,
         length,
+        started,
       );
       flourishesPlaying.add(carrying);
     });
@@ -924,13 +935,15 @@ export function createMapMotion(
   const spareCaptureFlourishes: CaptureFlourishMark[] = [];
   const spareUnitMadeFlourishes: UnitMadeFlourishMark[] = [];
 
-  /** The flourish of a building built on a tile, starting as what was built lands. */
-  const builtFlourishOver = (tile: TileCoords, { lit, foot }: Built): void => {
+  /** The flourish of what a build brings to a tile, starting as it lands, heard then as what it brings. */
+  const builtFlourishOver = (tile: TileCoords, { brought, lit, foot }: Built): void => {
     playFlourish(
       spareBuiltFlourishes,
       view.builtFlourishMark,
       (mark) => showBuiltFlourish(mark, tile, lit, foot),
       BUILT_FLOURISH_LATE,
+      FLOURISH.length,
+      () => playSound(scene.game, BUILT_SOUNDS[brought]),
     );
   };
 
@@ -951,7 +964,7 @@ export function createMapMotion(
 
   /** The flourish of a unit killed on a tile, where it stood, starting at once, heard. */
   const killedFlourishOver = (tile: TileCoords): void => {
-    playSound(scene.game, 'killed');
+    playSound(scene.game, 'unit-killed');
     playFlourish(
       spareKilledFlourishes,
       view.killedFlourishMark,
@@ -988,10 +1001,11 @@ export function createMapMotion(
   };
 
   /**
-   * The flourish of a city growing, starting at once: round the badge standing on its tile, on the
-   * city's building, and population's glyph rising over the player's.
+   * The flourish of a city growing, starting at once, heard: round the badge standing on its tile, on
+   * the city's building, and population's glyph rising over the player's.
    */
   const grownFlourishOver = (whose: CityFaction, tile: TileCoords, badge: StandingBadge): void => {
+    playSound(scene.game, 'population-arrived');
     playFlourish(
       spareGrowFlourishes,
       view.growFlourishMark,
@@ -1009,10 +1023,11 @@ export function createMapMotion(
   };
 
   /**
-   * The flourish of a population taken from a city, starting at once: its badge standing on its tile
-   * and its building turned red, and population's glyph leaving the player's behind a minus sign.
+   * The flourish of a population taken from a city, starting at once, heard: its badge standing on its
+   * tile and its building turned red, and population's glyph leaving the player's behind a minus sign.
    */
   const takenFlourishOver = (whose: CityFaction, tile: TileCoords, badge: StandingBadge): void => {
+    playSound(scene.game, 'population-killed');
     playFlourish(
       spareTakenFlourishes,
       view.takenFlourishMark,
@@ -1185,7 +1200,7 @@ export function createMapMotion(
   /**
    * A tile taken into a border, where the border stood before and the tile is in sight: the border
    * gives way to it, the render the scene makes of the change, which waits on nothing, painting it,
-   * and the tile's flourish plays in the border's colour from the side the border held.
+   * and the tile's flourish plays, heard, in the border's colour from the side the border held.
    */
   const takenIntoBorder = (stage: Tiled): undefined => {
     const whose = holderOf(stage.chronicle, stage.tile);
@@ -1194,6 +1209,7 @@ export function createMapMotion(
       return undefined;
     }
     view.borderTakes(stage.tile);
+    playSound(scene.game, 'tile-taken');
     void enteringLit(stage.tile, whose, held);
     return undefined;
   };

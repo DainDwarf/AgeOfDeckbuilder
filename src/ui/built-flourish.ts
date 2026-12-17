@@ -11,6 +11,22 @@ import {
   scatter,
 } from './flourish';
 import type { WholeFile } from './sheet';
+import type { SoundName } from './sounds';
+
+/**
+ * What a build brings, the first of these among what is stamped: a city's own building, the settle's,
+ * a building, or an improvement alone.
+ */
+export const BROUGHT = ['settle', 'building', 'improvement'] as const;
+
+export type Brought = (typeof BROUGHT)[number];
+
+/** The sound each is heard as, as its flourish starts. */
+export const BUILT_SOUNDS: Readonly<Record<Brought, SoundName>> = {
+  settle: 'settle-stamp',
+  building: 'building-stamp',
+  improvement: 'improvement-stamp',
+};
 
 /** How long what a build brings takes to be stamped, at the designed speed. */
 export const BUILT_STAMP = 350;

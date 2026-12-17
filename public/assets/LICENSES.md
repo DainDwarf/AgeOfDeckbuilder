@@ -141,17 +141,17 @@ Every pack in this folder is recorded here the moment it enters the repository, 
 
 ## Kenney's RPG Audio
 
-- **What:** two sound effects in `store/kenney-rpg-audio/`, Kenney's licence file beside them: `knifeSlice` and `knifeSlice2`. Each is changed from his file: the silence it opens on cut, its loudness changed, encoded to Ogg Vorbis again.
+- **What:** three sound effects in `store/kenney-rpg-audio/`, Kenney's licence file beside them: `knifeSlice`, `knifeSlice2` and `dropLeather`. Each is changed from his file: the silence it opens on cut, its loudness changed, encoded to Ogg Vorbis again.
 - **From:** Kenney Vleugels, <https://kenney.nl/assets/rpg-audio>, the Ogg files as released.
 - **Licence:** CC0 1.0, <http://creativecommons.org/publicdomain/zero/1.0/>, as the pack's `License.txt` has it: "Credit (Kenney or www.kenney.nl) would be nice but is not mandatory." No credit is required; the Credits window gives one.
 - **Credit:** Sound effects: Kenney, [kenney.nl](https://kenney.nl)
 
 ## Freesound
 
-- **What:** three sound effects in `store/freesound/`, each a recording its maker gave to Freesound, its number there in its name: `whoosh-427823`, Kinoton's; `male-death-345456`, Artmasterrich's; and `tom-roll-556196`, Soothsayer Orchestra's. Each is changed from its maker's file: the silence it opens on cut, its loudness changed, encoded to Ogg Vorbis.
-- **From:** <https://freesound.org/people/Kinoton/sounds/427823/>, given on 2018-05-09; <https://freesound.org/people/Artmasterrich/sounds/345456/>, given on 2016-05-08; <https://freesound.org/people/SOOTHSAYER_ORCHESTRA/sounds/556196/>, given on 2021-01-31; the WAV file of each as downloaded on 2026-12-16.
+- **What:** nine sound effects in `store/freesound/`, each a recording its maker gave to Freesound, its number there in its name: `whoosh-427823`, Kinoton's; `male-death-345456`, Artmasterrich's; `tom-roll-556196`, Soothsayer Orchestra's; `post-in-ground-179728`, wjoojoo's; `wood-on-concrete-194693`, kingsrow's; `shovel-560957`, Bricklover's; `jacket-flap-494797`, brandondelehoy's; `war-cry-521832`, joelcarrsound's; and `backpack-drop-584441`, BenjaminNelan's. Each is changed from its maker's file: the silence it opens on cut, its loudness changed, encoded to Ogg Vorbis.
+- **From:** <https://freesound.org/people/Kinoton/sounds/427823/>, given on 2018-05-09; <https://freesound.org/people/Artmasterrich/sounds/345456/>, given on 2016-05-08; <https://freesound.org/people/SOOTHSAYER_ORCHESTRA/sounds/556196/>, given on 2021-01-31; the WAV file of each as downloaded on 2026-12-16. <https://freesound.org/people/wjoojoo/sounds/179728/>, given on 2013-03-03; <https://freesound.org/people/kingsrow/sounds/194693/>, given on 2013-07-17; <https://freesound.org/people/Bricklover/sounds/560957/>, given on 2021-02-28; <https://freesound.org/people/brandondelehoy/sounds/494797/>, given on 2019-11-24; <https://freesound.org/people/joelcarrsound/sounds/521832/>, given on 2020-06-11; <https://freesound.org/people/BenjaminNelan/sounds/584441/>, given on 2021-08-23; the file of each as its maker gave it, a FLAC, an MP3 and four WAV files, as downloaded on 2026-12-17.
 - **Licence:** CC0 1.0, <http://creativecommons.org/publicdomain/zero/1.0/>, as each sound's page has it: "Creative Commons 0". No credit is required; the Credits window gives one. Each was given before 2022 and its page says how it was recorded, which is what shows that no generative model made it.
-- **Credit:** Sound effects: Kinoton, Artmasterrich and Soothsayer Orchestra, [freesound.org](https://freesound.org)
+- **Credit:** Sound effects: Kinoton, Artmasterrich, Soothsayer Orchestra, wjoojoo, kingsrow, Bricklover, brandondelehoy, joelcarrsound and BenjaminNelan, [freesound.org](https://freesound.org)
 
 ## Kevin MacLeod's music
 

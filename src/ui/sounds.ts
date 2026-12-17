@@ -3,7 +3,20 @@ import { assetAt } from './sheet';
 import { loudnessOf } from './sound-settings';
 
 /** A sound of the game, by its name. */
-export type SoundName = 'press' | 'switch' | 'near-blow' | 'far-blow' | 'killed' | 'capture';
+export type SoundName =
+  | 'press'
+  | 'switch'
+  | 'near-blow'
+  | 'far-blow'
+  | 'unit-killed'
+  | 'capture'
+  | 'building-stamp'
+  | 'improvement-stamp'
+  | 'settle-stamp'
+  | 'tile-taken'
+  | 'unit-entered'
+  | 'population-arrived'
+  | 'population-killed';
 
 /**
  * Every sound of the game: its takes, each a file the game holds under the file's own address, its
@@ -24,8 +37,27 @@ export const SOUNDS: Readonly<
     drift: 300,
   },
   'far-blow': { takes: ['store/freesound/whoosh-427823.ogg'], loudness: 1, drift: 300 },
-  killed: { takes: ['store/freesound/male-death-345456.ogg'], loudness: 1, drift: 300 },
+  'unit-killed': { takes: ['store/freesound/male-death-345456.ogg'], loudness: 1, drift: 300 },
   capture: { takes: ['store/freesound/tom-roll-556196.ogg'], loudness: 1, drift: 300 },
+  'building-stamp': {
+    takes: ['store/freesound/wood-on-concrete-194693.ogg'],
+    loudness: 1,
+    drift: 300,
+  },
+  'improvement-stamp': { takes: ['store/freesound/shovel-560957.ogg'], loudness: 1, drift: 300 },
+  'settle-stamp': { takes: ['store/freesound/post-in-ground-179728.ogg'], loudness: 1, drift: 300 },
+  'tile-taken': { takes: ['store/freesound/jacket-flap-494797.ogg'], loudness: 1, drift: 300 },
+  'unit-entered': { takes: ['store/freesound/war-cry-521832.ogg'], loudness: 1, drift: 300 },
+  'population-arrived': {
+    takes: ['store/kenney-rpg-audio/dropLeather.ogg'],
+    loudness: 1,
+    drift: 300,
+  },
+  'population-killed': {
+    takes: ['store/freesound/backpack-drop-584441.ogg'],
+    loudness: 1,
+    drift: 300,
+  },
 };
 
 /** The takes decoded, by file; one the browser cannot play is missing. */

@@ -52,6 +52,7 @@ import {
   drawnFaces,
   enemyEnteredOn,
   enter,
+  firstClaim,
   freeFor,
   type Glyphs,
   glyphName,
@@ -121,14 +122,6 @@ function threshold(chronicle: Chronicle, tile: TileCoords): number {
 /** The culture threshold a claim on the tile asks for, as the tile wears it. */
 function thresholdWorn(chronicle: Chronicle, tile: TileCoords): string {
   return text('threshold.culture', { culture: threshold(chronicle, tile) });
-}
-
-/** The first tile the city may claim, in the order the rules list them. */
-function firstClaim(chronicle: Chronicle): TileCoords {
-  const [tile] = claimable(CATALOGUE, chronicle, 'player');
-  if (tile === undefined)
-    throw new Error(`turn ${chronicle.turn} holds no tile the city may claim`);
-  return tile;
 }
 
 /** The tiles the city may claim, by tile key, in key order. */

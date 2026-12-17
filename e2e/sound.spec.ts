@@ -2,13 +2,16 @@ import { expect, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import type { Campaign } from '../src/rules/campaign';
-import { damageOf } from '../src/rules/catalogue';
+import { cardOf, damageOf } from '../src/rules/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
-import { sameTile } from '../src/rules/map';
+import { arrived } from '../src/rules/city';
+import { sameTile, type TileCoords, tileKey } from '../src/rules/map';
 import { unitDamaged } from '../src/rules/schedule';
+import { charted } from '../src/rules/sight';
 import { walked } from '../src/rules/stages';
 import type { Chronicle } from '../src/rules/state';
 import { type Unit, unitAt, unitOf } from '../src/rules/units';
+import { BUILT_FLOURISH_LATE } from '../src/ui/built-flourish';
 import { type Piece, PLAYLISTS, playlistOf } from '../src/ui/playlist';
 import {
   loudnessAt,
@@ -22,21 +25,52 @@ import { text } from '../src/ui/text';
 import { learnedWithNeeds, technologiesReaching } from '../tools/learned-with-needs';
 import {
   ARCHER,
+  admittedBeside,
+  aimed,
+  aimedOnHeldClock,
+  BUILT,
+  beforeTheGrowth,
+  besideTheNeutralCity,
+  campaignWith,
   campBuiltBeside,
   capstoneClosed,
+  chronicleOf,
+  civilizationOpened,
+  claimedOnScreen,
   click,
+  clockAhead,
+  clockHeldOn,
+  cultureGained,
+  dragOut,
   dragTiles,
+  endedTurn,
   enemyBesideCity,
+  FIRST_SCOUT,
+  firstClaim,
   firstSeed,
+  flourishing,
   foughtInFog,
+  framesUntil,
   guardedOn,
+  hungry,
+  idsOf,
   launchedAs,
   mainMenuOver,
   mainMenuShown,
+  namedStanding,
+  neutralCampaign,
+  noFlourish,
+  onDesignedSpeed,
   onOffRead,
   onScreen,
   openSaved,
+  type Paid,
+  paidInHand,
+  paidOnDeer,
   pieceOnScreenOf,
+  playedAtNothing,
+  playedOn,
+  playedOut,
   playersOf,
   pressContinue,
   readings,
@@ -44,8 +78,11 @@ import {
   rested,
   restedOnDeal,
   seenAt,
+  settledOn,
+  settleTile,
   standing,
   stoppedTurn,
+  TRAPPING,
   textOf,
   tutoredCampaign,
   WARRIOR,
@@ -449,7 +486,7 @@ test('an attack in sight from a unit whose range is one that kills is heard as t
 
   await openedRecorded(page, chronicle);
   await dragTiles(page, warrior.tile, enemy.tile);
-  expect(await soundsPlayed(page)).toEqual(['near-blow', 'killed']);
+  expect(await soundsPlayed(page)).toEqual(['near-blow', 'unit-killed']);
 
   expect(problems).toEqual([]);
 });
@@ -477,6 +514,194 @@ test('an end of turn that captures a camp in sight and kills a unit out of sight
   await stoppedTurn(page);
   await restedOnDeal(page);
   expect(await soundsPlayed(page)).toEqual(['press', 'capture']);
+
+  expect(problems).toEqual([]);
+});
+
+/** The card at that place in the hand dragged out, aimed, played by a left click on the tile, and played out. */
+async function playedOnTile(page: Page, index: number, tile: TileCoords): Promise<void> {
+  await dragOut(page, index);
+  await aimed(page);
+  await click(page, `tile-${tileKey(tile)}`);
+  await playedOut(page);
+}
+
+test('the settle played is heard as the city settled alone, and a settle card’s unit entering after it as a unit entering', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const opened = launchedAs(1);
+  const tile = settleTile(opened);
+  const scout = idsOf(playedOn(opened, 0, tile).hand).indexOf(FIRST_SCOUT);
+
+  await openedRecorded(page, opened);
+  await playedOnTile(page, 0, tile);
+  expect(await soundsPlayed(page)).toEqual(['settle-stamp']);
+  await playedOnTile(page, scout, tile);
+  expect(await soundsPlayed(page)).toEqual(['settle-stamp', 'unit-entered']);
+
+  expect(problems).toEqual([]);
+});
+
+async function heardOnceStamped(
+  page: Page,
+  paid: Paid,
+  campaign: Campaign,
+  mark: string,
+): Promise<SoundName[]> {
+  const at = await aimedOnHeldClock(page, paid, campaign);
+  await recordSounds(page);
+  await page.mouse.click(at.x, at.y);
+  await framesUntil(page, namedStanding, 'the stamp', mark);
+  await clockAhead(page, BUILT_FLOURISH_LATE / 2);
+  expect(await soundsPlayed(page)).toEqual([]);
+
+  await page.clock.resume();
+  await playedOut(page);
+  return soundsPlayed(page);
+}
+
+test('a building card played through a worker is heard as a building built, not before its stamp lands', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { card } = BUILT;
+  const campaign = campaignWith([card]);
+  const paid = admittedBeside(card, campaign);
+
+  const mark = `building-pieces-${tileKey(paid.tile)}`;
+  expect(await heardOnceStamped(page, paid, campaign, mark)).toEqual(['building-stamp']);
+
+  expect(problems).toEqual([]);
+});
+
+test('an improvement card played through a worker is heard as an improvement placed, not before its stamp lands', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = campaignWith([TRAPPING]);
+  const paid = paidOnDeer(TRAPPING, [], campaign);
+
+  const mark = `improvement-${TRAPPING}-${tileKey(paid.tile)}`;
+  expect(await heardOnceStamped(page, paid, campaign, mark)).toEqual(['improvement-stamp']);
+
+  expect(problems).toEqual([]);
+});
+
+test('a claim is heard as a tile entering the border alone', async ({ page }) => {
+  const problems = watch(page);
+  const paid = charted(CATALOGUE, cultureGained(settledOn(1)));
+  const tile = firstClaim(paid);
+  onDesignedSpeed(page);
+
+  await clockHeldOn(page, tile, paid);
+  await recordSounds(page);
+  await claimedOnScreen(page, tile);
+  await framesUntil(page, flourishing, 'the flourish');
+  await framesUntil(page, noFlourish, 'the flourish ending');
+  expect(await soundsPlayed(page)).toEqual(['tile-taken']);
+
+  expect(problems).toEqual([]);
+});
+
+/**
+ * The first seed's turn 1 with the first unit card of the deck in the hand and paid for, one
+ * population arrived idle to make its unit of; and where the card lies.
+ */
+function unitCardPaid(): { chronicle: Chronicle; index: number } {
+  const card = civilizationOpened().cards.find((id) => cardOf(CATALOGUE, id).kind === 'unit');
+  if (card === undefined) throw new Error('the civilization’s deck holds no unit card');
+  const { chronicle, index } = paidInHand(card, tutoredCampaign());
+  return { chronicle: arrived(chronicle, 'player').chronicle, index };
+}
+
+test('a unit card let go is heard as a unit entering alone, and not as the population it is made of', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { chronicle, index } = unitCardPaid();
+  const played = playedAtNothing(chronicle, index);
+  expect(played.population).toBe(chronicle.population - 1);
+
+  await openedRecorded(page, chronicle);
+  await dragOut(page, index);
+  expect(await chronicleOf(page)).toEqual(played);
+  expect(await soundsPlayed(page)).toEqual(['unit-entered']);
+
+  expect(problems).toEqual([]);
+});
+
+test('an end of turn that grows the player’s city is heard as its press, then as a population arriving', async ({
+  page,
+}) => {
+  const problems = watch(page);
+
+  await openedRecorded(page, beforeTheGrowth());
+  await stoppedTurn(page);
+  expect(await soundsPlayed(page)).toEqual(['press', 'population-arrived']);
+
+  expect(problems).toEqual([]);
+});
+
+test('an end of turn whose strike kills a population of the player’s is heard as its press, then as a population killed', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const struck = hungry();
+  expect(endedTurn(struck).population).toBe(struck.population - 1);
+
+  await openedRecorded(page, struck);
+  await stoppedTurn(page);
+  expect(await soundsPlayed(page)).toEqual(['press', 'population-killed']);
+
+  expect(problems).toEqual([]);
+});
+
+/** The stages an end of turn may be heard by, by name. */
+const HEARD = ['held', 'retiled', 'killed', 'population', 'enter', 'attack', 'capture'];
+
+/**
+ * The tile a unit of the neutral's enters on as the turn ends, where all that end of turn may be heard
+ * by is the neutral's city growing in sight and that population made the unit, entering in sight.
+ */
+function neutralGrowingIntoAUnit(chronicle: Chronicle): TileCoords | undefined {
+  const stages = [...walked(apply(CATALOGUE, chronicle, { type: 'end-turn' }))];
+  const [grows, made, enters, ...others] = stages.filter(({ name }) => HEARD.includes(name));
+  if (grows?.name !== 'population' || made?.name !== 'population' || others.length > 0) {
+    return undefined;
+  }
+  if (enters?.kind !== 'change' || enters.name !== 'enter') return undefined;
+  const { neutral } = grows.before;
+  if (neutral?.city === undefined || !seenAt(grows, neutral.city)) return undefined;
+  if (grows.chronicle.neutral?.population !== neutral.population + 1) return undefined;
+  const entered = unitAt(enters.chronicle.units, enters.tile);
+  return entered?.faction === 'neutral' && seenAt(enters, enters.tile) ? enters.tile : undefined;
+}
+
+/**
+ * `besideTheNeutralCity`'s chronicle, its turns ended up to the one, by turn 12, whose end
+ * `neutralGrowingIntoAUnit` answers; and the tile the unit enters on.
+ */
+function beforeTheNeutralEnters(): { chronicle: Chronicle; tile: TileCoords } {
+  let { chronicle } = besideTheNeutralCity();
+  while (chronicle.turn <= 12 && chronicle.ending === undefined) {
+    const tile = neutralGrowingIntoAUnit(chronicle);
+    if (tile !== undefined) return { chronicle, tile };
+    chronicle = endedTurn(chronicle);
+  }
+  throw new Error('seed 1 grows the neutral’s city into a unit in sight on no turn by turn 12');
+}
+
+test('an end of turn that grows the neutral’s city in sight and makes a unit of the population is heard as its press, then as the population arriving, the unit entering in sight heard as nothing', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { chronicle, tile } = beforeTheNeutralEnters();
+
+  await openedRecorded(page, chronicle, neutralCampaign());
+  await stoppedTurn(page);
+  expect(await standing(page, `unit-${tileKey(tile)}`)).toBe(true);
+  expect(await soundsPlayed(page)).toEqual(['press', 'population-arrived']);
 
   expect(problems).toEqual([]);
 });

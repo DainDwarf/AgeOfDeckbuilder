@@ -65,7 +65,13 @@ import {
   type UnitCommand,
   unitsToAct,
 } from '../src/rules/chronicle';
-import { arrived, claimable, cultureThreshold, warDeclared } from '../src/rules/city';
+import {
+  arrived,
+  claimable,
+  cultureThreshold,
+  growthThreshold,
+  warDeclared,
+} from '../src/rules/city';
 import { enemyEntering } from '../src/rules/enemies';
 import {
   CENTRE,
@@ -87,6 +93,7 @@ import { addedToDrawPileTop, answerRefusal, offered, unitDamaged } from '../src/
 import { charted, chartedAt, inSight } from '../src/rules/sight';
 import {
   type Aimed,
+  type Change,
   followed,
   type Group,
   type Stage,
@@ -368,6 +375,21 @@ export function launchedAs(
  */
 export function civilizationOpened(campaign = tutoredCampaign()): Civilization {
   return civilizationIn(CATALOGUE, campaign, openingChoices(CATALOGUE, campaign).civilization);
+}
+
+/**
+ * A tile of the centre part the settle, first in the hand of a chronicle launched, admits: not the
+ * middle one, which stands under the settle phase's panel, where a press lands on the panel.
+ */
+export function settleTile(opened: Chronicle): TileCoords {
+  const settle = aimOf(cardOf(CATALOGUE, opened.hand[0].id));
+  if (settle.aim !== 'tile') throw new Error(`${opened.hand[0].id} is aimed at no tile`);
+  const centre = new Set(opened.centre.map(tileKey));
+  const tile = admitted(CATALOGUE, opened, settle).find(
+    (coord) => centre.has(tileKey(coord)) && tileKey(coord) !== tileKey(CENTRE),
+  );
+  if (tile === undefined) throw new Error('the settle admits no tile of the centre part');
+  return tile;
 }
 
 /**
@@ -1733,13 +1755,13 @@ export async function clockInstalled(page: Page): Promise<void> {
 
 /**
  * The card at that place in the hand dragged out and aimed on a page opened on the chronicle on the
- * designed speed and its clock, the clock held, and the card played by a left click on the tile.
+ * designed speed and its clock, and the clock held; where the tile stands on the page.
  */
-export async function playedOnHeldClock(
+export async function aimedOnHeldClock(
   page: Page,
   { chronicle, index, tile }: { chronicle: Chronicle; index: number; tile: TileCoords },
   campaign?: Campaign,
-): Promise<void> {
+): Promise<OnScreen> {
   onDesignedSpeed(page);
   await clockInstalled(page);
   await openSaved(page, chronicle, campaign);
@@ -1747,6 +1769,16 @@ export async function playedOnHeldClock(
   await aimed(page);
   const at = await tileOnScreen(page, tile);
   await heldClock(page);
+  return at;
+}
+
+/** The card aimed as `aimedOnHeldClock` aims it, and played by a left click on the tile. */
+export async function playedOnHeldClock(
+  page: Page,
+  play: { chronicle: Chronicle; index: number; tile: TileCoords },
+  campaign?: Campaign,
+): Promise<void> {
+  const at = await aimedOnHeldClock(page, play, campaign);
   await page.mouse.click(at.x, at.y);
 }
 
@@ -3703,6 +3735,45 @@ export function strikesInHand(chronicle: Chronicle): boolean {
   return chronicle.hand.some(({ id }) => strikeOf(cardOf(CATALOGUE, id)) !== undefined);
 }
 
+/** Whether the player's city grows as the chronicle's turn ends, from short of its growth threshold. */
+function grows(chronicle: Chronicle): boolean {
+  if (chronicle.resources.food >= growthThreshold(chronicle, 'player')) return false;
+  const stages = apply(CATALOGUE, chronicle, { type: 'end-turn' });
+  if (outcome(stages).ending !== undefined) return false;
+  return [...walked(stages)].some((stage) => {
+    if (stage.kind !== 'group' || stage.name !== 'grow') return false;
+    const changes = stage.stages.filter((held): held is Change => held.kind === 'change');
+    return (
+      changes.some(
+        ({ name, before, chronicle: after }) =>
+          name === 'stock' && after.resources.food < before.resources.food,
+      ) &&
+      changes.some(
+        ({ name, before, chronicle: after }) =>
+          name === 'population' && after.population > before.population,
+      )
+    );
+  });
+}
+
+/**
+ * The first seed's chronicle, the city settled bare, its turns ended up to the one, inside twenty,
+ * whose end grows the player's city from short of its growth threshold.
+ */
+export function beforeTheGrowth(): Chronicle {
+  return firstSeed(
+    'grows the player’s city as a turn ends, from short of its threshold',
+    (seed) => {
+      let turn = settledOn(seed);
+      for (let ended = 0; ended < 20 && turn.ending === undefined; ended++) {
+        if (grows(turn)) return turn;
+        turn = endedTurn(turn);
+      }
+      return undefined;
+    },
+  );
+}
+
 /**
  * The first seed's turn 2, one population arrived idle, the hazard drawn at a counter past the food
  * the turn holds and earns: its strike takes a population, and the city stands after it.
@@ -4586,6 +4657,14 @@ export function onDeer(
   if (feature === undefined) throw new Error(`${TRAPPING} names no feature`);
   const [tile] = neighbours(playerCityTile(chronicle));
   return { chronicle: onFeature(chronicle, tile, feature, improvements), tile };
+}
+
+/** The first tile the city may claim, in the order the rules list them. */
+export function firstClaim(chronicle: Chronicle): TileCoords {
+  const [tile] = claimable(CATALOGUE, chronicle, 'player');
+  if (tile === undefined)
+    throw new Error(`turn ${chronicle.turn} holds no tile the city may claim`);
+  return tile;
 }
 
 /** The chronicle with a claim's culture gained. */

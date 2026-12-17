@@ -1,9 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { CATALOGUE } from '../src/content/catalogue';
-import { aimOf } from '../src/rules/cards';
-import { cardOf } from '../src/rules/catalogue';
-import { admitted } from '../src/rules/chronicle';
-import { CENTRE, tileKey } from '../src/rules/map';
 import { FLOURISH } from '../src/ui/flourish';
 import {
   borderColours,
@@ -20,6 +15,7 @@ import {
   playedOnHeldClock,
   playing,
   readings,
+  settleTile,
   watch,
   wornAsDrawn,
 } from './chronicle-screen';
@@ -29,14 +25,7 @@ test('the settle card played holds the hand dead until the settle’s flourishes
 }) => {
   const problems = watch(page);
   const opened = launchedAs(1);
-  const settle = aimOf(cardOf(CATALOGUE, opened.hand[0].id));
-  if (settle.aim !== 'tile') throw new Error(`${opened.hand[0].id} is aimed at no tile`);
-  const centre = new Set(opened.centre.map(tileKey));
-  // The middle of the centre part stands under the settle phase's panel, which a press there lands on.
-  const tile = admitted(CATALOGUE, opened, settle).find(
-    (coord) => centre.has(tileKey(coord)) && tileKey(coord) !== tileKey(CENTRE),
-  );
-  if (tile === undefined) throw new Error('the settle admits no tile of the centre part');
+  const tile = settleTile(opened);
   const settled = playedOn(opened, 0, tile);
 
   await playedOnHeldClock(page, { chronicle: opened, index: 0, tile });

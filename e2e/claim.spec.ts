@@ -26,6 +26,7 @@ import {
   endedTurn,
   type FlourishShown,
   FRAME,
+  firstClaim,
   firstSeed,
   flourishesShown,
   flourishing,
@@ -76,14 +77,6 @@ async function openedOnHeldClock(page: Page, chronicle: Chronicle): Promise<void
 /** Seed 1's turn 1, the city settled, with a claim's culture gained and charted as a command is. */
 function culturePaid(chronicle = settledOn(1)): Chronicle {
   return charted(CATALOGUE, cultureGained(chronicle));
-}
-
-/** The first tile the city may claim, in the order the rules list them. */
-function firstClaim(chronicle: Chronicle): TileCoords {
-  const [tile] = claimable(CATALOGUE, chronicle, 'player');
-  if (tile === undefined)
-    throw new Error(`turn ${chronicle.turn} holds no tile the city may claim`);
-  return tile;
 }
 
 test('a claim in city mode lands at once, the tile held, selected and read, and the border ends as the rules draw it', async ({
