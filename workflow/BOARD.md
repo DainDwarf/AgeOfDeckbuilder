@@ -12,6 +12,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The meta's music and sounds** — the screens of the meta play a music of their own, and a technology learned and a card bought are heard.
+- **The meta's music and sounds** — the screens of the meta play a playlist of their own, running on from one of them to another, one music falling before the other rises between a chronicle and the meta; a technology learned, a copy bought, a card added to a deck and a card removed from one are each heard; the seven prepared files stand in the store with their entries in the licence record, Credits names their makers, `npm run check`, `npm test` and `npm run lint` pass and `e2e/sound.spec.ts` proves it. Doc-impact: `docs/INTERFACE.md`. [board/the-metas-music-and-sounds.md](board/the-metas-music-and-sounds.md)
 - **The sounds already picked, reviewed** — the interface's, combat's, the city's, and city mode's and the windows' sounds were picked from lists leaning to the early ages, where a UI sound effect should be ageless, linked to no content, no age and no music, and the archer's shot is the turn's banner's whoosh besides; "a lot of sounds for me to choose from", so its intake may cut it again.
 - **A card played and a unit's walk, as a test** — each heard over whole turns, then kept, kept as an option off by default, or dropped.
