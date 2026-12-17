@@ -51,7 +51,6 @@ import {
   rested,
   restedOnDeal,
   ringedAndLit,
-  ringedTile,
   seedOneFreed,
   settledOn,
   shownCard,
@@ -62,7 +61,9 @@ import {
   tileOnScreen,
   unitEntered,
   unitMarksOn,
+  unitSelectedOn,
   WARRIOR,
+  warnedAt,
   watch,
   wornAsDrawn,
 } from './chronicle-screen';
@@ -276,22 +277,12 @@ test('a unit of the player’s pressed onto the neutral’s city at peace raises
 
   await openSaved(page, chronicle, CAMPAIGN);
   await broughtIn(page, move.tile);
-  const unit = await tileOnScreen(page, from);
-  await page.mouse.click(unit.x, unit.y);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(from));
+  await unitSelectedOn(page, from);
   const aimed = { selected: tileKey(from), rings: [tileKey(from)], ...litFor(chronicle, from) };
   expect(aimed.lit).toContain(city);
   expect(await ringedAndLit(page)).toEqual(aimed);
 
-  const pressed = async (): Promise<void> => {
-    await rested(page);
-    const at = await tileOnScreen(page, move.tile);
-    await page.mouse.click(at.x, at.y);
-    await expect.poll(() => standing(page, WARNING)).toBe(true);
-    await rested(page);
-  };
-
-  await pressed();
+  await warnedAt(page, move.tile, WARNING);
   const seen = await readings(page, [
     `${WARNING}-title`,
     'declare-war.warning',
@@ -312,17 +303,17 @@ test('a unit of the player’s pressed onto the neutral’s city at peace raises
   await click(page, `${WARNING}-back`);
   await takenDown();
 
-  await pressed();
+  await warnedAt(page, move.tile, WARNING);
   await page.keyboard.press('Escape');
   await takenDown();
 
-  await pressed();
+  await warnedAt(page, move.tile, WARNING);
   // The Menu button stands under the scrim, clear of the window's box.
   const scrim = await onScreen(page, 'menu-button');
   await page.mouse.click(scrim.x, scrim.y);
   await takenDown();
 
-  await pressed();
+  await warnedAt(page, move.tile, WARNING);
   await click(page, `${WARNING}-through`);
   await playedOut(page);
   expect(await standing(page, WARNING)).toBe(false);
@@ -378,14 +369,8 @@ test('a unit of the player’s on a raft pressed onto the neutral’s city at pe
 
   await openSaved(page, chronicle, SAILING);
   await broughtIn(page, move.tile);
-  const onRaft = await tileOnScreen(page, raft);
-  await page.mouse.click(onRaft.x, onRaft.y);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(raft));
-  await rested(page);
-  const city = await tileOnScreen(page, move.tile);
-  await page.mouse.click(city.x, city.y);
-  await expect.poll(() => standing(page, WARNING)).toBe(true);
-  await rested(page);
+  await unitSelectedOn(page, raft);
+  await warnedAt(page, move.tile, WARNING);
   const seen = await readings(page, [`${WARNING}-through-label`]);
   expect(seen(`${WARNING}-through-label`).text).toBe(text('declare-war.move'));
 

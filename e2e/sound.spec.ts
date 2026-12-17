@@ -30,51 +30,70 @@ import {
   aimedOnHeldClock,
   BUILT,
   beforeTheGrowth,
+  begun,
+  besideTheCards,
   besideTheNeutralCity,
+  broughtIn,
   campaignWith,
   campBuiltBeside,
   capstoneClosed,
+  cardOnFace,
   chronicleOf,
+  civilizationBrowsed,
   civilizationOpened,
   claimedOnScreen,
   click,
   clockAhead,
   clockHeldOn,
+  clockInstalled,
   cultureGained,
   dragOut,
+  dragOutOfFrame,
   dragTiles,
   endedTurn,
   enemyBesideCity,
   FIRST_SCOUT,
+  FRAME,
   firstClaim,
   firstSeed,
   flourishing,
   foughtInFog,
   framesUntil,
   guardedOn,
+  heldClock,
   hungry,
   idsOf,
+  inCityMode,
+  inside,
   launchedAs,
   mainMenuOver,
   mainMenuShown,
+  mapFrame,
   namedStanding,
+  nameOnScreen,
+  namingInDrawPile,
   neutralCampaign,
   noFlourish,
   onDesignedSpeed,
   onOffRead,
   onScreen,
+  openLaunch,
   openSaved,
   type Paid,
   paidInHand,
   paidOnDeer,
   pieceOnScreenOf,
+  pileStacks,
   playedAtNothing,
   playedOn,
   playedOut,
+  playerCityTile,
   playersOf,
   pressContinue,
+  reacted,
   readings,
   readNames,
+  refuseStorage,
   rested,
   restedOnDeal,
   seenAt,
@@ -84,15 +103,19 @@ import {
   stoppedTurn,
   TRAPPING,
   textOf,
+  tileOnScreen,
   tutoredCampaign,
+  unitSelectedOn,
   WARRIOR,
+  warnedAt,
   warriorBesideAHurtEnemy,
   watch,
+  windowOnScreen,
 } from './chronicle-screen';
 
 declare global {
   interface Window {
-    /** The key of every sound the game's sound manager was asked to play since `recordSounds`. */
+    /** The key of every sound the game's sound manager was asked to play since `recorded` ran. */
     soundsPlayed?: string[];
   }
 }
@@ -121,11 +144,12 @@ const LISTED = [
   ROWS['streamer-mode'],
 ];
 
-/** Every sound the game's sound manager is asked to play from now on recorded by its key, and played. */
-async function recordSounds(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const game = window.game;
-    if (game === undefined) throw new Error('no game runs');
+/**
+ * In the page: every sound the game's sound manager is asked to play recorded by its key, and played,
+ * from now on where the game runs, and from the moment it is made where it does not yet.
+ */
+function recorded(): void {
+  const record = (game: Phaser.Game): void => {
     const manager: Phaser.Sound.BaseSoundManager = game.sound;
     const play = manager.play.bind(manager);
     const played: string[] = [];
@@ -134,7 +158,23 @@ async function recordSounds(page: Page): Promise<void> {
       played.push(key);
       return play(key, extra);
     };
+  };
+  if (window.game !== undefined) {
+    record(window.game);
+    return;
+  }
+  Object.defineProperty(window, 'game', {
+    configurable: true,
+    set(game: Phaser.Game) {
+      Object.defineProperty(window, 'game', { value: game, writable: true, configurable: true });
+      record(game);
+    },
   });
+}
+
+/** The sounds of the game running recorded from now on. */
+async function recordSounds(page: Page): Promise<void> {
+  await page.evaluate(recorded);
 }
 
 /** The sounds played since `recordSounds`, by their names, in the order they were played. */
@@ -232,7 +272,7 @@ function piecesAsked(page: Page): { asked: Piece[]; answered: Set<Piece>; refuse
   return seen;
 }
 
-test('a press on a button is heard as the press and one on a row of Graphics as the switch; a press on a greyed button, a key and a press dragged off its button are heard as nothing', async ({
+test('a window the main menu raises on its own is heard as a window coming alone and the back key on it as a window going; a press on a button inside it is heard as the press and one on a row of Graphics as the switch; a press on a greyed button and a press dragged off its button are heard as nothing', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -254,16 +294,18 @@ test('a press on a button is heard as the press and one on a row of Graphics as 
   expect(await soundsPlayed(page)).toEqual([]);
 
   await opened(page, 'main-menu-settings', 'settings');
-  expect(await soundsPlayed(page)).toEqual(['press']);
+  expect(await soundsPlayed(page)).toEqual(['window-coming']);
   await page.keyboard.press('Escape');
   await expect.poll(() => standing(page, 'settings')).toBe(false);
   await rested(page);
-  expect(await soundsPlayed(page)).toEqual(['press']);
+  expect(await soundsPlayed(page)).toEqual(['window-coming', 'window-going']);
 
   await opened(page, 'main-menu-settings', 'settings');
   await opened(page, 'settings-graphics', 'graphics');
   await click(page, 'graphics-animation-speed');
-  await expect.poll(() => soundsPlayed(page)).toEqual(['press', 'press', 'press', 'switch']);
+  await expect
+    .poll(() => soundsPlayed(page))
+    .toEqual(['window-coming', 'window-going', 'window-coming', 'press', 'switch']);
 
   expect(problems).toEqual([]);
 });
@@ -294,9 +336,9 @@ test('Sound lists Music, Sound effects, Mute in background and Streamer mode, re
   await page.mouse.move(landed, slider.y);
   await page.mouse.down();
   await reads(page, row, pressed);
-  expect(await soundsPlayed(page)).toEqual(['press', 'press']);
+  expect(await soundsPlayed(page)).toEqual(['window-coming', 'press']);
   await page.mouse.up();
-  await expect.poll(() => soundsPlayed(page)).toEqual(['press', 'press', 'switch']);
+  await expect.poll(() => soundsPlayed(page)).toEqual(['window-coming', 'press', 'switch']);
 
   await rested(page);
   const handle = await onScreen(page, `${row}-handle`);
@@ -308,7 +350,7 @@ test('Sound lists Music, Sound effects, Mute in background and Streamer mode, re
   await reads(page, row, dragged);
   await page.mouse.up();
   await rested(page);
-  expect(await soundsPlayed(page)).toEqual(['press', 'press', 'switch']);
+  expect(await soundsPlayed(page)).toEqual(['window-coming', 'press', 'switch']);
 
   await page.reload();
   await mainMenuRecorded(page);
@@ -334,7 +376,7 @@ test('a press on Music’s track reads the loudness of that place and is heard a
   await page.mouse.down();
   await reads(page, ROWS.music, pressed);
   await page.mouse.up();
-  await expect.poll(() => soundsPlayed(page)).toEqual(['press', 'press', 'switch']);
+  await expect.poll(() => soundsPlayed(page)).toEqual(['window-coming', 'press', 'switch']);
 
   await rested(page);
   const turned = (setting: Switched): string => onOffRead(!switchedOf(setting, null));
@@ -342,7 +384,13 @@ test('a press on Music’s track reads the loudness of that place and is heard a
     await click(page, ROWS[setting]);
     await expect.poll(() => textOf(page, `${ROWS[setting]}-label`)).toBe(turned(setting));
   }
-  expect(await soundsPlayed(page)).toEqual(['press', 'press', 'switch', 'switch', 'switch']);
+  expect(await soundsPlayed(page)).toEqual([
+    'window-coming',
+    'press',
+    'switch',
+    'switch',
+    'switch',
+  ]);
 
   await page.reload();
   await mainMenuRecorded(page);
@@ -588,7 +636,9 @@ test('an improvement card played through a worker is heard as an improvement pla
   expect(problems).toEqual([]);
 });
 
-test('a claim is heard as a tile entering the border alone', async ({ page }) => {
+test('a press on culture that brings city mode is heard as city mode coming alone, and the claim made there as a tile entering the border alone', async ({
+  page,
+}) => {
   const problems = watch(page);
   const paid = charted(CATALOGUE, cultureGained(settledOn(1)));
   const tile = firstClaim(paid);
@@ -599,7 +649,7 @@ test('a claim is heard as a tile entering the border alone', async ({ page }) =>
   await claimedOnScreen(page, tile);
   await framesUntil(page, flourishing, 'the flourish');
   await framesUntil(page, noFlourish, 'the flourish ending');
-  expect(await soundsPlayed(page)).toEqual(['tile-taken']);
+  expect(await soundsPlayed(page)).toEqual(['city-mode-coming', 'tile-taken']);
 
   expect(problems).toEqual([]);
 });
@@ -702,6 +752,257 @@ test('an end of turn that grows the neutral’s city in sight and makes a unit o
   await stoppedTurn(page);
   expect(await standing(page, `unit-${tileKey(tile)}`)).toBe(true);
   expect(await soundsPlayed(page)).toEqual(['press', 'population-arrived']);
+
+  expect(problems).toEqual([]);
+});
+
+/** The sounds played since they were last asked for here, by their names, once the screen has reacted. */
+async function newlyPlayed(page: Page): Promise<SoundName[]> {
+  await reacted(page);
+  const keys = await page.evaluate(() => window.soundsPlayed?.splice(0));
+  if (keys === undefined) throw new Error('no sound is recorded');
+  return keys.map(soundOf);
+}
+
+/** A left click on the scrim, beside every window and every card shown large. */
+async function pressedBeside(page: Page): Promise<void> {
+  const at = await besideTheCards(page);
+  await page.mouse.click(at.x, at.y);
+}
+
+test('over the chronicle screen the Menu button and the back key are each heard as a window coming alone, a step into Credits and its Back as two presses, a step back by the back key as nothing, the back key and a press beside the menu each as a window going, and Main menu as its press alone', async ({
+  page,
+}) => {
+  const problems = watch(page);
+
+  await openedRecorded(page, settledOn(1));
+  await opened(page, 'menu-button', 'menu');
+  expect(await newlyPlayed(page)).toEqual(['window-coming']);
+  await opened(page, 'menu-credits', 'credits');
+  await opened(page, 'credits-back', 'menu');
+  expect(await newlyPlayed(page)).toEqual(['press', 'press']);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => standing(page, 'menu')).toBe(false);
+  expect(await newlyPlayed(page)).toEqual(['window-going']);
+
+  await page.keyboard.press('Escape');
+  await expect.poll(() => standing(page, 'menu')).toBe(true);
+  expect(await newlyPlayed(page)).toEqual(['window-coming']);
+  await pressedBeside(page);
+  await expect.poll(() => standing(page, 'menu')).toBe(false);
+  expect(await newlyPlayed(page)).toEqual(['window-going']);
+
+  await opened(page, 'menu-button', 'menu');
+  await opened(page, 'menu-settings', 'settings');
+  expect(await newlyPlayed(page)).toEqual(['window-coming', 'press']);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => standing(page, 'menu')).toBe(true);
+  expect(await newlyPlayed(page)).toEqual([]);
+
+  await click(page, 'menu-main-menu');
+  await mainMenuShown(page);
+  expect(await newlyPlayed(page)).toEqual(['press']);
+
+  expect(problems).toEqual([]);
+});
+
+test('a move that declares war is heard as a window coming alone, the warning’s Back as a window going alone, and the warning gone through as its press alone', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const warning = 'move-warning';
+  const { chronicle, move, from } = besideTheNeutralCity();
+
+  await openedRecorded(page, chronicle, neutralCampaign());
+  await broughtIn(page, move.tile);
+  await unitSelectedOn(page, from);
+  await warnedAt(page, move.tile, warning);
+  expect(await newlyPlayed(page)).toEqual(['window-coming']);
+  await click(page, `${warning}-back`);
+  await expect.poll(() => standing(page, warning)).toBe(false);
+  expect(await newlyPlayed(page)).toEqual(['window-going']);
+
+  await warnedAt(page, move.tile, warning);
+  expect(await newlyPlayed(page)).toEqual(['window-coming']);
+  await click(page, `${warning}-through`);
+  await playedOut(page);
+  expect(await chronicleOf(page)).toEqual(outcome(apply(CATALOGUE, chronicle, move)));
+  expect(await newlyPlayed(page)).toEqual(['press']);
+
+  expect(problems).toEqual([]);
+});
+
+test('a press on a pile is heard as a window coming alone, a right click on a card of its browse and one on a name of that card each as a card shown large, and the back key three times as a card, a card, then a window going', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { holding, naming, named, name } = namingInDrawPile();
+  const at = pileStacks(holding.drawPile).findIndex(({ card }) => card.id === naming);
+
+  await openedRecorded(page, holding);
+  await opened(page, 'draw-pile', 'browse');
+  expect(await newlyPlayed(page)).toEqual(['window-coming']);
+
+  const card = await windowOnScreen(page, `browse-card-${at}`);
+  await page.mouse.click(card.x, card.y, { button: 'right' });
+  await expect.poll(() => cardOnFace(page, 'inspection')).toBe(naming);
+  expect(await newlyPlayed(page)).toEqual(['card-shown-large']);
+  const lying = await nameOnScreen(page, 'inspection', name);
+  await page.mouse.click(lying.x, lying.y, { button: 'right' });
+  await expect.poll(() => cardOnFace(page, 'inspection')).toBe(named);
+  expect(await newlyPlayed(page)).toEqual(['card-shown-large']);
+
+  await page.keyboard.press('Escape');
+  await expect.poll(() => cardOnFace(page, 'inspection')).toBe(naming);
+  expect(await newlyPlayed(page)).toEqual(['card-shown-large']);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => standing(page, 'inspection')).toBe(false);
+  expect(await newlyPlayed(page)).toEqual(['card-shown-large']);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => standing(page, 'browse')).toBe(false);
+  expect(await newlyPlayed(page)).toEqual(['window-going']);
+
+  expect(problems).toEqual([]);
+});
+
+test('a right click on a card of the hand is heard as a card shown large, and a press beside it as the same sound', async ({
+  page,
+}) => {
+  const problems = watch(page);
+
+  await openedRecorded(page, settledOn(1));
+  const card = await onScreen(page, 'hand-0');
+  await page.mouse.click(card.x, card.y, { button: 'right' });
+  await expect.poll(() => standing(page, 'inspection')).toBe(true);
+  expect(await newlyPlayed(page)).toEqual(['card-shown-large']);
+  await pressedBeside(page);
+  await expect.poll(() => standing(page, 'inspection')).toBe(false);
+  expect(await newlyPlayed(page)).toEqual(['card-shown-large']);
+
+  expect(problems).toEqual([]);
+});
+
+test('on the launch screen a civilization’s browse is heard as a window coming, and a press beside it as a window going', async ({
+  page,
+}) => {
+  const problems = watch(page);
+
+  await openLaunch(page);
+  await recordSounds(page);
+  await civilizationBrowsed(page);
+  expect(await newlyPlayed(page)).toEqual(['window-coming']);
+  await pressedBeside(page);
+  await expect.poll(() => standing(page, 'civilization-browse')).toBe(false);
+  expect(await newlyPlayed(page)).toEqual(['window-going']);
+
+  expect(problems).toEqual([]);
+});
+
+test('the window a refused save raises as the game opens is heard as a window coming, and its Back as a window going alone', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  await readNames(page);
+  await refuseStorage(page);
+  await page.addInitScript(recorded);
+
+  await page.goto('/');
+  await mainMenuShown(page);
+  expect(await standing(page, 'refused-save')).toBe(true);
+  expect(await newlyPlayed(page)).toEqual(['window-coming']);
+  await click(page, 'refused-save-back');
+  await expect.poll(() => standing(page, 'refused-save')).toBe(false);
+  expect(await newlyPlayed(page)).toEqual(['window-going']);
+
+  expect(problems).toEqual([]);
+});
+
+/** The first seed's turn 1, settled bare, whose end of turn holds no stage it may be heard by. */
+function beforeASilentEnd(): Chronicle {
+  return firstSeed('ends its turn 1 on nothing heard', (seed) => {
+    const settled = settledOn(seed);
+    const stages = [...walked(apply(CATALOGUE, settled, { type: 'end-turn' }))];
+    return stages.some(({ name }) => HEARD.includes(name)) ? undefined : settled;
+  });
+}
+
+test('the city key is heard as city mode coming, then as city mode going; the panel’s Close as city mode going alone; and End turn pressed in city mode as its press alone', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const entered = async (): Promise<void> => {
+    await page.keyboard.press('c');
+    await expect.poll(() => inCityMode(page)).toBe(true);
+    expect(await newlyPlayed(page)).toEqual(['city-mode-coming']);
+  };
+
+  await openedRecorded(page, beforeASilentEnd());
+  await entered();
+  await page.keyboard.press('c');
+  await expect.poll(() => inCityMode(page)).toBe(false);
+  expect(await newlyPlayed(page)).toEqual(['city-mode-going']);
+
+  await entered();
+  await click(page, 'city-mode-close');
+  await expect.poll(() => inCityMode(page)).toBe(false);
+  expect(await newlyPlayed(page)).toEqual(['city-mode-going']);
+
+  await entered();
+  await stoppedTurn(page);
+  await expect.poll(() => inCityMode(page)).toBe(false);
+  expect(await newlyPlayed(page)).toEqual(['press']);
+
+  expect(problems).toEqual([]);
+});
+
+test('the city key with no city on the map is heard as nothing', async ({ page }) => {
+  const problems = watch(page);
+
+  await openedRecorded(page, launchedAs(1));
+  await page.keyboard.press('c');
+  expect(await newlyPlayed(page)).toEqual([]);
+
+  expect(problems).toEqual([]);
+});
+
+/** In the page: whether a sound has been played since `recordSounds`. */
+function soundHeard(): boolean {
+  return (window.soundsPlayed?.length ?? 0) > 0;
+}
+
+test('with the city’s border out of view the city key is heard as nothing until the map’s pan ends, then as city mode coming; city mode left while the pan runs is heard as nothing', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const chronicle = settledOn(1);
+  const city = playerCityTile(chronicle);
+
+  await clockInstalled(page);
+  await openedRecorded(page, chronicle);
+  const frame = await mapFrame(page);
+  await dragOutOfFrame(page, city);
+  const away = await tileOnScreen(page, city);
+  await heldClock(page);
+
+  await page.keyboard.press('c');
+  await begun(page);
+  await clockAhead(page, FRAME);
+  const panned = await tileOnScreen(page, city);
+  expect(panned).not.toEqual(away);
+  expect(inside(panned, frame)).toBe(false);
+  await page.keyboard.press('c');
+  // Longer than any pan: a coming still waiting on this one would be heard.
+  await clockAhead(page, 2000);
+  expect(await soundsPlayed(page)).toEqual([]);
+
+  await page.keyboard.press('c');
+  await framesUntil(page, soundHeard, 'a sound');
+  const heardAt = await tileOnScreen(page, city);
+  expect(inside(heardAt, frame)).toBe(true);
+  await page.clock.resume();
+  expect(await inCityMode(page)).toBe(true);
+  expect(await tileOnScreen(page, city)).toEqual(heardAt);
+  expect(await soundsPlayed(page)).toEqual(['city-mode-coming']);
 
   expect(problems).toEqual([]);
 });

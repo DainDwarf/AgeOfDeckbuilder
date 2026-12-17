@@ -45,6 +45,7 @@ import {
   capstoneClosed,
   changeOver,
   chronicleOf,
+  civilizationBrowsed,
   claimMarked,
   click,
   cultureGained,
@@ -1589,7 +1590,7 @@ test('on a campaign that has seen every tutorial but the launch screen’s, Chro
 }) => {
   const problems = watch(page);
   const campaign = tutoredCampaign(['launch']);
-  const { age, civilization } = openingChoices(CATALOGUE, campaign);
+  const { age } = openingChoices(CATALOGUE, campaign);
   const ages = Object.keys(CATALOGUE.ages).map((id) => `launch-age-${id}`);
   const regions = Object.keys(ageOf(CATALOGUE, age).regions).map((id) => `launch-region-${id}`);
   const piles = Object.keys(campaign.civilizations).map((id) => `launch-civilization-${id}`);
@@ -1664,10 +1665,7 @@ test('on a campaign that has seen every tutorial but the launch screen’s, Chro
     .poll(async () => (await heldSave(page)).campaign)
     .toEqual(tutorialSeen(campaign, 'launch'));
   await rested(page);
-  const pile = await onScreen(page, `launch-civilization-${civilization}-card`);
-  await page.mouse.click(pile.x, pile.y, { button: 'right' });
-  await expect.poll(() => standing(page, 'civilization-browse')).toBe(true);
-  await rested(page);
+  await civilizationBrowsed(page);
   await page.keyboard.press('Escape');
   await expect.poll(() => standing(page, 'civilization-browse')).toBe(false);
   await rested(page);

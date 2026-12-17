@@ -7,7 +7,6 @@ import { pathTo, type Unit } from '../src/rules/units';
 import {
   besideTiles,
   chronicleOf,
-  click,
   firstSeed,
   onScreen,
   openSaved,
@@ -22,6 +21,7 @@ import {
   SCOUT,
   settledOn,
   unitEntered,
+  unitSelectedOn,
   watch,
 } from './chronicle-screen';
 
@@ -124,8 +124,7 @@ test('a scout being aimed wears its path to the lit tile the pointer is on, and 
   expect(await pathKeys(page)).toBeUndefined();
 
   // Selected, under a pointer resting on its own tile: no path yet.
-  await click(page, `tile-${tileKey(own)}`);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(own));
+  await unitSelectedOn(page, own);
   expect(await pathKeys(page)).toBeUndefined();
 
   await pointAt(page, far);

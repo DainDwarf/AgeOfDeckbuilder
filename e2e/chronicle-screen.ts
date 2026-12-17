@@ -146,7 +146,7 @@ import { inCollectionOrder, type PileStack, pileStacksOf } from '../src/ui/colle
 import { CURSORS, type Cursor } from '../src/ui/cursor';
 import type { Point } from '../src/ui/design-space';
 import { eventName } from '../src/ui/event-text';
-import { type Face, namedFace, terrainFace, terrainOnTile } from '../src/ui/face';
+import { cardFaceAtStart, type Face, namedFace, terrainFace, terrainOnTile } from '../src/ui/face';
 import { type BarReading, css, drained, LOOK, multiplied } from '../src/ui/look';
 import { eventLore } from '../src/ui/lore';
 import { latticeAt, unitPaintingOf } from '../src/ui/marks';
@@ -163,7 +163,7 @@ import {
   technologyName,
   text,
 } from '../src/ui/text';
-import { layOutRun, namedOnce, type Reference, type Run } from '../src/ui/text-run';
+import { layOutRun, namedOnce, type Reference, type Run, referencesIn } from '../src/ui/text-run';
 import { mapFrameOf } from '../src/ui/tray-layout';
 import { learnedWithNeeds } from '../tools/learned-with-needs';
 
@@ -587,6 +587,20 @@ export async function plantEntry(page: Page, entry: string, text: string): Promi
     },
     { entry, text },
   );
+}
+
+/** The words the browser refuses its storage in, here. */
+export const STORAGE_REFUSED = 'the storage is refused';
+
+/** The pages this one loads from now on refuse every access to their storage. */
+export async function refuseStorage(page: Page): Promise<void> {
+  await page.addInitScript((words) => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException(words, 'SecurityError');
+      },
+    });
+  }, STORAGE_REFUSED);
 }
 
 /** The fastest speed the player can set, kept as the one the pages this one loads from now on find. */
@@ -1796,9 +1810,7 @@ export async function attackedOnHeldClock(
   onDesignedSpeed(page);
   await clockInstalled(page);
   await openSaved(page, chronicle, campaign);
-  const attacker = await tileOnScreen(page, from);
-  await page.mouse.click(attacker.x, attacker.y);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(from));
+  await unitSelectedOn(page, from);
   await rested(page);
   const target = await tileOnScreen(page, attack.tile);
   await heldClock(page);
@@ -3804,6 +3816,30 @@ const OVERFLOWING = 32;
 /** The stacks a browse lays out of a pile, as the rules read them. */
 export function pileStacks(pile: readonly ChronicleCard[]): PileStack[] {
   return pileStacksOf(CATALOGUE, pile, cardName);
+}
+
+/**
+ * Seed 1's turn 1, settled bare, the first card of the catalogue whose rules entry names a card added
+ * to its draw pile's top: that chronicle, the card, the card it names, and where that name stands
+ * among the entry's names.
+ */
+export function namingInDrawPile(): {
+  holding: Chronicle;
+  naming: string;
+  named: string;
+  name: number;
+} {
+  const opened = settledOn(1);
+  for (const naming of Object.keys(CATALOGUE.cards)) {
+    const names = referencesIn(
+      cardFaceAtStart(CATALOGUE, naming, opened.citySection.building).rules,
+    );
+    const name = names.findIndex((reference) => reference.kind === 'card');
+    if (name === -1) continue;
+    const holding = addedToDrawPileTop(CATALOGUE, opened, naming).chronicle;
+    return { holding, naming, named: names[name].id, name };
+  }
+  throw new Error('no card of the catalogue names a card');
 }
 
 /**
@@ -6151,6 +6187,34 @@ export async function inspected(page: Page, tile: TileCoords): Promise<void> {
 /** The middle of a pile's round on the page. */
 export function pileAt(page: Page, pile: PileKind): Promise<OnScreen> {
   return onScreen(page, pile);
+}
+
+/** A left click on the tile selecting the unit it stands, waited for. */
+export async function unitSelectedOn(page: Page, tile: TileCoords): Promise<void> {
+  const at = await tileOnScreen(page, tile);
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => ringedTile(page)).toBe(tileKey(tile));
+}
+
+/** The selected unit's left click on the tile that declares war, the warning it raises standing and rested on. */
+export async function warnedAt(page: Page, tile: TileCoords, warning: string): Promise<void> {
+  await rested(page);
+  const at = await tileOnScreen(page, tile);
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => standing(page, warning)).toBe(true);
+  await rested(page);
+}
+
+/**
+ * Opens the browse of the civilization the launch screen opens on over a new campaign, by a right
+ * click on its pile, and waits for it to stand.
+ */
+export async function civilizationBrowsed(page: Page): Promise<void> {
+  const { civilization } = openingChoices(CATALOGUE, freshCampaign(CATALOGUE));
+  const pile = await onScreen(page, `launch-civilization-${civilization}-card`);
+  await page.mouse.click(pile.x, pile.y, { button: 'right' });
+  await expect.poll(() => standing(page, 'civilization-browse')).toBe(true);
+  await rested(page);
 }
 
 /** Opens a pile's browse by a right click on its round, and waits for its stacks to be laid out. */

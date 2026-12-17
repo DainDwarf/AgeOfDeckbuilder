@@ -12,7 +12,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **City mode's and the windows' sounds** — city mode is heard as its change starts, coming and going, the menu and a browse as each comes and goes, and a card shown large as each rises and is taken down, five sounds through the game's one table of sounds; a press that brings or takes one of them away is heard as that alone, a key is heard as what it brings or takes away, and what is taken down on the way to something else is heard as nothing; the five prepared files stand in the store with their entries in the licence record, Credits names their makers, `npm run check`, `npm test` and `npm run lint` pass and `e2e/sound.spec.ts` proves it. Doc-impact: `docs/INTERFACE.md`. [board/city-modes-and-the-windows-sounds.md](board/city-modes-and-the-windows-sounds.md)
 - **The cards' and the turn's sounds** — the shuffle, the draw, income's yields and the turn's banner.
 - **The windows' and the ledger's sounds** — a deal's window rising, an event's as a reward's, the capstone's window and its landing, and an achievement reached.
 - **The stingers** — war declared's, the settle phase's ending's, a victory's and a defeat's, the music lowering under them.

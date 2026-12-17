@@ -13,7 +13,9 @@ import {
   plantSaved,
   playedOut,
   readNames,
+  refuseStorage,
   rested,
+  STORAGE_REFUSED,
   settledOn,
   standing,
   stoppedTurn,
@@ -21,20 +23,6 @@ import {
   titleOf,
   watch,
 } from './chronicle-screen';
-
-/** The words the browser refuses its storage in, here. */
-const REFUSED = 'the storage is refused';
-
-/** The pages this one loads from now on refuse every access to their storage. */
-async function refuseStorage(page: Page): Promise<void> {
-  await page.addInitScript((words) => {
-    Object.defineProperty(window, 'localStorage', {
-      get() {
-        throw new DOMException(words, 'SecurityError');
-      },
-    });
-  }, REFUSED);
-}
 
 /**
  * The pages this one loads from now on refuse every write to their storage, as a full one does, and
@@ -47,14 +35,16 @@ async function refuseWrites(page: Page): Promise<void> {
       if (this === window.localStorage) throw new DOMException(words, 'QuotaExceededError');
       write.call(this, key, value);
     };
-  }, REFUSED);
+  }, STORAGE_REFUSED);
 }
 
 /** Every refusal the run said on the console, in the browser's words. */
 function refusals(page: Page): string[] {
   const said: string[] = [];
   page.on('console', (message) => {
-    if (message.type() === 'warning' && message.text() === REFUSED) said.push(message.text());
+    if (message.type() === 'warning' && message.text() === STORAGE_REFUSED) {
+      said.push(message.text());
+    }
   });
   return said;
 }

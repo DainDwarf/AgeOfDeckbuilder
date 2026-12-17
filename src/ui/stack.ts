@@ -17,6 +17,7 @@ import type { OverlayScene } from './overlay-scene';
 import { createScrim, onClick, onHover, pressedWhere } from './pointer';
 import type { Name } from './run-label';
 import { createSmallCards, raiserOf, type SmallCards } from './small-card';
+import { playInPlaceOfPress } from './sounds';
 import { createTooltip } from './tooltip';
 
 /** How far each card shown large peeks out, up and to the left, from under the card over it. */
@@ -28,13 +29,16 @@ const HOLDS = 12;
 type Stack = {
   /** Whether a card stands large. */
   readonly standing: boolean;
-  /** The face shown large alone, whatever stood. */
+  /** The face shown large alone, whatever stood, heard. */
   show(face: Face): void;
-  /** What the name names on top of the stack, alone where none stands, and nothing more once it is full. */
+  /**
+   * What the name names on top of the stack, alone where none stands, heard; nothing more, and nothing
+   * heard, once it is full.
+   */
   named(name: Name): void;
-  /** The newest card taken down; whether a card still stands. */
+  /** The newest card taken down, heard; whether a card still stands. */
   takeDownNewest(): boolean;
-  /** Every card taken down at once. */
+  /** Every card taken down at once, unheard. */
   down(): void;
 };
 
@@ -108,8 +112,14 @@ function createStack(
     place();
   };
 
+  const heard = (): void => {
+    playInPlaceOfPress(scene.game, 'card-shown-large');
+  };
+
   const named = ({ reference, reading }: Name): void => {
-    if (cards.length < HOLDS) lay([...cards, namedFace(catalogue, reference, reading, signs())]);
+    if (cards.length >= HOLDS) return;
+    lay([...cards, namedFace(catalogue, reference, reading, signs())]);
+    heard();
   };
 
   return {
@@ -118,10 +128,12 @@ function createStack(
     },
     show(face: Face): void {
       lay([face]);
+      heard();
     },
     named,
     takeDownNewest(): boolean {
       lay(cards.slice(0, -1));
+      heard();
       return cards.length > 0;
     },
     down(): void {

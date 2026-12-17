@@ -23,7 +23,7 @@ import {
   type Thumb,
   thumbOf,
 } from './scroll';
-import { playSound, type SoundName } from './sounds';
+import { pressHeardAs, type SoundName } from './sounds';
 import type { Reactions } from './stack';
 
 /**
@@ -394,9 +394,7 @@ export function createPanel(
       return;
     }
     const { press, sound } = under;
-    if (press === undefined) return;
-    press();
-    if (sound !== undefined) playSound(scene.game, sound);
+    if (press !== undefined) pressHeardAs(scene.game, sound, press);
   });
 
   const step = (_time: number, delta: number): void => {

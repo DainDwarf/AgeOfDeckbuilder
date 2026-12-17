@@ -67,6 +67,7 @@ import type { CapstoneLanding } from './pinned-achievement';
 import { refused, type Said } from './refusal-lines';
 import { createRefusalNote } from './refusal-note';
 import type { Name } from './run-label';
+import { playInPlaceOfPress } from './sounds';
 import { type Reactions, reactionsOf, reactionsOfNames } from './stack';
 import { buildingName, cardName, text } from './text';
 import { namedOnce, type Reference } from './text-run';
@@ -1180,6 +1181,7 @@ export function createOverlay({
     if (carried === undefined) return false;
     switch (carried.stands) {
       case 'browse':
+        playInPlaceOfPress(scene.game, 'window-going');
         replace(tutor);
         return true;
       case 'capstone':

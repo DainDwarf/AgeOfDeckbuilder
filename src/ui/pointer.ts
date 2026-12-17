@@ -5,7 +5,7 @@ import { type Box, heldByCamera, type Point, placedWhileUp } from './design-spac
 import { fillAlong } from './drawn-lines';
 import { LOOK } from './look';
 import { assetAt } from './sheet';
-import { playSound, type SoundName } from './sounds';
+import { pressHeardAs, type SoundName } from './sounds';
 
 /**
  * Whatever the pointer is holding, let go of where it stands: Phaser reads a `mouseup` on the
@@ -120,7 +120,7 @@ function soundOf(
 
 /**
  * A click: one press landed and released on the same object, not a drag of the object it began, heard
- * as the object's sound once it has done what it does. A bare `pointerup` is no click: Phaser hands it
+ * as `pressHeardAs` has the object's sound. A bare `pointerup` is no click: Phaser hands it
  * to whatever the pointer is on (docs/PHASER.md).
  */
 export function onClick(
@@ -149,9 +149,7 @@ export function onClick(
   target.on('pointerup', (pointer: Phaser.Input.Pointer) => {
     if (!pressed || pressOf(pointer) !== press) return;
     if (from !== undefined && (strayed || dragged(scene, from, pointer))) return;
-    const sound = soundOf(target, pointer);
-    handler(pointer);
-    if (sound !== undefined) playSound(scene.game, sound);
+    pressHeardAs(scene.game, soundOf(target, pointer), () => handler(pointer));
   });
   const moved = (pointer: Phaser.Input.Pointer): void => {
     if (pressed && from !== undefined && dragged(scene, from, pointer)) strayed = true;

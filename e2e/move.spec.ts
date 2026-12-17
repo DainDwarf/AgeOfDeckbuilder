@@ -39,6 +39,7 @@ import {
   stoppedTurn,
   unitEntered,
   unitMarksOn,
+  unitSelectedOn,
   WARRIOR,
   watch,
 } from './chronicle-screen';
@@ -237,8 +238,7 @@ test('a unit crosses two tiles in two steps', async ({ page }) => {
   await openSaved(page, chronicle);
 
   // The first step: the unit is clicked, then the tile the map lights under it.
-  await click(page, `tile-${tileKey(city)}`);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(city));
+  await unitSelectedOn(page, city);
   await click(page, `tile-${tileKey(first)}`);
   await playedOut(page);
   await expect
@@ -275,8 +275,7 @@ test('a unit of the player’s sent along a bent path walks it through the middl
   onDesignedSpeed(page);
 
   await openSaved(page, chronicle);
-  await click(page, `tile-${tileKey(from)}`);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(from));
+  await unitSelectedOn(page, from);
 
   // A slow runner draws a step in a frame or two: the catch holds the map's tweens the frame it sees
   // the scout nearer the middle of a tile off the straight line than the middles beside it on the path.

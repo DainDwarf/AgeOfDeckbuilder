@@ -28,6 +28,7 @@ import {
   slotReads,
   standing,
   tileOnScreen,
+  unitSelectedOn,
   watch,
 } from './chronicle-screen';
 
@@ -77,8 +78,7 @@ test('a left click on the button with nothing selected selects the first unit of
     await selectedAndCentred(page, chronicle, unit);
   }
 
-  await click(page, `tile-${tileKey(counted.tile)}`);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(counted.tile));
+  await unitSelectedOn(page, counted.tile);
   await page.keyboard.press('e');
   await selectedAndCentred(page, chronicle, afterSpent);
 

@@ -5,6 +5,7 @@ import { atWallClock, INTO_NOTHING, OUT_OF_NOTHING } from './animation-speed';
 import { EASE } from './card-motion';
 import type { CityBarStock } from './city-bar';
 import { type Box, boxAcross, type Point, whileUp } from './design-space';
+import { playInPlaceOfPress } from './sounds';
 
 /**
  * What of the player's city flies between its tile and city mode's panel: its badge, to the
@@ -94,10 +95,15 @@ type Share = { value: number; motion: Phaser.Tweens.Tween | undefined };
 
 export type CityModeChange = {
   /**
-   * The mode coming in, the city's border brought into view first, or going, every part of the
-   * change turned from wherever it stands.
+   * The mode coming in, the city's border brought into view first, every part of the change turned
+   * from wherever it stands, heard as the parts start.
    */
-  turn(on: boolean): void;
+  turnIn(): void;
+  /**
+   * The mode going, every part of the change turned from wherever it stands, heard where `heard` says
+   * so and its coming in had started.
+   */
+  turnOut(heard: boolean): void;
   /** The look as it stands. */
   look(): CityModeLook;
   /** Whether the change is playing: the pan or any part still moving. */
@@ -168,6 +174,11 @@ export function createCityModeChange(
     moved = true;
   };
 
+  const comeIn = (): void => {
+    carry(true);
+    playInPlaceOfPress(scene.game, 'city-mode-coming');
+  };
+
   const look = (): CityModeLook => ({
     frame: frame.value,
     settle: settle.value,
@@ -188,21 +199,27 @@ export function createCityModeChange(
   });
 
   return {
-    turn(on: boolean): void {
-      panning?.stop();
-      panning = undefined;
+    turnIn(): void {
       moved = true;
-      const pan = on ? city.pan() : undefined;
+      const pan = city.pan();
       if (pan === undefined) {
-        carry(on);
+        comeIn();
         return;
       }
       panning = pan;
       pan.once(Phaser.Tweens.Events.TWEEN_COMPLETE, () => {
         if (panning !== pan) return;
         panning = undefined;
-        carry(true);
+        comeIn();
       });
+    },
+
+    turnOut(heard: boolean): void {
+      const started = panning === undefined;
+      panning?.stop();
+      panning = undefined;
+      carry(false);
+      if (heard) playInPlaceOfPress(scene.game, started ? 'city-mode-going' : undefined);
     },
 
     look,

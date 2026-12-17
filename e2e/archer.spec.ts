@@ -12,7 +12,6 @@ import {
   ARCHER,
   campKind,
   chronicleOf,
-  click,
   dragTiles,
   enemyEnteredOn,
   firstSeed,
@@ -22,10 +21,10 @@ import {
   playerCityTile,
   playersOf,
   reading,
-  ringedTile,
   selectionShown,
   settledOn,
   unitEntered,
+  unitSelectedOn,
   watch,
 } from './chronicle-screen';
 
@@ -93,8 +92,7 @@ test('an archer dragged onto an enemy two tiles off in sight attacks it, and an 
   expect(await marksIn(page, 'units')).toBe(drawnUnits);
 
   // The archer selected marks the enemy in sight, and not the one behind the hills.
-  await click(page, `tile-${tileKey(archer.tile)}`);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(archer.tile));
+  await unitSelectedOn(page, archer.tile);
   const { marked } = await selectionShown(page);
   expect(marked).toContain(tileKey(seen.tile));
   expect(marked).not.toContain(tileKey(hidden.tile));

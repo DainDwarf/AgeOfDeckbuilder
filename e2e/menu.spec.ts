@@ -10,6 +10,7 @@ import {
   beforeTheFall,
   browse,
   chronicleOf,
+  civilizationBrowsed,
   civilizationOpened,
   click,
   dragOut,
@@ -258,11 +259,7 @@ test('under a card shown large on the chronicle screen and a civilization’s br
   expect(await standing(page, 'menu')).toBe(false);
 
   await openLaunch(page);
-  const { civilization } = openingChoices(CATALOGUE, freshCampaign(CATALOGUE));
-  const pile = await onScreen(page, `launch-civilization-${civilization}-card`);
-  await page.mouse.click(pile.x, pile.y, { button: 'right' });
-  await expect.poll(() => standing(page, 'civilization-browse')).toBe(true);
-  await rested(page);
+  await civilizationBrowsed(page);
   await pressedUnderScrim(page, 'tooltip-launch');
   await expect.poll(() => standing(page, 'civilization-browse')).toBe(false);
   expect(await standing(page, 'menu')).toBe(false);

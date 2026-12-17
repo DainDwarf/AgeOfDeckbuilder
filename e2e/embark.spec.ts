@@ -31,8 +31,8 @@ import {
   rafted,
   rested,
   ringedAndLit,
-  ringedTile,
   unitMarksOn,
+  unitSelectedOn,
   WARRIOR,
   watch,
 } from './chronicle-screen';
@@ -74,8 +74,7 @@ test('a warrior beside a raft lights the raft’s tile, and a click there embark
 
   await openSaved(page, chronicle, CAMPAIGN);
   const shown = await marksIn(page, 'units');
-  await click(page, `tile-${tileKey(unit.tile)}`);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(unit.tile));
+  await unitSelectedOn(page, unit.tile);
   expect((await ringedAndLit(page)).lit).toEqual(lit);
 
   await click(page, `tile-${tileKey(water)}`);
@@ -110,8 +109,7 @@ test('a warrior on a raft, a turn on, lights the tiles ashore beside it, and a c
 
   await openSaved(page, chronicle, CAMPAIGN);
   const shown = await marksIn(page, 'units');
-  await click(page, `tile-${tileKey(water)}`);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(water));
+  await unitSelectedOn(page, water);
   expect((await ringedAndLit(page)).lit).toEqual(lit);
 
   await click(page, `tile-${tileKey(ashore)}`);
@@ -159,8 +157,7 @@ test('a warrior a walk away from a raft reads its path to the raft’s tile with
   expect(unitAt(embarked.units, water)).toMatchObject({ id: unit.id, embarked: true, action: 0 });
 
   await openSaved(page, chronicle, CAMPAIGN);
-  await click(page, `tile-${tileKey(unit.tile)}`);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(unit.tile));
+  await unitSelectedOn(page, unit.tile);
   await rested(page);
   await pointAt(page, water);
   await expect

@@ -3,7 +3,7 @@ import { CATALOGUE } from '../src/content/catalogue';
 import type { Campaign } from '../src/rules/campaign';
 import { earningOf, technologyOf } from '../src/rules/catalogue';
 import { buildingKind } from '../src/rules/map-kinds';
-import { addedToDrawPileTop, offered } from '../src/rules/schedule';
+import { offered } from '../src/rules/schedule';
 import type { Chronicle } from '../src/rules/state';
 import type { Faction } from '../src/rules/units';
 import { artFrameOf } from '../src/ui/art-sheet';
@@ -43,6 +43,7 @@ import {
   launchedAs,
   liftedName,
   nameOnScreen,
+  namingInDrawPile,
   onScreen,
   openSaved,
   PAST_HANDOVER,
@@ -131,25 +132,6 @@ function namingAnswer(
     if (name !== -1) return { answer, at, named: names[name].id, name };
   }
   throw new Error(`the ${deal.event} offers no answer naming a ${kind}`);
-}
-
-/**
- * Seed 1's turn 1, settled bare, the first card of the catalogue whose rules entry names a card added
- * to its draw pile's top: that chronicle, the card, the card it names, and where that name stands
- * among the entry's names.
- */
-function namingInDrawPile(): { holding: Chronicle; naming: string; named: string; name: number } {
-  const opened = settledOn(1);
-  for (const naming of Object.keys(CATALOGUE.cards)) {
-    const names = referencesIn(
-      cardFaceAtStart(CATALOGUE, naming, opened.citySection.building).rules,
-    );
-    const name = names.findIndex((reference) => reference.kind === 'card');
-    if (name === -1) continue;
-    const holding = addedToDrawPileTop(CATALOGUE, opened, naming).chronicle;
-    return { holding, naming, named: names[name].id, name };
-  }
-  throw new Error('no card of the catalogue names a card');
 }
 
 test('a card named in an answer’s text raises it small at a rest and shows it large at a right click on the name or on the small card', async ({

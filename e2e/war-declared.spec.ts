@@ -32,11 +32,10 @@ import {
   readingsAndUnitMarks,
   rested,
   restedOnDeal,
-  ringedTile,
   seedOneFreed,
-  standing,
-  tileOnScreen,
   unitEntered,
+  unitSelectedOn,
+  warnedAt,
   watch,
   wonCampaign,
 } from './chronicle-screen';
@@ -128,15 +127,10 @@ test('an attack on a unit of the neutral’s beside the warrior gone through at 
   await clockInstalled(page);
   await openSaved(page, chronicle, CAMPAIGN);
   await broughtIn(page, theirs);
-  const unit = await tileOnScreen(page, from);
-  await page.mouse.click(unit.x, unit.y);
-  await expect.poll(() => ringedTile(page)).toBe(tileKey(from));
+  await unitSelectedOn(page, from);
   await rested(page);
   const untouched = (await readingsAndUnitMarks(page, [], [theirs])).unitMarkOn(theirs)?.bar;
-  const target = await tileOnScreen(page, theirs);
-  await page.mouse.click(target.x, target.y);
-  await expect.poll(() => standing(page, ATTACK_WARNING)).toBe(true);
-  await rested(page);
+  await warnedAt(page, theirs, ATTACK_WARNING);
   await heldClock(page);
   await click(page, `${ATTACK_WARNING}-through`);
 

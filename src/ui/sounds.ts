@@ -16,7 +16,12 @@ export type SoundName =
   | 'tile-taken'
   | 'unit-entered'
   | 'population-arrived'
-  | 'population-killed';
+  | 'population-killed'
+  | 'city-mode-coming'
+  | 'city-mode-going'
+  | 'window-coming'
+  | 'window-going'
+  | 'card-shown-large';
 
 /**
  * Every sound of the game: its takes, each a file the game holds under the file's own address, its
@@ -58,6 +63,23 @@ export const SOUNDS: Readonly<
     loudness: 1,
     drift: 300,
   },
+  'city-mode-coming': { takes: ['store/freesound/air-burst-9257.ogg'], loudness: 0.6, drift: 300 },
+  'city-mode-going': {
+    takes: ['store/freesound/air-burst-low-9257.ogg'],
+    loudness: 0.6,
+    drift: 300,
+  },
+  'window-coming': {
+    takes: ['store/kenney-interface-sounds/maximize_008.ogg'],
+    loudness: 0.6,
+    drift: 300,
+  },
+  'window-going': {
+    takes: ['store/kenney-interface-sounds/minimize_008.ogg'],
+    loudness: 0.6,
+    drift: 300,
+  },
+  'card-shown-large': { takes: ['store/freesound/page-turn-484968.ogg'], loudness: 1, drift: 300 },
 };
 
 /** The takes decoded, by file; one the browser cannot play is missing. */
@@ -108,4 +130,27 @@ export function playSound(game: Phaser.Game, name: SoundName): void {
     volume: (loudness * setting) / 100,
     detune: drift * (2 * Math.random() - 1),
   });
+}
+
+/** Whether something has been heard in place of the press being taken. */
+let replaced = false;
+
+/** Runs what the press does, then plays its sound, unless `playInPlaceOfPress` was called meanwhile. */
+export function pressHeardAs(
+  game: Phaser.Game,
+  sound: SoundName | undefined,
+  act: () => void,
+): void {
+  replaced = false;
+  act();
+  if (sound !== undefined && !replaced) playSound(game, sound);
+}
+
+/**
+ * The sound of what comes or goes played, none where it is heard as nothing, in place of the sound of
+ * the press that brings it or takes it away, where a press does.
+ */
+export function playInPlaceOfPress(game: Phaser.Game, name: SoundName | undefined): void {
+  replaced = true;
+  if (name !== undefined) playSound(game, name);
 }

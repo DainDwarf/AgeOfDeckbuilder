@@ -953,7 +953,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
 
     const endTurn = createEndTurnButton(this, ui.endTurn, tooltip.ui, {
       endTurn: () => {
-        leaveCityMode();
+        leaveCityMode({ heard: false });
         void playOut({ type: 'end-turn' });
       },
       minimized: () => overlay.minimized(),
@@ -1062,28 +1062,27 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       if (!entersCityMode()) return;
       dismiss();
       cityMode = true;
-      turnCityMode();
+      pressesFollowCityMode();
+      cityModeChange.turnIn();
+      tutorialsMet.read();
       if (claim && aims()) select('claim');
     };
 
-    /** City mode left, and nothing while a command plays out. */
-    const leaveCityMode = (): void => {
+    /** City mode left, heard unless `heard` is false, and nothing while a command plays out. */
+    const leaveCityMode = ({ heard } = { heard: true }): void => {
       if (!cityMode || this.playing) return;
       cityMode = false;
       dismiss();
-      turnCityMode();
+      pressesFollowCityMode();
+      cityModeChange.turnOut(heard);
+      tutorialsMet.read();
     };
 
-    /**
-     * The panel and the map taking presses as city mode now is, its look turned to follow, and the
-     * tutorials read for what the change met.
-     */
-    const turnCityMode = (): void => {
+    /** The panel, the map and the count of units to act taking presses as city mode now is. */
+    const pressesFollowCityMode = (): void => {
       cityPanel.takes(cityMode);
       view.cityMode(cityMode);
       toAct.cityMode(cityMode);
-      cityModeChange.turn(cityMode);
-      tutorialsMet.read();
     };
 
     const cityPanel = createCityPanel(this, ui.hung, CATALOGUE, tooltip.ui, {

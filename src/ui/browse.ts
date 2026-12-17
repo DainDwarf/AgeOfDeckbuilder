@@ -33,6 +33,7 @@ import type { OverlayScene } from './overlay-scene';
 import { createPanel, type Panel, type PanelOf, type Surface } from './panel';
 import { createCount, onCount } from './piles';
 import { createScrim, createScrimHole, type Hole } from './pointer';
+import { playInPlaceOfPress } from './sounds';
 import {
   type Inspecting,
   layingOf,
@@ -409,6 +410,7 @@ export function standBrowser(
       return laid;
     },
     browse({ name, heading, stacks }) {
+      playInPlaceOfPress(overlay.game, 'window-coming');
       void browser.raise();
       const { title, standAt } = browser.raiseTitle(name, heading);
       const titleTop = BAR_HEIGHT + MARGIN;
@@ -498,16 +500,20 @@ export function standBrowse(
 ): Browsing {
   /** The tutorial standing, and nothing while none does. */
   let tutoring: StandingTutorial | undefined;
+  const closeBrowse = (): void => {
+    playInPlaceOfPress(overlay.game, 'window-going');
+    browser.close();
+  };
   const browser = standBrowser(overlay, catalogue, UNSIGNED, {
     covering,
     takes(press) {
       if (!boundTo(press, 'back')) return true;
-      if (tutoring === undefined) browser.close();
+      if (tutoring === undefined) closeBrowse();
       else tutoring.step();
       return true;
     },
     back() {
-      if (tutoring === undefined) browser.close();
+      if (tutoring === undefined) closeBrowse();
     },
   });
 

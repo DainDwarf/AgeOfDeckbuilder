@@ -29,6 +29,7 @@ import {
   readSaveFileText,
   saveFileText,
 } from './save-entry';
+import { playInPlaceOfPress, playSound } from './sounds';
 import { onRefused } from './storage';
 import { createTooltip } from './tooltip';
 
@@ -144,11 +145,14 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
       refusedSave?.destroy();
       refusedSave = undefined;
       cover();
+      playInPlaceOfPress(this.game, 'window-going');
     };
 
     onRefused(() => {
       refusedSave = createRefusedSaveWindow(this, takeDownRefusedSave).setDepth(2);
       cover();
+      // The save raises it, not the press that wrote the save, which keeps its own sound.
+      playSound(this.game, 'window-coming');
     });
 
     const presses = {
@@ -158,9 +162,12 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
       tooltip,
     };
 
-    /** The window laid in place of the one standing, and standing from now on. */
+    /** The window laid in place of the one standing, and standing from now on, heard where none stood. */
     const stand = (which: MenuWindow, lay: () => Opened): Standing => {
-      if (standing === undefined) first = which;
+      if (standing === undefined) {
+        first = which;
+        playInPlaceOfPress(this.game, 'window-coming');
+      }
       standing?.laid.root.destroy();
       standing = { which, laid: lay() };
       cover();
@@ -271,12 +278,16 @@ export class MenuScene extends Phaser.Scene implements CoversOverlay, RaisesMenu
       cover();
     };
 
-    /** One step back: onto the window this one was opened from, or off the screen altogether. */
+    /** One step back: onto the window this one was opened from, or off the screen altogether, heard. */
     const back = (): void => {
       if (standing === undefined) return;
       const step = standing.which === first ? undefined : behind(standing.which);
-      if (step === undefined) close();
-      else raise(step);
+      if (step !== undefined) {
+        raise(step);
+        return;
+      }
+      close();
+      playInPlaceOfPress(this.game, 'window-going');
     };
 
     /** What scrolls the window of the menu standing, while no refused-save window stands over it. */
