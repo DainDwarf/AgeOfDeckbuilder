@@ -16,4 +16,5 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 - **The windows' and the ledger's sounds** — a deal's window rising, an event's as a reward's, the capstone's window and its landing, and an achievement reached.
 - **The stingers** — war declared's, the settle phase's ending's, a victory's and a defeat's, the music lowering under them.
 - **The meta's music and sounds** — the screens of the meta play a music of their own, and a technology learned and a card bought are heard.
+- **The sounds already picked, reviewed** — the interface's, combat's, the city's, and city mode's and the windows' sounds were picked from lists leaning to the early ages, where a UI sound effect should be ageless, linked to no content, no age and no music; "a lot of sounds for me to choose from", so its intake may cut it again.
 - **A card played and a unit's walk, as a test** — each heard over whole turns, then kept, kept as an option off by default, or dropped.
