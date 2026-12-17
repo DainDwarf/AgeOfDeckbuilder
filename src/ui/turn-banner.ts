@@ -4,6 +4,7 @@ import { createLargeRibbon, LARGE_RIBBON_HEIGHT } from './chrome';
 import { onResize, type Stratum, screenSize } from './design-space';
 import { asGlyph } from './glyphs';
 import { LOOK } from './look';
+import { playSound } from './sounds';
 import { text } from './text';
 import { TURN_BANNER_LENGTH, turnBannerAt } from './turn-banner-shape';
 import { BANNER_GLYPH, BANNER_STAMP, ringedStampAt } from './war-declared-shape';
@@ -11,7 +12,7 @@ import { drawRingedStamp, ringedStampMark } from './war-stamps';
 
 export type TurnBanner = {
   /**
-   * The banner landed reading the turn the `turn` group opens; answers once it has gone or been
+   * The banner landed, heard, reading the turn the `turn` group opens; answers once it has gone or been
    * taken down, and nothing for any other stage.
    */
   holds(stage: Stage): Promise<void> | undefined;
@@ -100,9 +101,9 @@ export function createTurnBanner(scene: Phaser.Scene, on: Stratum): TurnBanner {
 
   return {
     holds(stage) {
-      return stage.kind === 'group' && stage.name === 'turn'
-        ? land(text('chronicle.turn', { turn: stage.chronicle.turn }), false)
-        : undefined;
+      if (stage.kind !== 'group' || stage.name !== 'turn') return undefined;
+      playSound(scene.game, 'turn-banner-landed');
+      return land(text('chronicle.turn', { turn: stage.chronicle.turn }), false);
     },
     land,
     takeDown,

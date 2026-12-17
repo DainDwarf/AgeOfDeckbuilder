@@ -86,8 +86,8 @@ import {
 } from './map-own-marks';
 import { PAINTING_CHANGE, strengthsOn, walkLength } from './map-walk';
 import { TILE_WIDTH } from './marks';
-import { playSound } from './sounds';
-import { riseStrengthAt, YIELD_RISE, yieldGapsIn, yieldRiseOf } from './yield-rise';
+import { pitchDrawn, playSound } from './sounds';
+import { climbedAfter, riseStrengthAt, YIELD_RISE, yieldGapsIn, yieldRiseOf } from './yield-rise';
 
 /** How long a mark the map paints takes to scale up from nothing, and to shrink to it, at the designed speed. */
 const SCALE_UP = 250;
@@ -1168,14 +1168,30 @@ export function createMapMotion(
   /** The stages of the incomes handed that hold a gap after them. */
   const gapped = new WeakSet<Stage>();
 
+  /** The climb heard last: the group whose tiles climb it, the pitch of its first, and how many it has heard. */
+  let climb: { readonly of: Group | undefined; readonly from: number; heard: number } | undefined;
+
+  /** A tile's yield heard, a step up the climb of the group that holds the stage raising it. */
+  const yieldHeard = (stage: Change): void => {
+    const of = heldBy.get(stage);
+    if (climb === undefined || climb.of !== of) {
+      climb = { of, from: pitchDrawn('tile-yielded'), heard: 0 };
+    }
+    playSound(scene.game, 'tile-yielded', climb.from + climbedAfter(climb.heard));
+    climb.heard += 1;
+  };
+
   /**
-   * A stock changed: its yield rising over its tile where it raises one, the food a growth spends
+   * A stock changed: its yield rising over its tile, heard, where it raises one, the food a growth spends
    * drained, and the gap after it where its income holds one, the map drawn on what it leaves before
    * the gap.
    */
   const stocked = (stage: Change): Promise<void> | undefined => {
     const raised = yieldRiseOf(stage);
-    if (raised !== undefined) riseOver(raised.tile, raised.owed);
+    if (raised !== undefined) {
+      riseOver(raised.tile, raised.owed);
+      yieldHeard(stage);
+    }
     if (drainsFood(stage, heldBy.get(stage))) return foodDrained(stage);
     if (!gapped.has(stage)) return undefined;
     view.render(stage.chronicle);

@@ -1,45 +1,24 @@
 import { expect, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
-import { CATALOGUE } from '../src/content/catalogue';
-import { apply, type Command, outcome } from '../src/rules/chronicle';
-import { type TileCoords, tileKey } from '../src/rules/map';
+import { outcome } from '../src/rules/chronicle';
+import { tileKey } from '../src/rules/map';
 import { RESOURCES } from '../src/rules/resources';
-import { type Stage, walked } from '../src/rules/stages';
-import type { Chronicle } from '../src/rules/state';
 import { glyphFileOf } from '../src/ui/cast';
 import type { ChronicleScene } from '../src/ui/chronicle-scene';
 import { LOOK } from '../src/ui/look';
-import { YIELD_RISE, type YieldRise, yieldGlyphsLaid, yieldRiseOf } from '../src/ui/yield-rise';
+import { YIELD_RISE, type YieldRise, yieldGlyphsLaid } from '../src/ui/yield-rise';
 import {
-  admits,
   dragOut,
+  GATHER,
+  gatheredOn,
+  gatherStep,
   idsOf,
   onDesignedSpeed,
   onScreen,
   openSaved,
+  raisedBy,
   watch,
-  workerStepped,
 } from './chronicle-screen';
-
-/** The card the worker plays where it stands, which takes the tile's yield into the stock. */
-const GATHER = 'gather';
-
-/** Gather played from the hand on the tile. */
-function gatheredOn(chronicle: Chronicle, tile: TileCoords): Command {
-  const { key } = chronicle.hand[idsOf(chronicle.hand).indexOf(GATHER)];
-  return { type: 'play', key, aim: 'tile', tile };
-}
-
-/** A yield the rules raise. */
-type Raised = { readonly rise: YieldRise };
-
-/** Every yield the stages raise, in the order they play. */
-function raisedBy(stages: readonly Stage[]): Raised[] {
-  return [...walked(stages)].flatMap((stage) => {
-    const rise = yieldRiseOf(stage);
-    return rise === undefined ? [] : [{ rise }];
-  });
-}
 
 /** What the page shows of a rise caught: its glyphs, the bar's stocks, and what else stood then. */
 type Caught = {
@@ -123,17 +102,12 @@ test('a card that takes a tile’s yield leaves it rising over the tile once its
   page,
 }) => {
   const problems = watch(page);
-  const step = workerStepped(
-    'steps its first worker off the city onto a tile gather admits and takes a yield from',
-    (stepped, tile) =>
-      admits(stepped, idsOf(stepped.hand).indexOf(GATHER), tile) &&
-      raisedBy(apply(CATALOGUE, stepped, gatheredOn(stepped, tile))).length === 1,
-  );
+  const step = gatherStep();
   const index = idsOf(step.stepped.hand).indexOf(GATHER);
-  const stages = apply(CATALOGUE, step.stepped, gatheredOn(step.stepped, step.tile));
-  const [gathered] = raisedBy(stages);
+  const stages = gatheredOn(step.stepped, step.tile);
+  const [rise] = raisedBy(stages);
   const key = tileKey(step.tile);
-  expect(gathered.rise.tile).toEqual(step.tile);
+  expect(rise.tile).toEqual(step.tile);
   onDesignedSpeed(page);
 
   await openSaved(page, step.stepped);
@@ -154,7 +128,7 @@ test('a card that takes a tile’s yield leaves it rising over the tile once its
   );
   await resumed(page);
 
-  expectRising(seen, gathered.rise);
+  expectRising(seen, rise);
   expect(seen.playing).toBe(false);
   expect(stood).toEqual(outcome(stages));
 

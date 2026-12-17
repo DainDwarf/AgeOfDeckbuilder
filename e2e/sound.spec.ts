@@ -41,6 +41,7 @@ import {
   chronicleOf,
   civilizationBrowsed,
   civilizationOpened,
+  claimedAt,
   claimedOnScreen,
   click,
   clockAhead,
@@ -59,6 +60,9 @@ import {
   flourishing,
   foughtInFog,
   framesUntil,
+  GATHER,
+  gatheredOn,
+  gatherStep,
   guardedOn,
   heldClock,
   hungry,
@@ -90,6 +94,7 @@ import {
   playerCityTile,
   playersOf,
   pressContinue,
+  raisedBy,
   reacted,
   readings,
   readNames,
@@ -120,12 +125,21 @@ declare global {
   }
 }
 
-/** The sound of the game's table that holds the key among its takes. */
-function soundOf(key: string): SoundName {
-  const names = Object.keys(SOUNDS) as SoundName[];
-  const name = names.find((each) => SOUNDS[each].takes.includes(key));
-  if (name === undefined) throw new Error(`no sound of the game's table holds ${key}`);
-  return name;
+/**
+ * The sound of the game's table that holds the key among its takes; where several share the file, all
+ * of them, since the key tells none from another.
+ */
+function soundOf(key: string): string {
+  const names = (Object.keys(SOUNDS) as SoundName[]).filter((name) =>
+    SOUNDS[name].takes.includes(key),
+  );
+  if (names.length === 0) throw new Error(`no sound of the game's table holds ${key}`);
+  return names.join(' or ');
+}
+
+/** What `soundOf` answers of that sound played. */
+function readAs(name: SoundName): string {
+  return soundOf(SOUNDS[name].takes[0]);
 }
 
 /** The Sound window's rows, by the setting each sets. */
@@ -177,8 +191,8 @@ async function recordSounds(page: Page): Promise<void> {
   await page.evaluate(recorded);
 }
 
-/** The sounds played since `recordSounds`, by their names, in the order they were played. */
-async function soundsPlayed(page: Page): Promise<SoundName[]> {
+/** The sounds played since `recordSounds`, as `soundOf` answers each, in the order they were played. */
+async function soundsPlayed(page: Page): Promise<string[]> {
   const keys = await page.evaluate(() => {
     const played = window.soundsPlayed;
     if (played === undefined) throw new Error('no sound is recorded');
@@ -547,12 +561,30 @@ test('an attack in sight from a unit of a longer range is heard as the far blow'
 
   await openedRecorded(page, chronicle);
   await dragTiles(page, archer.tile, enemy.tile);
-  expect(await soundsPlayed(page)).toEqual(['far-blow']);
+  expect(await soundsPlayed(page)).toEqual([readAs('far-blow')]);
 
   expect(problems).toEqual([]);
 });
 
-test('an end of turn that captures a camp in sight and kills a unit out of sight is heard as its press, then as the capture alone', async ({
+/**
+ * What the end of turn on the chronicle is heard as, read off the stages the rules raise: its press, a
+ * yield to each tile yielding to the player, what else of it is heard, its banner, then a card to each
+ * card drawn, the shuffle where it falls among them.
+ */
+function endHeard(chronicle: Chronicle, ...between: SoundName[]): string[] {
+  const stages = apply(CATALOGUE, chronicle, { type: 'end-turn' });
+  const opening = [...walked(stages)].flatMap((stage): SoundName[] => {
+    if (stage.kind === 'group') return stage.name === 'turn' ? ['turn-banner-landed'] : [];
+    if (stage.name === 'shuffled') return ['discard-pile-shuffled'];
+    if (stage.name !== 'drawn') return [];
+    const drawn = stage.chronicle.hand.length - stage.before.hand.length;
+    return Array.from({ length: drawn }, () => 'card-drawn');
+  });
+  const yields = raisedBy(stages).map((): SoundName => 'tile-yielded');
+  return (['press', ...yields, ...between, ...opening] as const).map(readAs);
+}
+
+test('an end of turn that captures a camp in sight and kills a unit out of sight is heard as its press, its yields, the capture alone, its banner and its cards', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -561,7 +593,7 @@ test('an end of turn that captures a camp in sight and kills a unit out of sight
   await openedRecorded(page, chronicle, campaign);
   await stoppedTurn(page);
   await restedOnDeal(page);
-  expect(await soundsPlayed(page)).toEqual(['press', 'capture']);
+  expect(await soundsPlayed(page)).toEqual(endHeard(chronicle, 'capture'));
 
   expect(problems).toEqual([]);
 });
@@ -596,7 +628,7 @@ async function heardOnceStamped(
   paid: Paid,
   campaign: Campaign,
   mark: string,
-): Promise<SoundName[]> {
+): Promise<string[]> {
   const at = await aimedOnHeldClock(page, paid, campaign);
   await recordSounds(page);
   await page.mouse.click(at.x, at.y);
@@ -681,19 +713,20 @@ test('a unit card let go is heard as a unit entering alone, and not as the popul
   expect(problems).toEqual([]);
 });
 
-test('an end of turn that grows the player’s city is heard as its press, then as a population arriving', async ({
+test('an end of turn that grows the player’s city is heard as its press, its yields, a population arriving, its banner and its cards', async ({
   page,
 }) => {
   const problems = watch(page);
+  const growing = beforeTheGrowth();
 
-  await openedRecorded(page, beforeTheGrowth());
+  await openedRecorded(page, growing);
   await stoppedTurn(page);
-  expect(await soundsPlayed(page)).toEqual(['press', 'population-arrived']);
+  expect(await soundsPlayed(page)).toEqual(endHeard(growing, 'population-arrived'));
 
   expect(problems).toEqual([]);
 });
 
-test('an end of turn whose strike kills a population of the player’s is heard as its press, then as a population killed', async ({
+test('an end of turn whose strike kills a population of the player’s is heard as its press, its yields, a population killed, its banner and its cards', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -702,17 +735,20 @@ test('an end of turn whose strike kills a population of the player’s is heard 
 
   await openedRecorded(page, struck);
   await stoppedTurn(page);
-  expect(await soundsPlayed(page)).toEqual(['press', 'population-killed']);
+  expect(await soundsPlayed(page)).toEqual(endHeard(struck, 'population-killed'));
 
   expect(problems).toEqual([]);
 });
 
-/** The stages an end of turn may be heard by, by name. */
+/**
+ * The stages an end of turn may be heard by, by name, those `endHeard` reads left out: its yields, its
+ * banner, its shuffle and its cards.
+ */
 const HEARD = ['held', 'retiled', 'killed', 'population', 'enter', 'attack', 'capture'];
 
 /**
- * The tile a unit of the neutral's enters on as the turn ends, where all that end of turn may be heard
- * by is the neutral's city growing in sight and that population made the unit, entering in sight.
+ * The tile a unit of the neutral's enters on as the turn ends, where all of `HEARD` that end of turn
+ * holds is the neutral's city growing in sight and that population made the unit, entering in sight.
  */
 function neutralGrowingIntoAUnit(chronicle: Chronicle): TileCoords | undefined {
   const stages = [...walked(apply(CATALOGUE, chronicle, { type: 'end-turn' }))];
@@ -742,7 +778,7 @@ function beforeTheNeutralEnters(): { chronicle: Chronicle; tile: TileCoords } {
   throw new Error('seed 1 grows the neutral’s city into a unit in sight on no turn by turn 12');
 }
 
-test('an end of turn that grows the neutral’s city in sight and makes a unit of the population is heard as its press, then as the population arriving, the unit entering in sight heard as nothing', async ({
+test('an end of turn that grows the neutral’s city in sight and makes a unit of the population is heard as its press, the player’s yields, the population arriving, its banner and its cards, the neutral’s yields and the unit entering in sight heard as nothing', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -751,13 +787,82 @@ test('an end of turn that grows the neutral’s city in sight and makes a unit o
   await openedRecorded(page, chronicle, neutralCampaign());
   await stoppedTurn(page);
   expect(await standing(page, `unit-${tileKey(tile)}`)).toBe(true);
-  expect(await soundsPlayed(page)).toEqual(['press', 'population-arrived']);
+  expect(await soundsPlayed(page)).toEqual(endHeard(chronicle, 'population-arrived'));
 
   expect(problems).toEqual([]);
 });
 
-/** The sounds played since they were last asked for here, by their names, once the screen has reacted. */
-async function newlyPlayed(page: Page): Promise<SoundName[]> {
+/**
+ * The first seed's chronicle whose end of turn holds no stage of `HEARD`, three tiles yielding and the
+ * hand drawn in that many parts, a shuffle between two: its turn 1, settled bare, a population arrived
+ * and a tile claimed for it twice, its turns ended up to that one, by turn 6.
+ */
+function beforeAPlainEnd(parts: 1 | 2): Chronicle {
+  return firstSeed(`draws in ${parts} as a turn ends on nothing else heard`, (seed) => {
+    let chronicle = settledOn(seed);
+    for (let claims = 0; claims < 2; claims++) {
+      const peopled = arrived(chronicle, 'player').chronicle;
+      const claimed = claimedAt(peopled, firstClaim(peopled));
+      if (claimed === undefined) return undefined;
+      chronicle = claimed;
+    }
+    while (chronicle.turn <= 6 && chronicle.ending === undefined) {
+      const stages = apply(CATALOGUE, chronicle, { type: 'end-turn' });
+      const names = [...walked(stages)].map(({ name }) => name);
+      const drawn = names.filter((name) => name === 'drawn').length;
+      if (
+        raisedBy(stages).length === 3 &&
+        drawn === parts &&
+        !names.some((name) => HEARD.includes(name))
+      ) {
+        return chronicle;
+      }
+      chronicle = endedTurn(chronicle);
+    }
+    return undefined;
+  });
+}
+
+test('an end of turn with no shuffle is heard as its press, a yield to each tile that yields, its banner, then a card to each card drawn', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const ending = beforeAPlainEnd(1);
+
+  await openedRecorded(page, ending);
+  await stoppedTurn(page);
+  expect(await soundsPlayed(page)).toEqual(endHeard(ending));
+
+  expect(problems).toEqual([]);
+});
+
+test('an end of turn whose draw pile runs short is heard with the shuffle between the cards drawn before it and those drawn after', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const ending = beforeAPlainEnd(2);
+
+  await openedRecorded(page, ending);
+  await stoppedTurn(page);
+  expect(await soundsPlayed(page)).toEqual(endHeard(ending));
+
+  expect(problems).toEqual([]);
+});
+
+test('a card that makes a tile yield is heard as that tile yielding alone', async ({ page }) => {
+  const problems = watch(page);
+  const { stepped, tile } = gatherStep();
+
+  await openedRecorded(page, stepped);
+  await playedOnTile(page, idsOf(stepped.hand).indexOf(GATHER), tile);
+  expect(await chronicleOf(page)).toEqual(outcome(gatheredOn(stepped, tile)));
+  expect(await soundsPlayed(page)).toEqual(['tile-yielded']);
+
+  expect(problems).toEqual([]);
+});
+
+/** The sounds played since they were last asked for here, as `soundOf` answers each, once the screen has reacted. */
+async function newlyPlayed(page: Page): Promise<string[]> {
   await reacted(page);
   const keys = await page.evaluate(() => window.soundsPlayed?.splice(0));
   if (keys === undefined) throw new Error('no sound is recorded');
@@ -806,7 +911,7 @@ test('over the chronicle screen the Menu button and the back key are each heard 
   expect(problems).toEqual([]);
 });
 
-test('a move that declares war is heard as a window coming alone, the warning’s Back as a window going alone, and the warning gone through as its press alone', async ({
+test('a move that declares war is heard as a window coming alone, the warning’s Back as a window going alone, and the warning gone through as its press alone, war declared’s banner heard as nothing', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -917,26 +1022,18 @@ test('the window a refused save raises as the game opens is heard as a window co
   expect(problems).toEqual([]);
 });
 
-/** The first seed's turn 1, settled bare, whose end of turn holds no stage it may be heard by. */
-function beforeASilentEnd(): Chronicle {
-  return firstSeed('ends its turn 1 on nothing heard', (seed) => {
-    const settled = settledOn(seed);
-    const stages = [...walked(apply(CATALOGUE, settled, { type: 'end-turn' }))];
-    return stages.some(({ name }) => HEARD.includes(name)) ? undefined : settled;
-  });
-}
-
-test('the city key is heard as city mode coming, then as city mode going; the panel’s Close as city mode going alone; and End turn pressed in city mode as its press alone', async ({
+test('the city key is heard as city mode coming, then as city mode going; the panel’s Close as city mode going alone; and End turn pressed in city mode as the end of turn it is, city mode going heard as nothing', async ({
   page,
 }) => {
   const problems = watch(page);
+  const ending = beforeAPlainEnd(1);
   const entered = async (): Promise<void> => {
     await page.keyboard.press('c');
     await expect.poll(() => inCityMode(page)).toBe(true);
     expect(await newlyPlayed(page)).toEqual(['city-mode-coming']);
   };
 
-  await openedRecorded(page, beforeASilentEnd());
+  await openedRecorded(page, ending);
   await entered();
   await page.keyboard.press('c');
   await expect.poll(() => inCityMode(page)).toBe(false);
@@ -950,7 +1047,7 @@ test('the city key is heard as city mode coming, then as city mode going; the pa
   await entered();
   await stoppedTurn(page);
   await expect.poll(() => inCityMode(page)).toBe(false);
-  expect(await newlyPlayed(page)).toEqual(['press']);
+  expect(await newlyPlayed(page)).toEqual(endHeard(ending));
 
   expect(problems).toEqual([]);
 });

@@ -17,7 +17,7 @@ import { terrainKind } from '../rules/map-kinds';
 import { RESOURCES } from '../rules/resources';
 import { type Group, walked } from '../rules/stages';
 import type { Chronicle } from '../rules/state';
-import { riseStrengthAt, yieldGapsIn, yieldRiseOf } from './yield-rise';
+import { climbedAfter, riseStrengthAt, yieldGapsIn, yieldRiseOf } from './yield-rise';
 
 /** The income group ending the turn on the chronicle raises. */
 function incomeGroup(chronicle: Chronicle): Group {
@@ -72,6 +72,12 @@ test('a rise stands whole through six tenths of its length, then fades evenly to
   expect(riseStrengthAt(0.6)).toBe(1);
   expect(riseStrengthAt(0.8)).toBeCloseTo(0.5);
   expect(riseStrengthAt(1)).toBe(0);
+});
+
+test('the tiles of a climb are heard 200 cents apart from the sound’s own pitch up to the seventh, an octave over the first, and every tile after it at the seventh’s pitch', () => {
+  const heard = Array.from({ length: 9 }, (_, before) => climbedAfter(before));
+
+  expect(heard).toEqual([0, 200, 400, 600, 800, 1000, 1200, 1200, 1200]);
 });
 
 test('in an income of three tiles and an upkeep each tile holds a gap after it and the upkeep none; with no upkeep, the last tile holds none', () => {

@@ -70,7 +70,10 @@ export function dropWaitedMotion(scene: Phaser.Scene): void {
   for (const tween of scene.tweens.getTweens()) if (waitedOn.has(tween)) tween.destroy();
 }
 
-/** A card carried to a place at an angle, and to a size where one is handed, resolving where it settles. */
+/**
+ * A card carried to a place at an angle, and to a size where one is handed, `started` told as it
+ * leaves, its delay over, resolving where it settles.
+ */
 export function travel(
   scene: Phaser.Scene,
   card: Phaser.GameObjects.Container,
@@ -79,7 +82,8 @@ export function travel(
     delay = 0,
     duration = TRAVEL,
     ease = EASE,
-  }: { delay?: number; duration?: number; ease?: string } = {},
+    started = () => {},
+  }: { delay?: number; duration?: number; ease?: string; started?: () => void } = {},
 ): Promise<void> {
   return ended(
     scene.tweens.add({
@@ -91,6 +95,7 @@ export function travel(
       delay,
       duration,
       ease,
+      onStart: started,
     }),
   );
 }

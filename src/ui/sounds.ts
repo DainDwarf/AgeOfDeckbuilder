@@ -21,7 +21,11 @@ export type SoundName =
   | 'city-mode-going'
   | 'window-coming'
   | 'window-going'
-  | 'card-shown-large';
+  | 'card-shown-large'
+  | 'turn-banner-landed'
+  | 'discard-pile-shuffled'
+  | 'card-drawn'
+  | 'tile-yielded';
 
 /**
  * Every sound of the game: its takes, each a file the game holds under the file's own address, its
@@ -80,6 +84,23 @@ export const SOUNDS: Readonly<
     drift: 300,
   },
   'card-shown-large': { takes: ['store/freesound/page-turn-484968.ogg'], loudness: 1, drift: 300 },
+  'turn-banner-landed': { takes: ['store/freesound/whoosh-427823.ogg'], loudness: 1, drift: 300 },
+  'discard-pile-shuffled': {
+    takes: ['store/freesound/shuffle-19245.ogg'],
+    loudness: 0.6,
+    drift: 300,
+  },
+  'card-drawn': {
+    takes: [
+      'store/kenney-casino-audio/card-place-1.ogg',
+      'store/kenney-casino-audio/card-place-2.ogg',
+      'store/kenney-casino-audio/card-place-3.ogg',
+      'store/kenney-casino-audio/card-place-4.ogg',
+    ],
+    loudness: 1,
+    drift: 300,
+  },
+  'tile-yielded': { takes: ['store/freesound/crunch-348112.ogg'], loudness: 1, drift: 300 },
 };
 
 /** The takes decoded, by file; one the browser cannot play is missing. */
@@ -89,16 +110,17 @@ export type SoundsDecoded = ReadonlyMap<string, AudioBuffer>;
 const DECODED_AT = 48000;
 
 /**
- * Every take of every sound fetched and decoded, never handed to the game, for `takeSounds` to hand
- * it: a file that cannot be fetched rejects, and one the browser cannot decode is missing.
+ * Every take of every sound fetched and decoded, a file several sounds share once, never handed to
+ * the game, for `takeSounds` to hand it: a file that cannot be fetched rejects, and one the browser
+ * cannot decode is missing.
  */
 export async function decodedSounds(): Promise<SoundsDecoded> {
   const decoded = new Map<string, AudioBuffer>();
   if (typeof OfflineAudioContext === 'undefined') return decoded;
   const decoder = new OfflineAudioContext({ length: 1, sampleRate: DECODED_AT });
-  const files = Object.values(SOUNDS).flatMap(({ takes }) => takes);
+  const files = new Set(Object.values(SOUNDS).flatMap(({ takes }) => takes));
   await Promise.all(
-    files.map(async (file) => {
+    [...files].map(async (file) => {
       const response = await fetch(assetAt(file));
       if (!response.ok) throw new Error(`the sound ${file} could not be fetched`);
       const buffer = await decoder
@@ -115,21 +137,23 @@ export function takeSounds(game: Phaser.Game, decoded: SoundsDecoded): void {
   for (const [file, buffer] of decoded) game.cache.audio.add(file, buffer);
 }
 
+/** A pitch for the sound drawn afresh inside its drift, in cents off its files'. */
+export function pitchDrawn(name: SoundName): number {
+  return SOUNDS[name].drift * (2 * Math.random() - 1);
+}
+
 /**
- * The sound played once at its own loudness times the Sound effects setting's, one of its takes and
- * its pitch drawn afresh; nothing where the setting stands at 0% or the browser could not decode the
- * take drawn.
+ * The sound played once at its own loudness times the Sound effects setting's, one of its takes drawn
+ * afresh, at the pitch handed or else one drawn for it; nothing where the setting stands at 0% or the
+ * browser could not decode the take drawn.
  */
-export function playSound(game: Phaser.Game, name: SoundName): void {
+export function playSound(game: Phaser.Game, name: SoundName, pitch = pitchDrawn(name)): void {
   const setting = loudnessOf('sound-effects');
-  const { takes, loudness, drift } = SOUNDS[name];
+  const { takes, loudness } = SOUNDS[name];
   const take = takes[Math.floor(Math.random() * takes.length)];
   // Phaser throws on a key its audio cache does not hold (docs/PHASER.md).
   if (setting === 0 || !game.cache.audio.exists(take)) return;
-  game.sound.play(take, {
-    volume: (loudness * setting) / 100,
-    detune: drift * (2 * Math.random() - 1),
-  });
+  game.sound.play(take, { volume: (loudness * setting) / 100, detune: pitch });
 }
 
 /** Whether something has been heard in place of the press being taken. */

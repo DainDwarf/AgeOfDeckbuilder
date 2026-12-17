@@ -61,7 +61,6 @@ import {
   tintedName,
 } from '../src/ui/marks';
 import {
-  admits,
   aimed,
   type BorderStroke,
   borderStrokes,
@@ -82,6 +81,8 @@ import {
   type Frame,
   firstSeed,
   freeGround,
+  GATHER,
+  gatherStep,
   idsOf,
   inCityMode,
   inside,
@@ -127,9 +128,6 @@ const PAST_EITHER_END = 10;
 /** How far a place read off the page strays from where it stands, at the most, in pixels of the page. */
 const STRAY = 0.5;
 
-/** The card the worker plays where it stands. */
-const GATHER = 'gather';
-
 /** Seed 1's bare turn 1. */
 const OPENED = settledOn(1);
 
@@ -155,14 +153,6 @@ type Point = { x: number; y: number };
 async function drag(page: Page, from: Point, by: Point, mouseSteps?: number): Promise<void> {
   await dragBetween(page, from, { x: from.x + by.x, y: from.y + by.y }, mouseSteps);
   await rested(page);
-}
-
-/** The first seed's turn 1 whose first worker steps off the city onto a tile gather admits. */
-function gatherStep(): Step {
-  return workerStepped(
-    'steps its first worker off the city with gather to play there',
-    (stepped, tile) => admits(stepped, idsOf(stepped.hand).indexOf(GATHER), tile),
-  );
 }
 
 /** The first seed's turn 1 whose first worker steps off the city onto the tile beside it `side` names. */

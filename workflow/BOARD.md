@@ -12,7 +12,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The cards' and the turn's sounds** — the turn's banner landing, the discard pile going back into the draw pile, each card drawn and each tile yielding are heard, four sounds through the game's one table of sounds, the tiles of one income climbing a step each up to a top; the six prepared files stand in the store with their entries in the licence record, Credits names their makers, `npm run check`, `npm test` and `npm run lint` pass and `e2e/sound.spec.ts` proves it. Doc-impact: `docs/INTERFACE.md`. [board/the-cards-and-the-turns-sounds.md](board/the-cards-and-the-turns-sounds.md)
 - **The windows' and the ledger's sounds** — a deal's window rising, an event's as a reward's, the capstone's window and its landing, and an achievement reached.
 - **The stingers** — war declared's, the settle phase's ending's, a victory's and a defeat's, the music lowering under them.
 - **The meta's music and sounds** — the screens of the meta play a music of their own, and a technology learned and a card bought are heard.

@@ -165,6 +165,7 @@ import {
 } from '../src/ui/text';
 import { layOutRun, namedOnce, type Reference, type Run, referencesIn } from '../src/ui/text-run';
 import { mapFrameOf } from '../src/ui/tray-layout';
+import { type YieldRise, yieldRiseOf } from '../src/ui/yield-rise';
 import { learnedWithNeeds } from '../tools/learned-with-needs';
 
 /** What the page answers of a reading: its value, or what a read of it throws. */
@@ -4230,6 +4231,30 @@ export function workerStepped(
   });
 }
 
+/** The stages gather raises, played from the hand on the tile. */
+export function gatheredOn(chronicle: Chronicle, tile: TileCoords): Stage[] {
+  const { key } = chronicle.hand[idsOf(chronicle.hand).indexOf(GATHER)];
+  return apply(CATALOGUE, chronicle, { type: 'play', key, aim: 'tile', tile });
+}
+
+/** Every yield the stages raise, in the order they play. */
+export function raisedBy(stages: readonly Stage[]): YieldRise[] {
+  return [...walked(stages)].flatMap((stage) => yieldRiseOf(stage) ?? []);
+}
+
+/**
+ * The first seed's turn 1 whose first worker steps off the city onto a tile gather admits and takes a
+ * yield from.
+ */
+export function gatherStep(): Step {
+  return workerStepped(
+    'steps its first worker off the city onto a tile gather admits and takes a yield from',
+    (stepped, tile) =>
+      admits(stepped, idsOf(stepped.hand).indexOf(GATHER), tile) &&
+      raisedBy(gatheredOn(stepped, tile)).length === 1,
+  );
+}
+
 /** The tiles a site of the chronicle's age stands on, in the order the map lists them, each with its building. */
 export function sitesOf(chronicle: Chronicle): (TileCoords & { readonly building: string })[] {
   const buildings = Object.values(ageOf(CATALOGUE, chronicle.age).sites).map(
@@ -4369,6 +4394,9 @@ export const ARCHER = 'archer';
 
 /** The unit kind the first scout enters. */
 export const SCOUT = 'scout';
+
+/** The card the worker plays where it stands, which takes the tile's yield into the stock. */
+export const GATHER = 'gather';
 
 /** The card that places the improvement, and the improvement it places. */
 export const TRAPPING = 'trapping';

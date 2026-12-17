@@ -58,6 +58,17 @@ function movesThePlayersCity({ before, chronicle }: Stage): boolean {
   );
 }
 
+/** How far up a tile of a climb is heard over the one before it, in cents. */
+const CLIMB_STEP = 200;
+
+/** How far over the first tile of a climb the top is heard, in cents: an octave. */
+const CLIMB_TOP = 1200;
+
+/** How far over the first tile of a climb the one `before` tiles came before is heard, in cents. */
+export function climbedAfter(before: number): number {
+  return Math.min(before * CLIMB_STEP, CLIMB_TOP);
+}
+
 /** How strong a rise's glyphs stand at a share of its length. */
 export function riseStrengthAt(progress: number): number {
   return progress <= WHOLE_UNTIL ? 1 : (1 - progress) / (1 - WHOLE_UNTIL);

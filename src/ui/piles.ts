@@ -13,6 +13,7 @@ import { asGlyph, glyphMark, SIGN_SHARE } from './glyphs';
 import { css, darkeningOf, LOOK, multiplied, untoned } from './look';
 import { CLICKS, onClick, onHover, reactsTo } from './pointer';
 import { asPainted } from './pool';
+import { playSound } from './sounds';
 import { text } from './text';
 import { STANDOFF, type Tooltip } from './tooltip';
 import { ROUND } from './tray-layout';
@@ -191,7 +192,7 @@ export function createPiles(
 
   /**
    * The shuffle: where the discard pile went into the draw pile, one back is carried from the one to
-   * the other; a draw pile shuffled alone moves nothing.
+   * the other, heard as it starts; a draw pile shuffled alone moves nothing.
    */
   const shuffle = ({ before, chronicle }: Change): Promise<void> | undefined =>
     chronicle.discardPile.length < before.discardPile.length ? shuffleIn(chronicle) : undefined;
@@ -202,6 +203,7 @@ export function createPiles(
     carrying = flight;
     asPainted(shuffled).setPosition(from.x, from.y).setScale(from.scale);
     piles['discard-pile'].count(0);
+    playSound(scene.game, 'discard-pile-shuffled');
 
     await travel(scene, shuffled, atPile('draw-pile'), { duration: SHUFFLE });
 

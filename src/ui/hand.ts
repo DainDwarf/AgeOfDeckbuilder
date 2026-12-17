@@ -53,6 +53,7 @@ import { refused } from './refusal-lines';
 import { createRefusalNote } from './refusal-note';
 import type { Name } from './run-label';
 import type { Raiser, SmallCards } from './small-card';
+import { playSound } from './sounds';
 
 const GAP = 12;
 const FAN = 0.5;
@@ -644,7 +645,7 @@ export function createHand(
   };
 
   /**
-   * The block off the draw pile: a back leaves the pile for every card drawn and turns
+   * The block off the draw pile: a back leaves the pile for every card drawn, each heard, and turns
    * face up where it lands, while the cards already held slide to the homes the wider fan gives
    * them.
    */
@@ -677,7 +678,11 @@ export function createHand(
           scene,
           back,
           { ...home, scale: 1 },
-          { delay: place * STAGGER, ease: SLOWS_IN },
+          {
+            delay: place * STAGGER,
+            ease: SLOWS_IN,
+            started: () => playSound(scene.game, 'card-drawn'),
+          },
         );
         if (renders !== leftOn) return;
         await turnOver(scene, back, () => {
