@@ -561,19 +561,25 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
 
     /**
      * The play-out in flight let go of, its skipped lines logged and a skipped landing's window
-     * raised, every flourish taken down, the screen standing on what it leaves. Its motions are
-     * dropped, not stopped: a stop would run what each chains after it over that screen.
+     * raised, every flourish taken down, and the chronicle it leaves, nothing painted on it yet. Its
+     * motions are dropped, not stopped: a stop would run what each chains after it over the screen.
      */
-    const jumpToEnd = (): void => {
+    const cutShort = (): Chronicle | undefined => {
       const running = this.sequence;
-      if (running === undefined) return;
+      if (running === undefined) return undefined;
       this.sequence = undefined;
       dropWaitedMotion(this);
       dropWaitedMotion(map);
       takeDownFlourishes();
       log.cutShort();
       overlay.cutShort();
-      stand(running.leaves);
+      return running.leaves;
+    };
+
+    /** The play-out in flight let go of, the screen standing on what it leaves. */
+    const jumpToEnd = (): void => {
+      const leaves = cutShort();
+      if (leaves !== undefined) stand(leaves);
     };
 
     /**
@@ -588,7 +594,8 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
     };
 
     this.abandon = () => {
-      jumpToEnd();
+      // Never stood on: a deal waiting there would raise its window, heard, for the ending to replace.
+      this.current = cutShort() ?? this.current;
       takeDownFlourishes();
       const reckoning = false;
       void playStages(abandoned(this.current).stages, reckoning);

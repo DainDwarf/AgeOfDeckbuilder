@@ -53,6 +53,7 @@ import {
   clockInstalled,
   continued,
   cultureGained,
+  defeatShown,
   dragOut,
   dragOutOfFrame,
   dragTiles,
@@ -107,6 +108,7 @@ import {
   playedOut,
   playerCityTile,
   playersOf,
+  playing,
   pressContinue,
   raisedBy,
   reacted,
@@ -1160,6 +1162,31 @@ test('an end of turn that deals an event is heard as the end of turn it is, then
 
   await take(page, killingAt);
   expect(await newlyPlayed(page)).toEqual(['press', 'population-killed']);
+
+  expect(problems).toEqual([]);
+});
+
+test('a chronicle abandoned while an end of turn that leads to a deal plays is heard as the warning’s press alone, the deal as nothing', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const before = beforeTheDeal(settledOn(1));
+  expect(dealWaiting(outcome(apply(CATALOGUE, before, { type: 'end-turn' })))).toBe(true);
+  await page.addInitScript(recorded);
+
+  await endedOnHeldClock(page, before);
+  await click(page, 'menu-button');
+  await framesUntil(page, namedStanding, 'the menu', 'menu', FRAME);
+  await clockAhead(page, FRAME);
+  await click(page, 'menu-abandon');
+  await framesUntil(page, namedStanding, 'the warning', 'abandon-warning', FRAME);
+  await clockAhead(page, FRAME);
+  expect(await playing(page)).toBe(true);
+  const heard = await soundsPlayed(page);
+  await click(page, 'abandon-warning-through');
+  await page.clock.resume();
+  await expect.poll(() => defeatShown(page)).toBe(true);
+  expect(await soundsPlayed(page)).toEqual([...heard, 'press']);
 
   expect(problems).toEqual([]);
 });
