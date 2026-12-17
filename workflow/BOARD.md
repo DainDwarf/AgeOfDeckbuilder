@@ -12,10 +12,10 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The city's sounds** — a building built, an improvement placed, the city settled, a tile claimed, softly, a population arriving, a population killed and a unit entering the map.
+- **The city's sounds** — a building built, an improvement placed and the city settled are each heard as their stamp lands, a tile entering a border, a population arriving and a population killed as their flourishes start, and a unit of the player's entering the map as it starts to grow, seven sounds through the game's one table of sounds; the seven prepared files stand in the store with their two entries in the licence record, Credits names their makers, `npm run check`, `npm test` and `npm run lint` pass and `e2e/sound.spec.ts` proves it. Doc-impact: `docs/INTERFACE.md`. [board/the-citys-sounds.md](board/the-citys-sounds.md)
 - **City mode's and the windows' sounds** — city mode coming in and going, and a window coming and going: the menu, a browse and a card shown large.
 - **The cards' and the turn's sounds** — the shuffle, the draw, income's yields and the turn's banner.
 - **The windows' and the ledger's sounds** — a deal's window rising, an event's as a reward's, the capstone's window and its landing, and an achievement reached.
-- **The stingers** — war declared's, a victory's and a defeat's, the music lowering under them.
+- **The stingers** — war declared's, the settle phase's ending's, a victory's and a defeat's, the music lowering under them.
 - **The meta's music and sounds** — the screens of the meta play a music of their own, and a technology learned and a card bought are heard.
 - **A card played and a unit's walk, as a test** — each heard over whole turns, then kept, kept as an option off by default, or dropped.
