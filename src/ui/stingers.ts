@@ -30,7 +30,7 @@ export function stingerOf(age: string, moment: StingerMoment): StingerName | und
   return STINGERS[age]?.[moment];
 }
 
-/** A share of its own loudness the music stands at, `at` seconds after a stinger's start. */
+/** A share of its own loudness the music stands at, `at` seconds after a stinger's moment. */
 export type LoweredAt = { readonly at: number; readonly to: number };
 
 /**
@@ -42,15 +42,20 @@ const BACK_AHEAD = 0.5;
 const BACK = 1.5;
 
 /**
- * Where the music stands under the moment's stinger, which ends `end` seconds after it starts: the
- * points it goes straight between, from wherever it stood. After an ending's it never starts back.
+ * The points the music goes straight between, from wherever it stood, at a moment whose stinger ends
+ * `end` seconds after it starts, or is not heard where no `end` is given; nothing where it stays as
+ * it was.
  */
-export function loweredUnder(moment: StingerMoment, end: number): readonly LoweredAt[] {
+export function loweredUnder(
+  moment: StingerMoment,
+  end: number | undefined,
+): readonly LoweredAt[] | undefined {
   const fallen = { at: FALLS, to: 0 };
   switch (moment) {
     case 'war-declared':
     case 'settle-phase-ended':
     case 'capstone-landed': {
+      if (end === undefined) return undefined;
       const startsBack = end - BACK_AHEAD;
       return [fallen, { at: startsBack, to: 0 }, { at: startsBack + BACK, to: 1 }];
     }

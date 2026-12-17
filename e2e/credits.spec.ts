@@ -320,21 +320,30 @@ test('on the least screen Credits stands clear of its top and foot alike, its li
   const cut = rest('credits-rows-rule').boundsOnScreen.y;
   expect(rest(last).boundsOnScreen.y).toBeGreaterThan(cut);
   const back = rest('credits-back').onScreen;
-  const cutAtRest = ADDRESSES.find(({ rule }) => rest(rule).boundsOnScreen.y > cut);
-  if (cutAtRest === undefined) throw new Error('every address stands over the cut at rest');
+  const cutAtRest = ADDRESSES.filter(({ rule }) => rest(rule).boundsOnScreen.y > cut);
 
   const { overflow } = await scrolled(page, 'credits-rows');
   await wheel(page, overflow, 'credits-rows-frame');
   await expect.poll(() => offsetOf(page, 'credits-rows')).toBe(overflow);
-  const end = await readings(page, [last, 'credits-rows-rule', 'credits-back']);
+  const end = await readings(page, [
+    last,
+    'credits-rows-frame',
+    'credits-rows-rule',
+    'credits-back',
+    ...rules,
+  ]);
   const lastRowAtEnd = end(last).boundsOnScreen;
   expect(lastRowAtEnd.y + lastRowAtEnd.height).toBeLessThanOrEqual(
     end('credits-rows-rule').boundsOnScreen.y,
   );
   expect(end('credits-back').onScreen).toEqual(back);
 
-  const at = await addressAt(page, cutAtRest);
-  expect(await addressOpenedAt(page, at)).toBe(new URL(cutAtRest.opens).href);
+  // A row's underline stands within it: a row's height under the list's top, the row is whole in view.
+  const top = end('credits-rows-frame').boundsOnScreen.y + lastRowAtEnd.height;
+  const inView = cutAtRest.find(({ rule }) => end(rule).boundsOnScreen.y >= top);
+  if (inView === undefined) throw new Error('no address cut at rest stands in view at the end');
+  const at = await addressAt(page, inView);
+  expect(await addressOpenedAt(page, at)).toBe(new URL(inView.opens).href);
 
   const tabs = page.context().pages().length;
   await page.mouse.move(at.x, at.y);

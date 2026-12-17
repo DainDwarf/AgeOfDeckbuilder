@@ -250,9 +250,12 @@ function musicWatched(whole: number): void {
   }, 20);
 }
 
-/** The music watched on the pages this one loads from now on, at the loudness Music reads unturned. */
-async function watchMusic(page: Page): Promise<void> {
-  await page.addInitScript(musicWatched, parseLoudness(null) / 100);
+/**
+ * The music watched on the pages this one loads from now on, whole at that loudness of Music's, the
+ * one it reads unturned unless another is given.
+ */
+async function watchMusic(page: Page, loudness: number = parseLoudness(null)): Promise<void> {
+  await page.addInitScript(musicWatched, loudness / 100);
 }
 
 /** How the music has stood from the first time it was whole, as `musicWatched` tells it. */
@@ -297,9 +300,12 @@ async function opened(page: Page, button: string, opens: string): Promise<void> 
   await rested(page);
 }
 
-/** The Sound window opened from the main menu standing, through Settings. */
-async function soundOpened(page: Page): Promise<void> {
-  await opened(page, 'main-menu-settings', 'settings');
+/** The Sound window opened through Settings, from the main menu standing unless the menu's button is given. */
+async function soundOpened(
+  page: Page,
+  settings: 'main-menu-settings' | 'menu-settings' = 'main-menu-settings',
+): Promise<void> {
+  await opened(page, settings, 'settings');
   await opened(page, 'settings-sound', 'sound');
 }
 
@@ -1432,6 +1438,41 @@ test('the end of turn that captures the player’s city is heard as the end of t
   await expect
     .poll(() => page.evaluate(() => window.soundsEnded), { timeout: 5000 })
     .toContain(SOUNDS[stinger].takes[0]);
+
+  expect(problems).toEqual([]);
+});
+
+test('a chronicle that ends with Music at 0% is silent still once Music is raised over its ending screen, until the chronicle launched next, whose music rises whole', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const raised = 100;
+  await plantEntry(page, SOUND_ENTRIES.music, serialiseLoudness(0));
+  await watchMusic(page, raised);
+
+  await openSaved(page, beforeTheFall());
+  await stoppedTurn(page);
+  await expect.poll(() => defeatShown(page)).toBe(true);
+
+  await page.keyboard.press('Escape');
+  await expect.poll(() => standing(page, 'menu')).toBe(true);
+  await rested(page);
+  await soundOpened(page, 'menu-settings');
+  const slider = await sliderOnScreen(page, ROWS.music);
+  await page.mouse.click(Math.round(slider.to), slider.y);
+  await reads(page, ROWS.music, raised);
+  for (const window of ['sound', 'settings', 'menu']) {
+    await page.keyboard.press('Escape');
+    await expect.poll(() => standing(page, window)).toBe(false);
+  }
+  await rested(page);
+  expect(await musicStood(page)).toEqual([]);
+
+  await click(page, 'end-chronicle');
+  await screenOpened(page, 'campaign');
+  await fromNavbar(page, 'launch');
+  await launchedFromScreen(page);
+  await expect.poll(() => musicStood(page)).toEqual(['whole']);
 
   expect(problems).toEqual([]);
 });

@@ -11,16 +11,26 @@ describe('the music under a stinger', () => {
     ]);
   });
 
-  it('falls to nothing under an ending’s and never comes back', () => {
+  it('falls to nothing at an ending, its stinger heard or not, and never comes back', () => {
     for (const ending of ['victory', 'defeat'] as const) {
-      expect(loweredUnder(ending, 4)).toEqual([{ at: 0.3, to: 0 }]);
+      for (const end of [4, undefined]) {
+        expect(loweredUnder(ending, end)).toEqual([{ at: 0.3, to: 0 }]);
+      }
+    }
+  });
+
+  it('stands as it was at every other moment whose stinger is not heard', () => {
+    for (const moment of ['war-declared', 'settle-phase-ended', 'capstone-landed'] as const) {
+      expect(loweredUnder(moment, undefined)).toBeUndefined();
     }
   });
 
   it('has fallen to nothing before it starts back, under every stinger of every age', () => {
     for (const stingers of Object.values(STINGERS)) {
       for (const [moment, name] of Object.entries(stingers)) {
-        const times = loweredUnder(moment as StingerMoment, SOUNDS[name].end).map(({ at }) => at);
+        const points = loweredUnder(moment as StingerMoment, SOUNDS[name].end) ?? [];
+        const times = points.map(({ at }) => at);
+        expect(times).not.toEqual([]);
         expect(times).toEqual([...new Set(times)].sort((one, other) => one - other));
       }
     }

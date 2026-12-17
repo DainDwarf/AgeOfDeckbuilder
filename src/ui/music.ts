@@ -109,6 +109,27 @@ export function followMusic(game: Phaser.Game, catalogue: Catalogue): void {
     ringing.source.stop(context.currentTime + over);
   };
 
+  /**
+   * The age's stinger of the moment started, taking the place of one still ringing: how many seconds
+   * after its start it ends, and nothing, none started, where it is not to be heard.
+   */
+  const ring = (age: string, moment: StingerMoment): number | undefined => {
+    const name = stingerOf(age, moment);
+    if (name === undefined) return undefined;
+    const take = takeDue(game, name, 'music');
+    if (take === undefined) return undefined;
+    stingerFalls(CUT);
+    const { loudness, end } = SOUNDS[name];
+    const source = context.createBufferSource();
+    source.buffer = game.cache.audio.get(take);
+    const gain = context.createGain();
+    gain.gain.value = loudness;
+    source.connect(gain).connect(bus);
+    source.start();
+    ringing = { source, gain };
+    return end;
+  };
+
   const play = (now: Playing): void => {
     now.element.play().catch((error: unknown) => {
       // The browser plays nothing before the page's first press (docs/PHASER.md); a piece that
@@ -195,20 +216,8 @@ export function followMusic(game: Phaser.Game, catalogue: Catalogue): void {
       if (drawn.piece !== undefined) start(drawn.piece, true);
     },
     sting(age, moment) {
-      const name = stingerOf(age, moment);
-      if (name === undefined) return;
-      const take = takeDue(game, name, 'music');
-      if (take === undefined) return;
-      stingerFalls(CUT);
-      const { loudness, end } = SOUNDS[name];
-      const source = context.createBufferSource();
-      source.buffer = game.cache.audio.get(take);
-      const gain = context.createGain();
-      gain.gain.value = loudness;
-      source.connect(gain).connect(bus);
-      source.start();
-      ringing = { source, gain };
-      through(lowered, loweredUnder(moment, end));
+      const points = loweredUnder(moment, ring(age, moment));
+      if (points !== undefined) through(lowered, points);
     },
     fall() {
       if (playlist === undefined) return;
@@ -263,7 +272,8 @@ export function musicRises(age: string): void {
 
 /**
  * The age's stinger of the moment started, taking the place of one still ringing, the music lowered
- * under it; nothing where it is not to be heard, the music then standing as it was.
+ * under it; where it is not to be heard, the music stands as it was, but for an ending, which silences
+ * it all the same.
  */
 export function playStinger(age: string, moment: StingerMoment): void {
   music?.sting(age, moment);
