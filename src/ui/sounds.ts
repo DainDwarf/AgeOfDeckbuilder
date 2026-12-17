@@ -25,7 +25,9 @@ export type SoundName =
   | 'turn-banner-landed'
   | 'discard-pile-shuffled'
   | 'card-drawn'
-  | 'tile-yielded';
+  | 'tile-yielded'
+  | 'deal-rising'
+  | 'achievement-reached';
 
 /**
  * Every sound of the game: its takes, each a file the game holds under the file's own address, its
@@ -101,6 +103,12 @@ export const SOUNDS: Readonly<
     drift: 300,
   },
   'tile-yielded': { takes: ['store/freesound/crunch-348112.ogg'], loudness: 1, drift: 300 },
+  'deal-rising': { takes: ['store/freesound/rattle-475827.ogg'], loudness: 1, drift: 300 },
+  'achievement-reached': {
+    takes: ['store/freesound/din-ding-159158.ogg'],
+    loudness: 1,
+    drift: 300,
+  },
 };
 
 /** The takes decoded, by file; one the browser cannot play is missing. */
@@ -142,32 +150,67 @@ export function pitchDrawn(name: SoundName): number {
   return SOUNDS[name].drift * (2 * Math.random() - 1);
 }
 
+/** Whether the player has pressed anything since the page loaded. */
+let pressedOnce = false;
+
+/** The player's first press heard from now on, which `playSound` plays nothing before. */
+export function hearFirstPress(): void {
+  const pressed = (event: Event): void => {
+    // Escape by its name too: a question Playwright asks the page turns `hasBeenActive` true
+    // (docs/PHASER.md).
+    if (event instanceof KeyboardEvent && event.key === 'Escape') return;
+    if (navigator.userActivation.hasBeenActive) pressedOnce = true;
+  };
+  // Captured, ahead of Phaser's own listeners: what this very press brings is heard.
+  for (const press of ['mousedown', 'touchend', 'keydown']) {
+    window.addEventListener(press, pressed, true);
+  }
+}
+
 /**
- * The sound played once at its own loudness times the Sound effects setting's, one of its takes drawn
- * afresh, at the pitch handed or else one drawn for it; nothing where the setting stands at 0% or the
- * browser could not decode the take drawn.
+ * One of the sound's takes played once, at the pitch handed or else one drawn for it; nothing before
+ * the player's first press, with Sound effects at 0% or for a take the browser could not decode.
  */
 export function playSound(game: Phaser.Game, name: SoundName, pitch = pitchDrawn(name)): void {
+  playWaiting();
   const setting = loudnessOf('sound-effects');
   const { takes, loudness } = SOUNDS[name];
   const take = takes[Math.floor(Math.random() * takes.length)];
   // Phaser throws on a key its audio cache does not hold (docs/PHASER.md).
-  if (setting === 0 || !game.cache.audio.exists(take)) return;
+  if (!pressedOnce || setting === 0 || !game.cache.audio.exists(take)) return;
   game.sound.play(take, { volume: (loudness * setting) / 100, detune: pitch });
 }
 
 /** Whether something has been heard in place of the press being taken. */
 let replaced = false;
 
-/** Runs what the press does, then plays its sound, unless `playInPlaceOfPress` was called meanwhile. */
+/** The sound of the press taken, waiting for the instant of the press to be over. */
+let waiting: { readonly game: Phaser.Game; readonly sound: SoundName } | undefined;
+
+/** The sound of the press still waiting played, and nothing where none waits. */
+function playWaiting(): void {
+  const press = waiting;
+  waiting = undefined;
+  if (press !== undefined) playSound(press.game, press.sound);
+}
+
+/**
+ * Runs what the press does, then plays its sound as the instant is over or ahead of the next sound
+ * played in it, unless `playInPlaceOfPress` was called meanwhile.
+ */
 export function pressHeardAs(
   game: Phaser.Game,
   sound: SoundName | undefined,
   act: () => void,
 ): void {
+  playWaiting();
   replaced = false;
   act();
-  if (sound !== undefined && !replaced) playSound(game, sound);
+  if (sound === undefined || replaced) return;
+  waiting = { game, sound };
+  // A task and no microtask: a play-out nothing moves in goes through microtasks alone to the deal it
+  // raises, which is heard in place of the press.
+  window.setTimeout(playWaiting);
 }
 
 /**
@@ -176,5 +219,6 @@ export function pressHeardAs(
  */
 export function playInPlaceOfPress(game: Phaser.Game, name: SoundName | undefined): void {
   replaced = true;
+  waiting = undefined;
   if (name !== undefined) playSound(game, name);
 }

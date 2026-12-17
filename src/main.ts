@@ -44,7 +44,7 @@ import { FLARE_FILE, RING_FILE } from './ui/row-flourish';
 import { type Saved, savedOpening } from './ui/save-entry';
 import { openFirst, ScreenChange } from './ui/screen-change';
 import { assetAt, decodedFiles, drawSheets, type Sheet, type WholeFile } from './ui/sheet';
-import { decodedSounds, takeSounds } from './ui/sounds';
+import { decodedSounds, hearFirstPress, takeSounds } from './ui/sounds';
 
 // The e2e suite and browser-console debugging observe the running game through this handle;
 // it is optional because the window exists before the game does.
@@ -147,6 +147,8 @@ const WHOLES: readonly WholeFile[] = [
   ...DIRT_FILES,
   ...Object.values(BLOW_FILES),
 ];
+
+hearFirstPress();
 
 // Before the game: a Text keeps the fallback's measures for a face loaded after it (docs/PHASER.md).
 const [decoded, sounds] = await Promise.all([

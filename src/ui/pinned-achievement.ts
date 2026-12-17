@@ -44,6 +44,7 @@ import {
 } from './row-flourish';
 import { type Name, namedAt, spotOn } from './run-label';
 import type { SmallCards } from './small-card';
+import { playSound } from './sounds';
 import {
   achievementGoal,
   achievementReached,
@@ -295,6 +296,8 @@ export function createPinnedAchievements(
   const checks = new Map<SubgoalLine, Check>();
   let out: Out | undefined;
   let landing: RowLanding | undefined;
+  /** The game's frame an achievement reached was last heard on. */
+  let heardOn: number | undefined;
 
   /** The folded ledger's row and the rows on it laid as far out as it stands, the folded tab giving way to it. */
   const layOut = (): void => {
@@ -410,8 +413,17 @@ export function createPinnedAchievements(
     spareMarks.push(mark);
   };
 
+  /** An achievement reached heard, those whose flourishes start on one frame as one. */
+  const hearReached = (): void => {
+    const { frame } = scene.game.loop;
+    if (heardOn === frame) return;
+    heardOn = frame;
+    playSound(scene.game, 'achievement-reached');
+  };
+
   /** The row's reach played from its first moment, its flourish drawn over it. */
   const flourish = (row: AchievementRow): void => {
+    hearReached();
     const playing: Reach = {
       elapsed: 0,
       ...flourishMarks(row.root.name),

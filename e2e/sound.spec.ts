@@ -2,14 +2,15 @@ import { expect, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import type { Campaign } from '../src/rules/campaign';
-import { cardOf, damageOf } from '../src/rules/catalogue';
+import { terraformed } from '../src/rules/cards';
+import { achievementOf, cardOf, damageOf, standsOnEntering } from '../src/rules/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
 import { arrived } from '../src/rules/city';
 import { sameTile, type TileCoords, tileKey } from '../src/rules/map';
 import { unitDamaged } from '../src/rules/schedule';
 import { charted } from '../src/rules/sight';
-import { walked } from '../src/rules/stages';
-import type { Chronicle } from '../src/rules/state';
+import { type Stage, walked } from '../src/rules/stages';
+import { type Chronicle, dealWaiting } from '../src/rules/state';
 import { type Unit, unitAt, unitOf } from '../src/rules/units';
 import { BUILT_FLOURISH_LATE } from '../src/ui/built-flourish';
 import { type Piece, PLAYLISTS, playlistOf } from '../src/ui/playlist';
@@ -25,11 +26,14 @@ import { text } from '../src/ui/text';
 import { learnedWithNeeds, technologiesReaching } from '../tools/learned-with-needs';
 import {
   ARCHER,
+  admits,
   admittedBeside,
   aimed,
   aimedOnHeldClock,
   BUILT,
+  beforeTheDeal,
   beforeTheGrowth,
+  beforeTheLanding,
   begun,
   besideTheCards,
   besideTheNeutralCity,
@@ -47,19 +51,23 @@ import {
   clockAhead,
   clockHeldOn,
   clockInstalled,
+  continued,
   cultureGained,
   dragOut,
   dragOutOfFrame,
   dragTiles,
+  endedOnHeldClock,
   endedTurn,
   enemyBesideCity,
   FIRST_SCOUT,
   FRAME,
   firstClaim,
+  firstDealtAlone,
   firstSeed,
   flourishing,
   foughtInFog,
   framesUntil,
+  freeGround,
   GATHER,
   gatheredOn,
   gatherStep,
@@ -69,6 +77,9 @@ import {
   idsOf,
   inCityMode,
   inside,
+  LEDGER_PANEL,
+  LEDGER_TAB,
+  landingWhole,
   launchedAs,
   mainMenuOver,
   mainMenuShown,
@@ -78,9 +89,12 @@ import {
   namingInDrawPile,
   neutralCampaign,
   noFlourish,
+  offeredOn,
   onDesignedSpeed,
+  oneClaimShort,
   onOffRead,
   onScreen,
+  openedOnCapstone,
   openLaunch,
   openSaved,
   type Paid,
@@ -98,24 +112,34 @@ import {
   reacted,
   readings,
   readNames,
+  refusalLines,
   refuseStorage,
   rested,
   restedOnDeal,
+  rightmost,
+  rowFlourishing,
   seenAt,
   settledOn,
   settleTile,
   standing,
   stoppedTurn,
   TRAPPING,
+  take,
   textOf,
   tileOnScreen,
   tutoredCampaign,
+  unitEntered,
   unitSelectedOn,
   WARRIOR,
+  WIDE,
+  WORKER,
   warnedAt,
   warriorBesideAHurtEnemy,
   watch,
   windowOnScreen,
+  windowWhole,
+  withOnTop,
+  wonCampaign,
 } from './chronicle-screen';
 
 declare global {
@@ -567,12 +591,11 @@ test('an attack in sight from a unit of a longer range is heard as the far blow'
 });
 
 /**
- * What the end of turn on the chronicle is heard as, read off the stages the rules raise: its press, a
- * yield to each tile yielding to the player, what else of it is heard, its banner, then a card to each
- * card drawn, the shuffle where it falls among them.
+ * What the press that raised the stages is heard as, with them: the press, a yield to each tile
+ * yielding to the player, what else of them is heard, the turn's banner, then a card to each card
+ * drawn, the shuffle where it falls among them, and the deal they end on.
  */
-function endHeard(chronicle: Chronicle, ...between: SoundName[]): string[] {
-  const stages = apply(CATALOGUE, chronicle, { type: 'end-turn' });
+function pressAndStagesHeard(stages: readonly Stage[], ...between: SoundName[]): string[] {
   const opening = [...walked(stages)].flatMap((stage): SoundName[] => {
     if (stage.kind === 'group') return stage.name === 'turn' ? ['turn-banner-landed'] : [];
     if (stage.name === 'shuffled') return ['discard-pile-shuffled'];
@@ -581,10 +604,16 @@ function endHeard(chronicle: Chronicle, ...between: SoundName[]): string[] {
     return Array.from({ length: drawn }, () => 'card-drawn');
   });
   const yields = raisedBy(stages).map((): SoundName => 'tile-yielded');
-  return (['press', ...yields, ...between, ...opening] as const).map(readAs);
+  const deal: SoundName[] = dealWaiting(outcome(stages)) ? ['deal-rising'] : [];
+  return (['press', ...yields, ...between, ...opening, ...deal] as const).map(readAs);
 }
 
-test('an end of turn that captures a camp in sight and kills a unit out of sight is heard as its press, its yields, the capture alone, its banner and its cards', async ({
+/** What the end of turn on the chronicle is heard as, `between` what it holds beyond what every one does. */
+function endHeard(chronicle: Chronicle, ...between: SoundName[]): string[] {
+  return pressAndStagesHeard(apply(CATALOGUE, chronicle, { type: 'end-turn' }), ...between);
+}
+
+test('an end of turn that captures a camp in sight and kills a unit out of sight is heard as its press, its yields, the capture alone, then the deal it stops on', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -741,18 +770,23 @@ test('an end of turn whose strike kills a population of the player’s is heard 
 });
 
 /**
- * The stages an end of turn may be heard by, by name, those `endHeard` reads left out: its yields, its
- * banner, its shuffle and its cards.
+ * The stages an end of turn may be heard by, by name, those `pressAndStagesHeard` reads left out: its
+ * yields, its banner, its shuffle, its cards and its deal.
  */
 const HEARD = ['held', 'retiled', 'killed', 'population', 'enter', 'attack', 'capture'];
+
+/** Those of the stages, inside their groups too, that `HEARD` names. */
+function heardAmong(stages: readonly Stage[]): Stage[] {
+  return [...walked(stages)].filter(({ name }) => HEARD.includes(name));
+}
 
 /**
  * The tile a unit of the neutral's enters on as the turn ends, where all of `HEARD` that end of turn
  * holds is the neutral's city growing in sight and that population made the unit, entering in sight.
  */
 function neutralGrowingIntoAUnit(chronicle: Chronicle): TileCoords | undefined {
-  const stages = [...walked(apply(CATALOGUE, chronicle, { type: 'end-turn' }))];
-  const [grows, made, enters, ...others] = stages.filter(({ name }) => HEARD.includes(name));
+  const stages = apply(CATALOGUE, chronicle, { type: 'end-turn' });
+  const [grows, made, enters, ...others] = heardAmong(stages);
   if (grows?.name !== 'population' || made?.name !== 'population' || others.length > 0) {
     return undefined;
   }
@@ -793,9 +827,9 @@ test('an end of turn that grows the neutral’s city in sight and makes a unit o
 });
 
 /**
- * The first seed's chronicle whose end of turn holds no stage of `HEARD`, three tiles yielding and the
- * hand drawn in that many parts, a shuffle between two: its turn 1, settled bare, a population arrived
- * and a tile claimed for it twice, its turns ended up to that one, by turn 6.
+ * The first seed's chronicle whose end of turn holds no stage of `HEARD` and no deal, three tiles
+ * yielding and the hand drawn in that many parts, a shuffle between two: its turn 1, settled bare, a
+ * population arrived and a tile claimed for it twice, its turns ended up to that one, by turn 6.
  */
 function beforeAPlainEnd(parts: 1 | 2): Chronicle {
   return firstSeed(`draws in ${parts} as a turn ends on nothing else heard`, (seed) => {
@@ -808,15 +842,9 @@ function beforeAPlainEnd(parts: 1 | 2): Chronicle {
     }
     while (chronicle.turn <= 6 && chronicle.ending === undefined) {
       const stages = apply(CATALOGUE, chronicle, { type: 'end-turn' });
-      const names = [...walked(stages)].map(({ name }) => name);
-      const drawn = names.filter((name) => name === 'drawn').length;
-      if (
-        raisedBy(stages).length === 3 &&
-        drawn === parts &&
-        !names.some((name) => HEARD.includes(name))
-      ) {
-        return chronicle;
-      }
+      const drawn = [...walked(stages)].filter(({ name }) => name === 'drawn').length;
+      const plain = heardAmong(stages).length === 0 && !dealWaiting(outcome(stages));
+      if (raisedBy(stages).length === 3 && drawn === parts && plain) return chronicle;
       chronicle = endedTurn(chronicle);
     }
     return undefined;
@@ -1003,7 +1031,7 @@ test('on the launch screen a civilization’s browse is heard as a window coming
   expect(problems).toEqual([]);
 });
 
-test('the window a refused save raises as the game opens is heard as a window coming, and its Back as a window going alone', async ({
+test('the window a refused save raises as the game opens, nothing pressed yet, is heard as nothing, and its Back as a window going alone', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -1014,10 +1042,340 @@ test('the window a refused save raises as the game opens is heard as a window co
   await page.goto('/');
   await mainMenuShown(page);
   expect(await standing(page, 'refused-save')).toBe(true);
-  expect(await newlyPlayed(page)).toEqual(['window-coming']);
+  expect(await newlyPlayed(page)).toEqual([]);
   await click(page, 'refused-save-back');
   await expect.poll(() => standing(page, 'refused-save')).toBe(false);
   expect(await newlyPlayed(page)).toEqual(['window-going']);
+
+  expect(problems).toEqual([]);
+});
+
+test('Continue on the main menu is heard as its press, then the capstone’s window coming, and a press on that window as a window going', async ({
+  page,
+}) => {
+  const problems = watch(page);
+
+  await mainMenuOver(page, settledOn(1));
+  await recordSounds(page);
+  await pressContinue(page);
+  await expect.poll(() => standing(page, 'capstone')).toBe(true);
+  expect(await newlyPlayed(page)).toEqual(['press', 'window-coming']);
+  await capstoneClosed(page);
+  expect(await newlyPlayed(page)).toEqual(['window-going']);
+
+  expect(problems).toEqual([]);
+});
+
+test('a chronicle the address opens with nothing pressed is heard as nothing, its window’s closing by Escape too, then and after; opened again and closed by a press, as a window going alone', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  await page.addInitScript(recorded);
+
+  await openedOnCapstone(page, settledOn(1));
+  await page.keyboard.press('Escape');
+  await expect.poll(() => standing(page, 'capstone')).toBe(false);
+  expect(await newlyPlayed(page)).toEqual([]);
+  await opened(page, 'menu-button', 'menu');
+  expect(await newlyPlayed(page)).toEqual(['window-coming']);
+
+  await continued(page);
+  await expect.poll(() => standing(page, 'capstone')).toBe(true);
+  expect(await newlyPlayed(page)).toEqual([]);
+  await capstoneClosed(page);
+  expect(await newlyPlayed(page)).toEqual(['window-going']);
+
+  expect(problems).toEqual([]);
+});
+
+test('the capstone’s window a chronicle opens on, closed onto a deal that waits, is heard as the deal alone', async ({
+  page,
+}) => {
+  const problems = watch(page);
+
+  await openedOnCapstone(page, firstDealtAlone('lean-season'));
+  await recordSounds(page);
+  await capstoneClosed(page);
+  await restedOnDeal(page);
+  expect(await newlyPlayed(page)).toEqual(['deal-rising']);
+
+  expect(problems).toEqual([]);
+});
+
+test('a left click and a right click on the capstone’s row of the ledger are each heard as a window coming alone, and the back key and a press beside it each as a window going', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const closings = {
+    left: () => page.keyboard.press('Escape'),
+    right: () => pressedBeside(page),
+  };
+
+  await openedRecorded(page, settledOn(1));
+  for (const button of ['left', 'right'] as const) {
+    const row = await onScreen(page, 'pinned-capstone-name');
+    await page.mouse.click(row.x, row.y, { button });
+    await expect.poll(() => standing(page, 'capstone')).toBe(true);
+    await rested(page);
+    expect(await newlyPlayed(page)).toEqual(['window-coming']);
+    await closings[button]();
+    await expect.poll(() => standing(page, 'capstone')).toBe(false);
+    expect(await newlyPlayed(page)).toEqual(['window-going']);
+  }
+
+  expect(problems).toEqual([]);
+});
+
+/**
+ * The first seed's turn, settled bare, whose end deals an event and holds no stage of `HEARD`, one of
+ * the event's answers refused by the rules and another killing a population; and the places of the two.
+ */
+function beforeAKillingAnswer(): { before: Chronicle; refusedAt: number; killingAt: number } {
+  return firstSeed('deals an answer refused beside one that kills a population', (seed) => {
+    const before = beforeTheDeal(settledOn(seed));
+    const stages = apply(CATALOGUE, before, { type: 'end-turn' });
+    const dealt = outcome(stages);
+    if (!dealWaiting(dealt) || heardAmong(stages).length > 0) return undefined;
+    const taken = offeredOn(dealt).map((_, at) => apply(CATALOGUE, dealt, { type: 'take', at }));
+    const refusedAt = taken.findIndex((left) => left.some(({ name }) => name === 'refused'));
+    const killingAt = taken.findIndex((left) => outcome(left).population < dealt.population);
+    return refusedAt < 0 || killingAt < 0 ? undefined : { before, refusedAt, killingAt };
+  });
+}
+
+test('an end of turn that deals an event is heard as the end of turn it is, then the deal; an answer the rules refuse as nothing, and one that kills a population as its press, then the population killed', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { before, refusedAt, killingAt } = beforeAKillingAnswer();
+
+  await openedRecorded(page, before);
+  await stoppedTurn(page);
+  await restedOnDeal(page);
+  expect(await newlyPlayed(page)).toEqual(endHeard(before));
+
+  await click(page, `deal-card-${refusedAt}`);
+  await expect.poll(async () => (await refusalLines(page)) ?? []).not.toEqual([]);
+  expect(await newlyPlayed(page)).toEqual([]);
+
+  await take(page, killingAt);
+  expect(await newlyPlayed(page)).toEqual(['press', 'population-killed']);
+
+  expect(problems).toEqual([]);
+});
+
+/** Seed 1's turn 1, settled bare, two of the age's camps built beside the city, a warrior of the player's on each. */
+function besideTwoCamps(): Chronicle {
+  let chronicle = settledOn(1);
+  for (let camps = 0; camps < 2; camps++) {
+    const camped = campBuiltBeside(chronicle, (tile) => ({
+      type: WARRIOR,
+      faction: 'player',
+      tile,
+    }));
+    if (camped === undefined) throw new Error('no tile beside the city takes the camp');
+    ({ chronicle } = camped);
+  }
+  return chronicle;
+}
+
+test('with two camps captured by one end of turn, the reward taken that brings the second deal at once is heard as that deal alone, and the last one as its press, then the turn it opens', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const chronicle = besideTwoCamps();
+  const first = outcome(apply(CATALOGUE, chronicle, { type: 'end-turn' }));
+  expect(first.deals).toHaveLength(2);
+  const second = outcome(apply(CATALOGUE, first, { type: 'take', at: 0 }));
+
+  await openedRecorded(page, chronicle);
+  await stoppedTurn(page);
+  await restedOnDeal(page);
+  expect(await newlyPlayed(page)).toEqual(endHeard(chronicle, 'capture', 'capture'));
+
+  await take(page, 0);
+  expect(await chronicleOf(page)).toEqual(second);
+  expect(await newlyPlayed(page)).toEqual(['deal-rising']);
+
+  await take(page, 0);
+  const last = apply(CATALOGUE, second, { type: 'take', at: 0 });
+  expect(await newlyPlayed(page)).toEqual(pressAndStagesHeard(last));
+
+  expect(problems).toEqual([]);
+});
+
+/**
+ * The first seed's open turn before its capstone lands, whose end of turn holds no stage of `HEARD`
+ * and no deal.
+ */
+function beforeAPlainLanding(): Chronicle {
+  return beforeTheLanding('lands its capstone on nothing else heard', (before, landed) => {
+    const stages = apply(CATALOGUE, before, { type: 'end-turn' });
+    return heardAmong(stages).length === 0 && !dealWaiting(landed) ? before : undefined;
+  });
+}
+
+test('an end of turn the capstone lands on is heard as the end of turn it is, the window rising and a press on it as it rises as nothing; closed, it is heard as a window going, and its panel reaching the ledger as nothing', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const before = beforeAPlainLanding();
+  await page.addInitScript(recorded);
+
+  await endedOnHeldClock(page, before);
+  await landingWhole(page);
+  // The first window going is the one the chronicle opened on.
+  const landed = ['window-going', ...endHeard(before)];
+  expect(await soundsPlayed(page)).toEqual(landed);
+
+  await click(page, 'capstone-card-0');
+  await page.clock.resume();
+  await playedOut(page);
+  expect(await standing(page, 'capstone')).toBe(false);
+  expect(await soundsPlayed(page)).toEqual([...landed, 'window-going']);
+
+  expect(problems).toEqual([]);
+});
+
+test('the window of a landing let go of under the turn’s banner stands with nothing more heard, and closed is heard as a window going', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  await page.addInitScript(recorded);
+
+  await endedOnHeldClock(page, beforeAPlainLanding());
+  await framesUntil(page, namedStanding, 'the turn’s banner', 'turn-banner');
+  const heard = await soundsPlayed(page);
+  await page.setViewportSize(WIDE);
+  await page.clock.resume();
+  await playedOut(page);
+  await page.waitForFunction(windowWhole, 'capstone');
+  expect(await soundsPlayed(page)).toEqual(heard);
+
+  await click(page, 'capstone-card-0');
+  await expect.poll(() => standing(page, 'capstone')).toBe(false);
+  await reacted(page);
+  expect(await soundsPlayed(page)).toEqual([...heard, 'window-going']);
+
+  expect(problems).toEqual([]);
+});
+
+/** What a claim reaching a pinned achievement is heard as, with the press on culture before it. */
+const REACHING_CLAIM: readonly SoundName[] = [
+  'city-mode-coming',
+  'tile-taken',
+  'achievement-reached',
+];
+
+test('a claim that reaches a pinned achievement is heard as the tile entering the border, then the achievement as its row’s flourish starts', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = wonCampaign();
+  const { paid, reaching } = oneClaimShort(campaign);
+  const tile = rightmost(reaching);
+  onDesignedSpeed(page);
+
+  await clockHeldOn(page, tile, paid, campaign);
+  await recordSounds(page);
+  await claimedOnScreen(page, tile);
+  await framesUntil(page, rowFlourishing, 'the row’s flourish');
+  expect(await soundsPlayed(page)).toEqual(REACHING_CLAIM);
+  await page.clock.resume();
+  await playedOut(page);
+  expect(await newlyPlayed(page)).toEqual(REACHING_CLAIM);
+
+  expect(problems).toEqual([]);
+});
+
+test('with the ledger folded, a claim that reaches a pinned achievement is heard as the tile entering the border, then the achievement once its row has come out', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = wonCampaign();
+  const { paid, reaching } = oneClaimShort(campaign);
+  const tile = rightmost(reaching);
+  onDesignedSpeed(page);
+
+  await clockInstalled(page);
+  await openedRecorded(page, paid, campaign);
+  await click(page, LEDGER_TAB);
+  await expect.poll(() => standing(page, LEDGER_PANEL)).toBe(false);
+  await newlyPlayed(page);
+  await heldClock(page);
+  await claimedOnScreen(page, tile);
+  await framesUntil(page, namedStanding, 'the row coming out', `${LEDGER_PANEL}-out`);
+  expect(await soundsPlayed(page)).toEqual(REACHING_CLAIM.slice(0, -1));
+  await framesUntil(page, rowFlourishing, 'the row’s flourish');
+  expect(await soundsPlayed(page)).toEqual(REACHING_CLAIM);
+
+  expect(problems).toEqual([]);
+});
+
+/** The achievements the campaign pins that the later chronicle reads reached and the earlier does not. */
+function newlyReached(before: Chronicle, after: Chronicle, { pins }: Campaign): string[] {
+  return after.achievements
+    .filter(({ id, reached }) => {
+      const pinned = pins.includes(achievementOf(CATALOGUE, after.age, id).technology);
+      return pinned && reached && !before.achievements.some((row) => row.id === id && row.reached);
+    })
+    .map(({ id }) => id);
+}
+
+/**
+ * The first seed's chronicle from the campaign, every terrain a worker stands on laid under a worker
+ * of the player's two tiles from the city, before the gather that newly reaches two pinned
+ * achievements, each before it reaching none, by turn 20; and that gather's tile.
+ */
+function beforeTwoReached(campaign: Campaign): { chronicle: Chronicle; tile: TileCoords } {
+  return firstSeed('reaches two pinned achievements by one gather', (seed) => {
+    let chronicle = settledOn(seed, [], campaign);
+    const worked = freeGround(chronicle, WORKER, 2);
+    const [ground] = chronicle.tiles;
+    const terrains = Object.keys(CATALOGUE.terrains).filter((terrain) =>
+      standsOnEntering(CATALOGUE, WORKER, { ...ground, terrain }),
+    );
+    for (const [at, tile] of worked.entries()) {
+      const terrain = terrains[at % terrains.length];
+      const laid = terraformed(CATALOGUE, chronicle, tile, terrain).chronicle;
+      chronicle = unitEntered(laid, { type: WORKER, faction: 'player', tile });
+    }
+    const gathers = worked.map(() => GATHER);
+    while (chronicle.turn < 20) {
+      chronicle = endedTurn(withOnTop(chronicle, gathers));
+      if (chronicle.ending !== undefined) return undefined;
+      for (;;) {
+        const index = idsOf(chronicle.hand).indexOf(GATHER);
+        const plays = worked
+          .filter((tile) => admits(chronicle, index, tile))
+          .map((tile) => {
+            const after = outcome(gatheredOn(chronicle, tile));
+            return { tile, after, reached: newlyReached(chronicle, after, campaign).length };
+          });
+        const both = plays.find(({ reached }) => reached === 2);
+        if (both !== undefined) return { chronicle, tile: both.tile };
+        const next = plays.find(({ reached }) => reached === 0);
+        if (next === undefined) break;
+        chronicle = next.after;
+      }
+    }
+    return undefined;
+  });
+}
+
+test('two pinned achievements one card reaches at once are heard as one', async ({ page }) => {
+  const problems = watch(page);
+  const campaign = wonCampaign();
+  const { chronicle, tile } = beforeTwoReached(campaign);
+  const gathered = gatheredOn(chronicle, tile);
+  const yields = raisedBy(gathered).map(() => 'tile-yielded');
+
+  await openedRecorded(page, chronicle, campaign);
+  await playedOnTile(page, idsOf(chronicle.hand).indexOf(GATHER), tile);
+  const after = await chronicleOf(page);
+  expect(after).toEqual(outcome(gathered));
+  expect(newlyReached(chronicle, after, campaign)).toHaveLength(2);
+  expect(await newlyPlayed(page)).toEqual([...yields, 'achievement-reached']);
 
   expect(problems).toEqual([]);
 });

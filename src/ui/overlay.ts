@@ -67,7 +67,7 @@ import type { CapstoneLanding } from './pinned-achievement';
 import { refused, type Said } from './refusal-lines';
 import { createRefusalNote } from './refusal-note';
 import type { Name } from './run-label';
-import { playInPlaceOfPress } from './sounds';
+import { playInPlaceOfPress, type SoundName } from './sounds';
 import { type Reactions, reactionsOf, reactionsOfNames } from './stack';
 import { buildingName, cardName, text } from './text';
 import { namedOnce, type Reference } from './text-run';
@@ -492,16 +492,21 @@ export function createOverlay({
   };
 
   /**
-   * An entry laid, a left click on it running `press` where it answers one, and that click refused
-   * where the rules refuse the entry, which darkens an answer.
+   * An entry laid, a left click on it running `press` where it answers one, heard as `sound`; where the
+   * rules refuse the entry, which darkens an answer, that click is refused and heard as nothing.
    */
-  const heldOf = (entry: Placed, press: () => (() => void) | undefined): Held => ({
+  const heldOf = (
+    entry: Placed,
+    press: () => (() => void) | undefined,
+    sound?: SoundName,
+  ): Held => ({
     box: entry.box,
     liesUnder: entry.liesUnder,
     reactions: entry.reactions,
     get press() {
       return press();
     },
+    sound: playable(entry.refusal) ? sound : undefined,
     refused: () => press() !== undefined && !playable(entry.refusal),
   });
 
@@ -585,12 +590,15 @@ export function createOverlay({
     return {
       parts: placed.map(({ part }) => part),
       held: placed.map((entry) =>
-        heldOf({ ...entry, reactions: reactingWhile(live, entry.reactions) }, () =>
-          live()
-            ? () => {
-                pressed(entry);
-              }
-            : undefined,
+        heldOf(
+          { ...entry, reactions: reactingWhile(live, entry.reactions) },
+          () =>
+            live()
+              ? () => {
+                  pressed(entry);
+                }
+              : undefined,
+          'press',
         ),
       ),
       foot: rowTop - GRID_GAP,
@@ -717,6 +725,7 @@ export function createOverlay({
    * it raised then. It closes on the take alone, and the landing plays out under the caller.
    */
   const showDeal = (on: Chronicle, deal: Deal): void => {
+    playInPlaceOfPress(scene.game, 'deal-rising');
     void browser.raise();
     const { entries, ...titled } = dealt(catalogue, on, deal);
     /** Whether the window hears the pointer: once it stands whole, and while nothing stands over it. */
@@ -876,6 +885,25 @@ export function createOverlay({
     if (carried === undefined) close();
   };
 
+  /** Whether a window of the chronicle's own stands on the scrim, a deal's or its ending's. */
+  const dealOrEndingStands = (): boolean => {
+    switch (carried?.stands) {
+      case 'deal':
+      case 'ending':
+        return true;
+      case undefined:
+      case 'browse':
+      case 'capstone':
+      case 'tutorial':
+        return false;
+    }
+  };
+
+  /** The capstone's window, closed, heard going where no deal and no ending has risen in its place. */
+  const capstoneHeardGoing = (): void => {
+    if (!dealOrEndingStands()) playInPlaceOfPress(scene.game, 'window-going');
+  };
+
   /**
    * The capstone's window closed: the opening's closes onto the screen as the chronicle stands, the
    * landing's takes no press until it stands whole and then leaves for the ledger, and the one the
@@ -887,6 +915,7 @@ export function createOverlay({
         replace(() => {
           standAs(closing.on);
         });
+        capstoneHeardGoing();
         return;
       case 'landing':
         switch (closing.phase) {
@@ -895,16 +924,19 @@ export function createOverlay({
             return;
           case 'whole':
             leaveForLedger(closing);
+            capstoneHeardGoing();
             return;
           case 'let go':
             close();
             closing.closed();
             standAs(closing.onto);
+            capstoneHeardGoing();
             return;
         }
         return;
       case 'asked':
         replace(tutor);
+        capstoneHeardGoing();
         return;
     }
     const unlisted: never = closing;
@@ -1066,6 +1098,7 @@ export function createOverlay({
   const showCapstone = (
     announcement: Extract<Capstone, { readonly raised: 'opening' | 'asked' }>,
   ): void => {
+    playInPlaceOfPress(scene.game, 'window-coming');
     raiseOnScrim(announcement);
     layCapstone(
       announcement.on,

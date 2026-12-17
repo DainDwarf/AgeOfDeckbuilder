@@ -2,10 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import { achievementOf } from '../src/rules/catalogue';
-import { apply, outcome } from '../src/rules/chronicle';
-import { claimable } from '../src/rules/city';
 import { type TileCoords, tileKey } from '../src/rules/map';
-import { charted } from '../src/rules/sight';
 import type { Chronicle } from '../src/rules/state';
 import { OUT_OF_NOTHING } from '../src/ui/animation-speed';
 import { FLOURISH } from '../src/ui/flourish';
@@ -14,21 +11,21 @@ import {
   begun,
   carriedUnder,
   chronicleOf,
+  claimedOn,
   claimedOnScreen,
   click,
   clockAhead,
   clockInstalled,
-  cultureGained,
   FRAME,
   framesUntil,
   HOLDING,
   heldClock,
   LEDGER_PANEL,
   LEDGER_TAB,
-  lastClaimToHolding,
   latticeOnScreen,
   namedStanding,
   onDesignedSpeed,
+  oneClaimShort,
   onLattice,
   openSaved,
   pinnedAchievement,
@@ -38,6 +35,7 @@ import {
   rested,
   rightmost,
   ringedTile,
+  rowFlourishing,
   rowOf,
   tileOnScreen,
   watch,
@@ -60,25 +58,6 @@ function stackedIn(chronicle: Chronicle): string[] {
     .filter((technology) => CAMPAIGN.pins.includes(technology));
 }
 
-/**
- * The chronicle one claim short of the achievement earning `HOLDING`, its claim's culture gained and
- * charted as a command is; the tiles whose claim reaches it, in the order the rules list them.
- */
-function oneClaimShort(): { paid: Chronicle; reaching: TileCoords[] } {
-  const paid = charted(CATALOGUE, cultureGained(lastClaimToHolding(CAMPAIGN).before));
-  const reaching = claimable(CATALOGUE, paid, 'player').filter(
-    (tile) => rowOf(claimedOn(paid, tile), HOLDING).reached,
-  );
-  expect(rowOf(paid, HOLDING).reached).toBe(false);
-  expect(reaching.length).toBeGreaterThan(0);
-  return { paid, reaching };
-}
-
-/** The chronicle a claim of the tile leaves. */
-function claimedOn(chronicle: Chronicle, tile: TileCoords): Chronicle {
-  return outcome(apply(CATALOGUE, chronicle, { type: 'claim', tile }));
-}
-
 /** The tally the folded tab reads on the chronicle. */
 function tallyOn(chronicle: Chronicle): string {
   const stack = stackedIn(chronicle);
@@ -86,11 +65,6 @@ function tallyOn(chronicle: Chronicle): string {
     reached: stack.filter((technology) => rowOf(chronicle, technology).reached).length,
     pinned: stack.length,
   });
-}
-
-/** In the page: whether a flourish shows over a row of the ledger. */
-function rowFlourishing(): boolean {
-  return (window.shownIn?.('pinned-flourishes') ?? []).length > 0;
 }
 
 /** In the page: whether the row a folded ledger brought out has gone back into the edge. */
@@ -129,7 +103,7 @@ test('a press on a tile while the row of a pinned achievement a claim reaches pl
   page,
 }) => {
   const problems = watch(page);
-  const { paid, reaching } = oneClaimShort();
+  const { paid, reaching } = oneClaimShort(CAMPAIGN);
   const tile = rightmost(reaching);
   const claimed = claimedOn(paid, tile);
   const city = playerCityTile(paid);
@@ -205,7 +179,7 @@ test('with the ledger folded, a claim reaching a pinned achievement brings its r
   page,
 }) => {
   const problems = watch(page);
-  const { paid, reaching } = oneClaimShort();
+  const { paid, reaching } = oneClaimShort(CAMPAIGN);
   const tile = rightmost(reaching);
   const claimed = claimedOn(paid, tile);
   expect(tallyOn(claimed)).not.toBe(tallyOn(paid));

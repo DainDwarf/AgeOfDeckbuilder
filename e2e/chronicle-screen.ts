@@ -322,7 +322,7 @@ export function lastClaimToHolding(campaign: Campaign): {
       const next = claimable(CATALOGUE, culture, 'player')
         .map((tile) => ({
           tile,
-          claimed: outcome(apply(CATALOGUE, culture, { type: 'claim', tile })),
+          claimed: claimedOn(culture, tile),
         }))
         .find(({ claimed }) => {
           const row = rowOf(claimed, HOLDING);
@@ -335,6 +335,25 @@ export function lastClaimToHolding(campaign: Campaign): {
       chronicle = next.claimed;
     }
   });
+}
+
+/**
+ * The chronicle one claim short of the achievement earning `HOLDING`, its claim's culture gained and
+ * charted as a command is; the tiles whose claim reaches it, in the order the rules list them.
+ */
+export function oneClaimShort(campaign: Campaign): { paid: Chronicle; reaching: TileCoords[] } {
+  const paid = charted(CATALOGUE, cultureGained(lastClaimToHolding(campaign).before));
+  const reaching = claimable(CATALOGUE, paid, 'player').filter(
+    (tile) => rowOf(claimedOn(paid, tile), HOLDING).reached,
+  );
+  expect(rowOf(paid, HOLDING).reached).toBe(false);
+  expect(reaching.length).toBeGreaterThan(0);
+  return { paid, reaching };
+}
+
+/** In the page: whether a flourish shows over a row of the ledger. */
+export function rowFlourishing(): boolean {
+  return (window.shownIn?.('pinned-flourishes') ?? []).length > 0;
 }
 
 /** The chronicle `lastClaimToHolding` reaches. */
@@ -4744,10 +4763,15 @@ export function rightmost(tiles: readonly TileCoords[]): TileCoords {
   return tiles.reduce((right, tile) => (latticeAt(tile).x > latticeAt(right).x ? tile : right));
 }
 
+/** The chronicle a claim of the tile leaves. */
+export function claimedOn(chronicle: Chronicle, tile: TileCoords): Chronicle {
+  return outcome(apply(CATALOGUE, chronicle, { type: 'claim', tile }));
+}
+
 /** The chronicle with a claim's culture gained and the tile claimed, or nothing where it cannot be. */
 export function claimedAt(chronicle: Chronicle, tile: TileCoords): Chronicle | undefined {
   const cultured = cultureGained(chronicle);
-  const claimed = outcome(apply(CATALOGUE, cultured, { type: 'claim', tile }));
+  const claimed = claimedOn(cultured, tile);
   return claimed === cultured ? undefined : claimed;
 }
 
