@@ -12,7 +12,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The stingers** — war declared's, the settle phase's ending's, the capstone's landing's, a victory's and a defeat's, the music lowering under them.
+- **The stingers** — war declared, the settle phase's ending, the capstone's landing, a victory and a defeat are each heard as their age's stinger, starting with its moment, as loud as the Music setting says, the music falling to nothing under it and coming back as it ends, silent from an ending's until the chronicle is left; the five prepared files stand in the store with their entries in the licence record, Credits names their makers, `npm run check`, `npm test` and `npm run lint` pass and `e2e/sound.spec.ts` proves it. Doc-impact: `docs/INTERFACE.md`, `docs/PHASER.md`. [board/the-stingers.md](board/the-stingers.md)
 - **The meta's music and sounds** — the screens of the meta play a music of their own, and a technology learned and a card bought are heard.
 - **The sounds already picked, reviewed** — the interface's, combat's, the city's, and city mode's and the windows' sounds were picked from lists leaning to the early ages, where a UI sound effect should be ageless, linked to no content, no age and no music, and the archer's shot is the turn's banner's whoosh besides; "a lot of sounds for me to choose from", so its intake may cut it again.
 - **A card played and a unit's walk, as a test** — each heard over whole turns, then kept, kept as an option off by default, or dropped.
