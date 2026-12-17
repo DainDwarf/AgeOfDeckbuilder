@@ -12,8 +12,8 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The windows' and the ledger's sounds** — a deal's window rising, an event's as a reward's, the capstone's window and its landing, and an achievement reached.
-- **The stingers** — war declared's, the settle phase's ending's, a victory's and a defeat's, the music lowering under them.
+- **The windows' and the ledger's sounds** — a deal's window is heard as it starts to rise and what is chosen in it as a button's press, an achievement reached as its flourish starts, and the capstone's window as a browse is, coming where no landing raises it and going however it was raised, all through the game's one table of sounds; a sound due before the player's first press is heard as nothing; the two prepared files stand in the store with their entries in the licence record, Credits names their makers, `npm run check`, `npm test` and `npm run lint` pass and `e2e/sound.spec.ts` proves it. Doc-impact: `docs/INTERFACE.md`, `docs/PHASER.md`. [board/the-windows-and-the-ledgers-sounds.md](board/the-windows-and-the-ledgers-sounds.md)
+- **The stingers** — war declared's, the settle phase's ending's, the capstone's landing's, a victory's and a defeat's, the music lowering under them.
 - **The meta's music and sounds** — the screens of the meta play a music of their own, and a technology learned and a card bought are heard.
 - **The sounds already picked, reviewed** — the interface's, combat's, the city's, and city mode's and the windows' sounds were picked from lists leaning to the early ages, where a UI sound effect should be ageless, linked to no content, no age and no music, and the archer's shot is the turn's banner's whoosh besides; "a lot of sounds for me to choose from", so its intake may cut it again.
 - **A card played and a unit's walk, as a test** — each heard over whole turns, then kept, kept as an option off by default, or dropped.
