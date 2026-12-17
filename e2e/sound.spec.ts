@@ -1,5 +1,4 @@
 import { expect, type Page, test } from '@playwright/test';
-import type Phaser from 'phaser';
 import { CATALOGUE } from '../src/content/catalogue';
 import type { Campaign } from '../src/rules/campaign';
 import { terraformed } from '../src/rules/cards';
@@ -17,11 +16,14 @@ import { type Piece, PLAYLISTS, playlistOf } from '../src/ui/playlist';
 import {
   loudnessAt,
   parseLoudness,
+  SOUND_ENTRIES,
   type SoundSetting,
   type Switched,
+  serialiseLoudness,
   switchedOf,
 } from '../src/ui/sound-settings';
-import { SOUNDS, type SoundName } from '../src/ui/sounds';
+import { SOUNDS, type SoundName, type StingerName } from '../src/ui/sounds';
+import { type StingerMoment, stingerOf } from '../src/ui/stingers';
 import { text } from '../src/ui/text';
 import { learnedWithNeeds, technologiesReaching } from '../tools/learned-with-needs';
 import {
@@ -32,6 +34,7 @@ import {
   aimedOnHeldClock,
   BUILT,
   beforeTheDeal,
+  beforeTheFall,
   beforeTheGrowth,
   beforeTheLanding,
   begun,
@@ -69,6 +72,7 @@ import {
   foughtInFog,
   framesUntil,
   freeGround,
+  fromNavbar,
   GATHER,
   gatheredOn,
   gatherStep,
@@ -80,8 +84,10 @@ import {
   inside,
   LEDGER_PANEL,
   LEDGER_TAB,
+  landed,
   landingWhole,
   launchedAs,
+  launchedFromScreen,
   mainMenuOver,
   mainMenuShown,
   mapFrame,
@@ -103,6 +109,7 @@ import {
   paidOnDeer,
   pieceOnScreenOf,
   pileStacks,
+  plantEntry,
   playedAtNothing,
   playedOn,
   playedOut,
@@ -120,9 +127,11 @@ import {
   restedOnDeal,
   rightmost,
   rowFlourishing,
+  screenOpened,
   seenAt,
   settledOn,
   settleTile,
+  settlingOn,
   standing,
   stoppedTurn,
   TRAPPING,
@@ -132,6 +141,7 @@ import {
   tutoredCampaign,
   unitEntered,
   unitSelectedOn,
+  victoryShown,
   WARRIOR,
   WIDE,
   WORKER,
@@ -146,8 +156,15 @@ import {
 
 declare global {
   interface Window {
-    /** The key of every sound the game's sound manager was asked to play since `recorded` ran. */
+    /** The key of every sound started since `recorded` ran. */
     soundsPlayed?: string[];
+    /** The key of every one of them that has ended, played out or taken down. */
+    soundsEnded?: string[];
+    /**
+     * How the music has stood from the first time it was whole, as `musicWatched` reads it: each time it
+     * came to the whole of its loudness, and each time to nothing.
+     */
+    musicStood?: ('silent' | 'whole')[];
   }
 }
 
@@ -185,31 +202,71 @@ const LISTED = [
 ];
 
 /**
- * In the page: every sound the game's sound manager is asked to play recorded by its key, and played,
- * from now on where the game runs, and from the moment it is made where it does not yet.
+ * In the page: every sound started from now on recorded by its key in the game's audio cache, and
+ * recorded again once it has ended, played out or taken down, whatever of the game starts it.
  */
 function recorded(): void {
-  const record = (game: Phaser.Game): void => {
-    const manager: Phaser.Sound.BaseSoundManager = game.sound;
-    const play = manager.play.bind(manager);
-    const played: string[] = [];
-    window.soundsPlayed = played;
-    manager.play = (key, extra) => {
-      played.push(key);
-      return play(key, extra);
-    };
+  const played: string[] = [];
+  const ended: string[] = [];
+  window.soundsPlayed = played;
+  window.soundsEnded = ended;
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (...when) {
+    const audio = window.game?.cache.audio;
+    const key = audio?.getKeys().find((each) => audio.get(each) === this.buffer);
+    if (key === undefined) throw new Error('a sound is started that the audio cache does not hold');
+    played.push(key);
+    this.addEventListener('ended', () => ended.push(key));
+    start.apply(this, when);
   };
-  if (window.game !== undefined) {
-    record(window.game);
-    return;
-  }
-  Object.defineProperty(window, 'game', {
-    configurable: true,
-    set(game: Phaser.Game) {
-      Object.defineProperty(window, 'game', { value: game, writable: true, configurable: true });
-      record(game);
-    },
-  });
+}
+
+/**
+ * In the page, before the game: the music watched from now on, `musicStood` told each time the gains
+ * between the piece started last and the speakers come together to the loudness handed, or, once they
+ * have, to nothing.
+ */
+function musicWatched(whole: number): void {
+  const feeds = new Map<AudioNode, AudioNode>();
+  let piece: AudioNode | undefined;
+  const connect = AudioNode.prototype.connect as (to: AudioNode) => AudioNode;
+  AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode) {
+    feeds.set(this, to);
+    if (this instanceof MediaElementAudioSourceNode) piece = this;
+    return connect.call(this, to);
+  } as typeof AudioNode.prototype.connect;
+
+  const stood: ('silent' | 'whole')[] = [];
+  window.musicStood = stood;
+  window.setInterval(() => {
+    if (piece === undefined) return;
+    let loudness = 1;
+    for (let node: AudioNode | undefined = piece; node !== undefined; node = feeds.get(node)) {
+      if (node instanceof GainNode) loudness *= node.gain.value;
+    }
+    const last = stood.at(-1);
+    if (loudness === Math.fround(whole) && last !== 'whole') stood.push('whole');
+    if (loudness === 0 && last === 'whole') stood.push('silent');
+  }, 20);
+}
+
+/** The music watched on the pages this one loads from now on, at the loudness Music reads unturned. */
+async function watchMusic(page: Page): Promise<void> {
+  await page.addInitScript(musicWatched, parseLoudness(null) / 100);
+}
+
+/** How the music has stood from the first time it was whole, as `musicWatched` tells it. */
+async function musicStood(page: Page): Promise<('silent' | 'whole')[]> {
+  const stood = await page.evaluate(() => window.musicStood);
+  if (stood === undefined) throw new Error('the music is not watched');
+  return stood;
+}
+
+/** The sound of the game's table the chronicle's age marks the moment with. */
+function stingerFor({ age }: Chronicle, moment: StingerMoment): StingerName {
+  const stinger = stingerOf(age, moment);
+  if (stinger === undefined) throw new Error(`the age ${age} has no stingers`);
+  return stinger;
 }
 
 /** The sounds of the game running recorded from now on. */
@@ -941,12 +998,13 @@ test('over the chronicle screen the Menu button and the back key are each heard 
   expect(problems).toEqual([]);
 });
 
-test('a move that declares war is heard as a window coming alone, the warning’s Back as a window going alone, and the warning gone through as its press alone, war declared’s banner heard as nothing', async ({
+test('a move that declares war is heard as a window coming alone, the warning’s Back as a window going alone, and the warning gone through as its press, then war declared’s stinger alone, the music silent under it and whole again after it', async ({
   page,
 }) => {
   const problems = watch(page);
   const warning = 'move-warning';
   const { chronicle, move, from } = besideTheNeutralCity();
+  await watchMusic(page);
 
   await openedRecorded(page, chronicle, neutralCampaign());
   await broughtIn(page, move.tile);
@@ -959,10 +1017,12 @@ test('a move that declares war is heard as a window coming alone, the warning’
 
   await warnedAt(page, move.tile, warning);
   expect(await newlyPlayed(page)).toEqual(['window-coming']);
+  await expect.poll(() => musicStood(page)).toEqual(['whole']);
   await click(page, `${warning}-through`);
   await playedOut(page);
   expect(await chronicleOf(page)).toEqual(outcome(apply(CATALOGUE, chronicle, move)));
-  expect(await newlyPlayed(page)).toEqual(['press']);
+  expect(await newlyPlayed(page)).toEqual(['press', stingerFor(chronicle, 'war-declared')]);
+  await expect.poll(() => musicStood(page)).toEqual(['whole', 'silent', 'whole']);
 
   expect(problems).toEqual([]);
 });
@@ -1052,12 +1112,15 @@ test('the window a refused save raises as the game opens, nothing pressed yet, i
   expect(problems).toEqual([]);
 });
 
-test('Continue on the main menu is heard as its press, then the capstone’s window coming, and a press on that window as a window going', async ({
+test('Continue on the main menu onto a chronicle at war, past its settle phase, is heard as its press, then the capstone’s window coming, and a press on that window as a window going, no stinger heard', async ({
   page,
 }) => {
   const problems = watch(page);
+  const { chronicle, move } = besideTheNeutralCity();
+  const atWar = outcome(apply(CATALOGUE, chronicle, move));
+  expect(atWar.relations).toBe('hostile');
 
-  await mainMenuOver(page, settledOn(1));
+  await mainMenuOver(page, atWar, neutralCampaign());
   await recordSounds(page);
   await pressContinue(page);
   await expect.poll(() => standing(page, 'capstone')).toBe(true);
@@ -1166,7 +1229,7 @@ test('an end of turn that deals an event is heard as the end of turn it is, then
   expect(problems).toEqual([]);
 });
 
-test('a chronicle abandoned while an end of turn that leads to a deal plays is heard as the warning’s press alone, the deal as nothing', async ({
+test('a chronicle abandoned while an end of turn that leads to a deal plays is heard as the warning’s press, then a defeat’s stinger, the deal as nothing', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -1186,7 +1249,7 @@ test('a chronicle abandoned while an end of turn that leads to a deal plays is h
   await click(page, 'abandon-warning-through');
   await page.clock.resume();
   await expect.poll(() => defeatShown(page)).toBe(true);
-  expect(await soundsPlayed(page)).toEqual([...heard, 'press']);
+  expect(await soundsPlayed(page)).toEqual([...heard, 'press', stingerFor(before, 'defeat')]);
 
   expect(problems).toEqual([]);
 });
@@ -1242,7 +1305,7 @@ function beforeAPlainLanding(): Chronicle {
   });
 }
 
-test('an end of turn the capstone lands on is heard as the end of turn it is, the window rising and a press on it as it rises as nothing; closed, it is heard as a window going, and its panel reaching the ledger as nothing', async ({
+test('an end of turn the capstone lands on is heard as the end of turn it is, then the landing’s stinger alone as the window rises, a press on it as it rises as nothing; closed, it is heard as a window going, and its panel reaching the ledger as nothing', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -1252,7 +1315,7 @@ test('an end of turn the capstone lands on is heard as the end of turn it is, th
   await endedOnHeldClock(page, before);
   await landingWhole(page);
   // The first window going is the one the chronicle opened on.
-  const landed = ['window-going', ...endHeard(before)];
+  const landed = ['window-going', ...endHeard(before), stingerFor(before, 'capstone-landed')];
   expect(await soundsPlayed(page)).toEqual(landed);
 
   await click(page, 'capstone-card-0');
@@ -1283,6 +1346,92 @@ test('the window of a landing let go of under the turn’s banner stands with no
   await expect.poll(() => standing(page, 'capstone')).toBe(false);
   await reacted(page);
   expect(await soundsPlayed(page)).toEqual([...heard, 'window-going']);
+
+  expect(problems).toEqual([]);
+});
+
+/** What ending the settle phase on the chronicle is heard as, its stinger between its press and the turn it opens. */
+function settlePhaseEndHeard(settling: Chronicle): string[] {
+  return endHeard(settling, stingerFor(settling, 'settle-phase-ended'));
+}
+
+test('the settle phase ended is heard as its press, then its stinger, then the turn it opens', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const settling = settlingOn(1);
+
+  await openedRecorded(page, settling);
+  await stoppedTurn(page);
+  expect(await newlyPlayed(page)).toEqual(settlePhaseEndHeard(settling));
+
+  expect(problems).toEqual([]);
+});
+
+for (const { silenced, reads, kept } of [
+  { silenced: 'music', reads: 'Music at 0%', kept: 'its sound effects' },
+  { silenced: 'sound-effects', reads: 'Sound effects at 0%', kept: 'its stinger' },
+] as const) {
+  test(`with ${reads} the settle phase ended is heard as ${kept} alone`, async ({ page }) => {
+    const problems = watch(page);
+    const settling = settlingOn(1);
+    const stinger = stingerFor(settling, 'settle-phase-ended');
+    const heard = settlePhaseEndHeard(settling).filter(
+      (sound) => (sound === stinger) === (silenced === 'sound-effects'),
+    );
+    await plantEntry(page, SOUND_ENTRIES[silenced], serialiseLoudness(0));
+
+    await openedRecorded(page, settling);
+    await stoppedTurn(page);
+    expect(await newlyPlayed(page)).toEqual(heard);
+
+    expect(problems).toEqual([]);
+  });
+}
+
+test('the play that wins a chronicle is heard as what it plays, then a victory’s stinger, then the pinned achievement it reaches, the music silent under it and still silent once it has ended, until the chronicle launched next, whose music rises whole', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { chronicle, index, tile } = landed();
+  const stinger = stingerFor(chronicle, 'victory');
+  await watchMusic(page);
+
+  await openedRecorded(page, chronicle);
+  await expect.poll(() => musicStood(page)).toEqual(['whole']);
+  await playedOnTile(page, index, tile);
+  await expect.poll(() => victoryShown(page)).toBe(true);
+  expect(await newlyPlayed(page)).toEqual(['building-stamp', stinger, 'achievement-reached']);
+  const [rung] = SOUNDS[stinger].takes;
+  await page.waitForFunction((key) => window.soundsEnded?.includes(key) === true, rung);
+  expect(await musicStood(page)).toEqual(['whole', 'silent']);
+
+  await click(page, 'end-chronicle');
+  await screenOpened(page, 'campaign');
+  await fromNavbar(page, 'launch');
+  await launchedFromScreen(page);
+  await expect.poll(() => musicStood(page)).toEqual(['whole', 'silent', 'whole']);
+
+  expect(problems).toEqual([]);
+});
+
+test('the end of turn that captures the player’s city is heard as the end of turn it is, then a defeat’s stinger, taken down as the chronicle is left', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const standing = beforeTheFall();
+  const stinger = stingerFor(standing, 'defeat');
+
+  await openedRecorded(page, standing);
+  await stoppedTurn(page);
+  await expect.poll(() => defeatShown(page)).toBe(true);
+  expect(await newlyPlayed(page)).toEqual(endHeard(standing, 'capture', stinger));
+
+  await click(page, 'end-chronicle');
+  // Well inside what its file, left alone, would still have to play.
+  await expect
+    .poll(() => page.evaluate(() => window.soundsEnded), { timeout: 5000 })
+    .toContain(SOUNDS[stinger].takes[0]);
 
   expect(problems).toEqual([]);
 });

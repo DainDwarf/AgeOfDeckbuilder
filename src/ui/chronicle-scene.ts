@@ -66,7 +66,7 @@ import {
 import { mapOf } from './map-scene';
 import { createMenuButton, raiseMenu } from './menu';
 import { type ChronicleUnderMenu, resetMenu, warnOfWar } from './menu-scene';
-import { musicRises } from './music';
+import { musicRises, playStinger } from './music';
 import { createOverlay } from './overlay';
 import { type MetaScreen, openMetaScreen, overlayOf, screenAhead } from './overlay-scene';
 import { abandonPayoutOf, type Payout } from './payout';
@@ -479,6 +479,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       announced.add(declaration);
       const { chronicle } = declaration;
       view.stampWar(chronicle, pressed ?? chronicle.city);
+      playStinger(chronicle.age, 'war-declared');
       return { chronicle, gone: turnBanner.land(text('chronicle.war-declared'), true) };
     };
 
@@ -495,6 +496,9 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       if (after !== this.current) this.payment = keepChronicle(this.choices, after);
       const running = { leaves: after };
       this.sequence = running;
+      if (onSettlePhase(this.current) && !onSettlePhase(after)) {
+        playStinger(after.age, 'settle-phase-ended');
+      }
       log.hear(stages);
       overlay.hear(stages);
       let held = false;

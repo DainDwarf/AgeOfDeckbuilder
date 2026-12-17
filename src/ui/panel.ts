@@ -23,7 +23,7 @@ import {
   type Thumb,
   thumbOf,
 } from './scroll';
-import { pressHeardAs, type SoundName } from './sounds';
+import { pressHeardAs, type SoundEffectName } from './sounds';
 import type { Reactions } from './stack';
 
 /**
@@ -46,7 +46,7 @@ export type Held = {
   readonly reactions: Reactions;
   readonly press?: () => void;
   /** The sound a left click on it is heard as, where it reacts to one; none where it is heard as nothing. */
-  readonly sound?: SoundName;
+  readonly sound?: SoundEffectName;
   /** Whether it shows the refusal a left click on it now meets. */
   readonly refused?: () => boolean;
   readonly carry?: Carry;

@@ -1,7 +1,7 @@
 import { bell, easedOut, FLOURISH, type ParticleAt } from './flourish';
 import { type Bits, dirtsInTurn } from './killed-flourish';
 import type { WholeFile } from './sheet';
-import type { SoundName } from './sounds';
+import type { SoundEffectName } from './sounds';
 
 /** How long a blow's light and its bits play, at the designed speed. */
 export const BLOW = { light: 260, bits: 390 } as const;
@@ -22,7 +22,7 @@ export const BLOW_FILES = {
 } as const satisfies Record<BlowMark | 'glint', WholeFile>;
 
 /** The sound a blow laid as each mark is heard as. */
-export const BLOW_SOUNDS: Readonly<Record<BlowMark, SoundName>> = {
+export const BLOW_SOUNDS: Readonly<Record<BlowMark, SoundEffectName>> = {
   slash: 'near-blow',
   streak: 'far-blow',
 };

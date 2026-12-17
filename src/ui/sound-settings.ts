@@ -17,7 +17,7 @@ export const LOUDNESSES = [
 type Loudness = (typeof LOUDNESSES)[number];
 
 /** Where the browser keeps each setting, apart from what the Controls window's Default puts back. */
-const ENTRIES: Record<SoundSetting, string> = {
+export const SOUND_ENTRIES: Record<SoundSetting, string> = {
   music: 'age-of-deckbuilder.music',
   'sound-effects': 'age-of-deckbuilder.sound-effects',
   'mute-in-background': 'age-of-deckbuilder.mute-in-background',
@@ -66,20 +66,20 @@ function told(setting: SoundSetting): void {
 
 /** How loud that kind of what is heard is played. */
 export function loudnessOf(heard: Heard): Loudness {
-  loudnessesRead[heard] ??= parseLoudness(stored(ENTRIES[heard]));
+  loudnessesRead[heard] ??= parseLoudness(stored(SOUND_ENTRIES[heard]));
   return loudnessesRead[heard];
 }
 
 /** The loudness set and kept. */
 export function setLoudness(heard: Heard, loudness: Loudness): void {
   loudnessesRead[heard] = loudness;
-  store(ENTRIES[heard], serialiseLoudness(loudness));
+  store(SOUND_ENTRIES[heard], serialiseLoudness(loudness));
   told(heard);
 }
 
 /** Whether the setting is on. */
 export function switchedOn(setting: Switched): boolean {
-  switchesRead[setting] ??= switchedOf(setting, stored(ENTRIES[setting]));
+  switchesRead[setting] ??= switchedOf(setting, stored(SOUND_ENTRIES[setting]));
   return switchesRead[setting];
 }
 
@@ -87,7 +87,7 @@ export function switchedOn(setting: Switched): boolean {
 export function pressSwitched(setting: Switched): void {
   const on = !switchedOn(setting);
   switchesRead[setting] = on;
-  store(ENTRIES[setting], serialiseSwitch(on));
+  store(SOUND_ENTRIES[setting], serialiseSwitch(on));
   told(setting);
 }
 

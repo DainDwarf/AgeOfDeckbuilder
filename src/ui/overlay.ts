@@ -60,6 +60,7 @@ import { css, LOOK } from './look';
 import { capstoneLore, captureLore, eventLore } from './lore';
 import { raiseMenu } from './menu';
 import { createMinimizeButton, createMinimized } from './minimize';
+import { playStinger } from './music';
 import type { OverlayScene } from './overlay-scene';
 import type { Filled, Held } from './panel';
 import { nameOver, pileOf } from './piles';
@@ -67,7 +68,7 @@ import type { CapstoneLanding } from './pinned-achievement';
 import { refused, type Said } from './refusal-lines';
 import { createRefusalNote } from './refusal-note';
 import type { Name } from './run-label';
-import { playInPlaceOfPress, type SoundName } from './sounds';
+import { playInPlaceOfPress, type SoundEffectName } from './sounds';
 import { type Reactions, reactionsOf, reactionsOfNames } from './stack';
 import { buildingName, cardName, text } from './text';
 import { namedOnce, type Reference } from './text-run';
@@ -498,7 +499,7 @@ export function createOverlay({
   const heldOf = (
     entry: Placed,
     press: () => (() => void) | undefined,
-    sound?: SoundName,
+    sound?: SoundEffectName,
   ): Held => ({
     box: entry.box,
     liesUnder: entry.liesUnder,
@@ -1156,6 +1157,7 @@ export function createOverlay({
     standingDeal = undefined;
     const screen: EndingOnScrim = { stands: 'ending', whole: false };
     carried = screen;
+    playStinger(chronicle.age, ending.outcome);
     return endingScreen.raise(chronicle, ending, () => {
       screen.whole = true;
       risen();
@@ -1231,6 +1233,7 @@ export function createOverlay({
   const grouped = (stage: Group): Promise<void> | undefined => {
     switch (stage.name) {
       case 'capstone-landing':
+        playStinger(stage.chronicle.age, 'capstone-landed');
         return playLanding(stage);
       case 'capstone-continued':
       case 'played':

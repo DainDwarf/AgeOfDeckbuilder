@@ -50,7 +50,7 @@ import {
   reactsTo,
   tookHold,
 } from './pointer';
-import type { SoundName } from './sounds';
+import type { SoundEffectName } from './sounds';
 import { text } from './text';
 
 /**
@@ -449,7 +449,7 @@ export function createPressableWell(
   scene: Phaser.Scene,
   box: Box,
   name: string,
-  sound: SoundName,
+  sound: SoundEffectName,
 ): PressableWell {
   const well = createLitWell(scene, box, name);
   reactsTo(takesThePointer(well.face), () => ({ ...CLICKS, sound }));
@@ -730,7 +730,7 @@ export type ButtonReach = {
   readonly live?: () => boolean;
   readonly steel?: () => boolean;
   readonly reaches?: (x: number, y: number) => boolean;
-  readonly sound?: SoundName;
+  readonly sound?: SoundEffectName;
 };
 
 /**

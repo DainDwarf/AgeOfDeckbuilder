@@ -73,7 +73,7 @@ import {
   setLoudness,
   switchedOn,
 } from './sound-settings';
-import { playSound, type SoundName } from './sounds';
+import { playSound, type SoundEffectName } from './sounds';
 import { lightingReactions } from './stack';
 import { type TextKey, text } from './text';
 import { STANDOFF, type Tooltip } from './tooltip';
@@ -643,7 +643,7 @@ function heldWellOn(
   scene: Phaser.Scene,
   box: Box,
   name: string,
-  sound: SoundName,
+  sound: SoundEffectName,
   pressed: () => void,
 ): {
   well: LitWell;
@@ -1520,7 +1520,7 @@ export function createSquareButton(
     readonly name: string;
     readonly laid: () => Box;
     readonly live?: () => boolean;
-    readonly sound: SoundName;
+    readonly sound: SoundEffectName;
   },
   { tooltip, reads }: { readonly tooltip: Tooltip; readonly reads: string },
   pressed: () => void,

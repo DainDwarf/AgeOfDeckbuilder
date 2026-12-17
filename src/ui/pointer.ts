@@ -5,7 +5,7 @@ import { type Box, heldByCamera, type Point, placedWhileUp } from './design-spac
 import { fillAlong } from './drawn-lines';
 import { LOOK } from './look';
 import { assetAt } from './sheet';
-import { pressHeardAs, type SoundName } from './sounds';
+import { pressHeardAs, type SoundEffectName } from './sounds';
 
 /**
  * Whatever the pointer is holding, let go of where it stands: Phaser reads a `mouseup` on the
@@ -113,7 +113,7 @@ export function onLetGoOffCanvas(scene: Phaser.Scene, letGo: (press: Press) => v
 function soundOf(
   target: Phaser.GameObjects.GameObject,
   pointer: Phaser.Input.Pointer,
-): SoundName | undefined {
+): SoundEffectName | undefined {
   const pointing = reacting.get(target)?.(pointer);
   return pointing?.clicks === true ? pointing.sound : undefined;
 }
@@ -317,7 +317,7 @@ export type Pointing = {
   readonly takesHold?: boolean;
   readonly clicks?: boolean;
   /** Heard on a click of either button an `onClick` on the object takes, the right as the left. */
-  readonly sound?: SoundName;
+  readonly sound?: SoundEffectName;
   readonly rests?: boolean;
 };
 

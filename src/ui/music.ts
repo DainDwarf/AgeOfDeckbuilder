@@ -12,6 +12,8 @@ import {
 } from './playlist';
 import { assetAt } from './sheet';
 import { loudnessOf, onSoundSetting, switchedOn } from './sound-settings';
+import { SOUNDS, takeDue } from './sounds';
+import { type LoweredAt, loweredUnder, STINGERS, type StingerMoment, stingerOf } from './stingers';
 
 /**
  * How long a chronicle's first piece takes to rise, how long the music takes to fall, and the silence
@@ -20,6 +22,9 @@ import { loudnessOf, onSoundSetting, switchedOn } from './sound-settings';
 const RISE = 2;
 const FALL = 1;
 const SILENCE = 4;
+
+/** How long a stinger another takes the place of takes to fall, in seconds: cut at once, it clicks. */
+const CUT = 0.03;
 
 /** A piece fetched: its element, the gain it rises and falls through, and whether it rises or falls. */
 type Playing = {
@@ -30,19 +35,28 @@ type Playing = {
   falling: boolean;
 };
 
-/** What the screens ask of the music: a chronicle's opening and its leaving. */
-type Music = { rise(age: string): void; fall(): void };
+/** A stinger started: its source, and the gain it plays and falls through. */
+type Ringing = { readonly source: AudioBufferSourceNode; readonly gain: GainNode };
+
+/** What the screens ask of the music: a chronicle's opening, its moments and its leaving. */
+type Music = {
+  rise(age: string): void;
+  sting(age: string, moment: StingerMoment): void;
+  fall(): void;
+};
 
 /** The music of the game, and nothing where the browser has no Web Audio. */
 let music: Music | undefined;
 
 /**
  * The music played from now on through the game's sound manager, each piece streamed from its file as
- * its turn comes; a playlist naming an age the catalogue does not hold is refused.
+ * its turn comes; a playlist or stingers naming an age the catalogue does not hold are refused.
  */
 export function followMusic(game: Phaser.Game, catalogue: Catalogue): void {
-  for (const age of Object.keys(PLAYLISTS)) {
-    if (catalogue.ages[age] === undefined) throw new Error(`a playlist names the age ${age}`);
+  for (const [named, table] of Object.entries({ playlist: PLAYLISTS, stingers: STINGERS })) {
+    for (const age of Object.keys(table)) {
+      if (catalogue.ages[age] === undefined) throw new Error(`${named}: no age is named ${age}`);
+    }
   }
   const { sound } = game;
   if (!(sound instanceof Phaser.Sound.WebAudioSoundManager)) return;
@@ -50,11 +64,16 @@ export function followMusic(game: Phaser.Game, catalogue: Catalogue): void {
   const bus = context.createGain();
   bus.gain.value = loudnessOf('music') / 100;
   bus.connect(sound.destination);
+  /** What every piece plays through under its own gain, and no stinger does: the music lowered under one. */
+  const lowered = context.createGain();
+  lowered.connect(bus);
   sound.pauseOnBlur = switchedOn('mute-in-background');
 
   /** The playlist of the chronicle standing, and nothing outside one. */
   let playlist: Playlist | undefined;
   let playing: Playing | undefined;
+  /** The stinger started last, ringing still or not. */
+  let ringing: Ringing | undefined;
   /** The silence's end, or a fall's. */
   let waiting: number | undefined;
   let round: Round = NO_ROUND;
@@ -64,11 +83,30 @@ export function followMusic(game: Phaser.Game, catalogue: Catalogue): void {
 
   const held = (): boolean => away && switchedOn('mute-in-background');
 
-  const ramp = ({ gain }: GainNode, to: number, over: number, from = gain.value): void => {
+  /**
+   * The gain taken through the points from now, from where it stands or from `from`, whatever was
+   * scheduled on it dropped; held there where there is no point.
+   */
+  const through = (
+    { gain }: GainNode,
+    points: readonly LoweredAt[],
+    from: number = gain.value,
+  ): void => {
     const now = context.currentTime;
     gain.cancelScheduledValues(now);
     gain.setValueAtTime(from, now);
-    gain.linearRampToValueAtTime(to, now + over);
+    for (const { at, to } of points) gain.linearRampToValueAtTime(to, now + at);
+  };
+
+  const ramp = (node: GainNode, to: number, over: number, from?: number): void => {
+    through(node, [{ at: over, to }], from);
+  };
+
+  /** The stinger started last falling to nothing over that long, and gone then. */
+  const stingerFalls = (over: number): void => {
+    if (ringing === undefined) return;
+    ramp(ringing.gain, 0, over);
+    ringing.source.stop(context.currentTime + over);
   };
 
   const play = (now: Playing): void => {
@@ -111,7 +149,7 @@ export function followMusic(game: Phaser.Game, catalogue: Catalogue): void {
     const element = new Audio(assetAt(piece.file));
     const gain = context.createGain();
     gain.gain.value = rises ? 0 : 1;
-    context.createMediaElementSource(element).connect(gain).connect(bus);
+    context.createMediaElementSource(element).connect(gain).connect(lowered);
     const now: Playing = { piece, element, gain, rises, falling: false };
     playing = now;
     if (rises) ramp(gain, 1, RISE);
@@ -149,14 +187,35 @@ export function followMusic(game: Phaser.Game, catalogue: Catalogue): void {
   music = {
     rise(age) {
       drop();
+      stingerFalls(CUT);
+      through(lowered, [], 1);
       playlist = playlistOf(age);
       const drawn = nextPiece(playlist, round, switchedOn('streamer-mode'), Math.random);
       round = drawn.round;
       if (drawn.piece !== undefined) start(drawn.piece, true);
     },
+    sting(age, moment) {
+      const name = stingerOf(age, moment);
+      if (name === undefined) return;
+      const take = takeDue(game, name, 'music');
+      if (take === undefined) return;
+      stingerFalls(CUT);
+      const { loudness, end } = SOUNDS[name];
+      const source = context.createBufferSource();
+      source.buffer = game.cache.audio.get(take);
+      const gain = context.createGain();
+      gain.gain.value = loudness;
+      source.connect(gain).connect(bus);
+      source.start();
+      ringing = { source, gain };
+      through(lowered, loweredUnder(moment, end));
+    },
     fall() {
       if (playlist === undefined) return;
       playlist = undefined;
+      stingerFalls(FALL);
+      // Held: a lowering coming back under the fall would swell the piece as it falls.
+      through(lowered, []);
       window.clearTimeout(waiting);
       waiting = undefined;
       if (playing !== undefined) fallOut(playing, drop);
@@ -202,7 +261,18 @@ export function musicRises(age: string): void {
   music?.rise(age);
 }
 
-/** The music of the chronicle being left falling to nothing, and nothing kept of where it was. */
+/**
+ * The age's stinger of the moment started, taking the place of one still ringing, the music lowered
+ * under it; nothing where it is not to be heard, the music then standing as it was.
+ */
+export function playStinger(age: string, moment: StingerMoment): void {
+  music?.sting(age, moment);
+}
+
+/**
+ * The music of the chronicle being left falling to nothing, a stinger still ringing with it, and
+ * nothing kept of where it was.
+ */
 export function musicFalls(): void {
   music?.fall();
 }

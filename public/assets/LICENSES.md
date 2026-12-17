@@ -183,10 +183,19 @@ Every pack in this folder is recorded here the moment it enters the repository, 
 
 ## Primeval
 
-- **What:** three pieces of Preston Peak's pack in `store/primeval/`: _Bony Village_, _Encountering the Beasts_ and _Exploring Pangaea_. Each is changed from his file: its loop laid three times end to end and faded over its last seconds, re-encoded to Ogg Vorbis, its loudness changed.
+- **What:** three pieces and two stingers of Preston Peak's pack in `store/primeval/`: _Bony Village_, _Encountering the Beasts_ and _Exploring Pangaea_, then _Success Theme_ and _Defeat Theme_. Each piece is changed from his file: its loop laid three times end to end and faded over its last seconds, re-encoded to Ogg Vorbis, its loudness changed. Each stinger is changed from his file: re-encoded to Ogg Vorbis, its loudness changed.
 - **From:** Preston Peak, <https://ppeak.itch.io/primeval>, the pack's WAV files as downloaded on 2026-12-15.
 - **Licence:** his own terms, as the pack's page has them: a commercial game may use the music, edited, looped and cut, and ship it as a part of the game; never resold, sublicensed or handed out as audio files on their own, and never registered with a system that claims videos. The page says "No AI was used in the creation of this music pack." Credit is asked: "Music by Preston Peak".
 - **Credit:** Music: Preston Peak, [ppeak.itch.io](https://ppeak.itch.io/primeval)
+
+## Freesound's stingers
+
+- **What:** three stingers in `store/freesound/`, each a recording its maker gave to Freesound, its number there in its name: `bass-drum-213321`, Taira Komori's `bass_drum.mp3`; `native-flute-figure-85794`, sandyrb's `NATIVE FLUTE FIGURE 05.wav`; and `didgeridoo-398272`, InspectorJ's `Didgeridoo, A.wav`. Each is changed from its maker's file: the silence it opens on cut, its loudness changed, encoded to Ogg Vorbis.
+- **From:** <https://freesound.org/people/Taira%20Komori/sounds/213321/>, given on 2014-01-08; <https://freesound.org/people/sandyrb/sounds/85794/>, given on 2009-12-17; <https://freesound.org/people/InspectorJ/sounds/398272/>, given on 2017-07-27; the file of each as its maker gave it, an MP3 and two WAV files, as downloaded on 2026-12-17.
+- **Licence:** CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>, as each sound's page has it: "Attribution 4.0". Credit is required: each maker's name, the title, the licence, and that the sound was changed, which this entry says; InspectorJ's page asks for the credit in a form of its own, which the Credits window gives. Each is its maker's own recording, made from no other sound, as its page says, and each was given before 2022, which is what shows that no generative model made it.
+- **Credit:** Music: Taira Komori, "bass_drum.mp3", [freesound.org](https://freesound.org/people/Taira%20Komori/sounds/213321/), CC BY 4.0
+- **Credit:** Music: sandyrb, "NATIVE FLUTE FIGURE 05.wav", [freesound.org](https://freesound.org/people/sandyrb/sounds/85794/), CC BY 4.0
+- **Credit:** Music: "Didgeridoo, A.wav" by InspectorJ (www.jshaw.co.uk) of [Freesound.org](https://freesound.org/people/InspectorJ/sounds/398272/), CC BY 4.0
 
 ## ambientCG's Marble 016
 
