@@ -12,6 +12,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
+- **The meta's music, changed** — the meta's playlist is five pieces, WOW Sound's _Nightfall_, heard under Streamer mode, and Pixabay's _Royal Baroque_, _The String Movement (Classical)_, _Historical History Documentary Music_ and _History Historical Documentary Music_, left out under it; the five prepared files and WOW Sound's licence stand in the store and the three pieces they replace are gone from it; the licence record holds Pixabay's and WOW Sound's entries, no longer free-stock-music.com's nor Stellardrone's, and Kevin MacLeod's names five pieces again; Credits names the makers; `npm run check`, `npm test` and `npm run lint` pass and `e2e/sound.spec.ts` proves it. Doc-impact: none. [board/the-metas-music-changed.md](board/the-metas-music-changed.md)
 - **The city's sounds, reviewed** — a building built, an improvement placed, the city settled, a tile entering a border, a unit entering, a population arriving and a population killed heard again against candidates searched by what each marks.
 - **City mode's and the windows' sounds, reviewed** — city mode coming and going, a window coming and going and a card shown large heard again against candidates searched by what each marks, a deal's sound standing apart from whatever the windows become.
 - **The interface's sounds, reviewed** — the press and the switch heard again against Kenney's two interface packs whole and candidates searched by what each marks.
