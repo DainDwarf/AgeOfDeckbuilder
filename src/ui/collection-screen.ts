@@ -74,6 +74,7 @@ import {
 } from './panel';
 import { awayUnder, COVERED, onClick } from './pointer';
 import { campaignHeld, keepCampaign } from './save-entry';
+import { playInPlaceOfPress, type SoundEffectName } from './sounds';
 import { type Laying, layingOf } from './stack';
 import { cardName, civilizationName, text } from './text';
 import {
@@ -135,14 +136,23 @@ function shapeOf(shows: Mode['shows']): { readonly right: number; readonly acros
   }
 }
 
+/** The sound a deck's change is heard as. */
+type DeckChange = Extract<SoundEffectName, 'card-added' | 'card-removed'>;
+
 /** What the collection screen's pieces are laid with, the surface its panels stand on, and what its presses run. */
 type Screen = Laying &
   Surface & {
     /** The mode opened, every panel at its top. */
     readonly open: (mode: Mode) => void;
-    /** The campaign moved and kept, and the mode standing as it now reads, its panels where they stood. */
-    readonly edit: (move: (held: Campaign) => Campaign) => void;
-    /** The campaign moved by a buy as `edit` moves it, the copy shown on its stack and the navbar ticking down. */
+    /**
+     * The deck changed by `move`, heard as that change in place of the press that makes it, the
+     * campaign kept and the mode standing as it now reads, its panels where they stood.
+     */
+    readonly edit: (move: (held: Campaign) => Campaign, heard: DeckChange) => void;
+    /**
+     * The campaign moved by a buy as `edit` moves it, heard as a copy bought alone in place of the
+     * press, the copy shown on its stack and the navbar ticking down.
+     */
     readonly buy: (move: (held: Campaign) => Campaign, on: BoughtOn) => void;
     /** The browse of the campaign's civilization of that name raised. */
     readonly browse: (civilization: string) => void;
@@ -586,7 +596,7 @@ function deckEditingViewOf(
       deck: deckRowsOf(catalogue, now, civilization, cardName),
       counts: countsOf(owned),
       remove: (card) => {
-        screen.edit((held) => removedFrom(catalogue, held, civilization, card));
+        screen.edit((held) => removedFrom(catalogue, held, civilization, card), 'card-removed');
       },
       landing: landingOn(sides.left),
     };
@@ -614,7 +624,7 @@ function deckEditingViewOf(
         pressOf: ({ id, copies }) =>
           heldIn(deck, id) < copies
             ? () => {
-                screen.edit((held) => addedTo(catalogue, held, civilization, id));
+                screen.edit((held) => addedTo(catalogue, held, civilization, id), 'card-added');
               }
             : undefined,
         landing: landingOn(sides.right),
@@ -685,10 +695,10 @@ function civilizationViewOf(
       campaign: now,
       moves: {
         remove: (card) => {
-          screen.edit((held) => removedFrom(catalogue, held, civilization, card));
+          screen.edit((held) => removedFrom(catalogue, held, civilization, card), 'card-removed');
         },
         add: (card) => {
-          screen.edit((held) => addedTo(catalogue, held, civilization, card));
+          screen.edit((held) => addedTo(catalogue, held, civilization, card), 'card-added');
         },
         buy: (card, priced) => {
           screen.buy(
@@ -817,6 +827,12 @@ export class CollectionScreen extends Phaser.Scene {
       }
     };
 
+    /** The campaign moved and kept, and the mode standing as it now reads, its panels where they stood. */
+    const moved = (move: (held: Campaign) => Campaign): void => {
+      keepCampaign(move(campaignHeld()));
+      inspecting.small.down();
+      shown?.lay(campaignHeld());
+    };
     const screen: Screen = {
       ...laying,
       on: panels,
@@ -840,14 +856,14 @@ export class CollectionScreen extends Phaser.Scene {
           tutorIfUnseen(tutor, 'deck', () => deckTutorialShown(things));
         }
       },
-      edit: (move) => {
-        keepCampaign(move(campaignHeld()));
-        inspecting.small.down();
-        shown?.lay(campaignHeld());
+      edit: (move, heard) => {
+        moved(move);
+        playInPlaceOfPress(this.game, heard);
       },
       buy: (move, on) => {
         on.price.wait(true);
-        screen.edit(move);
+        moved(move);
+        playInPlaceOfPress(this.game, 'copy-bought');
         flourishes.play(on);
         tickInfluence();
       },

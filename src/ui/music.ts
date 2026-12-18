@@ -1,14 +1,14 @@
 import Phaser from 'phaser';
 import type { Catalogue } from '../rules/catalogue';
 import {
-  NO_ROUND,
-  nextPiece,
+  META_PLAYLIST,
+  nextPieceOf,
   type Piece,
   PLAYLISTS,
   type Playlist,
   playlistOf,
-  type Round,
-  roundGivenUp,
+  type Rounds,
+  roundsGivenUp,
 } from './playlist';
 import { assetAt } from './sheet';
 import { loudnessOf, onSoundSetting, switchedOn } from './sound-settings';
@@ -16,7 +16,7 @@ import { SOUNDS, takeDue } from './sounds';
 import { type LoweredAt, loweredUnder, STINGERS, type StingerMoment, stingerOf } from './stingers';
 
 /**
- * How long a chronicle's first piece takes to rise, how long the music takes to fall, and the silence
+ * How long a screen's first piece takes to rise, how long the music takes to fall, and the silence
  * between two pieces, in seconds of the wall clock.
  */
 const RISE = 2;
@@ -25,6 +25,20 @@ const SILENCE = 4;
 
 /** How long a stinger another takes the place of takes to fall, in seconds: cut at once, it clicks. */
 const CUT = 0.03;
+
+/** What music a screen plays: the meta's, or the age's of the chronicle it stands on. */
+export type ScreenMusic =
+  | { readonly of: 'meta' }
+  | { readonly of: 'chronicle'; readonly age: string };
+
+function playlistFor(music: ScreenMusic): Playlist {
+  switch (music.of) {
+    case 'meta':
+      return META_PLAYLIST;
+    case 'chronicle':
+      return playlistOf(music.age);
+  }
+}
 
 /** A piece fetched: its element, the gain it rises and falls through, and whether it rises or falls. */
 type Playing = {
@@ -38,11 +52,11 @@ type Playing = {
 /** A stinger started: its source, and the gain it plays and falls through. */
 type Ringing = { readonly source: AudioBufferSourceNode; readonly gain: GainNode };
 
-/** What the screens ask of the music: a chronicle's opening, its moments and its leaving. */
+/** What the screens ask of the music: a change of screen pressed, its screen opened, a chronicle's moments. */
 type Music = {
-  rise(age: string): void;
+  changes(to: ScreenMusic): void;
+  stands(): void;
   sting(age: string, moment: StingerMoment): void;
-  fall(): void;
 };
 
 /** The music of the game, and nothing where the browser has no Web Audio. */
@@ -69,14 +83,20 @@ export function followMusic(game: Phaser.Game, catalogue: Catalogue): void {
   lowered.connect(bus);
   sound.pauseOnBlur = switchedOn('mute-in-background');
 
-  /** The playlist of the chronicle standing, and nothing outside one. */
+  /** The music the screen opened last asks for, and nothing before the first. */
+  let asked: ScreenMusic | undefined;
+  /** The playlist playing, and nothing while a change of screen waits to raise the next. */
   let playlist: Playlist | undefined;
   let playing: Playing | undefined;
-  /** The stinger started last, ringing still or not. */
+  /** The stinger started last, while it rings. */
   let ringing: Ringing | undefined;
-  /** The silence's end, or a fall's. */
+  /** The silence's end. */
   let waiting: number | undefined;
-  let round: Round = NO_ROUND;
+  /** The way to give up the fall under way, while one is. */
+  let fallGivenUp: (() => void) | undefined;
+  /** The change of screen whose music is yet to rise: whether the music before it has fallen, and whether its screen stands. */
+  let change: { fallen: boolean; opened: boolean } | undefined;
+  let rounds: Rounds = new Map();
   /** Whether the game's window is not in front, as Phaser hears it. */
   let away = false;
   let pressAwaited = false;
@@ -102,6 +122,25 @@ export function followMusic(game: Phaser.Game, catalogue: Catalogue): void {
     through(node, [{ at: over, to }], from);
   };
 
+  /** `then` once the context's clock, which the ramps run on, has gone that long on; unless given up. */
+  const after = (over: number, then: () => void): (() => void) => {
+    const clock = context.createConstantSource();
+    clock.offset.value = 0;
+    // Into the music at nothing: a source nothing reaches the speakers through may go unrendered,
+    // and its end never come.
+    clock.connect(bus);
+    let givenUp = false;
+    clock.addEventListener('ended', () => {
+      clock.disconnect();
+      if (!givenUp) then();
+    });
+    clock.start();
+    clock.stop(context.currentTime + over);
+    return () => {
+      givenUp = true;
+    };
+  };
+
   /** The stinger started last falling to nothing over that long, and gone then. */
   const stingerFalls = (over: number): void => {
     if (ringing === undefined) return;
@@ -125,10 +164,19 @@ export function followMusic(game: Phaser.Game, catalogue: Catalogue): void {
     const gain = context.createGain();
     gain.gain.value = loudness;
     source.connect(gain).connect(bus);
+    source.addEventListener('ended', () => {
+      if (ringing?.source === source) ringing = undefined;
+    });
     source.start();
     ringing = { source, gain };
     return end;
   };
+
+  /** Whether anything of the music reaches the speakers: a stinger ringing, or a piece playing unlowered. */
+  const heard = (): boolean =>
+    context.state === 'running' &&
+    (ringing !== undefined ||
+      (playing !== undefined && !playing.element.paused && lowered.gain.value > 0));
 
   const play = (now: Playing): void => {
     now.element.play().catch((error: unknown) => {
@@ -182,52 +230,81 @@ export function followMusic(game: Phaser.Game, catalogue: Catalogue): void {
     if (!held()) play(now);
   };
 
-  const next = (): void => {
-    waiting = undefined;
+  /** The next piece of the playlist playing started, rising where it says; nothing where none plays. */
+  const draw = (rises: boolean): void => {
     if (playlist === undefined) return;
-    const drawn = nextPiece(playlist, round, switchedOn('streamer-mode'), Math.random);
-    round = drawn.round;
-    if (drawn.piece !== undefined) start(drawn.piece, false);
+    const drawn = nextPieceOf(playlist, rounds, switchedOn('streamer-mode'), Math.random);
+    rounds = drawn.rounds;
+    if (drawn.piece !== undefined) start(drawn.piece, rises);
   };
 
   /** The piece standing gone, and the silence before the next. */
   const over = (): void => {
     drop();
-    waiting = window.setTimeout(next, SILENCE * 1000);
+    waiting = window.setTimeout(() => {
+      waiting = undefined;
+      draw(false);
+    }, SILENCE * 1000);
   };
 
-  const fallOut = (now: Playing, then: () => void): void => {
-    now.falling = true;
-    ramp(now.gain, 0, FALL);
+  /** The piece standing, where one does, falling to nothing, and `then` once the fall is over. */
+  const fallOut = (then: () => void): void => {
     window.clearTimeout(waiting);
-    waiting = window.setTimeout(() => {
-      if (playing === now) then();
-    }, FALL * 1000);
+    waiting = undefined;
+    fallGivenUp?.();
+    const now = playing;
+    if (now !== undefined) {
+      now.falling = true;
+      ramp(now.gain, 0, FALL);
+    }
+    fallGivenUp = after(FALL, () => {
+      fallGivenUp = undefined;
+      then();
+    });
+  };
+
+  /** The music the screen opened asks for rising, once the music before it has fallen and its screen stands. */
+  const rise = (): void => {
+    if (change === undefined || !change.fallen || !change.opened || asked === undefined) return;
+    change = undefined;
+    drop();
+    through(lowered, [], 1);
+    playlist = playlistFor(asked);
+    draw(true);
   };
 
   music = {
-    rise(age) {
-      drop();
-      stingerFalls(CUT);
-      through(lowered, [], 1);
-      playlist = playlistOf(age);
-      const drawn = nextPiece(playlist, round, switchedOn('streamer-mode'), Math.random);
-      round = drawn.round;
-      if (drawn.piece !== undefined) start(drawn.piece, true);
+    changes(to) {
+      if (asked?.of === 'meta' && to.of === 'meta') return;
+      asked = to;
+      const fell = heard();
+      playlist = undefined;
+      change = { fallen: false, opened: false };
+      stingerFalls(fell ? FALL : CUT);
+      // Held: a lowering coming back under the fall would swell the piece as it falls.
+      through(lowered, []);
+      if (!fell) {
+        fallGivenUp?.();
+        fallGivenUp = undefined;
+        drop();
+        change.fallen = true;
+        return;
+      }
+      const falling = change;
+      fallOut(() => {
+        drop();
+        falling.fallen = true;
+        rise();
+      });
+    },
+    stands() {
+      if (change === undefined) return;
+      change.opened = true;
+      rise();
     },
     sting(age, moment) {
       const points = loweredUnder(moment, ring(age, moment));
       if (points !== undefined) through(lowered, points);
-    },
-    fall() {
-      if (playlist === undefined) return;
-      playlist = undefined;
-      stingerFalls(FALL);
-      // Held: a lowering coming back under the fall would swell the piece as it falls.
-      through(lowered, []);
-      window.clearTimeout(waiting);
-      waiting = undefined;
-      if (playing !== undefined) fallOut(playing, drop);
     },
   };
 
@@ -242,10 +319,14 @@ export function followMusic(game: Phaser.Game, catalogue: Catalogue): void {
         sound.pauseOnBlur = switchedOn('mute-in-background');
         return;
       case 'streamer-mode': {
-        round = roundGivenUp(round);
+        rounds = roundsGivenUp(rounds);
         const now = playing;
         if (!switchedOn('streamer-mode') || now === undefined) return;
-        if (now.piece.claimed && !now.falling && playlist !== undefined) fallOut(now, over);
+        if (now.piece.claimed && !now.falling && playlist !== undefined) {
+          fallOut(() => {
+            if (playing === now) over();
+          });
+        }
         return;
       }
     }
@@ -265,9 +346,18 @@ export function followMusic(game: Phaser.Game, catalogue: Catalogue): void {
   });
 }
 
-/** The music of the chronicle opening rising: its age's playlist from the next piece, cutting a fall. */
-export function musicRises(age: string): void {
-  music?.rise(age);
+/**
+ * A change of screen pressed, towards a screen playing that music: the music standing runs on where
+ * both screens are the meta's; otherwise it falls, a stinger ringing with it, and the music asked
+ * rises once the fall is over and its screen stands, at once where nothing was heard.
+ */
+export function musicChanges(to: ScreenMusic): void {
+  music?.changes(to);
+}
+
+/** The screen a change of screen opens standing, its music rising where the music before it has fallen. */
+export function musicScreenStands(): void {
+  music?.stands();
 }
 
 /**
@@ -277,12 +367,4 @@ export function musicRises(age: string): void {
  */
 export function playStinger(age: string, moment: StingerMoment): void {
   music?.sting(age, moment);
-}
-
-/**
- * The music of the chronicle being left falling to nothing, a stinger still ringing with it, and
- * nothing kept of where it was.
- */
-export function musicFalls(): void {
-  music?.fall();
 }

@@ -1,8 +1,15 @@
 /** A piece of music: its file, and whether a video that plays it may be claimed for it. */
 export type Piece = { readonly file: string; readonly claimed: boolean };
 
-/** The pieces a chronicle's music plays, in no order. */
+/** The pieces a music plays, in no order. */
 export type Playlist = readonly Piece[];
+
+/** The playlist the screens of the meta play, no age's. */
+export const META_PLAYLIST: Playlist = [
+  { file: 'store/fsm-team/sun-and-clouds.ogg', claimed: false },
+  { file: 'store/stellardrone/airglow.ogg', claimed: true },
+  { file: 'store/kevin-macleod/deliberate-thought.ogg', claimed: true },
+];
 
 const EARLY_AGES: Playlist = [
   { file: 'store/kevin-macleod/black-bird.ogg', claimed: true },
@@ -21,9 +28,11 @@ export const PLAYLISTS: Readonly<Record<string, Playlist>> = {
   stone: EARLY_AGES,
 };
 
-/** The playlist of the age, and none where the table names no playlist for it. */
+const NO_PLAYLIST: Playlist = [];
+
+/** The playlist of the age, and an empty one, the same every time, where the table names none for it. */
 export function playlistOf(age: string): Playlist {
-  return PLAYLISTS[age] ?? [];
+  return PLAYLISTS[age] ?? NO_PLAYLIST;
 }
 
 /** The pieces of the playlist Streamer mode leaves, as it stands. */
@@ -64,4 +73,23 @@ export function nextPiece(
   }
   const [piece, ...rest] = ahead;
   return { piece, round: { ahead: rest, last: piece ?? round.last } };
+}
+
+/** The round under way of each playlist that has played, kept while another plays. */
+export type Rounds = ReadonlyMap<Playlist, Round>;
+
+/** The next piece of the playlist as `nextPiece` draws it on the playlist's own round, and the rounds it leaves. */
+export function nextPieceOf(
+  playlist: Playlist,
+  rounds: Rounds,
+  streamerMode: boolean,
+  random: () => number,
+): { readonly piece: Piece | undefined; readonly rounds: Rounds } {
+  const drawn = nextPiece(playlist, rounds.get(playlist) ?? NO_ROUND, streamerMode, random);
+  return { piece: drawn.piece, rounds: new Map(rounds).set(playlist, drawn.round) };
+}
+
+/** Every round under way given up, as `roundGivenUp` gives one up. */
+export function roundsGivenUp(rounds: Rounds): Rounds {
+  return new Map([...rounds].map(([playlist, round]) => [playlist, roundGivenUp(round)]));
 }

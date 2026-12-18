@@ -3,10 +3,13 @@ import { drawsFrom } from '../rules/fixtures';
 import {
   NO_ROUND,
   nextPiece,
+  nextPieceOf,
   type Piece,
   type Playlist,
   type Round,
+  type Rounds,
   roundGivenUp,
+  roundsGivenUp,
 } from './playlist';
 
 const PLAYLIST: Playlist = [
@@ -119,6 +122,56 @@ describe('the playlist under Streamer mode', () => {
       }
       expect(after[0]).not.toBe(last);
       expect(files(after)).toEqual(files(PLAYLIST));
+    }
+  });
+});
+
+const OTHER: Playlist = [
+  { file: 'ph-other-1.ogg', claimed: false },
+  { file: 'ph-other-2.ogg', claimed: false },
+];
+
+describe('two playlists played in turn', () => {
+  /** Each playlist's pieces drawn one after another, the other's piece drawn between every two of them. */
+  function drawnInTurn(seed: number, streamerMode: (at: number) => boolean = () => false) {
+    const random = drawsFrom(seed);
+    let rounds: Rounds = new Map();
+    const drawn = new Map<Playlist, Piece[]>([
+      [PLAYLIST, []],
+      [OTHER, []],
+    ]);
+    for (let at = 0; at < DRAWN; at++) {
+      if (at > 0 && streamerMode(at) !== streamerMode(at - 1)) rounds = roundsGivenUp(rounds);
+      for (const playlist of [PLAYLIST, OTHER]) {
+        const next = nextPieceOf(playlist, rounds, streamerMode(at), random);
+        if (next.piece === undefined) throw new Error(`seed ${seed} drew nothing at ${at}`);
+        drawn.get(playlist)?.push(next.piece);
+        rounds = next.rounds;
+      }
+    }
+    return { mine: drawn.get(PLAYLIST) ?? [], others: drawn.get(OTHER) ?? [] };
+  }
+
+  it('each keeps its own round across the other’s pieces: every piece once a round, never one twice running', () => {
+    for (const seed of SEEDED) {
+      const { mine, others } = drawnInTurn(seed);
+      for (const [drawn, playlist] of [
+        [mine, PLAYLIST],
+        [others, OTHER],
+      ] as const) {
+        for (const round of roundsOf(drawn, playlist.length)) {
+          expect(files(round)).toEqual(files(playlist));
+        }
+        expect(drawn.slice(1).filter((piece, at) => piece === drawn[at])).toEqual([]);
+      }
+    }
+  });
+
+  it('with Streamer mode turned off between two of its pieces, each draws its round again from every piece, its first never the piece it drew last', () => {
+    for (const seed of SEEDED) {
+      const { mine } = drawnInTurn(seed, (at) => at === 0);
+      expect(mine[1]).not.toBe(mine[0]);
+      expect(files(mine.slice(1, 1 + PLAYLIST.length))).toEqual(files(PLAYLIST));
     }
   });
 });

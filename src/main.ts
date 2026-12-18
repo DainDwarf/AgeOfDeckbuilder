@@ -80,20 +80,22 @@ async function loadFace(file: string, weight: string): Promise<void> {
   document.fonts.add(await face.load());
 }
 
-/** The first screen started under the dark, the console and the menu. */
+/** The first screen started under the dark, the console and the menu, its music rising. */
 function startFirst(screen: FirstScreen): void {
-  openFirst(game, () => {
-    switch (screen.on) {
-      case 'main-menu':
+  switch (screen.on) {
+    case 'main-menu':
+      openFirst(game, { of: 'meta' }, () => {
         standMetaScreen(game, 'main-menu');
-        return;
-      case 'chronicle':
+      });
+      return;
+    case 'chronicle':
+      openFirst(game, { of: 'chronicle', age: screen.opening.age }, () => {
         standChronicle(game, screen.opening);
-        return;
-    }
-    const unlisted: never = screen;
-    throw new Error(`no first screen is ${JSON.stringify(unlisted)}`);
-  });
+      });
+      return;
+  }
+  const unlisted: never = screen;
+  throw new Error(`no first screen is ${JSON.stringify(unlisted)}`);
 }
 
 /**

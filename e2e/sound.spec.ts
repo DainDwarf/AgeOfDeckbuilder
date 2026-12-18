@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
-import type { Campaign } from '../src/rules/campaign';
+import { addedTo, bought, type Campaign, removedFrom, unaffordableIn } from '../src/rules/campaign';
 import { terraformed } from '../src/rules/cards';
 import { achievementOf, cardOf, damageOf, standsOnEntering } from '../src/rules/catalogue';
 import { apply, outcome } from '../src/rules/chronicle';
@@ -9,10 +9,17 @@ import { sameTile, type TileCoords, tileKey } from '../src/rules/map';
 import { unitDamaged } from '../src/rules/schedule';
 import { charted } from '../src/rules/sight';
 import { type Stage, walked } from '../src/rules/stages';
-import { type Chronicle, dealWaiting } from '../src/rules/state';
+import { type CardId, type Chronicle, dealWaiting } from '../src/rules/state';
 import { type Unit, unitAt, unitOf } from '../src/rules/units';
 import { BUILT_FLOURISH_LATE } from '../src/ui/built-flourish';
-import { type Piece, PLAYLISTS, playlistOf } from '../src/ui/playlist';
+import { deckRowsOf, stacksOf } from '../src/ui/collection-layout';
+import {
+  META_PLAYLIST,
+  type Piece,
+  PLAYLISTS,
+  type Playlist,
+  playlistOf,
+} from '../src/ui/playlist';
 import {
   loudnessAt,
   parseLoudness,
@@ -24,7 +31,8 @@ import {
 } from '../src/ui/sound-settings';
 import { SOUNDS, type SoundName, type StingerName } from '../src/ui/sounds';
 import { type StingerMoment, stingerOf } from '../src/ui/stingers';
-import { text } from '../src/ui/text';
+import { serialiseSwitch } from '../src/ui/storage';
+import { cardName, text } from '../src/ui/text';
 import { learnedWithNeeds, technologiesReaching } from '../tools/learned-with-needs';
 import {
   ARCHER,
@@ -57,6 +65,7 @@ import {
   continued,
   cultureGained,
   defeatShown,
+  dragBetween,
   dragOut,
   dragOutOfFrame,
   dragTiles,
@@ -78,6 +87,7 @@ import {
   gatherStep,
   guardedOn,
   heldClock,
+  heldSave,
   hungry,
   idsOf,
   inCityMode,
@@ -101,14 +111,18 @@ import {
   oneClaimShort,
   onOffRead,
   onScreen,
+  openCollection,
   openedOnCapstone,
   openLaunch,
   openSaved,
   type Paid,
   paidInHand,
   paidOnDeer,
+  paidWin,
   pieceOnScreenOf,
+  pilePressed,
   pileStacks,
+  plantCampaign,
   plantEntry,
   playedAtNothing,
   playedOn,
@@ -117,6 +131,7 @@ import {
   playersOf,
   playing,
   pressContinue,
+  pressed,
   raisedBy,
   reacted,
   readings,
@@ -127,6 +142,7 @@ import {
   restedOnDeal,
   rightmost,
   rowFlourishing,
+  saved,
   screenOpened,
   seenAt,
   settledOn,
@@ -165,6 +181,8 @@ declare global {
      * came to the whole of its loudness, and each time to nothing.
      */
     musicStood?: ('silent' | 'whole')[];
+    /** Whether two pieces have reached the speakers at once since the music was first watched. */
+    piecesTogether?: boolean;
   }
 }
 
@@ -222,31 +240,50 @@ function recorded(): void {
 }
 
 /**
- * In the page, before the game: the music watched from now on, `musicStood` told each time the gains
- * between the piece started last and the speakers come together to the loudness handed, or, once they
- * have, to nothing.
+ * In the page, before the game: `musicStood` told each time the gains between the piece started last
+ * and the speakers come to the loudness handed, or, once they have, to nothing, read too as it is
+ * paused; and `piecesTogether` once two playing pieces reach the speakers at once.
  */
 function musicWatched(whole: number): void {
   const feeds = new Map<AudioNode, AudioNode>();
-  let piece: AudioNode | undefined;
+  const pieces: MediaElementAudioSourceNode[] = [];
   const connect = AudioNode.prototype.connect as (to: AudioNode) => AudioNode;
   AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode) {
     feeds.set(this, to);
-    if (this instanceof MediaElementAudioSourceNode) piece = this;
+    if (this instanceof MediaElementAudioSourceNode) pieces.push(this);
     return connect.call(this, to);
   } as typeof AudioNode.prototype.connect;
-
-  const stood: ('silent' | 'whole')[] = [];
-  window.musicStood = stood;
-  window.setInterval(() => {
-    if (piece === undefined) return;
+  const loudnessOf = (piece: AudioNode): number => {
     let loudness = 1;
     for (let node: AudioNode | undefined = piece; node !== undefined; node = feeds.get(node)) {
       if (node instanceof GainNode) loudness *= node.gain.value;
     }
+    return loudness;
+  };
+
+  const stood: ('silent' | 'whole')[] = [];
+  window.musicStood = stood;
+  window.piecesTogether = false;
+  const standAt = (loudness: number): void => {
     const last = stood.at(-1);
     if (loudness === Math.fround(whole) && last !== 'whole') stood.push('whole');
     if (loudness === 0 && last === 'whole') stood.push('silent');
+  };
+  // The piece after it starts in the instant one is let go of, and a reading a frame apart misses
+  // the nothing between them.
+  const pause = HTMLMediaElement.prototype.pause;
+  HTMLMediaElement.prototype.pause = function (this: HTMLMediaElement) {
+    const piece = pieces.find((each) => each.mediaElement === this);
+    if (piece !== undefined && piece === pieces.at(-1)) standAt(loudnessOf(piece));
+    pause.call(this);
+  };
+  window.setInterval(() => {
+    const heard = pieces.filter(
+      (each) => !each.mediaElement.paused && each.mediaElement.src !== '' && loudnessOf(each) > 0,
+    );
+    if (heard.length > 1) window.piecesTogether = true;
+    const piece = pieces.at(-1);
+    if (piece !== undefined) standAt(loudnessOf(piece));
   }, 20);
 }
 
@@ -263,6 +300,13 @@ async function musicStood(page: Page): Promise<('silent' | 'whole')[]> {
   const stood = await page.evaluate(() => window.musicStood);
   if (stood === undefined) throw new Error('the music is not watched');
   return stood;
+}
+
+/** Whether two pieces have been heard at once, as `musicWatched` tells it. */
+async function piecesTogether(page: Page): Promise<boolean> {
+  const together = await page.evaluate(() => window.piecesTogether);
+  if (together === undefined) throw new Error('the music is not watched');
+  return together;
 }
 
 /** The sound of the game's table the chronicle's age marks the moment with. */
@@ -347,8 +391,10 @@ async function sliderOnScreen(
   return { from, to, y: track.y + track.height / 2, shareOf: (x) => (x - from) / (to - from) };
 }
 
-/** Every piece of every playlist, once. */
-const PIECES: readonly Piece[] = [...new Set(Object.values(PLAYLISTS).flat())];
+/** Every piece of every playlist, the meta's among them, once. */
+const PIECES: readonly Piece[] = [
+  ...new Set([...META_PLAYLIST, ...Object.values(PLAYLISTS).flat()]),
+];
 
 /** The piece of a playlist an address fetches, and nothing for any other address. */
 function pieceAt(url: string): Piece | undefined {
@@ -357,11 +403,22 @@ function pieceAt(url: string): Piece | undefined {
 }
 
 /**
- * The pieces of the playlists the page asks for from now on, each once, in the order first asked for;
- * those the server answered, and those it refused.
+ * The pieces of the playlists the page asks for from now on, each once, in the order first asked for,
+ * and those of them a playlist holds; those the server answered, and those it refused.
  */
-function piecesAsked(page: Page): { asked: Piece[]; answered: Set<Piece>; refused: Piece[] } {
-  const seen = { asked: [] as Piece[], answered: new Set<Piece>(), refused: [] as Piece[] };
+function piecesAsked(page: Page): {
+  asked: Piece[];
+  of: (playlist: Playlist) => Piece[];
+  answered: Set<Piece>;
+  refused: Piece[];
+} {
+  const asked: Piece[] = [];
+  const seen = {
+    asked,
+    of: (playlist: Playlist) => asked.filter((piece) => playlist.includes(piece)),
+    answered: new Set<Piece>(),
+    refused: [] as Piece[],
+  };
   page.on('request', (request) => {
     const piece = pieceAt(request.url());
     if (piece !== undefined && !seen.asked.includes(piece)) seen.asked.push(piece);
@@ -508,20 +565,25 @@ test('a press on Music’s track reads the loudness of that place and is heard a
   expect(problems).toEqual([]);
 });
 
-test('no piece of a playlist is asked for at the boot or on the main menu; a chronicle opened asks for one piece of its age’s playlist and no other, and the one opened next, Streamer mode turned on meanwhile, asks for another that no video may be claimed for', async ({
-  page,
-}) => {
-  const problems = watch(page);
+/** The last age of the catalogue that holds a playlist, its playlist, and a campaign that reaches it. */
+function lastAgeWithAPlaylist(): { playlist: Playlist; campaign: Campaign } {
   const age = Object.keys(CATALOGUE.ages)
     .filter((each) => playlistOf(each).length > 0)
     .at(-1);
   if (age === undefined) throw new Error('no age of the catalogue holds a playlist');
-  const playlist = playlistOf(age);
   const campaign = learnedWithNeeds(
     CATALOGUE,
     tutoredCampaign(),
     technologiesReaching(CATALOGUE, age),
   );
+  return { playlist: playlistOf(age), campaign };
+}
+
+test('the main menu a boot stands on asks for one piece of the meta’s playlist and none of an age’s, and the campaign, the launch and the collection screen opened from it ask for no other, the music whole from the first press and never silent between them; a chronicle launched from there asks for one piece of its age’s playlist, the meta’s music falling silent before it rises whole and never heard with it; left for the main menu, the meta’s music rises whole on another of its pieces; and the chronicle opened next, Streamer mode turned on meanwhile, asks for another piece of its age’s that no video may be claimed for', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { playlist, campaign } = lastAgeWithAPlaylist();
   const pieces = piecesAsked(page);
   const { asked } = pieces;
   /** Every piece asked for waited for until the server answers it, and none refused. */
@@ -529,23 +591,40 @@ test('no piece of a playlist is asked for at the boot or on the main menu; a chr
     await expect.poll(() => asked.every((piece) => pieces.answered.has(piece))).toBe(true);
     expect(pieces.refused).toEqual([]);
   };
+  await watchMusic(page);
+  await readNames(page);
+  await plantCampaign(page, campaign);
 
-  await mainMenuOver(page, launchedAs(1, campaign), campaign);
-  await rested(page);
-  expect(asked).toEqual([]);
-
-  await pressContinue(page);
+  await page.goto('/');
+  await mainMenuShown(page);
   await expect.poll(() => asked.length).toBe(1);
-  expect(playlist).toContain(asked[0]);
+  expect(META_PLAYLIST).toContain(asked[0]);
   await answered();
+
+  await click(page, 'main-menu-campaign');
+  await screenOpened(page, 'campaign');
+  await expect.poll(() => musicStood(page)).toEqual(['whole']);
+  await fromNavbar(page, 'launch');
+  await fromNavbar(page, 'collection');
+  await fromNavbar(page, 'launch');
+  expect(asked).toHaveLength(1);
+  expect(await musicStood(page)).toEqual(['whole']);
+
+  await launchedFromScreen(page);
+  await expect.poll(() => pieces.of(playlist).length).toBe(1);
+  await answered();
+  await expect.poll(() => musicStood(page)).toEqual(['whole', 'silent', 'whole']);
   await expect.poll(() => standing(page, 'capstone')).toBe(true);
-  await rested(page);
   await capstoneClosed(page);
   await opened(page, 'menu-button', 'menu');
   await click(page, 'menu-main-menu');
   await mainMenuShown(page);
-  await rested(page);
-  expect(asked).toHaveLength(1);
+  await expect.poll(() => pieces.of(META_PLAYLIST).length).toBe(2);
+  await answered();
+  await expect
+    .poll(() => musicStood(page))
+    .toEqual(['whole', 'silent', 'whole', 'silent', 'whole']);
+  expect(pieces.of(playlist)).toHaveLength(1);
 
   await soundOpened(page);
   await click(page, ROWS['streamer-mode']);
@@ -558,10 +637,37 @@ test('no piece of a playlist is asked for at the boot or on the main menu; a chr
   }
 
   await pressContinue(page);
-  await expect.poll(() => asked.length).toBe(2);
-  expect(playlist).toContain(asked[1]);
-  expect(asked[1].claimed).toBe(false);
+  await expect.poll(() => pieces.of(playlist).length).toBe(2);
+  expect(pieces.of(playlist)[1].claimed).toBe(false);
   await answered();
+  expect(await piecesTogether(page)).toBe(false);
+
+  expect(problems).toEqual([]);
+});
+
+test('under Streamer mode the main menu a boot stands on asks for no piece of the meta’s that a video may be claimed for, and neither does the meta’s music rising again as a chronicle is left', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const { campaign } = lastAgeWithAPlaylist();
+  const pieces = piecesAsked(page);
+  const claimed = (): Piece[] => pieces.of(META_PLAYLIST).filter((piece) => piece.claimed);
+  await plantEntry(page, SOUND_ENTRIES['streamer-mode'], serialiseSwitch(true));
+  await watchMusic(page);
+
+  await mainMenuOver(page, launchedAs(1, campaign), campaign);
+  await expect.poll(() => pieces.of(META_PLAYLIST).length).toBe(1);
+  expect(claimed()).toEqual([]);
+
+  await pressContinue(page);
+  await expect.poll(() => standing(page, 'capstone')).toBe(true);
+  await rested(page);
+  await capstoneClosed(page);
+  await opened(page, 'menu-button', 'menu');
+  await click(page, 'menu-main-menu');
+  await mainMenuShown(page);
+  await expect.poll(() => musicStood(page)).toEqual(['whole', 'silent', 'whole']);
+  expect(claimed()).toEqual([]);
 
   expect(problems).toEqual([]);
 });
@@ -1395,7 +1501,7 @@ for (const { silenced, reads, kept } of [
   });
 }
 
-test('the play that wins a chronicle is heard as what it plays, then a victory’s stinger, then the pinned achievement it reaches, the music silent under it and still silent once it has ended, until the chronicle launched next, whose music rises whole', async ({
+test('the play that wins a chronicle is heard as what it plays, then a victory’s stinger, then the pinned achievement it reaches, the music silent under it and still silent once it has ended; the campaign screen after it plays the meta’s music whole, which falls silent before the chronicle launched next rises whole', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -1414,9 +1520,13 @@ test('the play that wins a chronicle is heard as what it plays, then a victory�
 
   await click(page, 'end-chronicle');
   await screenOpened(page, 'campaign');
+  await expect.poll(() => musicStood(page)).toEqual(['whole', 'silent', 'whole']);
   await fromNavbar(page, 'launch');
   await launchedFromScreen(page);
-  await expect.poll(() => musicStood(page)).toEqual(['whole', 'silent', 'whole']);
+  await expect
+    .poll(() => musicStood(page))
+    .toEqual(['whole', 'silent', 'whole', 'silent', 'whole']);
+  expect(await piecesTogether(page)).toBe(false);
 
   expect(problems).toEqual([]);
 });
@@ -1442,7 +1552,7 @@ test('the end of turn that captures the player’s city is heard as the end of t
   expect(problems).toEqual([]);
 });
 
-test('a chronicle that ends with Music at 0% is silent still once Music is raised over its ending screen, until the chronicle launched next, whose music rises whole', async ({
+test('a chronicle that ends with Music at 0% is silent still once Music is raised over its ending screen; the campaign screen after it plays the meta’s music whole, which falls silent before the chronicle launched next rises whole', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -1470,9 +1580,10 @@ test('a chronicle that ends with Music at 0% is silent still once Music is raise
 
   await click(page, 'end-chronicle');
   await screenOpened(page, 'campaign');
+  await expect.poll(() => musicStood(page)).toEqual(['whole']);
   await fromNavbar(page, 'launch');
   await launchedFromScreen(page);
-  await expect.poll(() => musicStood(page)).toEqual(['whole']);
+  await expect.poll(() => musicStood(page)).toEqual(['whole', 'silent', 'whole']);
 
   expect(problems).toEqual([]);
 });
@@ -1675,6 +1786,141 @@ test('with the city’s border out of view the city key is heard as nothing unti
   expect(await inCityMode(page)).toBe(true);
   expect(await tileOnScreen(page, city)).toEqual(heardAt);
   expect(await soundsPlayed(page)).toEqual(['city-mode-coming']);
+
+  expect(problems).toEqual([]);
+});
+
+test('the campaign screen opened on learnings not yet shown is heard as its press, then as a technology learned once a learning and as nothing more; opened again, as its press alone', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const paid = paidWin();
+  expect(paid.unshown).not.toEqual([]);
+  await readNames(page);
+  await plantCampaign(page, paid);
+  await page.goto('/');
+  await mainMenuRecorded(page);
+
+  await click(page, 'main-menu-campaign');
+  await screenOpened(page, 'campaign');
+  expect(await newlyPlayed(page)).toEqual([
+    'press',
+    ...paid.unshown.map(() => 'technology-learned'),
+  ]);
+
+  await fromNavbar(page, 'launch');
+  const toLaunch = await newlyPlayed(page);
+  await fromNavbar(page, 'campaign');
+  expect(await newlyPlayed(page)).toEqual(toLaunch);
+  expect(toLaunch).toEqual(['press']);
+
+  expect(problems).toEqual([]);
+});
+
+test('on the collection screen a press on a price is heard as a copy bought alone, and a press on a greyed price as nothing', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  const campaign = wonCampaign();
+  const stacks = stacksOf(CATALOGUE, campaign.collection, cardName);
+  const card = stacks.find(({ id }) => !unaffordableIn(CATALOGUE, campaign, id));
+  const greyed = stacks.find(({ id }) => unaffordableIn(CATALOGUE, campaign, id));
+  if (card === undefined || greyed === undefined) {
+    throw new Error('the won campaign holds no affordable card beside an unaffordable one');
+  }
+
+  await openCollection(page, campaign);
+  await recordSounds(page);
+  await click(page, `collection-card-${greyed.id}-buy`);
+  await rested(page);
+  expect((await heldSave(page)).campaign).toEqual(campaign);
+  expect(await newlyPlayed(page)).toEqual([]);
+
+  await pressed(page, `collection-card-${card.id}-buy`, campaign, (held) =>
+    bought(CATALOGUE, held, card.id),
+  );
+  expect(await newlyPlayed(page)).toEqual(['copy-bought']);
+
+  expect(problems).toEqual([]);
+});
+
+test('in the deck editing mode a press on a row of the deck is heard as a card removed alone and a press on a card of the collection as a card added alone; a row let go on the collection’s side is heard as a card removed, a card of the collection let go on the civilization’s side as a card added, and a row let go on its own side as nothing', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  let campaign = tutoredCampaign();
+  const [[civilization]] = Object.entries(campaign.civilizations);
+  const many = deckRowsOf(CATALOGUE, campaign, civilization, cardName).cards.find(
+    ({ copies }) => copies > 1,
+  );
+  if (many === undefined) throw new Error('the first civilization holds no card twice');
+  const { id } = many;
+  const removed = (held: Campaign): Campaign => removedFrom(CATALOGUE, held, civilization, id);
+  const added = (held: Campaign): Campaign => addedTo(CATALOGUE, held, civilization, id);
+
+  await openCollection(page, campaign);
+  await pilePressed(page, civilization);
+  await recordSounds(page);
+  campaign = await pressed(page, `deck-row-${id}`, campaign, removed);
+  expect(await newlyPlayed(page)).toEqual(['card-removed']);
+  campaign = await pressed(page, `collection-card-${id}`, campaign, added);
+  expect(await newlyPlayed(page)).toEqual(['card-added']);
+
+  const sides = await readings(page, ['civilization-panel-frame', 'collection-panel-frame']);
+  const civilizationSide = sides('civilization-panel-frame').onScreen;
+  const collectionSide = sides('collection-panel-frame').onScreen;
+  await dragBetween(page, await onScreen(page, `deck-row-${id}`), collectionSide);
+  campaign = removed(campaign);
+  await saved(page, campaign);
+  expect(await newlyPlayed(page)).toEqual(['card-removed']);
+  await dragBetween(page, await onScreen(page, `collection-card-${id}`), civilizationSide);
+  campaign = added(campaign);
+  await saved(page, campaign);
+  expect(await newlyPlayed(page)).toEqual(['card-added']);
+  await dragBetween(page, await onScreen(page, `deck-row-${id}`), civilizationSide);
+  await expect.poll(() => standing(page, 'carried-card')).toBe(false);
+  await rested(page);
+  expect((await heldSave(page)).campaign).toEqual(campaign);
+  expect(await newlyPlayed(page)).toEqual([]);
+
+  expect(problems).toEqual([]);
+});
+
+test('in the civilization mode the button under a stack that removes a copy is heard as a card removed alone, the one that adds it as a card added alone, and a price as a copy bought alone', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  let campaign = wonCampaign();
+  const [[civilization]] = Object.entries(campaign.civilizations);
+  const owned = (card: CardId): number =>
+    campaign.collection.filter((copy) => copy.id === card).length;
+  const card = deckRowsOf(CATALOGUE, campaign, civilization, cardName).settle.find(
+    ({ id, copies }) => copies === owned(id) && !unaffordableIn(CATALOGUE, campaign, id),
+  );
+  if (card === undefined) {
+    throw new Error('the won campaign’s settle section holds no affordable card wholly');
+  }
+  const face = `civilization-card-${card.id}`;
+
+  await openCollection(page, campaign);
+  await pilePressed(page, civilization);
+  await click(page, 'collection-to-civilization');
+  await expect.poll(() => standing(page, 'civilization-mode')).toBe(true);
+  await rested(page);
+  await recordSounds(page);
+
+  campaign = await pressed(page, `${face}-remove`, campaign, (held) =>
+    removedFrom(CATALOGUE, held, civilization, card.id),
+  );
+  expect(await newlyPlayed(page)).toEqual(['card-removed']);
+  campaign = await pressed(page, `${face}-add`, campaign, (held) =>
+    addedTo(CATALOGUE, held, civilization, card.id),
+  );
+  expect(await newlyPlayed(page)).toEqual(['card-added']);
+  await pressed(page, `${face}-buy`, campaign, (held) =>
+    addedTo(CATALOGUE, bought(CATALOGUE, held, card.id), civilization, card.id),
+  );
+  expect(await newlyPlayed(page)).toEqual(['copy-bought']);
 
   expect(problems).toEqual([]);
 });

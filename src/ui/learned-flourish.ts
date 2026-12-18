@@ -19,6 +19,7 @@ import {
 import { css, LOOK } from './look';
 import { sceneCanvas } from './map-fade';
 import { FLARE_FILE, ROW_GLINT_STARS } from './row-flourish';
+import { pitchDrawn, playSound } from './sounds';
 import { LINK_WEIGHT, linkPath, type MedallionState, ROUND } from './tree-layout';
 import {
   addedLight,
@@ -27,6 +28,7 @@ import {
   placeStampLight,
   stampLightMark,
 } from './war-stamps';
+import { climbedAfter } from './yield-rise';
 
 /** How many pixels of a learned round's line canvas make a unit of the tree. */
 const LINE_PIXELS = 4;
@@ -280,6 +282,9 @@ export function playLearnings(
   });
 
   const starts = new Map(play.learned.map(({ technology, start }) => [technology, start]));
+  const heardAt = play.learned.map(({ start }) => start).sort((one, other) => one - other);
+  const climbFrom = pitchDrawn('technology-learned');
+  let heard = 0;
   const arrivals = new Map(play.arrivals.map(({ technology, arrives }) => [technology, arrives]));
   const waiting = new Map(play.live);
   /** The shares of the links drawn in gold last, and nothing before the first. */
@@ -308,6 +313,9 @@ export function playLearnings(
   };
 
   const drawAt = (moment: number): void => {
+    for (; heard < heardAt.length && heardAt[heard] <= moment; heard++) {
+      playSound(scene.game, 'technology-learned', climbFrom + climbedAfter(heard));
+    }
     for (const [technology, live] of waiting) {
       const change = changeOf(technology);
       drawChange(change, moment, starts.get(technology), arrivals.get(technology));

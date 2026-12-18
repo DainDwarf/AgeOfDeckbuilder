@@ -66,7 +66,7 @@ import {
 import { mapOf } from './map-scene';
 import { createMenuButton, raiseMenu } from './menu';
 import { type ChronicleUnderMenu, resetMenu, warnOfWar } from './menu-scene';
-import { musicRises, playStinger } from './music';
+import { playStinger } from './music';
 import { createOverlay } from './overlay';
 import { type MetaScreen, openMetaScreen, overlayOf, screenAhead } from './overlay-scene';
 import { abandonPayoutOf, type Payout } from './payout';
@@ -1434,24 +1434,22 @@ function openedOn({ resumed, seed, ...choices }: Opening): Saved {
 }
 
 /**
- * The chronicle screen started in place of the screen standing, on the chronicle opened, its age's
- * music rising. The overlay is put ahead and the map started before it: it reaches into both as it is
- * created.
+ * The chronicle screen started in place of the screen standing, on the chronicle opened. The overlay
+ * is put ahead and the map started before it: it reaches into both as it is created.
  */
 export function standChronicle(game: Phaser.Game, opened: Saved): void {
   screenAhead(game, 'window');
   game.scene.start('map');
   game.scene.start('ui', opened);
-  musicRises(opened.age);
 }
 
 /**
- * The chronicle screen opened on the opening from the screen standing, through the dark: a launch is
- * kept as the save at the press.
+ * The chronicle screen opened on the opening from the screen standing, through the dark, to its age's
+ * music: a launch is kept as the save at the press.
  */
 export function openChronicle(game: Phaser.Game, opening: Opening): void {
   const opened = openedOn(opening);
-  changeScreen(game, 'screen', () => {
+  changeScreen(game, 'screen', { of: 'chronicle', age: opened.age }, () => {
     standChronicle(game, opened);
   });
 }

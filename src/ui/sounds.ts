@@ -27,7 +27,11 @@ export type SoundEffectName =
   | 'card-drawn'
   | 'tile-yielded'
   | 'deal-rising'
-  | 'achievement-reached';
+  | 'achievement-reached'
+  | 'technology-learned'
+  | 'copy-bought'
+  | 'card-added'
+  | 'card-removed';
 
 /** A stinger of the game, by its name. */
 export type StingerName =
@@ -121,6 +125,14 @@ export const SOUNDS: Readonly<
   'deal-rising': { takes: ['store/freesound/rattle-475827.ogg'], loudness: 1, drift: 300 },
   'achievement-reached': {
     takes: ['store/freesound/din-ding-159158.ogg'],
+    loudness: 1,
+    drift: 300,
+  },
+  'technology-learned': { takes: ['store/freesound/hint-320181.ogg'], loudness: 1, drift: 300 },
+  'copy-bought': { takes: ['store/freesound/coins-512216.ogg'], loudness: 1, drift: 300 },
+  'card-added': { takes: ['store/kenney-casino-audio/card-slide-6.ogg'], loudness: 1, drift: 300 },
+  'card-removed': {
+    takes: ['store/kenney-casino-audio/card-slide-5.ogg'],
     loudness: 1,
     drift: 300,
   },

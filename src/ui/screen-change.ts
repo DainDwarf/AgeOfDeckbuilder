@@ -4,7 +4,7 @@ import { EASE } from './card-motion';
 import { BAR_HEIGHT, heldByCamera, holdDesignSpace, onResize, whileUp } from './design-space';
 import { readsKeys, takesMouseKeys } from './keys';
 import { LOOK } from './look';
-import { musicFalls } from './music';
+import { musicChanges, musicScreenStands, type ScreenMusic } from './music';
 import { stopsThePointer } from './pointer';
 
 /** What a change of screen darkens: the whole screen, or the room under the navbar alone. */
@@ -131,16 +131,28 @@ export class ScreenChange extends Phaser.Scene {
 }
 
 /**
- * The screen standing faded out to the dark over what `darkened` names, the music of a chronicle left
- * falling, and `open` opening the next screen once the dark stands whole, to fade in from the first
- * frame drawn after.
+ * The screen standing faded out to the dark over what `darkened` names, the music turning towards
+ * the music the next screen plays, and `open` opening that screen once the dark stands whole, to fade
+ * in from the first frame drawn after.
  */
-export function changeScreen(game: Phaser.Game, darkened: Darkened, open: () => void): void {
-  musicFalls();
-  game.scene.getScene<ScreenChange>('screen-change').change(darkened, open);
+export function changeScreen(
+  game: Phaser.Game,
+  darkened: Darkened,
+  heard: ScreenMusic,
+  open: () => void,
+): void {
+  musicChanges(heard);
+  game.scene.getScene<ScreenChange>('screen-change').change(darkened, () => {
+    open();
+    musicScreenStands();
+  });
 }
 
-/** The boot's first screen opened now under the dark, to fade in from the first frame drawn after. */
-export function openFirst(game: Phaser.Game, open: () => void): void {
-  game.scene.getScene<ScreenChange>('screen-change').first(open);
+/** The boot's first screen opened now under the dark, its music rising, to fade in from the first frame drawn after. */
+export function openFirst(game: Phaser.Game, heard: ScreenMusic, open: () => void): void {
+  musicChanges(heard);
+  game.scene.getScene<ScreenChange>('screen-change').first(() => {
+    open();
+    musicScreenStands();
+  });
 }

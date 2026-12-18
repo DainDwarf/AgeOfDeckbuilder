@@ -118,7 +118,7 @@ export function openMetaScreen(
   key: MetaScreen,
   darkened: Darkened = 'screen',
 ): void {
-  changeScreen(game, darkened, () => {
+  changeScreen(game, darkened, { of: 'meta' }, () => {
     standMetaScreen(game, key);
   });
 }
