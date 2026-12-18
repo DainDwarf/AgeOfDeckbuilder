@@ -23,6 +23,9 @@ Licence shorthand: **CC0** needs nothing; **CC BY** needs the author credited, w
 - [Incompetech](https://incompetech.com/music/royalty-free/) — Kevin MacLeod's catalogue, CC BY with the attribution string the site generates per title, and a video that plays a piece of his may be claimed for it: his pieces are left out under Streamer mode.
 - [Primeval](https://ppeak.itch.io/primeval) — Preston Peak's prehistoric loops, his own terms: in a game, credited, never handed out on their own, and no one may register them for claims.
 - [OpenGameArt music](https://opengameart.org/art-search-advanced?field_art_type_tid%5B%5D=12) — many CC0 and CC BY loops.
+- [free-stock-music.com](https://www.free-stock-music.com) — free tracks by many makers, each page naming its own licence, CC BY for most, and the terms the site adds; a track's listing says whether it is registered for claims, and one that is not plays under Streamer mode.
+- [Pixabay music](https://pixabay.com/music/) — free tracks under Pixabay's own licence: in a game, changed at will, no credit asked, never handed out on their own. A shield on a track's page marks it as registered for claims, and such a track is left out under Streamer mode; a track without the shield may gain it later, so the licence record holds the day it was looked at. The site takes music a generative model made under a label its uploader sets: each track's maker is read before it enters.
+- [WOW Sound](https://wowsound.com) — music and sound effects made for games, paid by the track or the pack, the licence permanent and its tier set by the game's revenue: in any number of games, edited and looped, no credit asked, never handed out on their own nor sold as a soundtrack, never given to a model. The site says none of its catalogue is registered for claims, a streamer needing no licence of their own, and that it takes nothing a generative model made.
 
 ## Fonts
 
