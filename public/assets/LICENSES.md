@@ -176,24 +176,24 @@ Every pack in this folder is recorded here the moment it enters the repository, 
 
 ## Kevin MacLeod's music
 
-- **What:** six pieces in `store/kevin-macleod/`: _Black Bird_, _Deliberate Thought_, _Firesong_, _Lotus_, _Rite of Passage_ and _The Sky of our Ancestors_. Each is changed from his file: re-encoded to Ogg Vorbis, the silence at its two ends cut, its loudness lowered.
-- **From:** Kevin MacLeod, <https://incompetech.com/music/royalty-free/>, each piece's page by its ISRC there, USUAN1100599, USUAN1100261, USUAN1100598, USUAN1900019, USUAN1100829 and USUAN1700056; released from 2007 to 2019, the mp3 files as downloaded on 2026-12-15, _Deliberate Thought_'s on 2026-12-17.
+- **What:** five pieces in `store/kevin-macleod/`: _Black Bird_, _Firesong_, _Lotus_, _Rite of Passage_ and _The Sky of our Ancestors_. Each is changed from his file: re-encoded to Ogg Vorbis, the silence at its two ends cut, its loudness lowered.
+- **From:** Kevin MacLeod, <https://incompetech.com/music/royalty-free/>, each piece's page by its ISRC there, USUAN1100599, USUAN1100598, USUAN1900019, USUAN1100829 and USUAN1700056; released from 2009 to 2019, the mp3 files as downloaded on 2026-12-15.
 - **Licence:** CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>, as each piece's page has it: "Licensed under Creative Commons: By Attribution 4.0 License". Credit is required: each title, his name, his site, the licence, and that the files were changed, which this entry says. A video that plays his music may be claimed for it: the game leaves his pieces out under Streamer mode.
-- **Credit:** Music: Kevin MacLeod, [incompetech.com](https://incompetech.com): "Black Bird", "Deliberate Thought", "Firesong", "Lotus", "Rite of Passage" and "The Sky of our Ancestors", CC BY 4.0
+- **Credit:** Music: Kevin MacLeod, [incompetech.com](https://incompetech.com): "Black Bird", "Firesong", "Lotus", "Rite of Passage" and "The Sky of our Ancestors", CC BY 4.0
 
-## free-stock-music.com's music
+## Pixabay's music
 
-- **What:** one piece in `store/fsm-team/`: _Sun And Clouds_, by the site's own FSM Team with | e s c p |. It is changed from the site's file: re-encoded to Ogg Vorbis, the silence at its two ends cut, its loudness lowered.
-- **From:** <https://www.free-stock-music.com/sun-and-clouds.html>, released on 2018-04-17, as the team's Bandcamp page of it has it; the mp3 file as downloaded on 2026-12-17.
-- **Licence:** CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>, as the page has it: "License: Creative Commons / Attribution 4.0 International (CC BY 4.0)"; its table of uses ticks "Podcasts / Apps / Games / Audiobooks" as free with credit. The page adds two terms of its own: the track is never used "as background music for your own musical work", and never handed to a music streaming service under another artist's name. Credit is required, in the page's words: "Sun And Clouds by | e s c p | https://www.escp.space https://escp-music.bandcamp.com". The site's listing marks the track as not registered with the system that claims videos: the game plays it under Streamer mode. It was released before 2022, which is what shows that no generative model made it.
-- **Credit:** Music: "Sun And Clouds" by | e s c p |, [escp.space](https://www.escp.space), CC BY 4.0
+- **What:** four pieces in `store/pixabay/`: _Royal Baroque_, The_Mountain's; _The String Movement (Classical)_, Monument_Music's; _Historical History Documentary Music_, ViacheslavStarostin's; and _History Historical Documentary Music_, MFCC's. Each is changed from its maker's file: re-encoded to Ogg Vorbis, the silence at its two ends cut, its loudness lowered.
+- **From:** <https://pixabay.com/music/main-title-royal-baroque-310099/>, published on 2025-03-07; <https://pixabay.com/music/main-title-the-string-movement-classical-174605/>, published on 2023-11-06; <https://pixabay.com/music/main-title-historical-history-documentary-music-366065/>, published on 2025-06-30; <https://pixabay.com/music/modern-classical-history-historical-documentary-music-351821/>, published on 2025-06-02; the mp3 file of each as downloaded on 2026-12-18.
+- **Licence:** the Pixabay Content License, <https://pixabay.com/service/license-summary/>, as each piece's page has it: "Free for use under the Pixabay Content License". A game may use them, commercial or not, changed at will; never sold or handed out "on a Standalone basis". No credit is required; the Credits window gives one. Each page read "Content ID Registered" on 2026-12-18: a video that plays one may be claimed for it, and the game leaves the four out under Streamer mode. Each was published after 2022, so its date shows nothing of how it was made, and no maker says it in words: Pixabay takes music a generative model made under a label its uploader sets, none of the four pages carries one, and each maker's profile names a composer.
+- **Credit:** Music: The_Mountain, Monument_Music, ViacheslavStarostin and MFCC, via [Pixabay](https://pixabay.com/music/)
 
-## Stellardrone's music
+## WOW Sound's music
 
-- **What:** one piece in `store/stellardrone/`: _Airglow_, of the album _Light Years_. It is changed from his file: re-encoded to Ogg Vorbis, the silence at its two ends cut, its loudness lowered.
-- **From:** Stellardrone, <https://stellardrone.bandcamp.com/album/light-years>, released on 2013-06-22; the mp3 file of <https://archive.org/details/stasis017>, which the album's page names as its alternate download, as downloaded on 2026-12-17.
-- **Licence:** CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>, as the album's page links it, its maker's own note reading "Releasing all albums for free and promoting free sharing of digital copies. (CC BY 4.0)". Credit is required: the title, his name, the licence, and that the file was changed, which this entry says. Whether a video that plays it may be claimed, its maker does not say: the game leaves it out under Streamer mode. It was released before 2022, which is what shows that no generative model made it.
-- **Credit:** Music: Stellardrone, "Airglow", [stellardrone.bandcamp.com](https://stellardrone.bandcamp.com/album/light-years), CC BY 4.0
+- **What:** one piece in `store/wow-sound/`, the licence's text beside it: _Nightfall_, of the site's Medieval Music Pack, sold as "MM Nightfall FULL Loop". It is changed from the site's file: its loop laid three times end to end and faded over its last seconds, re-encoded to Ogg Vorbis, its loudness lowered.
+- **From:** W.O.W Sound Pte. Ltd., <https://wowsound.com>, the track dated 2019 by its file; the WAV file as bought and downloaded on 2026-12-18.
+- **Licence:** the site's Pay-per-track licence, Standard tier, <https://wowsound.com/terms/>, its terms as last revised on 2026-08-31 in `License.pdf`: permanent, for music in the video games of a creator earning under $100K a year, a greater revenue taking the tier above; edited, mixed and processed at will; never handed out as a file on its own nor in a soundtrack or a compilation, never used on Roblox, never given to a system that learns from sound or makes it. No credit is required; the Credits window gives one. The site says "Our tracks are not in Content ID, so there are no YouTube or streaming claims": the game plays it under Streamer mode. The site says it "does not offer AI-generated music or sound effects", and the file dates the track before 2022.
+- **Credit:** Music: WOW Sound, [wowsound.com](https://wowsound.com): "Nightfall"
 
 ## Primeval
 

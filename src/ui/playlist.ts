@@ -6,9 +6,11 @@ export type Playlist = readonly Piece[];
 
 /** The playlist the screens of the meta play, no age's. */
 export const META_PLAYLIST: Playlist = [
-  { file: 'store/fsm-team/sun-and-clouds.ogg', claimed: false },
-  { file: 'store/stellardrone/airglow.ogg', claimed: true },
-  { file: 'store/kevin-macleod/deliberate-thought.ogg', claimed: true },
+  { file: 'store/wow-sound/nightfall.ogg', claimed: false },
+  { file: 'store/pixabay/royal-baroque.ogg', claimed: true },
+  { file: 'store/pixabay/the-string-movement.ogg', claimed: true },
+  { file: 'store/pixabay/historical-history-documentary-music.ogg', claimed: true },
+  { file: 'store/pixabay/history-historical-documentary-music.ogg', claimed: true },
 ];
 
 const EARLY_AGES: Playlist = [
