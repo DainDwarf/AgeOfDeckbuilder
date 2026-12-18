@@ -12,7 +12,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **Combat's sounds, reviewed** — the near blow, the far blow, a unit killed and a capture heard again against candidates searched by what each marks; the far blow gets a sound that is not the turn's banner's whoosh, arrows and bows among its candidates.
+- **Combat's sounds, reviewed** — the near blow, the far blow and a unit killed are heard as the three files picked, the far blow sharing no file with the turn's banner, the capture kept as it is; the three prepared files stand in the store and the three they replace are gone from it, the licence record and Credits name their makers, `docs/INTERFACE.md` says what ageless means, `npm run check`, `npm test` and `npm run lint` pass and `e2e/sound.spec.ts` proves it. Doc-impact: `docs/INTERFACE.md`. [board/combats-sounds-reviewed.md](board/combats-sounds-reviewed.md)
 - **The city's sounds, reviewed** — a building built, an improvement placed, the city settled, a tile entering a border, a unit entering, a population arriving and a population killed heard again against candidates searched by what each marks.
 - **City mode's and the windows' sounds, reviewed** — city mode coming and going, a window coming and going and a card shown large heard again against candidates searched by what each marks, a deal's sound standing apart from whatever the windows become.
 - **The interface's sounds, reviewed** — the press and the switch heard again against Kenney's two interface packs whole and candidates searched by what each marks.
