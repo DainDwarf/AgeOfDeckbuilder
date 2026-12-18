@@ -186,21 +186,13 @@ declare global {
   }
 }
 
-/**
- * The sound of the game's table that holds the key among its takes; where several share the file, all
- * of them, since the key tells none from another.
- */
-function soundOf(key: string): string {
+/** The sound of the game's table that holds the key among its takes. */
+function soundOf(key: string): SoundName {
   const names = (Object.keys(SOUNDS) as SoundName[]).filter((name) =>
     SOUNDS[name].takes.includes(key),
   );
-  if (names.length === 0) throw new Error(`no sound of the game's table holds ${key}`);
-  return names.join(' or ');
-}
-
-/** What `soundOf` answers of that sound played. */
-function readAs(name: SoundName): string {
-  return soundOf(SOUNDS[name].takes[0]);
+  if (names.length !== 1) throw new Error(`${names.length} sounds of the game's table hold ${key}`);
+  return names[0];
 }
 
 /** The Sound window's rows, by the setting each sets. */
@@ -756,7 +748,7 @@ test('an attack in sight from a unit of a longer range is heard as the far blow'
 
   await openedRecorded(page, chronicle);
   await dragTiles(page, archer.tile, enemy.tile);
-  expect(await soundsPlayed(page)).toEqual([readAs('far-blow')]);
+  expect(await soundsPlayed(page)).toEqual(['far-blow']);
 
   expect(problems).toEqual([]);
 });
@@ -776,7 +768,7 @@ function pressAndStagesHeard(stages: readonly Stage[], ...between: SoundName[]):
   });
   const yields = raisedBy(stages).map((): SoundName => 'tile-yielded');
   const deal: SoundName[] = dealWaiting(outcome(stages)) ? ['deal-rising'] : [];
-  return (['press', ...yields, ...between, ...opening, ...deal] as const).map(readAs);
+  return ['press', ...yields, ...between, ...opening, ...deal];
 }
 
 /** What the end of turn on the chronicle is heard as, `between` what it holds beyond what every one does. */

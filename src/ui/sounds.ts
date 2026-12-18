@@ -62,12 +62,12 @@ export const SOUNDS: Readonly<
   press: { takes: ['store/kenney-ui-audio/mouseclick1.ogg'], loudness: 0.6, drift: 300 },
   switch: { takes: ['store/kenney-ui-audio/switch4.ogg'], loudness: 0.6, drift: 300 },
   'near-blow': {
-    takes: ['store/kenney-rpg-audio/knifeSlice.ogg', 'store/kenney-rpg-audio/knifeSlice2.ogg'],
+    takes: ['store/freesound/metallic-whoosh-240640.ogg'],
     loudness: 1,
     drift: 300,
   },
-  'far-blow': { takes: ['store/freesound/whoosh-427823.ogg'], loudness: 1, drift: 300 },
-  'unit-killed': { takes: ['store/freesound/male-death-345456.ogg'], loudness: 1, drift: 300 },
+  'far-blow': { takes: ['store/freesound/bow-and-arrow-511490.ogg'], loudness: 1, drift: 300 },
+  'unit-killed': { takes: ['store/freesound/death-grunt-416838.ogg'], loudness: 1, drift: 300 },
   capture: { takes: ['store/freesound/tom-roll-556196.ogg'], loudness: 1, drift: 300 },
   'building-stamp': {
     takes: ['store/freesound/wood-on-concrete-194693.ogg'],
@@ -162,24 +162,24 @@ export type SoundsDecoded = ReadonlyMap<string, AudioBuffer>;
 const DECODED_AT = 48000;
 
 /**
- * Every take of every sound fetched and decoded, a file several sounds share once, never handed to
- * the game, for `takeSounds` to hand it: a file that cannot be fetched rejects, and one the browser
- * cannot decode is missing.
+ * Every take of every sound fetched and decoded, never handed to the game, for `takeSounds` to hand
+ * it: a file that cannot be fetched rejects, and one the browser cannot decode is missing.
  */
 export async function decodedSounds(): Promise<SoundsDecoded> {
   const decoded = new Map<string, AudioBuffer>();
   if (typeof OfflineAudioContext === 'undefined') return decoded;
   const decoder = new OfflineAudioContext({ length: 1, sampleRate: DECODED_AT });
-  const files = new Set(Object.values(SOUNDS).flatMap(({ takes }) => takes));
   await Promise.all(
-    [...files].map(async (file) => {
-      const response = await fetch(assetAt(file));
-      if (!response.ok) throw new Error(`the sound ${file} could not be fetched`);
-      const buffer = await decoder
-        .decodeAudioData(await response.arrayBuffer())
-        .catch(() => undefined);
-      if (buffer !== undefined) decoded.set(file, buffer);
-    }),
+    Object.values(SOUNDS)
+      .flatMap(({ takes }) => takes)
+      .map(async (file) => {
+        const response = await fetch(assetAt(file));
+        if (!response.ok) throw new Error(`the sound ${file} could not be fetched`);
+        const buffer = await decoder
+          .decodeAudioData(await response.arrayBuffer())
+          .catch(() => undefined);
+        if (buffer !== undefined) decoded.set(file, buffer);
+      }),
   );
   return decoded;
 }
