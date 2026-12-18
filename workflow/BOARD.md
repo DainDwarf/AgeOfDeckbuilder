@@ -12,5 +12,8 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The sounds already picked, reviewed** — the interface's, combat's, the city's, and city mode's and the windows' sounds were picked from lists leaning to the early ages, where a UI sound effect should be ageless, linked to no content, no age and no music, and the archer's shot is the turn's banner's whoosh besides; "a lot of sounds for me to choose from", so its intake may cut it again.
+- **Combat's sounds, reviewed** — the near blow, the far blow, a unit killed and a capture heard again against candidates searched by what each marks; the far blow gets a sound that is not the turn's banner's whoosh, arrows and bows among its candidates.
+- **The city's sounds, reviewed** — a building built, an improvement placed, the city settled, a tile entering a border, a unit entering, a population arriving and a population killed heard again against candidates searched by what each marks.
+- **City mode's and the windows' sounds, reviewed** — city mode coming and going, a window coming and going and a card shown large heard again against candidates searched by what each marks, a deal's sound standing apart from whatever the windows become.
+- **The interface's sounds, reviewed** — the press and the switch heard again against Kenney's two interface packs whole and candidates searched by what each marks.
 - **A card played and a unit's walk, as a test** — each heard over whole turns, then kept, kept as an option off by default, or dropped.
