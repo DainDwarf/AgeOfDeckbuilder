@@ -360,7 +360,7 @@ const TABLES: Tables = {
 
 const NOMADIC_SCHEDULE: Schedule = {
   spacing: [6, 9],
-  window: [12, 18],
+  window: [10, 13],
   capstones: ['first-shelter'],
   entries: {
     'lean-season': 1,
