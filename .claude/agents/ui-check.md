@@ -97,7 +97,7 @@ const density = await page.evaluate(() => {
 
 ## The renderer you see is not the user's
 
-Headless Chromium draws WebGL with **SwiftShader**, a software rasteriser. The user's browser draws with a GPU. They differ in ways that show on the canvas: a rotated textured quad — the text on a fanned card — can lose triangles to transparent wedges or show a neighbouring texture on SwiftShader while the same frame is whole on hardware (Phaser 4.2.1, [phaserjs/phaser#7372](https://github.com/phaserjs/phaser/issues/7372)). Other GPUs may sit on either side; nobody has measured them.
+Headless Chromium draws WebGL with **SwiftShader**, a software rasteriser. The user's browser draws with a GPU, and the two can draw one frame differently. Other GPUs may sit on either side; nobody has measured them.
 
 So: **read the renderer once per run and write it into your report**, from the driver script —
 

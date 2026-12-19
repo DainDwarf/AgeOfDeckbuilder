@@ -25,10 +25,10 @@ Every browser call belongs to the `ui-check` agent: the Playwright driver script
 
 ## A rendering defect the agent saw
 
-The agent renders on SwiftShader, software WebGL; the user renders on a GPU, and the two can disagree at the pixel level (a rotated card's text tearing on one and not the other, phaserjs/phaser#7372). When the report holds a **rendering** defect — a torn quad, a wedge cut out of text, a letter from another object, a missing triangle, as opposed to a layout, overlap or logic finding — relay it as the agent labelled it, _seen on <renderer>; hardware unverified_, and **ask the user whether their display shows the same** at the place named. Their answer decides what it is:
+The agent renders on SwiftShader, software WebGL; the user renders on a GPU, and the two can disagree at the pixel level. When the report holds a **rendering** defect — a torn quad, a wedge cut out of text, a letter from another object, a missing triangle, as opposed to a layout, overlap or logic finding — relay it as the agent labelled it, _seen on <renderer>; hardware unverified_, and **ask the user whether their display shows the same** at the place named. Their answer decides what it is:
 
 - They see it: a bug, a `/todo` line on their word.
-- They do not: a rasteriser-dependent defect, still a line on their word — it will break on some other GPU, OS or configuration, and it blinds every screenshot the agent takes of that place — but as its own line with its own workaround, the way the tearing became _Rotated Texts stop tearing_.
+- They do not: a rasteriser-dependent defect, still a line on their word — it will break on some other GPU, OS or configuration, and it blinds every screenshot the agent takes of that place — but as its own line with its own workaround.
 
 Never code around it inside the line being delivered, and never let it change what the line was meant to build.
 
