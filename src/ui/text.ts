@@ -204,7 +204,7 @@ const TEXT = {
   'tutorial.campaign.tree':
     "This is your campaign's technology tree, age by age. A technology is learned when a chronicle of its age reaches its achievement.",
   'tutorial.campaign.available':
-    'An available technology can be learned now, by one of your chronicles reaching its achievement. Its reading tells that achievement, what it unlocks and the influence it pays.',
+    'An available technology can be learned by one of your chronicles reaching its achievement. Its reading tells that achievement, what it unlocks and the influence it pays.',
   'tutorial.campaign.pin':
     "You choose which technologies are pinned. A pinned technology's achievement is shown on the chronicle screen.",
   'tutorial.collection.collection': 'This is your collection: every card you own.',
