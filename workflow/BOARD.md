@@ -11,3 +11,5 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 - **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
 
 ## Lines
+
+- **The red unit test** — `npm test` is red on this machine in a whole run, the schedule's deal walk timing out on Vitest's 5 s limit among the run's own workers while it passes alone and on CI; the walk shortened, fewer seeds or a cap on local workers, never the per-test limit.
