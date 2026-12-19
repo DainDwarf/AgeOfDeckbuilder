@@ -13,5 +13,5 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 ## Lines
 
 - **Nomadic capstone sooner** — the Nomadic schedule's capstone window is turns 10 to 13, both ends included, and `npm test` passes. Doc-impact: none. [board/nomadic-capstone-sooner.md](board/nomadic-capstone-sooner.md)
-- Tech tree tutorial "learned now, by one of you chronicle" -> "learned by one of your chronicle"
+- **Tech tree tutorial wording** — the text table's `tutorial.campaign.available` entry reads "An available technology can be learned by one of your chronicles reaching its achievement. Its reading tells that achievement, what it unlocks and the influence it pays.", and `npm test` passes. Doc-impact: none. [board/tech-tree-tutorial-wording.md](board/tech-tree-tutorial-wording.md)
 - Cannot inspect a tech tree node's panel, need a hover safe zone like the minicards
