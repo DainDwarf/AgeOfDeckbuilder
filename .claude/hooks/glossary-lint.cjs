@@ -60,7 +60,9 @@ process.stdin.on('end', () => {
 
   const lines = added.split('\n').map((line) => {
     const excepted = new Set();
-    for (const m of line.matchAll(/glossary exception: (\S+)/g)) excepted.add(m[1].toLowerCase());
+    for (const m of line.matchAll(/glossary exception: (.+)/g)) {
+      for (const word of m[1].split(',')) excepted.add(word.trim().toLowerCase());
+    }
     return { line, excepted };
   });
 
