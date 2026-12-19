@@ -178,14 +178,14 @@ export function lyingAs(catalogue: Catalogue, played: ChronicleCard): ChronicleC
 export function goesTo(card: Card): 'discard-pile' | 'exhaust-pile' | 'nowhere' {
   switch (card.kind) {
     case 'building':
+    case 'improvement':
+    case 'unit':
       return 'exhaust-pile';
     case 'settle':
     case 'hazard':
     case 'trophy':
     case 'challenge':
       return 'nowhere';
-    case 'unit':
-    case 'improvement':
     case 'action':
     case 'instant':
       switch (keywordOf(card)) {

@@ -16,7 +16,7 @@ import { asPainted } from './pool';
 import { playSound } from './sounds';
 import { text } from './text';
 import { STANDOFF, type Tooltip } from './tooltip';
-import { ROUND } from './tray-layout';
+import { pileRound, ROUND } from './tray-layout';
 
 /** The cards a pile holds, in pile order. */
 export function pileOf(chronicle: Chronicle, pile: PileKind): readonly ChronicleCard[] {
@@ -357,7 +357,7 @@ function createPile(
 
   const place = (): void => {
     const { x, y } = trayNow().piles[pile];
-    rounded = { x: x - ROUND / 2, y: y - ROUND / 2, width: ROUND, height: ROUND };
+    rounded = pileRound({ x, y });
     placeRound(x, y);
     sign.setPosition(x, y);
     counted = count.lay(rounded, pile === 'draw-pile' ? 'left' : 'right');

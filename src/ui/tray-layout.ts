@@ -120,6 +120,11 @@ export function layOutTray(screen: Screen, smallest: number, cardHeight: number)
   };
 }
 
+/** A pile's round's box about the middle the layout gives it. */
+export function pileRound({ x, y }: Point): Box {
+  return { x: x - ROUND / 2, y: y - ROUND / 2, width: ROUND, height: ROUND };
+}
+
 /** The count of units to act's box over End turn's, centred on it, as wide as it asks. */
 export function unitsToActOver(endTurn: Box, asks: number): Box {
   return {

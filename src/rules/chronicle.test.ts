@@ -457,7 +457,7 @@ test('a unit card is played over its cost, one population fewer, and the unit en
   const held = playedOver(city, aimedAtNothing(city));
   const [, , fewer, entering] = held;
 
-  expect(held.map(({ name }) => name)).toEqual(['discarded', 'stock', 'population', 'enter']);
+  expect(held.map(({ name }) => name)).toEqual(['exhausted', 'stock', 'population', 'enter']);
   expect(fewer.chronicle.population).toBe(2);
   expect(fewer.chronicle.units).toEqual([]);
   expect(entering).toMatchObject({ tile: CITY });

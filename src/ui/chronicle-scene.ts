@@ -97,6 +97,7 @@ import { createModeFrame, createSettlePanel } from './standing';
 import { createSummary } from './summary';
 import { text } from './text';
 import { createTooltip } from './tooltip';
+import { pileRound } from './tray-layout';
 import { createTurnBanner } from './turn-banner';
 import { type ChronicleThings, tutorialShown } from './tutorial';
 import { shownAbout } from './tutorial-layout';
@@ -897,6 +898,7 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       settlePanel: () => settlePanel.box(),
       hand: () => hand.restingBox(),
       endTurn: () => trayNow().endTurn,
+      exhaustPile: () => pileRound(trayNow().piles['exhaust-pile']),
       cityPanel: () => cityPanel.box(),
       cityTile: () => {
         const { city } = this.current;

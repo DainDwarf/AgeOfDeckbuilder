@@ -197,8 +197,8 @@ export type Card = {
   readonly counters?: Counters;
   readonly becomes?: CardId;
 } & (
-  | ({ readonly kind: 'settle' | 'building' } & Aim)
-  | ({ readonly kind: 'improvement' | 'action' | 'instant' } & Keyword & Aim)
+  | ({ readonly kind: 'settle' | 'building' | 'improvement' } & Aim)
+  | ({ readonly kind: 'action' | 'instant' } & Keyword & Aim)
   | UnitCard
   | { readonly kind: 'hazard'; readonly strikes: Strike }
   | ({ readonly kind: 'trophy'; readonly influence: number } & Aim)
@@ -240,10 +240,10 @@ export function strikeOf(card: Card): Strike | undefined {
 }
 
 /**
- * What a unit card is past its cost: its keyword, and how it enters its unit, on its city's tile or,
- * for a kind that stands on the water alone, at the tile it is aimed at.
+ * What a unit card is past its cost: how it enters its unit, on its city's tile or, for a kind that
+ * stands on the water alone, at the tile it is aimed at.
  */
-export type UnitCard = { readonly kind: 'unit' } & Keyword & (UnitEntry | AimedUnitEntry);
+export type UnitCard = { readonly kind: 'unit' } & (UnitEntry | AimedUnitEntry);
 
 /**
  * How a unit card enters its unit on the tile of the city named: what blocks it there, and its effect
@@ -273,14 +273,14 @@ type Keyword =
 /** The keyword a card carries, and nothing for one carrying neither or of a kind that carries none. */
 export function keywordOf(card: Card): 'exhaust' | 'banish' | undefined {
   switch (card.kind) {
-    case 'unit':
-    case 'improvement':
     case 'action':
     case 'instant':
       if (card.exhaust === true) return 'exhaust';
       return card.banish === true ? 'banish' : undefined;
     case 'settle':
+    case 'unit':
     case 'building':
+    case 'improvement':
     case 'hazard':
     case 'trophy':
     case 'challenge':

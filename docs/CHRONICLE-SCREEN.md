@@ -90,7 +90,7 @@ When the chronicle screen stands on the settle phase, the settle phase's tutoria
 
 **The unit's tutorial** is raised the first time a unit of the player's is selected on a turn, by whatever press selects it; a unit selected on the settle phase, where it lights nothing, meets nothing. Its paragraphs talk about the unit selected, move's reading on the summary and action's reading on the summary, in that order, and its sign is the units' shield, the one the count of units to act wears. The unit stays selected under it, and being aimed where it was.
 
-**The unit card's tutorial** is raised the first time a unit card stands in the hand. Its paragraphs talk about that card, the first unit card in the hand's order, and about idle's reading on the resource bar, in that order, and its sign is the units' shield.
+**The unit card's tutorial** is raised the first time a unit card stands in the hand. Its paragraphs talk about that card, the first unit card in the hand's order, about idle's reading on the resource bar and about the exhaust pile, in that order, and its sign is the units' shield.
 
 **The worker action's tutorial** is raised the first time an action card played through a worker stands in the hand. Its paragraphs talk about that card, the first such card in the hand's order, and about the first of the player's workers the screen shows, in the order they entered the map, in that order, and its sign is action's. Where the screen shows no worker of the player's, the second paragraph's panel stands on the screen's middle with no arrow.
 

@@ -672,7 +672,7 @@ test('a unit of the player’s out of the frame selected by the units count rais
   expect(problems).toEqual([]);
 });
 
-test('a chronicle opened on turn 1 with a unit card and a worker action in hand raises the unit card’s tutorial and then the worker action’s, each card lifted out of the lane while its paragraph stands, whatever the pointer does, and back in it as the next is taken; beside idle’s reading and then the worker of the player’s in turn, both kept seen in the save', async ({
+test('a chronicle opened on turn 1 with a unit card and a worker action in hand raises the unit card’s tutorial and then the worker action’s, each card lifted out of the lane while its paragraph stands, whatever the pointer does, and back in it as the next is taken; beside idle’s reading, the exhaust pile and then the worker of the player’s in turn, both kept seen in the save', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -696,7 +696,7 @@ test('a chronicle opened on turn 1 with a unit card and a worker action in hand 
   const card = await tutorialBeside(page, [unitCard]);
   expect(card.read).toEqual({
     name: text('tutorial.unit-card.name'),
-    place: text('tutorial.place', { at: 1, of: 2 }),
+    place: text('tutorial.place', { at: 1, of: 3 }),
     paragraph: text('tutorial.unit-card.card'),
     button: text('tutorial.next'),
   });
@@ -715,15 +715,29 @@ test('a chronicle opened on turn 1 with a unit card and a worker action in hand 
     page,
     {
       ...card.read,
-      place: text('tutorial.place', { at: 2, of: 2 }),
+      place: text('tutorial.place', { at: 2, of: 3 }),
       paragraph: text('tutorial.unit-card.idle'),
-      button: text('tutorial.got-it'),
     },
     ['reading-idle', unitCard],
   );
   expect(idle.thing(unitCard).scale).toBe(1);
   const idleReading = idle.thing('reading-idle').boundsOnScreen;
   expect(idle.panel.y).toBeGreaterThan(idleReading.y + idleReading.height);
+
+  await click(page, 'tutorial-button');
+  const exhausted = await tutorialReading(
+    page,
+    {
+      ...card.read,
+      place: text('tutorial.place', { at: 3, of: 3 }),
+      paragraph: text('tutorial.unit-card.exhausted'),
+      button: text('tutorial.got-it'),
+    },
+    ['exhaust-pile-round'],
+  );
+  expect(exhausted.panel.y + exhausted.panel.height).toBeLessThan(
+    exhausted.thing('exhaust-pile-round').boundsOnScreen.y,
+  );
 
   await click(page, 'tutorial-button');
   const action = await tutorialReading(

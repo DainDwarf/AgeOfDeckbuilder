@@ -148,6 +148,8 @@ const TEXT = {
   'tutorial.unit-card.card':
     "A unit card turns one idle population of your city into a unit. The unit enters the map on your city's tile.",
   'tutorial.unit-card.idle': 'A unit card is refused when your city has no idle population.',
+  'tutorial.unit-card.exhausted':
+    'A card that places something on the map, a unit, a building or an improvement, is exhausted once played. It goes to the exhaust pile instead of the discard pile.',
   'tutorial.worker-action.name': 'Worker action',
   'tutorial.worker-action.card':
     "A worker action is played through a worker, and spends the worker's action.",
@@ -225,9 +227,9 @@ const TEXT = {
   'kind.terrain': 'Terrain',
   'kind.feature': 'Feature',
   'kind-tooltip.settle': 'Played on the settle phase only',
-  'kind-tooltip.unit': 'One idle population becomes the unit',
+  'kind-tooltip.unit': 'Played once: one idle population becomes the unit',
   'kind-tooltip.building': 'Built once by a worker on a tile inside your border',
-  'kind-tooltip.improvement': 'Placed by a worker, spending its action',
+  'kind-tooltip.improvement': 'Placed once by a worker, spending its action',
   'kind-tooltip.worker-action': 'Played through a worker, spending its action',
   'kind-tooltip.instant': 'An immediate effect, needing no unit',
   'kind-tooltip.hazard': 'Strikes each turn it stays in your hand',

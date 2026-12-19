@@ -85,7 +85,7 @@ Each row lists the forbidden near-synonyms so the review and the lint hook can c
 | **add** | To put a new card on a pile or into the collection, or a card of the collection into a deck. | lay (for a card), put (for a card on a pile), gain (for a card), give (for a card), insert, shuffle in |
 | **remove** | To take a card out of a deck, the reverse of add, or a layer off a tile. | destroy, sacrifice, trash, clear, strip |
 | **become** | A keyword on a card: played, it goes to its pile as the card it names. | flip, transform (for a card), toggle |
-| **exhaust** | A keyword on a card, and a building card's own once played: played, it goes to the exhaust pile instead of the discard pile. | single use, one-use, consume, consumed, exile, remove (for a card played), spend (for a card) |
+| **exhaust** | A keyword on a card, and a building card's, an improvement card's and a unit card's own once played: played, it goes to the exhaust pile instead of the discard pile. | single use, one-use, consume, consumed, exile, remove (for a card played), spend (for a card) |
 | **exhaust pile** | The cards exhausted this chronicle, out of the cycle and kept in view. | removed pile, used pile, exile pile, void |
 | **banish** | To take a card out of the chronicle for good: a keyword on a card, and a settle card's own once played, a trophy's once played and a hazard's once paid. | gone (for a card), vanish, purge, burn, destroy (for a card) |
 | **counter** | A named number a card carries in a chronicle, declared by its content. | token, charge, variable |

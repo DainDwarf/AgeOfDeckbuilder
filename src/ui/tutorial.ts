@@ -50,6 +50,7 @@ export type ChronicleThings = {
   readonly settlePanel: () => Box;
   readonly hand: () => Box | undefined;
   readonly endTurn: () => Box;
+  readonly exhaustPile: () => Box;
   readonly cityPanel: () => Box;
   /**
    * The player's city's own tile, as far as the screen shows it; nothing while it has none or the
@@ -339,6 +340,7 @@ function told(
         paragraphs: [
           { says: text('tutorial.unit-card.card'), card: 'unit' },
           { says: text('tutorial.unit-card.idle'), about: () => things.reading('idle') },
+          { says: text('tutorial.unit-card.exhausted'), about: things.exhaustPile },
         ],
       };
     case 'worker-action':

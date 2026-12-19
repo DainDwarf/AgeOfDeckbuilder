@@ -681,7 +681,8 @@ test('a unit card turns one population into a unit on the city tile', () => {
   expect(after.units[0].faction).toBe('player');
   expect(after.resources.food).toBe(0);
   expect(after.hand).toEqual([]);
-  expect(idsOf(after.discardPile)).toEqual(['PH_Worker']);
+  expect(after.discardPile).toEqual([]);
+  expect(idsOf(after.exhaustPile)).toEqual(['PH_Worker']);
 });
 
 test('a unit card is refused while a unit already stands on the city tile', () => {
@@ -713,6 +714,22 @@ test('a building card builds its building on a tile inside the border where a wo
   expect(idsOf(after.exhaustPile)).toEqual(['PH_Farm']);
   expect(unitNamed(after, 1).tile).toEqual({ q: 1, r: 0 });
   expect(actionOf(after, 1)).toBe(actionOf(city, 1) - 1);
+});
+
+test('a unit card and an improvement card, played, lie on the exhaust pile and never come around; discarded unplayed, each comes around', () => {
+  const at = { q: 1, r: 0 };
+  const city = workedTile(at, 'hills', {
+    hand: ['PH_Worker', 'PH_Mine', 'PH_Harvest'],
+    resources: onlyStocks({ food: FOOD.food, production: 3 }),
+  });
+
+  const entered = outcome(apply(CATALOGUE, city, aimedAtNothing(city)));
+  const mined = outcome(apply(CATALOGUE, entered, aimedAt(entered, at)));
+  const cycled = endedTurn(endedTurn(mined));
+
+  expect(idsOf(cycled.hand)).toEqual(['PH_Harvest']);
+  expect(idsOf(cycled.exhaustPile)).toEqual(['PH_Worker', 'PH_Mine']);
+  expect(idsOf(endedTurn(city).hand).sort()).toEqual(['PH_Harvest', 'PH_Mine', 'PH_Worker']);
 });
 
 test('a building card is refused on a tile no worker stands on, and with no tile at all', () => {
@@ -824,7 +841,8 @@ test('the mine card places a mine on the hills a worker stands on, inside the bo
     expect(tileAt(after.tiles, at)?.improvements).toEqual(['PH_Mine']);
     expect(after.resources.production).toBe(0);
     expect(after.hand).toEqual([]);
-    expect(idsOf(after.discardPile)).toEqual(['PH_Mine']);
+    expect(after.discardPile).toEqual([]);
+    expect(idsOf(after.exhaustPile)).toEqual(['PH_Mine']);
     expect(unitNamed(after, 1).tile).toEqual(at);
     expect(actionOf(after, 1)).toBe(actionOf(city, 1) - 1);
   }
@@ -922,7 +940,8 @@ test('the stake card places a stake on every terrain a worker of the player’s 
     expect(admittedTiles(city, 'PH_Stake')).toEqual([at]);
     expect(tileAt(after.tiles, at)?.improvements).toEqual(['PH_Stake']);
     expect(after.resources.production).toBe(0);
-    expect(idsOf(after.discardPile)).toEqual(['PH_Stake']);
+    expect(after.discardPile).toEqual([]);
+    expect(idsOf(after.exhaustPile)).toEqual(['PH_Stake']);
     expect(unitNamed(after, 1).tile).toEqual(at);
     expect(actionOf(after, 1)).toBe(actionOf(city, 1) - 1);
   }
@@ -1466,7 +1485,8 @@ test('the refresh instant leaves a worker’s spent action spent, and the card r
   expect(pointsOf(moved, 1)).toBeLessThan(WORKER_STATS.move);
   expect(pointsOf(mined, 1)).toBe(0);
   expect(pointsOf(refreshed, 1)).toBe(WORKER_STATS.move);
-  expect(idsOf(refreshed.discardPile)).toEqual(['PH_Mine', 'PH_March']);
+  expect(idsOf(refreshed.exhaustPile)).toEqual(['PH_Mine']);
+  expect(idsOf(refreshed.discardPile)).toEqual(['PH_March']);
   expect(actionOf(refreshed, 1)).toBe(0);
   expect(refusedFor(refreshed, 'PH_Stake', at)).toBe('worker-spent');
 });
@@ -2413,7 +2433,7 @@ test('a worker embarked plays a card through itself where the card’s own reaso
 
   const stages = apply(CATALOGUE, ticked, aimedAt(ticked, coast));
 
-  expect(namesOf(stages)).toEqual(['played', 'discarded', 'action-spent', 'retiled']);
+  expect(namesOf(stages)).toEqual(['played', 'exhausted', 'action-spent', 'retiled']);
   expect(tileAt(outcome(stages).tiles, coast)?.improvements).toEqual(['PH_Weir']);
 });
 
@@ -2444,7 +2464,7 @@ test('a unit card of a kind that stands on the water alone is refused for the po
   const after = outcome(stages);
   const skiff = unitNamed(after, 1);
 
-  expect(namesOf(stages)).toEqual(['played', 'discarded', 'stock', 'population', 'enter']);
+  expect(namesOf(stages)).toEqual(['played', 'exhausted', 'stock', 'population', 'enter']);
   expect(after.population).toBe(city.population - 1);
   expect(after.assigned).toEqual(city.assigned);
   expect(skiff).toEqual({
