@@ -12,7 +12,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The city's sounds, reviewed** — a building built, an improvement placed, a population arriving and a population killed are heard as the four files picked, a population arriving at four fifths of its file; the city settled, a tile entering a border and a unit entering kept as they are; the four prepared files stand in the store and the four they replace are gone from it, Kenney's RPG Audio with them; the licence record and Credits name their makers; `npm run check`, `npm test` and `npm run lint` pass and `e2e/sound.spec.ts` proves it. Doc-impact: none. [board/the-citys-sounds-reviewed.md](board/the-citys-sounds-reviewed.md)
 - **City mode's and the windows' sounds, reviewed** — city mode coming and going, a window coming and going and a card shown large heard again against candidates searched by what each marks, a deal's sound standing apart from whatever the windows become.
 - **The interface's sounds, reviewed** — the press and the switch heard again against Kenney's two interface packs whole and candidates searched by what each marks.
 - **A card played and a unit's walk, as a test** — each heard over whole turns, then kept, kept as an option off by default, or dropped.
