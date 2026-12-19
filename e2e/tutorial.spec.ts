@@ -106,6 +106,7 @@ import {
   settlingOn,
   sitesOf,
   standing,
+  stoppedTurn,
   summaryRead,
   take,
   tileOnScreen,
@@ -1455,7 +1456,7 @@ test('the capstone landing on an End turn press raises the capstone’s tutorial
 
   await openSaved(page, before, campaign);
   expect(await standing(page, 'tutorial')).toBe(false);
-  await click(page, 'end-turn');
+  await stoppedTurn(page);
   await expect.poll(() => standing(page, 'tutorial')).toBe(true);
   await rested(page);
 

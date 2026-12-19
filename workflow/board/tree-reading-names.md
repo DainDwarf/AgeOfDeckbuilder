@@ -41,6 +41,7 @@ No player-facing text changes: the reading's entries stand as they read.
 - The reading lives in the tree's scrolled root; the tree does not move while a reading stands (a drag and the pan keys lower it), but a window resize does lay the room out again: the small cards follow their names then.
 - Hovers and tooltips under a rising scrim end through the game's own pointer reading, never Phaser's over and out: `docs/PHASER.md`, the two pointer entries (`followPointer` in `src/ui/pointer.ts`).
 - The proof test today asserts the opposite: "the pointer on a round raises its reading … and takes it down as it leaves the round, onto the reading itself included" in `e2e/tree.spec.ts`.
+
 **Plan:**
 
 1. The reading takes the pointer and the bridge stands from the round's middle to it; the reading stands and goes down by the rule above, the drag and the pan keys lowering it as today. Leaves the reading reachable, its names still inert.

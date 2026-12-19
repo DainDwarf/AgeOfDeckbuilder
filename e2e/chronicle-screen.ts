@@ -1876,8 +1876,11 @@ export async function framesUntil<T = undefined>(
   }
 }
 
-/** How long of the page's clock `framesUntil` moves before it gives up. */
-const FRAMES_UNTIL_BUDGET = 6000;
+/**
+ * How long of the page's clock `framesUntil` moves before it gives up: longer than a whole end of turn
+ * on the designed speed, which a wait for the capstone's window plays through.
+ */
+const FRAMES_UNTIL_BUDGET = 16000;
 
 /**
  * The game loop's frame count: one that no stride moves is a loop a throw in a step has stopped, as
