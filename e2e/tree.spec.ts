@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { CATALOGUE } from '../src/content/catalogue';
-import { available } from '../src/rules/campaign';
+import { available, type Campaign } from '../src/rules/campaign';
 import {
   ageOf,
   ageUnlockedBy,
@@ -14,6 +14,7 @@ import { DEFAULTS } from '../src/ui/bindings';
 import { buildingFace, cardFaceAtStart, type Face } from '../src/ui/face';
 import { medallionFrameOf } from '../src/ui/medallion-picture';
 import { achievementGoal, technologyName, text } from '../src/ui/text';
+import { referencesIn } from '../src/ui/text-run';
 import { learnedWithNeeds } from '../tools/learned-with-needs';
 import {
   cardOnFace,
@@ -65,6 +66,22 @@ function severalAvailable() {
   expect(available(CATALOGUE, SEVERAL, campaign.technologies)).toBe(true);
   expect(campaign.technologies).toContain(TECHNOLOGY);
   return campaign;
+}
+
+/**
+ * On a campaign, the first technology it holds available beside `SEVERAL` that unlocks a card whose
+ * face draws a name, in its rules or as what it goes on, and that card.
+ */
+function namingBeside(campaign: Campaign): { technology: string; card: string } {
+  for (const [technology, { unlocks }] of Object.entries(CATALOGUE.technologies)) {
+    if (technology === SEVERAL || campaign.technologies.includes(technology)) continue;
+    if (!available(CATALOGUE, technology, campaign.technologies)) continue;
+    for (const card of Object.keys(unlocks.cards)) {
+      const { rules, goesOn } = cardFaceAtStart(CATALOGUE, card, undefined);
+      if (referencesIn(rules).length + goesOn.length > 0) return { technology, card };
+    }
+  }
+  throw new Error('no technology available beside SEVERAL unlocks a card whose face draws a name');
 }
 
 /** The frame a medallion picturing that face holds. */
@@ -165,7 +182,7 @@ test('a technology stands as a round holding the art of the first card it unlock
   expect(problems).toEqual([]);
 });
 
-test('the pointer on a round raises its reading beside it at once, its name, its goal and what it unlocks; the reading stands with the pointer off the round’s circle toward it and on it, a rest on a card’s name raises that card small, the pointer on the small card keeps both up, the pointer leaving them takes both down, and a right click on the name shows the card large', async ({
+test('the pointer on a round raises its reading beside it at once, its name, its goal and what it unlocks; the reading stands with the pointer off the round’s circle toward it and on it, a rest on a card’s name raises that card small, the pointer on the small card keeps both up, the pointer leaving them takes both down, a right click on the name shows the card large, and the pointer on a name the small card draws keeps both up', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -224,6 +241,30 @@ test('the pointer on a round raises its reading beside it at once, its name, its
   await expect.poll(() => cardOnFace(page, 'inspection')).toBe(SEVERAL_CARDS[0]);
   await rested(page);
   expect(await standing(page, reading)).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => standing(page, 'inspection')).toBe(false);
+
+  const { technology: naming, card: named } = namingBeside(campaign);
+  const namingReading = `${medallion(naming)}-reading`;
+  const namingRound = await onScreen(page, `${medallion(naming)}-round`);
+  await page.mouse.move(namingRound.x, namingRound.y);
+  await rested(page);
+  const unlocking = (await readings(page, [namingReading]))(namingReading);
+  const unlocked =
+    unlocking.namesOnScreen[
+      unlocking.references.findIndex(
+        (reference) => reference.kind === 'card' && reference.id === named,
+      )
+    ];
+  await page.mouse.move(unlocked.x, unlocked.y);
+  await expect.poll(() => cardOnFace(page, 'small-card-0')).toBe(named);
+  const raised = (await readings(page, ['small-card-0']))('small-card-0');
+  await page.mouse.move(raised.onScreen.x, raised.onScreen.y, { steps: 5 });
+  const [onSmall] = raised.namesOnScreen;
+  await page.mouse.move(onSmall.x, onSmall.y, { steps: 5 });
+  await reacted(page);
+  const kept = await readings(page, [namingReading, 'small-card-0']);
+  expect([kept(namingReading).standing, kept('small-card-0').standing]).toEqual([true, true]);
 
   expect(problems).toEqual([]);
 });

@@ -32,7 +32,7 @@ export type SmallCards = {
   follow(): void;
   /** The whole chain taken down at once. */
   down(): void;
-  /** Whether the pointer is on a small card of the chain, as `followPointer` last read it. */
+  /** Whether the pointer is on a small card of the chain or a name it draws, as `followPointer` read it. */
   readonly pointed: boolean;
 };
 
@@ -242,7 +242,7 @@ export function createSmallCards(
     follow,
     down,
     get pointed() {
-      return chain.some((link) => link.onCard);
+      return pointer().level >= 0;
     },
   };
 }
