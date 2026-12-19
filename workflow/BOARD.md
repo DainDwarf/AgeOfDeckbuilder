@@ -12,7 +12,7 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- Change units and improvements so that they are exhausted too
+- **Units and improvements exhausted** — a unit card and an improvement card played go to the exhaust pile as a building card does, the exhausting each kind's own and neither kind carrying a keyword; the two kinds' tooltips say once, and the unit card's tutorial gains a third paragraph beside the exhaust pile; `npm run check`, `npm test` and `npm run lint` pass, and `e2e/tutorial.spec.ts` passes. Doc-impact: `docs/CHRONICLE.md`, `docs/GLOSSARY.md`, `docs/CHRONICLE-SCREEN.md`. [board/units-improvements-exhausted.md](board/units-improvements-exhausted.md)
 - **Storytelling** — a Stone Age science card rewarded by the Fire technology, that is exhausted on use and lets you pick an exhausted card.
 - Nomadic capstone sooner?
 - Tech tree tutorial "learned now, by one of you chronicle" -> "learned by one of your chronicle"
