@@ -12,4 +12,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- Cannot inspect a tech tree node's panel, need a hover safe zone like the minicards
+- **The tree's reading names** — a technology's reading stands while the pointer is on its round, on the bridge from the round, on the reading or on a small card raised from it; a name in the reading raises its small card on a rest and shows it large on a right click; `e2e/tree.spec.ts` proves it, and `npm test` passes. Doc-impact: `docs/META-SCREENS.md`, `docs/PRESSES.md`. [board/tree-reading-names.md](board/tree-reading-names.md)
