@@ -12,6 +12,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- Nomadic capstone sooner?
+- **Nomadic capstone sooner** — the Nomadic schedule's capstone window is turns 10 to 13, both ends included, and `npm test` passes. Doc-impact: none. [board/nomadic-capstone-sooner.md](board/nomadic-capstone-sooner.md)
 - Tech tree tutorial "learned now, by one of you chronicle" -> "learned by one of your chronicle"
 - Cannot inspect a tech tree node's panel, need a hover safe zone like the minicards
