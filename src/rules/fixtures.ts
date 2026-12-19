@@ -22,6 +22,7 @@ import {
   movePointsSpent,
   outside,
   placesImprovement,
+  putsOneExhaustedOnTop,
   refreshed,
   settlesCity,
   slotFree,
@@ -110,6 +111,7 @@ import {
   type Chronicle,
   type ChronicleAchievement,
   type ChronicleCard,
+  type ChroniclePiles,
   type CitySection,
   cardsInPiles,
   cityOn,
@@ -681,6 +683,12 @@ const TABLES: Omit<Tables, 'technologies'> = {
       effect: (_catalogue, paid, key) => discarded(paid, [key]),
     },
     PH_Augury: { kind: 'instant', cost: { science: 1 }, ...drawsOneOfTheTop(AUGURED) },
+    PH_Retelling: {
+      kind: 'instant',
+      cost: { science: 1 },
+      exhaust: true,
+      ...putsOneExhaustedOnTop(),
+    },
     PH_Blank: {
       kind: 'instant',
       cost: {},
@@ -1404,7 +1412,7 @@ export function preparing(enemy: Standing): Standing {
 }
 
 /** A pile of a chronicle, by the field it stands under. */
-export type ChroniclePile = 'drawPile' | 'hand' | 'discardPile' | 'exhaustPile';
+export type ChroniclePile = keyof ChroniclePiles;
 
 /**
  * What a fixture authors on the chronicle it asks for: its state, the units standing on it, and the

@@ -4,6 +4,7 @@ import {
   aimOf,
   built,
   cardDealOf,
+  dealingCardAndDeal,
   discarded,
   goesTo,
   lyingAs,
@@ -129,7 +130,6 @@ import {
   capstoneLanded,
   cardKeyed,
   cityRows,
-  dealingCard,
   dealWaiting,
   FIRST_KEY,
   keysDealt,
@@ -893,6 +893,7 @@ function chartedOn(stage: Change): TileCoords | undefined {
     case 'population':
     case 'assigned':
     case 'added':
+    case 'put':
     case 'drawn':
     case 'discarded':
     case 'exhausted':
@@ -1184,11 +1185,7 @@ function take(catalogue: Catalogue, chronicle: Chronicle, at: number): Sequence 
       return followed<Stage>(rewarding, (left) => openedUnlessDealt(catalogue, left));
     }
     case 'card': {
-      const card = dealingCard(chronicle, deal);
-      const dealing = cardDealOf(cardOf(catalogue, card.id));
-      if (dealing === undefined) {
-        refuse(catalogue, `the card ${card.id} stands a deal and deals nothing`);
-      }
+      const { card, dealing } = dealingCardAndDeal(catalogue, chronicle, deal);
       return grouped(
         { name: 'choice' },
         course(chronicle, [

@@ -119,6 +119,7 @@ function changeRead(stage: Change, next: Stage | undefined): Read | undefined {
     case 'population':
     case 'assigned':
     case 'added':
+    case 'put':
     case 'drawn':
     case 'discarded':
     case 'exhausted':

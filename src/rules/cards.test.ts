@@ -375,7 +375,7 @@ test('a card that deals stands its deal over the top of the draw pile in pile or
   for (const command of others) expect(stagedBy(dealt, command)).toEqual(['refused']);
 });
 
-test('the take of a card’s deal sends the card that dealt to the discard pile, draws the card chosen, and shuffles the others back into the draw pile from the seed', () => {
+test('the take of the deal of a card that deals the top of the draw pile sends the card that dealt to the discard pile, draws the card chosen, and shuffles the others back into the draw pile from the seed', () => {
   const city = cityOf(['urban'], {
     hand: ['PH_Augury'],
     drawPile: ['PH_Farm', 'PH_Mine', 'PH_Stake', 'PH_Snare', 'PH_Lodge'],
@@ -429,7 +429,7 @@ test('a draw pile short of the cards a card deals has the discard pile shuffled 
   ]);
 });
 
-test('a card that deals is blocked while the draw pile and the discard pile are both empty, and its play refused', () => {
+test('a card that deals the top of the draw pile is blocked while the draw pile and the discard pile are both empty, and its play refused', () => {
   const bare = cityOf(['urban'], {
     hand: ['PH_Augury', 'PH_Harvest'],
     exhaustPile: ['PH_Mine'],
@@ -437,6 +437,38 @@ test('a card that deals is blocked while the draw pile and the discard pile are 
   });
 
   expect(refusalOf(CATALOGUE, bare, 'PH_Augury').blocked).toEqual(['no-card']);
+  expect(stagedBy(bare, aimedAtNothing(bare))).toEqual(['refused']);
+});
+
+test('a card that deals the exhaust pile deals every card it holds in its order, and the take puts the card chosen on top of the draw pile, the others and the card that dealt exhausted; an empty exhaust pile blocks it', () => {
+  const city = cityOf(['urban'], {
+    hand: ['PH_Retelling', 'PH_Harvest'],
+    drawPile: ['PH_Farm'],
+    exhaustPile: ['PH_Mine', 'PH_Retelling', 'PH_Lodge'],
+    resources: science(1),
+  });
+  const bare = cityOf(['urban'], {
+    hand: ['PH_Retelling', 'PH_Harvest'],
+    drawPile: ['PH_Farm'],
+    resources: science(1),
+  });
+  const [retelling, harvest] = city.hand;
+  const [first, chosen, last] = city.exhaustPile;
+  const dealt = outcome(apply(CATALOGUE, city, aimedAtNothing(city)));
+
+  const stages = apply(CATALOGUE, dealt, { type: 'take', at: 1 });
+  const taken = outcome(stages);
+
+  expect(dealt.deals).toEqual([
+    { of: 'card', card: retelling.key, dealt: keysOf(city.exhaustPile) },
+  ]);
+  expect(namesOf(stages)).toEqual(['choice', 'taken', 'exhausted', 'put']);
+  expect([taken.hand, taken.drawPile, taken.exhaustPile]).toEqual([
+    [harvest],
+    [chosen, ...city.drawPile],
+    [first, last, retelling],
+  ]);
+  expect(refusalOf(CATALOGUE, bare, 'PH_Retelling').blocked).toEqual(['no-exhausted-card']);
   expect(stagedBy(bare, aimedAtNothing(bare))).toEqual(['refused']);
 });
 

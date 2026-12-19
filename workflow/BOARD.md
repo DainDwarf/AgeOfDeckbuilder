@@ -12,7 +12,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **Storytelling** — Storytelling stands in the Stone Age's catalogue, a second card the Fire technology unlocks: an instant costing science that carries exhaust, deals the cards of the exhaust pile and puts the one chosen on top of the draw pile, refused while the exhaust pile is empty; the mechanism is held by one test on the fixture, and the glossary holds **put**; `npm run check`, `npm test` and `npm run lint` pass, and `e2e/storytelling.spec.ts` passes. Doc-impact: `docs/ages/STONE.md`, `docs/GLOSSARY.md`, `docs/LOOK.md`, `docs/CHRONICLE-SCREEN.md`. [board/storytelling.md](board/storytelling.md)
 - Nomadic capstone sooner?
 - Tech tree tutorial "learned now, by one of you chronicle" -> "learned by one of your chronicle"
 - Cannot inspect a tech tree node's panel, need a hover safe zone like the minicards

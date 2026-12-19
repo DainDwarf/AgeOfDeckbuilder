@@ -12,6 +12,7 @@ import {
   healthLost,
   inside,
   placesImprovement,
+  putsOneExhaustedOnTop,
 } from '../rules/cards';
 import type {
   Age,
@@ -611,6 +612,12 @@ export const STONE: Slice = {
         effect: (_catalogue, paid, key) =>
           followed(discarded(paid, [key]), (left) => gained(left, { science: 1 })),
       },
+      storytelling: {
+        kind: 'instant',
+        cost: { science: 3 },
+        exhaust: true,
+        ...putsOneExhaustedOnTop(),
+      },
       heal: {
         kind: 'instant',
         cost: { food: 2 },
@@ -1012,7 +1019,7 @@ export const STONE: Slice = {
       herbalism: { needs: ['settlement'], unlocks: { cards: { heal: 1 } } },
       agriculture: { needs: ['settlement'], unlocks: { cards: { farm: 1 } } },
       trapping: { needs: ['settlement'], unlocks: { cards: { trapping: 1 } } },
-      fire: { needs: ['settlement'], unlocks: { cards: { fire: 1 } } },
+      fire: { needs: ['settlement'], unlocks: { cards: { fire: 1, storytelling: 1 } } },
       irrigation: { needs: ['agriculture', 'herbalism'], unlocks: { cards: { irrigation: 1 } } },
       domestication: { needs: ['trapping', 'agriculture'], unlocks: { cards: { pasture: 1 } } },
       'bow-and-arrow': { needs: ['trapping'], unlocks: { cards: { archer: 1 } } },

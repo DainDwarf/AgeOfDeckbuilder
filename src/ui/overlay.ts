@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { dealtCards } from '../rules/cards';
 import type { Catalogue } from '../rules/catalogue';
 import { answerCost, answerOf, answerRefusal, offered } from '../rules/schedule';
 import { type Group, type Stage, walked } from '../rules/stages';
@@ -9,7 +10,6 @@ import {
   capstoneLanded,
   type Deal,
   dealingCard,
-  dealtCards,
   dealWaiting,
   type Ending,
   NO_REFUSAL,
@@ -1407,7 +1407,7 @@ function dealt(catalogue: Catalogue, chronicle: Chronicle, deal: Deal): Dealt {
       return {
         heading: cardName(dealingCard(chronicle, deal).id),
         lore: text('deal.card'),
-        entries: dealtCards(chronicle, deal).map((card, at) =>
+        entries: dealtCards(catalogue, chronicle, deal).map((card, at) =>
           offeredCard(cardFace(catalogue, card, building), at, 1),
         ),
       };

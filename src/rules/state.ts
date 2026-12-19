@@ -65,8 +65,8 @@ export type Rewards = Readonly<Record<CardId, number>>;
 
 /**
  * One deal waiting on the take: an event, which deals its answers; a capture's rewards, under the
- * building captured; or the cards of the draw pile a card of the hand deals, the card and the cards
- * dealt by key, in the order dealt.
+ * building captured; or the cards of a pile a card of the hand deals, the card and the cards dealt by
+ * key, in the order dealt.
  */
 export type Deal =
   | { readonly of: 'event'; readonly event: string }
@@ -229,6 +229,7 @@ export type Block =
   | 'city'
   | 'hand'
   | 'no-card'
+  | 'no-exhausted-card'
   | 'played-by-nothing'
   | 'no-camp-tile'
   | TileBlock;
@@ -287,10 +288,11 @@ export function capstoneLanded(chronicle: Pick<Chronicle, 'turn' | 'timeline'>):
   return chronicle.turn >= chronicle.timeline.capstone.turn;
 }
 
+/** A chronicle's piles: the draw pile, the hand, the discard pile and the exhaust pile. */
+export type ChroniclePiles = Pick<Chronicle, 'drawPile' | 'hand' | 'discardPile' | 'exhaustPile'>;
+
 /** Every card the chronicle's piles hold: the draw pile's, the hand's, the discard pile's and the exhaust pile's. */
-export function cardsInPiles(
-  chronicle: Pick<Chronicle, 'drawPile' | 'hand' | 'discardPile' | 'exhaustPile'>,
-): ChronicleCard[] {
+export function cardsInPiles(chronicle: ChroniclePiles): ChronicleCard[] {
   return [
     ...chronicle.drawPile,
     ...chronicle.hand,
@@ -325,23 +327,6 @@ export function dealingCard(
     throw new Error(`a deal named the key ${card}, which the hand did not hold`);
   }
   return held;
-}
-
-/**
- * The cards a card's deal deals, as the draw pile holds them, in the order dealt. A key the draw pile
- * does not hold throws.
- */
-export function dealtCards(
-  chronicle: Pick<Chronicle, 'drawPile'>,
-  { dealt }: Extract<Deal, { readonly of: 'card' }>,
-): ChronicleCard[] {
-  return dealt.map((key) => {
-    const card = cardKeyed(chronicle.drawPile, key);
-    if (card === undefined) {
-      throw new Error(`a deal named the key ${key}, which the draw pile did not hold`);
-    }
-    return card;
-  });
 }
 
 /** The cards of the hand in `before` whose keys the hand in `after` does not hold, in hand order. */

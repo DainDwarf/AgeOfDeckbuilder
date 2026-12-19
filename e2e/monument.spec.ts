@@ -131,7 +131,7 @@ function builtFrom(landed: Chronicle): Built | undefined {
   return undefined;
 }
 
-test('the monument’s landing raises its window and puts Foundations on top of the draw pile, and the next turn adds one of its hazards to the discard pile', async ({
+test('the monument’s landing raises its window and adds Foundations on top of the draw pile, and the next turn adds one of its hazards to the discard pile', async ({
   page,
 }) => {
   const problems = watch(page);

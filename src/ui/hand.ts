@@ -727,6 +727,7 @@ export function createHand(
       case 'population':
       case 'assigned':
       case 'added':
+      case 'put':
       case 'shuffled':
       case 'counters-set':
       case 'banished':

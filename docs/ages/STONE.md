@@ -35,7 +35,7 @@ Its fall to the player deals three trophies, each several copies of one card, an
 - **Herbalism** needs Settlement. Its goal counts a deed: the kinds of terrain Gather is played on, each read as the tile stands when the card is played, a Gather that gains nothing counted like any other. It unlocks the card **Heal** and pays influence.
 - **Agriculture** needs Settlement. Its goal reads the chronicle as it stands: the plain tiles inside the border, the player's city's own tile counted when it stands on plain. It unlocks the card **Farm** and pays influence.
 - **Trapping** needs Settlement. Its goal counts a deed: the times Hunt is played, each a deer or a cattle removed from its tile. It unlocks the card **Trapping** and pays influence.
-- **Fire** needs Settlement. Its goal counts a deed: the turns on which as many cards were played as a hand is drawn to, a hazard paid for among them, each turn once however many more are played, and the settle phase never. It unlocks the card **Fire** and pays influence.
+- **Fire** needs Settlement. Its goal counts a deed: the turns on which as many cards were played as a hand is drawn to, a hazard paid for among them, each turn once however many more are played, and the settle phase never. It unlocks the cards **Fire** and **Storytelling** and pays influence.
 - **Irrigation** needs Agriculture and Herbalism. Its goal counts a deed: the times Farm is built on a tile a river runs along. It unlocks the card **Irrigation** and pays influence.
 - **Domestication** needs Trapping and Agriculture. Its goal counts a deed: the times Gather is played on a tile carrying cattle, the same tile as often as a worker gathers there. It unlocks the card **Pasture** and pays influence.
 - **Bow and arrow** needs Trapping. Its goal counts a deed: the units killed by a Scout's attack. It unlocks the card **Archer** and pays influence.
@@ -56,9 +56,10 @@ Its fall to the player deals three trophies, each several copies of one card, an
 
 ## The cards 🔧
 
-- **Farm**, a building on plain giving food, built through a worker for production and taking production as its upkeep: the copies a deck holds are how many farms the player's city builds.
+- **Farm**, a building on plain giving food, built through a worker for production and taking production as its upkeep.
 - **Trapping**, an improvement giving food, placed through a worker for production on a tile carrying deer and nowhere else. It goes with the deer, so a Hunt played there removes both. An improvement counts wherever the tile is — inside the border at income, outside it through Gather.
 - **Fire**, an instant costing nothing, aimed at another card of the hand: that card is discarded and the player's city gains science. A hazard discarded so does not strike that turn, and comes around again.
+- **Storytelling**, an instant costing science, aimed at nothing and carrying exhaust: it deals the cards of the exhaust pile and the one chosen is put on top of the draw pile, the others staying exhausted; it is refused while the exhaust pile is empty. So a building, an improvement or a unit a deck holds is had once more in a chronicle, paid in science.
 - **Heal**, an instant costing food, aimed at a unit standing inside the border, the player's city's own tile included: the unit is healed to full health and keeps its move points and its action, and a unit at full health is refused. Nothing else in the age heals.
 - **Irrigation**, an improvement giving food, placed through a worker for production on a plain or a desert tile a river runs along and nowhere else.
 - **Pasture**, an improvement giving food, placed through a worker for production on a tile carrying cattle and nowhere else. It goes with the cattle, so a Hunt played there removes both.

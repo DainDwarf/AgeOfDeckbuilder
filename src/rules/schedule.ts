@@ -1,4 +1,4 @@
-import { built, featurePlaced, featureRemoved, reaches, terraformed } from './cards';
+import { built, dealtCards, featurePlaced, featureRemoved, reaches, terraformed } from './cards';
 import {
   type Answer,
   ageOf,
@@ -42,7 +42,6 @@ import {
   cityOn,
   costsOf,
   type Deal,
-  dealtCards,
   holderOf,
   holds,
   keysDealt,
@@ -124,7 +123,7 @@ export function offered(catalogue: Catalogue, chronicle: Chronicle, deal: Deal):
     case 'capture':
       return Object.keys(deal.rewards);
     case 'card':
-      return dealtCards(chronicle, deal).map(({ id }) => id);
+      return dealtCards(catalogue, chronicle, deal).map(({ id }) => id);
   }
 }
 

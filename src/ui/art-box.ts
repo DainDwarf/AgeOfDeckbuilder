@@ -103,6 +103,7 @@ const CARD_ART: Readonly<Record<string, CardArt>> = {
   calendar: iconOn('plain', 'store/hex-medieval-fantasy-locations/Decor/obelisk00.png'),
   bread: iconOn('plain', `${GOODS_ICONS}/bread.png`),
   fire: iconOn('forest', `${CRAFTING_ICONS}/bonfire.png`),
+  storytelling: iconOn('plain', `${CRAFTING_ICONS}/incense.png`),
   heal: iconOn('plain', `${CRAFTING_ICONS}/medicines.png`),
   'food-trade': iconOn('plain', `${CRAFTING_ICONS}/kola_nuts.png`),
   'goods-trade': iconOn('plain', `${GOODS_ICONS}/pottery.png`),

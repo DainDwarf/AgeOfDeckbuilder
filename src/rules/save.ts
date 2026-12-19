@@ -45,6 +45,7 @@ import {
   type CardId,
   type Chronicle,
   type ChronicleCard,
+  type ChroniclePiles,
   type CityFaction,
   type CityRows,
   type CitySection,
@@ -768,13 +769,9 @@ function timelineOf(catalogue: Catalogue, slot: Slot, age: string, region: strin
 
 /**
  * A deal of the chronicle's: a card's deal naming a key the hand does not hold, a card that deals
- * nothing, a key the draw pile does not hold, or no card dealt, is refused.
+ * nothing, a key the pile it deals off does not hold, or no card dealt, is refused.
  */
-function dealOf(
-  catalogue: Catalogue,
-  slot: Slot,
-  piles: Pick<Chronicle, 'drawPile' | 'hand'>,
-): Deal {
+function dealOf(catalogue: Catalogue, slot: Slot, piles: ChroniclePiles): Deal {
   const field = record(catalogue, slot);
   const kind = field('of');
   const of = string(catalogue, kind) as Deal['of'];
@@ -794,14 +791,19 @@ function dealOf(
       if (dealing === undefined) {
         refused(catalogue, cardSlot, `names the key ${card}, which the hand does not hold`);
       }
-      if (cardDealOf(cardOf(catalogue, dealing.id)) === undefined) {
+      const deals = cardDealOf(cardOf(catalogue, dealing.id));
+      if (deals === undefined) {
         refused(catalogue, cardSlot, `names the card ${dealing.id}, which deals nothing`);
       }
       const dealtSlot = field('dealt');
       const dealt = list(catalogue, dealtSlot, (item) => {
         const key = integer(catalogue, item);
-        if (cardKeyed(piles.drawPile, key) === undefined) {
-          refused(catalogue, item, `names the key ${key}, which the draw pile does not hold`);
+        if (cardKeyed(deals.pile(piles), key) === undefined) {
+          refused(
+            catalogue,
+            item,
+            `names the key ${key}, which the pile it deals off does not hold`,
+          );
         }
         return key;
       });

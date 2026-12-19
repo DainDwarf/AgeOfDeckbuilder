@@ -20,6 +20,7 @@ import {
   type CardId,
   type Chronicle,
   type ChronicleCard,
+  type ChroniclePiles,
   type CityFaction,
   type CitySection,
   type Cost,
@@ -178,11 +179,12 @@ export type Aim =
     };
 
 /**
- * A card's deal: the cards of the draw pile it deals, by key, in the order dealt, read on what its
- * effect left; and what becomes of the card of the key chosen and of the others, on the chronicle the
- * card played left for its pile.
+ * A card's deal: the pile it deals off; the cards of that pile it deals, by key, in the order dealt,
+ * read on what its effect left; and what becomes of the card of the key chosen and of the others, on
+ * the chronicle the card played left for its pile.
  */
 export type CardDeal = {
+  readonly pile: (piles: ChroniclePiles) => readonly ChronicleCard[];
   readonly dealt: (catalogue: Catalogue, chronicle: Chronicle) => readonly number[];
   readonly takes: (catalogue: Catalogue, chronicle: Chronicle, key: number) => Landed;
 };

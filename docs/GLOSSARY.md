@@ -82,7 +82,8 @@ Each row lists the forbidden near-synonyms so the review and the lint hook can c
 | **cost** | What a city pays out of its stocks to play something, for example a card. | fee, charge, toll |
 | **unaffordable** | What cannot be paid for: a card whose cost a city's stocks do not cover, or whose price the influence does not. | unpayable, short, lacking, too expensive |
 | **discard** | To send a card from the hand to the discard pile. | throw away, dump |
-| **add** | To put a new card on a pile or into the collection, or a card of the collection into a deck. | lay (for a card), put (for a card on a pile), gain (for a card), give (for a card), insert, shuffle in |
+| **add** | To put a new card on a pile or into the collection, or a card of the collection into a deck. | lay (for a card), put (for a new card), gain (for a card), give (for a card), insert, shuffle in |
+| **put** | To move a card the chronicle already holds onto a pile. | move (for a card), return (for a card), send back |
 | **remove** | To take a card out of a deck, the reverse of add, or a layer off a tile. | destroy, sacrifice, trash, clear, strip |
 | **become** | A keyword on a card: played, it goes to its pile as the card it names. | flip, transform (for a card), toggle |
 | **exhaust** | A keyword on a card, and a building card's, an improvement card's and a unit card's own once played: played, it goes to the exhaust pile instead of the discard pile. | single use, one-use, consume, consumed, exile, remove (for a card played), spend (for a card) |

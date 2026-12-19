@@ -93,6 +93,7 @@ export function idInHand({ before }: Group, key: number): CardId {
 /** The changes that carry nothing but the chronicle they leave. */
 type PlainChange =
   | 'added'
+  | 'put'
   | 'drawn'
   | 'discarded'
   | 'exhausted'

@@ -363,7 +363,7 @@ test('a chronicle saved waiting on a card’s deal reads back with the deal stan
     "fixture: the save's chronicle.deals[0].card names the card PH_Harvest, which deals nothing",
   ]);
   expect(dealing({ dealt: [city.hand[1].key] })).toEqual([
-    `fixture: the save's chronicle.deals[0].dealt[0] names the key ${city.hand[1].key}, which the draw pile does not hold`,
+    `fixture: the save's chronicle.deals[0].dealt[0] names the key ${city.hand[1].key}, which the pile it deals off does not hold`,
   ]);
   expect(dealing({ dealt: [] })).toEqual([
     "fixture: the save's chronicle.deals[0].dealt deals no card",

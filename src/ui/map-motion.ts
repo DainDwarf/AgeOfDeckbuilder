@@ -1373,6 +1373,7 @@ export function createMapMotion(
       case 'camp-joined':
       case 'assigned':
       case 'added':
+      case 'put':
       case 'drawn':
       case 'discarded':
       case 'exhausted':

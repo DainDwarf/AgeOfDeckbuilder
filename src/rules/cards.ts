@@ -63,6 +63,8 @@ import {
   cityRows,
   cityTileOf,
   costsOf,
+  type Deal,
+  dealingCard,
   holderOf,
   holds,
   idle,
@@ -1031,6 +1033,41 @@ export function cardDealOf(card: Card): CardDeal | undefined {
 }
 
 /**
+ * The card of the hand a card's deal standing names, and its deal; a card that deals nothing is
+ * refused.
+ */
+export function dealingCardAndDeal(
+  catalogue: Catalogue,
+  chronicle: Chronicle,
+  deal: Extract<Deal, { readonly of: 'card' }>,
+): { readonly card: ChronicleCard; readonly dealing: CardDeal } {
+  const card = dealingCard(chronicle, deal);
+  const dealing = cardDealOf(cardOf(catalogue, card.id));
+  if (dealing === undefined)
+    refuse(catalogue, `the card ${card.id} stands a deal and deals nothing`);
+  return { card, dealing };
+}
+
+/**
+ * The cards a card's deal standing deals, as the pile it deals off holds them, in the order dealt. A
+ * key that pile does not hold throws.
+ */
+export function dealtCards(
+  catalogue: Catalogue,
+  chronicle: Chronicle,
+  deal: Extract<Deal, { readonly of: 'card' }>,
+): ChronicleCard[] {
+  const pile = dealingCardAndDeal(catalogue, chronicle, deal).dealing.pile(chronicle);
+  return deal.dealt.map((key) => {
+    const card = cardKeyed(pile, key);
+    if (card === undefined) {
+      throw new Error(`a deal named the key ${key}, which the pile it deals off did not hold`);
+    }
+    return card;
+  });
+}
+
+/**
  * How a card deals the top `count` cards of the draw pile and the player draws the one chosen, the
  * others shuffled back into it: blocked while the draw pile and the discard pile are both empty, it
  * refills a draw pile short of `count` before it deals.
@@ -1045,10 +1082,49 @@ export function drawsOneOfTheTop(count: number): Aim & { readonly aim: 'none' } 
       chronicle.drawPile.length === 0 && chronicle.discardPile.length === 0 ? ['no-card'] : [],
     effect: (_catalogue, paid) => refilled(paid, count),
     deals: {
+      pile: ({ drawPile }) => drawPile,
       dealt: (_catalogue, chronicle) => chronicle.drawPile.slice(0, count).map(({ key }) => key),
       takes: (_catalogue, chronicle, key) => followed(drawnKeyed(chronicle, key), drawPileShuffled),
     },
   };
+}
+
+/**
+ * How a card deals every card of the exhaust pile, in the pile's order, and the one chosen is put on
+ * top of the draw pile, the others staying exhausted: blocked while the exhaust pile is empty.
+ */
+export function putsOneExhaustedOnTop(): Aim & { readonly aim: 'none' } {
+  return {
+    aim: 'none',
+    blocked: (_catalogue, chronicle) =>
+      chronicle.exhaustPile.length === 0 ? ['no-exhausted-card'] : [],
+    effect: (_catalogue, paid) => unchanged(paid),
+    deals: {
+      pile: ({ exhaustPile }) => exhaustPile,
+      dealt: (_catalogue, chronicle) => chronicle.exhaustPile.map(({ key }) => key),
+      takes: (_catalogue, chronicle, key) => putOnDrawPile(chronicle, key),
+    },
+  };
+}
+
+/**
+ * The card of the exhaust pile carrying the key put on top of the draw pile: the one `put`; a key the
+ * exhaust pile does not hold is a `runtime-error` and puts nothing.
+ */
+function putOnDrawPile(chronicle: Chronicle, key: number): Landed {
+  const card = cardKeyed(chronicle.exhaustPile, key);
+  if (card === undefined) return landedAs(change('runtime-error', chronicle, chronicle));
+  return landedAs(
+    change(
+      'put',
+      {
+        ...chronicle,
+        drawPile: [card, ...chronicle.drawPile],
+        exhaustPile: chronicle.exhaustPile.filter((other) => other.key !== key),
+      },
+      chronicle,
+    ),
+  );
 }
 
 /**

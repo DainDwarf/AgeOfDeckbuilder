@@ -260,6 +260,7 @@ export function createPiles(
       case 'population':
       case 'assigned':
       case 'added':
+      case 'put':
       case 'drawn':
       case 'counters-set':
       case 'banished':
