@@ -96,6 +96,7 @@ import {
   LEDGER_TAB,
   landed,
   landingWhole,
+  latched,
   launchedAs,
   launchedFromScreen,
   learnedCampaign,
@@ -876,6 +877,23 @@ test('a press on culture that brings city mode is heard as city mode coming alon
   await framesUntil(page, flourishing, 'the flourish');
   await framesUntil(page, noFlourish, 'the flourish ending');
   expect(await soundsPlayed(page)).toEqual(['city-mode-coming', 'tile-taken']);
+
+  expect(problems).toEqual([]);
+});
+
+test('a press on a core reading and one on the yield overlay button are each heard as the switch', async ({
+  page,
+}) => {
+  const problems = watch(page);
+
+  await openedRecorded(page, settledOn(1));
+  await click(page, 'reading-food');
+  await expect.poll(() => latched(page)).toEqual(['food']);
+  expect(await newlyPlayed(page)).toEqual(['switch']);
+
+  await click(page, 'yield-overlay-button');
+  await expect.poll(() => latched(page)).toEqual([]);
+  expect(await newlyPlayed(page)).toEqual(['switch']);
 
   expect(problems).toEqual([]);
 });

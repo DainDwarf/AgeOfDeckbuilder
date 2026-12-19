@@ -111,12 +111,12 @@ function steppedOntoTheAim(): { moved: Chronicle; index: number; tile: TileCoord
   return { moved, index: inHand(moved, tilePlayable), tile };
 }
 
-/** A point on the resource bar's paper: between the bar's left end and its first reading, food. */
+/** A point on the resource bar's paper: between the bar's left end and the first thing on it, the yield overlay button. */
 async function onThePaper(page: Page): Promise<{ x: number; y: number }> {
-  const seen = await readings(page, ['resource-bar', 'reading-food']);
+  const seen = await readings(page, ['resource-bar', 'yield-overlay-button']);
   const bar = seen('resource-bar').boundsOnScreen;
-  const food = seen('reading-food').boundsOnScreen;
-  return { x: (bar.x + food.x) / 2, y: food.y + food.height / 2 };
+  const button = seen('yield-overlay-button').boundsOnScreen;
+  return { x: (bar.x + button.x) / 2, y: button.y + button.height / 2 };
 }
 
 test('a hand card released off the canvas comes home, plays nothing, and leaves the next press clean', async ({

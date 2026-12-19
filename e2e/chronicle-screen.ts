@@ -3549,11 +3549,20 @@ export async function yieldShown(page: Page): Promise<YieldShown> {
   return { glyphs, patched: patches.map((name) => name.replace(/^yield-patch-/, '')).sort() };
 }
 
+/** The well a reading of the bar is latched down in. */
+const latchWell = (resource: Resource): string => `reading-${resource}-well`;
+
+/** The wells the bar's readings are latched down in, read together by `latchedIn`. */
+export const LATCH_WELLS = RESOURCES.map(latchWell);
+
+/** Which readings the bar has latched down, in the order the bar reads them, off the readings of `LATCH_WELLS`. */
+export function latchedIn(read: (name: string) => Reading): Resource[] {
+  return RESOURCES.filter((resource) => read(latchWell(resource)).shows);
+}
+
 /** Which readings the bar has latched down, in the order the bar reads them, in one question to the page. */
 export async function latched(page: Page): Promise<Resource[]> {
-  const well = (resource: Resource): string => `reading-${resource}-well`;
-  const read = await readings(page, RESOURCES.map(well));
-  return RESOURCES.filter((resource) => read(well(resource)).shows);
+  return latchedIn(await readings(page, LATCH_WELLS));
 }
 
 /** How many yield glyphs of each resource stand on the map. */

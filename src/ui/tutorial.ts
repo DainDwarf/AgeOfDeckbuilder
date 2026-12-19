@@ -62,6 +62,8 @@ export type ChronicleThings = {
   readonly reading: (key: BarReading) => Box;
   /** The resource bar's five core readings, one box round them. */
   readonly coreReadings: () => Box | undefined;
+  /** The yield overlay button and the five core readings after it, one box round them. */
+  readonly yieldOverlayButtonAndCoreReadings: () => Box | undefined;
   /** The first stock's reading on the resource bar, in its order, standing on its pill; nothing where none does. */
   readonly onPill: () => Box | undefined;
   /** The tiles the player's city may claim, as far as the screen shows them; nothing where it shows none. */
@@ -305,7 +307,10 @@ function told(
         paragraphs: [
           { says: text('tutorial.tile.selected'), about: things.selectedTile },
           { says: text('tutorial.tile.summary'), about: things.summary },
-          { says: text('tutorial.tile.readings'), about: things.coreReadings },
+          {
+            says: text('tutorial.tile.readings'),
+            about: things.yieldOverlayButtonAndCoreReadings,
+          },
         ],
       };
     case 'unit':

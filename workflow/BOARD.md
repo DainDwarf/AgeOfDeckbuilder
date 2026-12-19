@@ -12,7 +12,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The yield overlay button** — the resource bar opens on a button, left of food's reading, that does what the yield key does and is sunk while the overlay shows any resource, the five core readings and the button heard as the switch, and the tile's tutorial lights the button with the five core readings; `npm run check`, `npm test` and `npm run lint` pass, and `e2e/yields.spec.ts` passes. Doc-impact: `docs/MAP-SCREEN.md`, `docs/CHRONICLE-SCREEN.md`, `docs/LOOK.md`. [board/yield-overlay-button.md](board/yield-overlay-button.md)
 - Change units and improvements so that they are exhausted too
 - **Storytelling** — a Stone Age science card rewarded by the Fire technology, that is exhausted on use and lets you pick an exhausted card.
 - Nomadic capstone sooner?

@@ -909,6 +909,14 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
           CORE_RESOURCES.map((resource) => bar.readingBox(resource)),
           screenSize(),
         ),
+      yieldOverlayButtonAndCoreReadings: () =>
+        shownAbout(
+          [
+            bar.yieldOverlayButtonBox(),
+            ...CORE_RESOURCES.map((resource) => bar.readingBox(resource)),
+          ],
+          screenSize(),
+        ),
       onPill: () => {
         const stock = bar.stockOnPill();
         return stock === undefined ? undefined : bar.readingBox(stock);
@@ -1132,6 +1140,9 @@ export class ChronicleScene extends Phaser.Scene implements ChronicleUnderMenu {
       entersCityMode,
       toggleYield: (resource) => {
         toggleYield(resource);
+      },
+      clearOrShowAllYields: () => {
+        clearOrShowAllYields();
       },
     });
 

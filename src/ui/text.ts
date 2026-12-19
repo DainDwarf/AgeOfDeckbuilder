@@ -98,6 +98,7 @@ const TEXT = {
   'button.icons': 'Icons',
   'button.faction-signs': 'Faction signs',
   'button.hex-grid': 'Hex grid', // glossary exception: hex, grid
+  'button.yield-overlay': 'Yield overlay',
   'button.pinned-achievements': 'Goals',
   'button.log': 'Log',
   'button.minimize': 'Minimize',

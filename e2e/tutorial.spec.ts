@@ -800,7 +800,7 @@ test('with no worker of the player’s on the screen, the worker action’s seco
   expect(problems).toEqual([]);
 });
 
-test('on the settle phase, once its tutorial is closed, the worker selected on the city raises nothing and the tile under it selected raises the tile’s tutorial, beside the tile, the summary and then the resource bar’s five core readings; Got it leaves the tile selected and keeps the tutorial seen in the save', async ({
+test('on the settle phase, once its tutorial is closed, the worker selected on the city raises nothing and the tile under it selected raises the tile’s tutorial, beside the tile, the summary and then the resource bar’s five core readings with the yield overlay button before them; Got it leaves the tile selected and keeps the tutorial seen in the save', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -813,7 +813,7 @@ test('on the settle phase, once its tutorial is closed, the worker selected on t
   expect(tileKey(worker.tile)).toBe(tileKey(city));
   const building = tileAt(settling.tiles, city)?.building;
   if (building === undefined) throw new Error('the city stands on no building');
-  const cores = CORE_RESOURCES.map((resource) => `reading-${resource}`);
+  const lit = ['yield-overlay-button', ...CORE_RESOURCES.map((resource) => `reading-${resource}`)];
 
   await openSaved(page, settling, campaign);
   await expect.poll(() => standing(page, 'tutorial')).toBe(true);
@@ -867,13 +867,13 @@ test('on the settle phase, once its tutorial is closed, the worker selected on t
       paragraph: text('tutorial.tile.readings'),
       button: text('tutorial.got-it'),
     },
-    cores,
+    lit,
   );
-  const bottoms = cores.map((name) => {
-    const box = bar.thing(name).boundsOnScreen;
-    return box.y + box.height;
-  });
-  expect(bar.panel.y).toBeGreaterThan(Math.max(...bottoms));
+  const boxes = lit.map((name) => bar.thing(name).boundsOnScreen);
+  expect(bar.panel.y).toBeGreaterThan(Math.max(...boxes.map(({ y, height }) => y + height)));
+  const left = Math.min(...boxes.map(({ x }) => x));
+  const right = Math.max(...boxes.map(({ x, width }) => x + width));
+  expect(bar.panel.x + bar.panel.width / 2).toBeCloseTo((left + right) / 2, 0);
 
   await click(page, 'tutorial-button');
   await expect.poll(() => standing(page, 'tutorial')).toBe(false);

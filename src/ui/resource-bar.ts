@@ -5,7 +5,7 @@ import { assignWaiting, claimWaiting } from '../rules/city';
 import { RESOURCES, type Resource } from '../rules/resources';
 import { type Group, type Stage, walked } from '../rules/stages';
 import { type Chronicle, idle } from '../rules/state';
-import { layOutReadings, type Placed, READING_TICK } from './bar-layout';
+import { layOutReadings, type Placed, READING_TICK, type Zone } from './bar-layout';
 import { EASE, ended, stopMotion } from './card-motion';
 import type { CastSymbol } from './cast';
 import {
@@ -34,7 +34,8 @@ import {
 import { type GlyphPaint, glyphOf } from './glyphs';
 import { type BarReading, css, LOOK } from './look';
 import { asThresholdBar, type ThresholdBarSize, thresholdBarMarker } from './map-marks';
-import { onClick, onHover, reactsTo } from './pointer';
+import { onClick, onHover, type Pointing, reactsTo } from './pointer';
+import type { SoundEffectName } from './sounds';
 import { text } from './text';
 import { STANDOFF, type Tooltip } from './tooltip';
 
@@ -63,6 +64,13 @@ const THRESHOLD_BAR_DROP = 13;
 /** How far what sits in a well is pressed down and to the right. */
 export const SUNK = 1;
 
+/** How wide the yield overlay button's sign stands on the bar. */
+const YIELD_OVERLAY_SIGN = 26;
+
+/** How wide each glyph of the yield overlay button's ring stands, and the ring's radius, as shares of its sign. */
+const RING_GLYPH = 0.36;
+const RING_RADIUS = 0.36;
+
 /** The readings the bar carries, in the order it reads them. */
 const READINGS: readonly BarReading[] = [...RESOURCES, 'idle'];
 
@@ -84,6 +92,19 @@ export type Reading = {
   readonly chip: Phaser.GameObjects.Container;
   readonly value: Phaser.GameObjects.Text;
   readonly hover: Phaser.GameObjects.Zone;
+};
+
+/** What sits in a well of the bar: everything it shows together, and the well it is pressed into. */
+type SitsInAWell = {
+  readonly face: Phaser.GameObjects.Container;
+  readonly well: Phaser.GameObjects.NineSlice;
+};
+
+/** The yield overlay button as the bar draws it: its sign, its zone, and the box its well is drawn over. */
+type YieldOverlayButton = SitsInAWell & {
+  readonly sign: Phaser.GameObjects.Container;
+  readonly hover: Phaser.GameObjects.Zone;
+  readonly wellBox: Box;
 };
 
 /** The threshold's bar a reading wears under it: its mark, its size, and the stock it reads. */
@@ -150,6 +171,8 @@ export type ResourceBar = {
   isPaper(object: Phaser.GameObjects.GameObject): boolean;
   /** Where a reading stands on the stratum. */
   readingBox(key: BarReading): Box;
+  /** Where the yield overlay button stands on the stratum. */
+  yieldOverlayButtonBox(): Box;
   /** The first stock, in the bar's order, whose reading stands on its pill as the bar reads now. */
   stockOnPill(): Resource | undefined;
 };
@@ -165,9 +188,11 @@ export function createResourceBar(
     /** Whether `cityMode` would enter city mode now. */
     entersCityMode: () => boolean;
     toggleYield: (resource: Resource) => void;
+    /** The yield overlay button's press: what the yield key does. */
+    clearOrShowAllYields: () => void;
   },
 ): ResourceBar {
-  const { cityMode, entersCityMode, toggleYield } = presses;
+  const { cityMode, entersCityMode, toggleYield, clearOrShowAllYields } = presses;
   const bar = scene.add.container(0, 0);
   on.layer.add(bar);
 
@@ -182,6 +207,7 @@ export function createResourceBar(
 
   const space = valueSpace(scene);
   const pill = pillRoom(scene);
+  const yieldOverlayButton = createYieldOverlayButton(scene, bar, tooltip);
   const unplaced = READINGS.map((key) =>
     createEntry(
       scene,
@@ -194,10 +220,12 @@ export function createResourceBar(
     ),
   );
   const row = layOutReadings(
-    unplaced.map((entry) => readingWidth(entry.room)),
+    [YIELD_OVERLAY_SIGN, ...unplaced.map((entry) => readingWidth(entry.room))],
     PLATE_END,
   );
-  const entries = unplaced.map((entry, index) => place(entry, row.readings[index]));
+  const [buttonPlaced, ...readingsPlaced] = row.readings;
+  const button = placeYieldOverlayButton(yieldOverlayButton, buttonPlaced);
+  const entries = unplaced.map((entry, index) => place(entry, readingsPlaced[index]));
 
   const panel = createChromePanel(scene, PANEL_RIMS.strip).setName('resource-bar-panel');
   standChromePanel(panel, {
@@ -218,6 +246,10 @@ export function createResourceBar(
     bar.setX((screenSize().width - row.width) / 2);
   });
 
+  /** A box of the bar carried onto the stratum. */
+  const onTheStratum = (box: Box): Box => ({ ...box, x: bar.x + box.x, y: bar.y + box.y });
+
+  onClick(button.hover, clearOrShowAllYields);
   for (const entry of entries) {
     const { key } = entry;
     onClick(entry.hover, () => {
@@ -245,13 +277,15 @@ export function createResourceBar(
   };
 
   /**
-   * Every reading put in its well, stood on the gold or lifted out of both. A latch and a render each
-   * arrive without the other, so both states are painted from here.
+   * Every reading put in its well, stood on the gold or lifted out of both, and the yield overlay
+   * button sunk while the overlay shows anything. A latch and a render each arrive without the other,
+   * so both states are painted from here.
    */
   const dress = (): void => {
     for (const entry of entries) {
       standReading(entry, standsOn(entry), entry.wellBox, entry.reckoned.last);
     }
+    standFace(button, latched.size > 0 ? 'inactive-tab' : 'charcoal', button.wellBox);
   };
 
   // Dead through the end of turn's play-out: on the chronicles it passes through, the reckoning reads
@@ -368,8 +402,10 @@ export function createResourceBar(
       return object === paper;
     },
     readingBox(key: BarReading): Box {
-      const { wellBox } = entries[READINGS.indexOf(key)];
-      return { ...wellBox, x: bar.x + wellBox.x, y: bar.y + wellBox.y };
+      return onTheStratum(entries[READINGS.indexOf(key)].wellBox);
+    },
+    yieldOverlayButtonBox(): Box {
+      return onTheStratum(button.wellBox);
     },
     stockOnPill(): Resource | undefined {
       return RESOURCES.find((resource) => entries[READINGS.indexOf(resource)].reckoned.last.taken);
@@ -454,7 +490,8 @@ export function chipAt(
 
 /**
  * A reading named `reading-<name>`, its value `reading-<name>-value`, whose tooltip is raised under
- * it, reacting to a left click while `clicks` holds. The caller adds its parts to the bar and places it.
+ * it, reacting to a left click while `clicks` holds, the click heard as `sound`. The caller adds its
+ * parts to the bar and places it.
  */
 export function createReading(
   scene: Phaser.Scene,
@@ -464,25 +501,81 @@ export function createReading(
     symbol: CastSymbol;
     tip: () => Tip;
     clicks?: () => boolean;
+    sound?: SoundEffectName;
   },
 ): Reading {
   const chip = glyphOf(scene, shown.symbol, BAR_GLYPH);
   const value = createValue(scene, `reading-${shown.name}`);
-  const hover = scene.add
-    .zone(0, 0, 1, BAR_HEIGHT)
-    .setOrigin(0, 0)
-    .setName(`reading-${shown.name}`)
-    .setInteractive();
-  reactsTo(hover, () => ({ clicks: shown.clicks?.() === true, rests: true }));
+  const hover = createBarZone(scene, tooltip, `reading-${shown.name}`, shown.tip, () => ({
+    clicks: shown.clicks?.() === true,
+    sound: shown.sound,
+    rests: true,
+  }));
+  return { chip, value, hover };
+}
+
+/** A zone of a bar named `name`, as high as the bar, raising its tooltip under it and reacting as `pointing` answers. */
+function createBarZone(
+  scene: Phaser.Scene,
+  tooltip: Tooltip,
+  name: string,
+  tip: () => Tip,
+  pointing: () => Pointing,
+): Phaser.GameObjects.Zone {
+  const hover = scene.add.zone(0, 0, 1, BAR_HEIGHT).setOrigin(0, 0).setName(name).setInteractive();
+  reactsTo(hover, pointing);
   onHover(
     hover,
     () => {
-      const { title, message } = shown.tip();
+      const { title, message } = tip();
       tooltip.under(hover, message, hover.getBounds().x, BAR_HEIGHT + STANDOFF, title);
     },
     () => tooltip.hide(),
   );
-  return { chip, value, hover };
+  return hover;
+}
+
+/**
+ * The yield overlay button, its zone named `yield-overlay-button`, its well `yield-overlay-button-well`
+ * and its sign `yield-overlay-button-sign`: the six resources' glyphs on a ring, food's at the top and
+ * the rest clockwise in the bar's order. The caller places it.
+ */
+function createYieldOverlayButton(
+  scene: Phaser.Scene,
+  bar: Phaser.GameObjects.Container,
+  tooltip: Tooltip,
+): Omit<YieldOverlayButton, 'wellBox'> {
+  const name = 'yield-overlay-button';
+  const radius = RING_RADIUS * YIELD_OVERLAY_SIGN;
+  const ring = RESOURCES.map((resource, at) => {
+    const angle = (at / RESOURCES.length) * 2 * Math.PI - Math.PI / 2;
+    return glyphOf(scene, resource, RING_GLYPH * YIELD_OVERLAY_SIGN).setPosition(
+      radius * Math.cos(angle),
+      radius * Math.sin(angle),
+    );
+  });
+  const sign = scene.add.container(0, 0, ring).setName(`${name}-sign`);
+  const face = scene.add.container(0, 0, [sign]);
+  const well = createChromeWell(scene, `${name}-well`).setVisible(false);
+  const hover = createBarZone(
+    scene,
+    tooltip,
+    name,
+    () => ({ message: text('button.yield-overlay') }),
+    () => ({ clicks: true, sound: 'switch', rests: true }),
+  );
+  bar.add([well, face, hover]);
+  return { sign, face, well, hover };
+}
+
+/** The yield overlay button where the layout stands it, its sign about the middle of its place. */
+function placeYieldOverlayButton(
+  button: Omit<YieldOverlayButton, 'wellBox'>,
+  { at, zone }: Placed,
+): YieldOverlayButton {
+  button.sign.setPosition(at + YIELD_OVERLAY_SIGN / 2, BAR_HEIGHT / 2);
+  placeBarZone(button.hover, zone);
+  return { ...button, wellBox: wellBoxOf(zone) };
 }
 
 /** A reading's value reading nothing yet, named `<name>-value`, standing from its left end. */
@@ -525,6 +618,7 @@ function createEntry(
     symbol: chipSymbol(key),
     tip,
     clicks,
+    sound: managesCity(key) ? undefined : 'switch',
   });
   const { chip, value, hover } = reading;
   const { reckoning, pill } = createReckoning(scene, `reading-${key}`, BAR_HEIGHT / 2);
@@ -583,10 +677,20 @@ export function readingWidth(value: number): number {
   return BAR_GLYPH + GLYPH_TO_VALUE + value;
 }
 
-/** A reading where the layout stands it: its zone covers the bar's height, less the edge at its foot. */
+/** A reading where the layout stands it. */
 export function placeReading({ chip, value, hover }: Reading, { at, zone }: Placed): void {
   placeGlyphAndValue(chip, value, BAR_GLYPH, at, BAR_HEIGHT / 2);
+  placeBarZone(hover, zone);
+}
+
+/** A zone of a bar where the layout stands it, covering the bar's height less the edge at its foot. */
+function placeBarZone(hover: Phaser.GameObjects.Zone, zone: Zone): void {
   hover.setPosition(zone.x, 0).setSize(zone.width, BAR_HEIGHT - 1);
+}
+
+/** The box a well over that zone of the bar is drawn over. */
+function wellBoxOf(zone: Zone): Box {
+  return { x: zone.x, y: 0, width: zone.width, height: BAR_HEIGHT };
 }
 
 /** A glyph that wide standing from `at`, about `middle`, and a value starting just past it. */
@@ -611,10 +715,7 @@ function place(entry: Omit<Entry, 'wellBox'>, placed: Placed): Entry {
     placed.at + threshold.size.length / 2,
     BAR_HEIGHT / 2 + THRESHOLD_BAR_DROP + THRESHOLD_BAR_WIDTH / 2,
   );
-  return {
-    ...entry,
-    wellBox: { x: placed.zone.x, y: 0, width: placed.zone.width, height: BAR_HEIGHT },
-  };
+  return { ...entry, wellBox: wellBoxOf(placed.zone) };
 }
 
 /**
@@ -655,25 +756,26 @@ export function inkReckoner(
   );
 }
 
-/**
- * A reading stood on what it stands on: in a well or on the gold, that piece laid over the box and
- * what the reading shows together pressed down into it, and on the charcoal neither; its value and
- * its reckoning inked for it.
- */
+/** A reading stood on what it stands on, as `standFace` stands it, its value and its reckoning inked for it. */
 export function standReading(
-  reading: Reckoner & {
-    readonly face: Phaser.GameObjects.Container;
-    readonly well: Phaser.GameObjects.NineSlice;
-  },
+  reading: Reckoner & SitsInAWell,
   on: StandsOn,
   box: Box,
   reckoned: Reckoned,
 ): void {
-  const down = on !== 'charcoal';
-  reading.well.setVisible(down);
-  if (down) placeChromeWell(reading.well, on, box);
-  reading.face.setPosition(down ? SUNK : 0, down ? SUNK : 0);
+  standFace(reading, on, box);
   inkReckoner(reading, on, reckoned);
+}
+
+/**
+ * What sits in a well of a bar stood on what it stands on: in a well or on the gold, that piece laid
+ * over the box and the face pressed down into it, and on the charcoal neither.
+ */
+function standFace({ face, well }: SitsInAWell, on: StandsOn, box: Box): void {
+  const down = on !== 'charcoal';
+  well.setVisible(down);
+  if (down) placeChromeWell(well, on, box);
+  face.setPosition(down ? SUNK : 0, down ? SUNK : 0);
 }
 
 /** What a reading's tooltip reads on the chronicle: its name over its sentence. */

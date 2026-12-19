@@ -4,20 +4,27 @@ import { claimable } from '../src/rules/city';
 import { type Tile, tileKey } from '../src/rules/map';
 import { RESOURCES, type Resource } from '../src/rules/resources';
 import type { Chronicle } from '../src/rules/state';
+import { text } from '../src/ui/text';
 import {
   chronicleOf,
   click,
   drawnFaces,
   endTurn,
   inCityMode,
+  LATCH_WELLS,
   latched,
+  latchedIn,
   noGlyphs,
+  onScreen,
   openSaved,
   reacted,
+  readings,
   settledOn,
   standing,
   thresholdShown,
   tileOnScreen,
+  tooltipLines,
+  tooltipUp,
   watch,
   type YieldShown,
   yieldOwed,
@@ -26,6 +33,14 @@ import {
 
 /** What the map shows of the yield with nothing on the overlay: no glyph, and no patch. */
 const NOTHING: YieldShown = { glyphs: noGlyphs(), patched: [] };
+
+const BUTTON = 'yield-overlay-button';
+
+/** Which readings the bar has latched down and whether the yield overlay button stands sunk, in one question to the page. */
+async function pressedDown(page: Page): Promise<{ latched: Resource[]; sunk: boolean }> {
+  const read = await readings(page, [...LATCH_WELLS, `${BUTTON}-well`]);
+  return { latched: latchedIn(read), sunk: read(`${BUTTON}-well`).shows };
+}
 
 /** What the overlay would show with these resources on it, and nothing of every other. */
 async function only(page: Page, ...resources: Resource[]): Promise<YieldShown> {
@@ -109,6 +124,46 @@ test('the yield key clears an overlay a reading raised, and fills one from nothi
 
   await page.keyboard.press('Tab');
   await expect.poll(() => latched(page)).toEqual([...RESOURCES]);
+
+  expect(problems).toEqual([]);
+});
+
+test('the yield overlay button stands first on the resource bar, left of food’s reading, naming itself on the rest under it; a press shows every resource and sinks it, a second clears the overlay and stands it again, and a press after a reading’s clears what the reading raised', async ({
+  page,
+}) => {
+  const problems = watch(page);
+
+  await openSaved(page, settledOn(1));
+  expect(await pressedDown(page)).toEqual({ latched: [], sunk: false });
+  const seen = await readings(page, ['resource-bar', BUTTON, 'reading-food']);
+  const bar = seen('resource-bar').boundsOnScreen;
+  const button = seen(BUTTON).boundsOnScreen;
+  expect(button.x).toBeGreaterThan(bar.x);
+  expect(button.x + button.width).toBeLessThan(seen('reading-food').boundsOnScreen.x);
+
+  const at = await onScreen(page, BUTTON);
+  await page.mouse.move(at.x, at.y);
+  await expect.poll(() => tooltipUp(page, 'tooltip-ui')).toBe(true);
+  expect(await tooltipLines(page, 'tooltip-ui')).toEqual([
+    { text: text('button.yield-overlay'), bold: false },
+  ]);
+  const bubble = (await readings(page, ['tooltip-ui']))('tooltip-ui').boundsOnScreen;
+  expect(bubble.y).toBeGreaterThan(button.y + button.height);
+
+  await click(page, BUTTON);
+  await expect.poll(() => pressedDown(page)).toEqual({ latched: [...RESOURCES], sunk: true });
+  expect(await yieldShown(page)).toEqual(await only(page, ...RESOURCES));
+
+  await click(page, BUTTON);
+  await expect.poll(() => pressedDown(page)).toEqual({ latched: [], sunk: false });
+  expect(await yieldShown(page)).toEqual(NOTHING);
+
+  await click(page, 'reading-science');
+  await expect.poll(() => pressedDown(page)).toEqual({ latched: ['science'], sunk: true });
+
+  await click(page, BUTTON);
+  await expect.poll(() => pressedDown(page)).toEqual({ latched: [], sunk: false });
+  expect(await yieldShown(page)).toEqual(NOTHING);
 
   expect(problems).toEqual([]);
 });
