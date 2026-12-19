@@ -12,6 +12,5 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **City mode's and the windows' sounds, reviewed** — city mode coming and going, a window coming and going and a card shown large heard again against candidates searched by what each marks, a deal's sound standing apart from whatever the windows become.
 - **The interface's sounds, reviewed** — the press and the switch heard again against Kenney's two interface packs whole and candidates searched by what each marks.
 - **A card played and a unit's walk, as a test** — each heard over whole turns, then kept, kept as an option off by default, or dropped.
