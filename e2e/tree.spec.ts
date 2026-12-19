@@ -22,6 +22,8 @@ import {
   medallionReads,
   onScreen,
   openCampaign,
+  PAST_HANDOVER,
+  reacted,
   readings,
   resizedTo,
   rested,
@@ -163,7 +165,7 @@ test('a technology stands as a round holding the art of the first card it unlock
   expect(problems).toEqual([]);
 });
 
-test('the pointer on a round raises its reading beside it at once, its name, its goal and what it unlocks, and takes it down as it leaves the round, onto the reading itself included', async ({
+test('the pointer on a round raises its reading beside it at once, its name, its goal and what it unlocks; the reading stands with the pointer off the round’s circle toward it and on it, a rest on a card’s name raises that card small, the pointer on the small card keeps both up, the pointer leaving them takes both down, and a right click on the name shows the card large', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -184,13 +186,42 @@ test('the pointer on a round raises its reading beside it at once, its name, its
     goal: achievementGoal(id, achievement.need),
     unlocks: unlocksRead(SEVERAL),
   });
-  const seen = await readings(page, [reading, `${several}-round`]);
+  const seen = await readings(page, [reading, `${several}-round`, `${several}-press`]);
   const beside = seen(reading).boundsOnScreen;
   const held = seen(`${several}-round`).boundsOnScreen;
   expect(beside.x).toBeGreaterThan(held.x + held.width);
   expect(beside.y + beside.height / 2).toBeCloseTo(round.y, 0);
 
-  await page.mouse.move(beside.x + beside.width / 2, beside.y + beside.height / 2);
+  // The upper right corner of the box the round's circle is drawn in, off the circle.
+  const pressed = seen(`${several}-press`).boundsOnScreen;
+  await page.mouse.move(pressed.x + pressed.width * 0.95, pressed.y + pressed.height * 0.05);
+  await reacted(page);
+  expect(await standing(page, reading)).toBe(true);
+
+  const card = seen(reading).references.findIndex(
+    (reference) => reference.kind === 'card' && reference.id === SEVERAL_CARDS[0],
+  );
+  const name = seen(reading).namesOnScreen[card];
+  await page.mouse.move(name.x, name.y);
+  await expect.poll(() => cardOnFace(page, 'small-card-0')).toBe(SEVERAL_CARDS[0]);
+  expect(await standing(page, reading)).toBe(true);
+
+  const small = await onScreen(page, 'small-card-0');
+  await page.mouse.move(small.x, small.y, { steps: 5 });
+  await waitGameClock(page, PAST_HANDOVER);
+  const onCard = await readings(page, [reading, 'small-card-0']);
+  expect([onCard(reading).standing, onCard('small-card-0').standing]).toEqual([true, true]);
+
+  await page.mouse.move(pressed.x - pressed.width / 4, round.y);
+  await expect.poll(() => standing(page, reading)).toBe(false);
+  expect(await standing(page, 'small-card-0')).toBe(false);
+
+  await page.mouse.move(round.x, round.y);
+  await rested(page);
+  await page.mouse.move(name.x, name.y);
+  await rested(page);
+  await page.mouse.click(name.x, name.y, { button: 'right' });
+  await expect.poll(() => cardOnFace(page, 'inspection')).toBe(SEVERAL_CARDS[0]);
   await rested(page);
   expect(await standing(page, reading)).toBe(false);
 

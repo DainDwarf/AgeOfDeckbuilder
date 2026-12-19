@@ -12,7 +12,7 @@ import { NO_REFUSAL } from '../rules/state';
 import { paintingOf } from './age-paintings';
 import { balancedWrap } from './balanced-wrap';
 import { standBrowse } from './browse';
-import { CARD_HEIGHT, createCardFace, createFootBubble } from './card-face';
+import { CARD_HEIGHT, createCardFace } from './card-face';
 import { CARD_WIDTH } from './card-frames';
 import {
   createChromePanel,
@@ -39,7 +39,7 @@ import {
   UI_FONT,
 } from './design-space';
 import { faintRule } from './drawn-lines';
-import { cardFaceAtStart, type Face, UNSIGNED } from './face';
+import { cardFaceAtStart, type Face } from './face';
 import {
   BANDS,
   boxRound,
@@ -62,11 +62,11 @@ import { resetMenu, warnOfLaunch } from './menu-scene';
 import { groundBox, groundLayer, wearNavbar } from './navbar';
 import { overlayOf } from './overlay-scene';
 import { abandonPayoutOf } from './payout';
-import { awayUnder, CLICKS, COVERED, NO_REACTION, onClick, RESTS, reactsTo } from './pointer';
+import { awayUnder, CLICKS, COVERED, NO_REACTION, onClick, reactsTo } from './pointer';
 import { REGION_PIXELS, REGION_SHEET_KEY, ROUND_PIXELS, regionFramesOf } from './region-pictures';
 import { campaignHeld, type Opening, savedOpening } from './save-entry';
 import { type Made, mipmappedSide, paintMade, type Sheet } from './sheet';
-import { inspectedThrough, type Laying, layingOf, reactionsAround } from './stack';
+import { inspectedThrough, type Laying, layingUnderNavbar, reactionsAround } from './stack';
 import { ageName, civilizationName, regionName, type TextKey, text } from './text';
 import { launchTutorialShown, tutorIfUnseen } from './tutorial';
 import { shownAbout } from './tutorial-layout';
@@ -435,9 +435,6 @@ function panelOn(
     },
     inspecting.on,
   );
-  reactsTo(cardPress, (pointer) =>
-    reactions.rests(inspecting.on.at(pointer.x, pointer.y)) ? RESTS : NO_REACTION,
-  );
 
   const wordsX = cardLeft + CARD_WIDTH + WORDS_RIGHT_OF_CARD;
   const choiceWords: readonly TextKey[] = ['launch.age', 'launch.region', 'launch.civilization'];
@@ -538,7 +535,8 @@ export class LaunchScreen extends Phaser.Scene {
 
   create(): void {
     holdDesignSpace(this, this.cameras.main);
-    const { content, bubbles, tooltip } = wearNavbar(this, 'launch');
+    const worn = wearNavbar(this, 'launch');
+    const { content } = worn;
     backLeavesForMainMenu(this);
     const away = awayUnder(this);
     const overlay = overlayOf(this);
@@ -553,12 +551,7 @@ export class LaunchScreen extends Phaser.Scene {
       away('menu', under);
       if (under) overlay.input.emit(COVERED);
     });
-    const laying = layingOf(this, CATALOGUE, UNSIGNED, {
-      on: bubbles,
-      smallOn: bubbles,
-      footBubble: createFootBubble(tooltip),
-      large,
-    });
+    const laying = layingUnderNavbar(this, CATALOGUE, worn, large);
     const campaign = campaignHeld();
     const reached = agesReached(CATALOGUE, campaign);
     const ages = Object.keys(CATALOGUE.ages);

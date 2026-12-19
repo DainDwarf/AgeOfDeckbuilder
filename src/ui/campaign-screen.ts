@@ -10,6 +10,7 @@ import { wearNavbar } from './navbar';
 import { overlayOf } from './overlay-scene';
 import { awayUnder, COVERED } from './pointer';
 import { campaignHeld, keepCampaign } from './save-entry';
+import { layingUnderNavbar } from './stack';
 import { createTree } from './tree';
 import { campaignTutorialShown, tutorIfUnseen } from './tutorial';
 
@@ -21,7 +22,7 @@ export class CampaignScreen extends Phaser.Scene {
 
   create(): void {
     holdDesignSpace(this, this.cameras.main);
-    const { bubbles } = wearNavbar(this, 'campaign');
+    const worn = wearNavbar(this, 'campaign');
     backLeavesForMainMenu(this);
     const away = awayUnder(this);
     const overlay = overlayOf(this);
@@ -43,7 +44,8 @@ export class CampaignScreen extends Phaser.Scene {
     });
     const held = campaignHeld();
     if (held.unshown.length > 0) keepCampaign(learningsShown(held));
-    const tree = createTree(this, bubbles, CATALOGUE, held, large.show, (technology, on) => {
+    const { inspecting } = layingUnderNavbar(this, CATALOGUE, worn, large);
+    const tree = createTree(this, worn.bubbles, CATALOGUE, held, inspecting, (technology, on) => {
       const campaign = campaignHeld();
       keepCampaign(on ? pinned(CATALOGUE, campaign, technology) : unpinned(campaign, technology));
     });

@@ -11,7 +11,7 @@ import {
 import { NO_REFUSAL } from '../rules/state';
 import { type BoughtOn, boughtFlourishes } from './bought-flourish';
 import { standBrowse } from './browse';
-import { CARD_RISE, createCardFace, createFootBubble } from './card-face';
+import { CARD_RISE, createCardFace } from './card-face';
 import { createChromeButton, createChromePanel, PANEL_RIMS, standChromePanel } from './chrome';
 import { CLOSE_STYLE } from './city-panel';
 import { CLOSE } from './city-panel-layout';
@@ -55,7 +55,7 @@ import {
   UI_FONT,
 } from './design-space';
 import { faintRule } from './drawn-lines';
-import { cardFaceAtStart, UNSIGNED } from './face';
+import { cardFaceAtStart } from './face';
 import { onScrollKeys, onWheel } from './keys';
 import { css, LOOK } from './look';
 import { backLeavesForMainMenu } from './main-menu';
@@ -75,7 +75,7 @@ import {
 import { awayUnder, COVERED, onClick } from './pointer';
 import { campaignHeld, keepCampaign } from './save-entry';
 import { playInPlaceOfPress, type SoundEffectName } from './sounds';
-import { type Laying, layingOf } from './stack';
+import { type Laying, layingUnderNavbar } from './stack';
 import { cardName, civilizationName, text } from './text';
 import {
   type CollectionThings,
@@ -777,14 +777,8 @@ export class CollectionScreen extends Phaser.Scene {
     offerEntries(this, { seed: undefined, veiled: undefined, unit: undefined });
     /** The mode standing, and nothing before the first opens. */
     let shown: View | undefined;
-    const laying = layingOf(this, CATALOGUE, UNSIGNED, {
-      on: bubbles,
-      smallOn: bubbles,
-      footBubble: createFootBubble(tooltip),
-      large,
-      rising: () => {
-        for (const panel of shown?.panels ?? []) panel.holdStill();
-      },
+    const laying = layingUnderNavbar(this, CATALOGUE, { bubbles, tooltip }, large, () => {
+      for (const panel of shown?.panels ?? []) panel.holdStill();
     });
     const { inspecting } = laying;
     const root = this.add.container(0, 0).setName('collection');

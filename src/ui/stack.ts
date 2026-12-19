@@ -12,13 +12,21 @@ import {
 import { LARGE_WIDTH } from './card-frames';
 import { heightOf } from './card-shape';
 import { type Box, onResize, type Point, type Stratum, screenSize } from './design-space';
-import { type Face, namedFace, type SignsRead } from './face';
+import { type Face, namedFace, type SignsRead, UNSIGNED } from './face';
 import type { OverlayScene } from './overlay-scene';
-import { createScrim, onClick, onHover, pressedWhere } from './pointer';
+import {
+  createScrim,
+  NO_REACTION,
+  onClick,
+  onHover,
+  pressedWhere,
+  RESTS,
+  reactsTo,
+} from './pointer';
 import type { Name } from './run-label';
 import { createSmallCards, raiserOf, type SmallCards } from './small-card';
 import { playInPlaceOfPress } from './sounds';
-import { createTooltip } from './tooltip';
+import { createTooltip, type Tooltip } from './tooltip';
 
 /** How far each card shown large peeks out, up and to the left, from under the card over it. */
 const BAND = 14;
@@ -295,6 +303,26 @@ export function layingOf(
 }
 
 /**
+ * What a screen under the navbar lays its pieces with: `layingOf` reading their faces and standing
+ * their small cards on its bubbles, their foot labels raising its tooltip, no unit wearing a sign.
+ */
+export function layingUnderNavbar(
+  scene: Phaser.Scene,
+  catalogue: Catalogue,
+  { bubbles, tooltip }: { readonly bubbles: Stratum; readonly tooltip: Tooltip },
+  large: ShownLarge,
+  rising?: () => void,
+): Laying {
+  return layingOf(scene, catalogue, UNSIGNED, {
+    on: bubbles,
+    smallOn: bubbles,
+    footBubble: createFootBubble(tooltip),
+    large,
+    rising,
+  });
+}
+
+/**
  * What a face on a screen of the meta or in a browse reacts to the pointer with, read at a point of
  * the design space.
  */
@@ -376,7 +404,7 @@ export function reactionsOf(card: CardFace, shown: Face, inspecting: Inspecting)
 
 /**
  * A zone laid over the box, taking the pointer where what it lies over says it lies, reacting to the
- * rest and the right click through it.
+ * rest and the right click through it, and wearing the help sign where a rest raises something.
  */
 export function inspectedThrough(
   scene: Phaser.Scene,
@@ -395,6 +423,7 @@ export function inspectedThrough(
     scene.add.zone(box.x + box.width / 2, box.y + box.height / 2, box.width, box.height),
     liesUnder,
   );
+  reactsTo(zone, (pointer) => (reactions.rests(on.at(pointer.x, pointer.y)) ? RESTS : NO_REACTION));
   zone.on('pointermove', (pointer: Phaser.Input.Pointer) => {
     reactions.point(on.at(pointer.x, pointer.y));
   });

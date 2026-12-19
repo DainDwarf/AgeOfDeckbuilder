@@ -1,4 +1,4 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import type { Campaign } from '../rules/campaign';
 import { ageUnlockedBy, type Catalogue, earningOf, technologyOf } from '../rules/catalogue';
 import { paintingOf, paintingToComeOf } from './age-paintings';
@@ -23,9 +23,9 @@ import {
   screenSize,
   shadowedBy,
   UI_FONT,
+  whileUp,
 } from './design-space';
 import { crossingLine, faintRule, strokeAlong } from './drawn-lines';
-import type { Face } from './face';
 import { glyphOf } from './glyphs';
 import { onHeldKeys } from './keys';
 import { paintingLaid } from './launch-layout';
@@ -51,6 +51,7 @@ import { drawRun, NAME_LINE, NAME_STYLE, PAD_X, PAD_Y, TEXT_LINE, TEXT_STYLE } f
 import {
   CLICKS,
   dragged,
+  type Hover,
   onClick,
   onHover,
   onLetGoOffCanvas,
@@ -58,7 +59,9 @@ import {
   reactsTo,
   tookHold,
 } from './pointer';
-import { PAN_SPEED } from './scroll';
+import { type Name, namedAt, spotOn } from './run-label';
+import { PAN_SPEED, pointInBox } from './scroll';
+import { type Inspecting, inspectedThrough, reactionsOfNames } from './stack';
 import {
   achievementGoal,
   ageName,
@@ -156,19 +159,31 @@ function readingLinesOf(
   };
 }
 
+/** A technology's reading, hidden until it stands: how tall it stands, and whether the pointer is on it. */
+type TechnologyReading = {
+  readonly reading: Phaser.GameObjects.Container;
+  readonly height: number;
+  readonly body: Hover;
+};
+
+/** A technology's reading beside its round, and whether the pointer is on the round. */
+type RoundReading = TechnologyReading & { readonly round: Hover };
+
 /**
  * A technology's reading, named `<id>-reading`, hidden: a panel as a tooltip's, the name bold, the
- * goal under it, and under a faint rule what the technology unlocks; it takes no pointer. Answers the
- * reading and how tall it stands.
+ * goal under it, and under a faint rule what the technology unlocks; it takes the pointer, its names
+ * reacting to the rest and the right click as `inspecting` has them.
  */
 function createReading(
   scene: Phaser.Scene,
   catalogue: Catalogue,
+  inspecting: Inspecting,
   { technology, state }: Medallion,
   id: string,
-): { reading: Phaser.GameObjects.Container; height: number } {
+): TechnologyReading {
   const { name, goal, unlocks } = readingLinesOf(catalogue, technology, state === 'learned');
   const reading = scene.add.container(0, 0).setName(`${id}-reading`).setVisible(false);
+  const names: Name[] = [];
   const panel = createChromePanel(scene, PANEL_RIMS.plate);
   reading.add(panel);
   reading.add(
@@ -190,6 +205,7 @@ function createReading(
     LOOK.panelPalerInk,
   );
   goalRun.label.setName(`${id}-reading-goal`);
+  names.push(...goalRun.names);
   let bottom = goalTop + goalRun.lines * TEXT_LINE;
   if (unlocks.length > 0) {
     reading.add(faintRule(scene, PAD_X, bottom + PAD_Y / 2, inner).setName(`${id}-reading-rule`));
@@ -204,12 +220,43 @@ function createReading(
         LOOK.panelPalerInk,
       );
       drawn.label.setName(`${id}-reading-reward-${at}`);
+      names.push(...drawn.names);
       bottom += drawn.lines * TEXT_LINE;
     }
   }
   const height = bottom + PAD_Y;
-  standChromePanel(panel, { x: 0, y: 0, width: READING_WIDTH, height });
-  return { reading, height };
+  const box = { x: 0, y: 0, width: READING_WIDTH, height };
+  standChromePanel(panel, box);
+  reading.setData('names', names);
+  const reactions = reactionsOfNames(
+    {
+      nameAt: (x, y) => namedAt(reading, names, x, y),
+      spotOf: (named) => spotOn(reading, named),
+    },
+    inspecting,
+  );
+  const press = inspectedThrough(
+    scene,
+    {
+      box,
+      liesUnder: (x, y) => {
+        const at = reading.getLocalPoint(x, y);
+        return pointInBox(box, at.x, at.y);
+      },
+      reactions,
+    },
+    inspecting.on,
+  ).setName(`${id}-reading-press`);
+  reading.add(press);
+  return {
+    reading,
+    height,
+    body: onHover(
+      press,
+      () => {},
+      () => {},
+    ),
+  };
 }
 
 /**
@@ -272,15 +319,15 @@ export type TreeView = {
 
 /**
  * The technology tree in the room the navbar leaves, on its ages' paintings, for the campaign, playing
- * its learnings not shown yet; a right click on a round hands `show` its picture's face, and a left
- * click on an available round toggles its pin and hands `pinToggled` the technology and its pin now.
+ * its learnings not shown yet, a round's picture and its reading's names inspected through
+ * `inspecting`; a left click on an available round toggles its pin and hands `pinToggled` its pin now.
  */
 export function createTree(
   scene: Phaser.Scene,
   bubbles: Stratum,
   catalogue: Catalogue,
   { technologies: learned, pins, unshown }: Pick<Campaign, 'technologies' | 'pins' | 'unshown'>,
-  show: (face: Face) => void,
+  inspecting: Inspecting,
   pinToggled: (technology: string, on: boolean) => void,
 ): TreeView {
   const room = { ...ROOM, margin: MARGIN };
@@ -398,17 +445,40 @@ export function createTree(
   root.add(links);
 
   const readings = scene.add.container(0, 0).setName('tree-readings');
+  // Under every press, added before them: inside a round's circle the pointer is on the round.
+  const bridge = scene.add
+    .zone(0, 0, ROUND, ROUND)
+    .setOrigin(0, 0)
+    .setName('tree-reading-bridge')
+    .setVisible(false)
+    .setInteractive();
+  root.add(bridge);
+  const onBridge = onHover(
+    bridge,
+    () => {},
+    () => {},
+  );
 
   let scroll = tree.opening;
   /** The reading standing, the medallion the pointer is on, and whether a press or a key carries the tree. */
-  let standing: Phaser.GameObjects.Container | undefined;
+  let standing: RoundReading | undefined;
   let hovered: (() => void) | undefined;
   let carrying = false;
   let covered = false;
   const lower = (): void => {
-    standing?.setVisible(false);
+    standing?.reading.setVisible(false);
     standing = undefined;
+    bridge.setVisible(false);
+    inspecting.small.down();
   };
+  // Not in a leave, which comes before the next thing's enter, but after `followPointer`'s pass: the
+  // boot hooks that one before any scene starts, so this frame's hovers are read here.
+  whileUp(scene, scene.game.events, Phaser.Core.Events.POST_STEP, () => {
+    if (standing === undefined || covered) return;
+    const { round, body } = standing;
+    if (round.hovered || onBridge.hovered || body.hovered || inspecting.small.pointed) return;
+    lower();
+  });
   const carry = (on: boolean): void => {
     if (on === carrying) return;
     carrying = on;
@@ -426,29 +496,38 @@ export function createTree(
     return { x: ROOM.x + at.x, y: ROOM.y + at.y, width: READING_WIDTH, height };
   };
 
-  /** A technology's reading standing beside its round, the one standing before it down. */
-  const standReading = (
-    medallion: Medallion,
-    { reading, height }: { reading: Phaser.GameObjects.Container; height: number },
-  ): void => {
+  /**
+   * A technology's reading standing beside its round, the bridge reaching it from the round's middle,
+   * the one standing before it down.
+   */
+  const standReading = (medallion: Medallion, raised: RoundReading): void => {
     lower();
-    const box = readingBox(medallion, height);
-    reading.setPosition(box.x - ROOM.x + scroll, box.y - ROOM.y).setVisible(true);
-    standing = reading;
+    const box = readingBox(medallion, raised.height);
+    const left = box.x - ROOM.x + scroll;
+    raised.reading.setPosition(left, box.y - ROOM.y).setVisible(true);
+    const near = left > medallion.x ? left : left + READING_WIDTH;
+    bridge
+      .setPosition(Math.min(medallion.x, near), medallion.y)
+      .setSize(Math.abs(near - medallion.x), ROUND)
+      .setVisible(true);
+    standing = raised;
   };
 
-  /** What the round of a learned or an available technology reacts to: its reading, and the right click. */
+  /**
+   * What the round of a learned or an available technology reacts to: its reading, and the right click.
+   * Answers its reading, and whether the pointer is on the round.
+   */
   const pressOn = (
     medallion: Medallion,
     press: Phaser.GameObjects.Zone,
     pictured: MedallionPicture,
-    reading: { reading: Phaser.GameObjects.Container; height: number },
-  ): void => {
+    reading: TechnologyReading,
+  ): RoundReading => {
     const raise = (): void => {
-      if (carrying || covered) return;
-      standReading(medallion, reading);
+      if (carrying || covered || standing === raised) return;
+      standReading(medallion, raised);
     };
-    onHover(
+    const round = onHover(
       press,
       () => {
         hovered = raise;
@@ -456,14 +535,15 @@ export function createTree(
       },
       () => {
         if (hovered === raise) hovered = undefined;
-        if (standing === reading.reading) lower();
       },
     );
+    const raised = { ...reading, round };
     if (pictured.kind === 'face') {
       const { face } = pictured;
       // The tree's drag begins on the scene's own press: one that dragged it ends on a round.
-      onClick(press, () => show(face), 'right', 'within slack');
+      onClick(press, () => inspecting.large.show(face), 'right', 'within slack');
     }
+    return raised;
   };
 
   /** A medallion's name under its round, in an ink. */
@@ -542,7 +622,7 @@ export function createTree(
       readonly medallion: Medallion;
       readonly holder: Phaser.GameObjects.Container;
       readonly badge: Phaser.GameObjects.Image;
-      readonly reading: { reading: Phaser.GameObjects.Container; height: number };
+      readonly reading: RoundReading;
     }
   >();
   const holders: Phaser.GameObjects.Container[] = [];
@@ -574,8 +654,8 @@ export function createTree(
 
     const pictured = medallionPictureOf(catalogue, technology);
     const learnedOne = state === 'learned';
-    const reading = createReading(scene, catalogue, medallion, id);
-    readings.add(reading.reading);
+    const made = createReading(scene, catalogue, inspecting, medallion, id);
+    readings.add(made.reading);
     const rounded = createPictureRound(
       scene,
       ROUND,
@@ -590,7 +670,7 @@ export function createTree(
     );
     rounded.place(0, ROUND / 2);
     const { round, picture, veil, press } = rounded;
-    pressOn(medallion, press, pictured, reading);
+    const reading = pressOn(medallion, press, pictured, made);
     const words = wordsOf(medallion, id);
     const learnedNow = learnedOne && was !== 'learned';
     const passing = learnedNow ? wordsOf({ ...medallion, state: 'available' }, id) : undefined;
@@ -656,12 +736,24 @@ export function createTree(
 
   /** The press holding the tree: its button, where it landed on the canvas, and where the tree stood. */
   let drag: { press: Press; x: number; y: number; from: number; panned: boolean } | undefined;
-  scene.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-    const press = pressOf(pointer);
-    if (press === undefined || drag !== undefined) return;
-    if (bubbles.at(pointer.x, pointer.y).y < ROOM.y) return;
-    drag = { press, x: pointer.x, y: pointer.y, from: scroll, panned: false };
-  });
+  /** Whether an object stands in the tree, however deep. */
+  const inTree = (object: Phaser.GameObjects.GameObject): boolean => {
+    for (let holder = object.parentContainer; holder; holder = holder.parentContainer) {
+      if (holder === root) return true;
+    }
+    return false;
+  };
+  // The scene hears every press, a small card's too, with what it landed on
+  // (phaser/src/input/InputPlugin.js:1208-1213).
+  scene.input.on(
+    'pointerdown',
+    (pointer: Phaser.Input.Pointer, over: readonly Phaser.GameObjects.GameObject[]) => {
+      const press = pressOf(pointer);
+      if (press === undefined || drag !== undefined) return;
+      if (bubbles.at(pointer.x, pointer.y).y < ROOM.y || !over.every(inTree)) return;
+      drag = { press, x: pointer.x, y: pointer.y, from: scroll, panned: false };
+    },
+  );
   scene.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
     if (drag === undefined) return;
     if (!drag.panned && !dragged(scene, drag, pointer)) return;
@@ -719,7 +811,7 @@ export function createTree(
             : shownAbout(
                 [
                   first.holder.getBounds(),
-                  ...(standing === first.reading.reading
+                  ...(standing === first.reading
                     ? [readingBox(first.medallion, first.reading.height)]
                     : []),
                 ],
