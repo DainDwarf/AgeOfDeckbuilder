@@ -12,4 +12,9 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **A card played and a unit's walk, as a test** — each heard over whole turns, then kept, kept as an option off by default, or dropped.
+- **Start game** — on a new campaign (no chronicle in the save, no technology learned) the main menu's top button reads Start game, in the gold, and one press launches a chronicle on the launch screen's opening choices; elsewhere Continue stands as today, gold or greyed. Doc-impact: `docs/META-SCREENS.md`. [board/start-game.md](board/start-game.md)
+- A small button left of every ressource to toggle all ressource display (same as the keybind)
+- Change units and improvements so that they are exhausted too
+- Nomadic capstone sooner?
+- Tech tree tutorial "learned now, by one of you chronicle" -> "learned by one of your chronicle"
+- Cannot inspect a tech tree node's panel, need a hover safe zone like the minicards
