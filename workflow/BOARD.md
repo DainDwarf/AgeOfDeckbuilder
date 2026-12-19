@@ -12,7 +12,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **Start game** — on a new campaign (no chronicle in the save, no technology learned) the main menu's top button reads Start game, in the gold, and one press launches a chronicle on the launch screen's opening choices; elsewhere Continue stands as today, gold or greyed. Doc-impact: `docs/META-SCREENS.md`. [board/start-game.md](board/start-game.md)
 - A small button left of every ressource to toggle all ressource display (same as the keybind)
 - Change units and improvements so that they are exhausted too
 - Nomadic capstone sooner?

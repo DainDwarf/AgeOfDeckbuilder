@@ -98,6 +98,7 @@ import {
   landingWhole,
   launchedAs,
   launchedFromScreen,
+  learnedCampaign,
   mainMenuOver,
   mainMenuShown,
   mapFrame,
@@ -323,7 +324,7 @@ async function soundsPlayed(page: Page): Promise<string[]> {
   return keys.map(soundOf);
 }
 
-/** The main menu a bare boot stands on, every sound played from then on recorded. */
+/** The main menu the boot stands on, every sound played from then on recorded. */
 async function mainMenuRecorded(page: Page): Promise<void> {
   await mainMenuShown(page);
   await recordSounds(page);
@@ -429,6 +430,7 @@ test('a window the main menu raises on its own is heard as a window coming alone
 }) => {
   const problems = watch(page);
   await readNames(page);
+  await plantCampaign(page, learnedCampaign());
   await page.goto('/');
   await mainMenuRecorded(page);
 

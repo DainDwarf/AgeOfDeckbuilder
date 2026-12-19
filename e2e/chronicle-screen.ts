@@ -4580,6 +4580,12 @@ export function neutralCampaign(unseen: readonly Tutorial[] = []): Campaign {
   return learnedWithNeeds(CATALOGUE, tutoredCampaign(unseen), [unlocker]);
 }
 
+/** A campaign with the first technology the catalogue lists learned with its needs, every tutorial seen. */
+export function learnedCampaign(): Campaign {
+  const [first] = Object.keys(CATALOGUE.technologies);
+  return learnedWithNeeds(CATALOGUE, tutoredCampaign(), [first]);
+}
+
 /**
  * The chronicle with the unit standing on the neutral's city's tile killed, as an attack's damage
  * kills one, and that tile.

@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { CATALOGUE } from '../content/catalogue';
+import { openingChoices } from '../rules/campaign';
 import { boundTo, keyPressed } from './bindings';
 import { countSeconds } from './breath';
 import {
@@ -48,7 +50,7 @@ import { type MainMenuWindow, openTab, raiseWindow, resetMenu } from './menu-sce
 import { NAVBAR_SCREENS, SCREEN_WORDS } from './navbar';
 import { openMetaScreen } from './overlay-scene';
 import { awayUnder, onClick } from './pointer';
-import { savedOpening } from './save-entry';
+import { campaignHeld, type Opening, savedOpening } from './save-entry';
 import { text, whereChronicleStands } from './text';
 import { createTooltip } from './tooltip';
 
@@ -76,18 +78,19 @@ type Continue = {
 };
 
 /**
- * Continue across the panel, as tall whether the save holds a chronicle or not: in the kit's gold,
- * reading where the chronicle stands under its word and opening it; or greyed on the kit's steel,
- * darkened, its word alone in its middle, reacting to no press.
+ * Continue's place across the panel, as tall in every state: in the gold, Continue reading where the
+ * chronicle resumed stands under its word, or Start game alone, either opening the chronicle screen;
+ * with nothing to open, Continue greyed on the steel, darkened, its word alone, reacting to no press.
  */
-function continueOf(scene: Phaser.Scene, saved: ReturnType<typeof savedOpening>): Continue {
+function continueOf(scene: Phaser.Scene, opens: Opening | undefined): Continue {
   const middle = DESIGN_WIDTH / 2;
-  const reads = saved === undefined ? '' : whereChronicleStands(saved.resumed);
-  // Empty, still one full line tall (phaser/src/gameobjects/text/GetTextSize.js:75-76): greyed keeps the height.
+  const resumed = opens?.resumed;
+  const reads = resumed === undefined ? '' : whereChronicleStands(resumed);
+  // Empty, still one full line tall (phaser/src/gameobjects/text/GetTextSize.js:75-76): a word alone keeps the height.
   const line = addText(scene, middle, 0, reads, LINE_STYLE)
     .setOrigin(0.5, 0)
     .setName('main-menu-continue-line')
-    .setVisible(saved !== undefined);
+    .setVisible(resumed !== undefined);
   const height = BUTTON_HEIGHT + line.height;
   const boxAt = (top: number) => ({
     x: middle - BUTTON_WIDTH / 2,
@@ -96,20 +99,27 @@ function continueOf(scene: Phaser.Scene, saved: ReturnType<typeof savedOpening>)
     height,
   });
   const button = createChromeButton(scene, 'gold', boxAt(0), 'main-menu-continue', {
-    live: () => saved !== undefined,
-    steel: () => saved === undefined,
+    live: () => opens !== undefined,
+    steel: () => opens === undefined,
   });
-  const word = addText(scene, middle, 0, text('launch.continue'), WINDOW_BUTTON_STYLE)
+  const starts = opens !== undefined && resumed === undefined;
+  const word = addText(
+    scene,
+    middle,
+    0,
+    text(starts ? 'launch.start-game' : 'launch.continue'),
+    WINDOW_BUTTON_STYLE,
+  )
     .setOrigin(0.5, 0)
     .setName('main-menu-continue-label');
-  greyedUnless(button.face, word, saved !== undefined);
-  if (saved !== undefined) onClick(button.face, () => openChronicle(scene.game, saved));
+  greyedUnless(button.face, word, opens !== undefined);
+  if (opens !== undefined) onClick(button.face, () => openChronicle(scene.game, opens));
   return {
     parts: [button.face, word, line],
     height,
     place(top) {
       button.place(boxAt(top));
-      if (saved === undefined) {
+      if (resumed === undefined) {
         word.setY(top + (height - word.height) / 2);
         return;
       }
@@ -121,15 +131,16 @@ function continueOf(scene: Phaser.Scene, saved: ReturnType<typeof savedOpening>)
 
 /**
  * The main menu's one block, centred on the screen: the game's name on the larger ribbon across its
- * panel's top edge, and on the panel Continue, the three screens, the rule, the row, the links and the version.
+ * panel's top edge, and on the panel Continue or Start game, the three screens, the rule, the row,
+ * the links and the version.
  */
-function layMainMenu(scene: Phaser.Scene): void {
+function layMainMenu(scene: Phaser.Scene, opens: Opening | undefined): void {
   const middle = DESIGN_WIDTH / 2;
   const bubbles = stratumOf(scene.add.layer(), scene.cameras.main);
   const tooltip = createTooltip(scene, bubbles);
   const panel = createChromePanel(scene, WINDOW_RIM).setName('main-menu-panel');
   const name = createLargeRibbon(scene, text('main-menu.title'), 'main-menu');
-  const continued = continueOf(scene, savedOpening());
+  const continued = continueOf(scene, opens);
   const version = versionLine(scene, 'main-menu');
 
   const height =
@@ -302,7 +313,9 @@ export class MainMenu extends Phaser.Scene {
     });
     offerEntries(this, { seed: undefined, veiled: undefined, unit: undefined });
     slidePicture(this);
-    layMainMenu(this);
+    const campaign = campaignHeld();
+    const fresh = campaign.technologies.length === 0;
+    layMainMenu(this, savedOpening() ?? (fresh ? openingChoices(CATALOGUE, campaign) : undefined));
   }
 }
 

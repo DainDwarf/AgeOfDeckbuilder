@@ -1,4 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
+import { CATALOGUE } from '../src/content/catalogue';
+import { openingChoices } from '../src/rules/campaign';
+import { freshCampaign } from '../src/rules/save';
+import { onSettlePhase } from '../src/rules/state';
 import { AMBIENT_ANIMATION_ENTRY } from '../src/ui/ambient-animation';
 import { css, darkeningOf, LOOK } from '../src/ui/look';
 import { MAIN_MENU_PICTURE, MAIN_MENU_SLIDE, slideTimeAt } from '../src/ui/main-menu-picture';
@@ -11,6 +15,7 @@ import {
   cameraCuts,
   canvasOf,
   chronicleOf,
+  chronicleRaised,
   click,
   clockAhead,
   clockInstalled,
@@ -23,6 +28,7 @@ import {
   fromMainMenu,
   heldClock,
   heldSave,
+  learnedCampaign,
   mainMenuShown,
   openSaved,
   pieceWornOf,
@@ -56,7 +62,7 @@ function running(page: Page, keys: readonly string[]): Promise<boolean[]> {
   );
 }
 
-test('the bare address with no save boots the main menu: the game’s name over Continue greyed, reading its word alone, then Campaign, Chronicle and Collection one under the other, Manage Save, Settings and Credits side by side and the version, and a press on Continue opens nothing', async ({
+test('the bare address with no save boots the main menu: the game’s name over Start game in the gold, reading its word alone in its middle, then Campaign, Chronicle and Collection one under the other, Manage Save, Settings and Credits side by side and the version, and a press on Start game launches a chronicle on the launch screen’s opening choices, on its settle phase', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -83,11 +89,15 @@ test('the bare address with no save boots the main menu: the game’s name over 
     'menu-button',
   ]);
   expect(seen('main-menu-title').text).toBe(text('main-menu.title'));
-  expect(seen('main-menu-continue-label').text).toBe(text('launch.continue'));
-  expect(seen('main-menu-continue-label').ink).toBe(css(LOOK.greyedButtonInk));
+  expect(seen('main-menu-continue-label').text).toBe(text('launch.start-game'));
+  expect(seen('main-menu-continue-label').ink).toBe(css(LOOK.metalInk));
   expect(seen('main-menu-continue-line').standing).toBe(false);
-  expect(pieceWornOf(seen('main-menu-continue'))).toEqual({ piece: 'steel' });
-  expect(seen('main-menu-continue').tint).toBe(darkeningOf(LOOK.greyedButton));
+  expect(pieceWornOf(seen('main-menu-continue'))).toEqual({ piece: 'gold', look: 'normal' });
+  expect(seen('main-menu-continue').tint).toBeUndefined();
+  expect(seen('main-menu-continue-label').onScreen.y).toBeCloseTo(
+    seen('main-menu-continue').onScreen.y,
+    0,
+  );
   expect(ENTRIES.map((entry) => seen(`main-menu-${entry}-label`).text)).toEqual([
     text('navbar.campaign'),
     text('navbar.chronicle'),
@@ -112,6 +122,43 @@ test('the bare address with no save boots the main menu: the game’s name over 
   );
   const across = row.map((window) => seen(`main-menu-${window}`).onScreen.x);
   expect(across).toEqual([...across].sort((one, other) => one - other));
+
+  await click(page, 'main-menu-continue');
+  await chronicleRaised(page);
+  const { chronicle: launched } = await heldSave(page);
+  if (launched === undefined) throw new Error('Start game kept no chronicle');
+  const { chronicle, civilization } = launched;
+  expect({ age: chronicle.age, region: chronicle.region, civilization }).toEqual(
+    openingChoices(CATALOGUE, freshCampaign(CATALOGUE)),
+  );
+  expect(onSettlePhase(chronicle)).toBe(true);
+
+  expect(problems).toEqual([]);
+});
+
+test('on a campaign that has learned a technology and a save holding no chronicle, Continue stands greyed, reading its word alone in its middle, and a press on it opens nothing', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  await readNames(page);
+  await plantCampaign(page, learnedCampaign());
+
+  await page.goto('/');
+  await mainMenuShown(page);
+  const seen = await readings(page, [
+    'main-menu-continue',
+    'main-menu-continue-label',
+    'main-menu-continue-line',
+  ]);
+  expect(seen('main-menu-continue-label').text).toBe(text('launch.continue'));
+  expect(seen('main-menu-continue-label').ink).toBe(css(LOOK.greyedButtonInk));
+  expect(seen('main-menu-continue-line').standing).toBe(false);
+  expect(pieceWornOf(seen('main-menu-continue'))).toEqual({ piece: 'steel' });
+  expect(seen('main-menu-continue').tint).toBe(darkeningOf(LOOK.greyedButton));
+  expect(seen('main-menu-continue-label').onScreen.y).toBeCloseTo(
+    seen('main-menu-continue').onScreen.y,
+    0,
+  );
 
   await click(page, 'main-menu-continue');
   await rested(page);
