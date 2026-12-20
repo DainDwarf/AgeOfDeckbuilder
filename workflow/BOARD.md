@@ -12,4 +12,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The red unit test** — `npm test` is red on this machine in a whole run, the schedule's deal walk timing out on Vitest's 5 s limit among the run's own workers while it passes alone and on CI; the walk shortened, fewer seeds or a cap on local workers, never the per-test limit.
+- **The red unit test** — `npm test` is green on this machine in a whole run, Vitest capped at four workers here and on CI, the schedule's tests untouched and no test's limit added or raised, and `DOGMAS.md` → _Testing_ says the cap. Doc-impact: none. [board/the-red-unit-test.md](board/the-red-unit-test.md)
