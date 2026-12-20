@@ -10,5 +10,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The sheets cut to their ink** — the build lays each sheet out tight, most of them being under a quarter inked; measured again once the sheets are painted ahead, and dropped where the gain is small.
 - **The dark wait** — something stands on the screen while the game boots, the page being dark and empty until the main menu; re-evaluated against the boot the three lines above leave, and dropped where that boot no longer asks for it.
