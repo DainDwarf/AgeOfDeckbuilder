@@ -26,7 +26,7 @@ export default defineConfig(({ command }) => ({
   },
   build: { license: { fileName: BUNDLED_NOTICES } },
   plugins: [licences()],
-  test: { include: ['src/**/*.test.ts', 'tools/**/*.test.ts'] },
+  test: { include: ['src/**/*.test.ts', 'tools/**/*.test.ts'], maxWorkers: 4 },
 }));
 
 /** A licences' page: each part under its heading, a row of `=` between two. */
