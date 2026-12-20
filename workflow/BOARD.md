@@ -10,4 +10,4 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The dark wait** — something stands on the screen while the game boots, the page being dark and empty until the main menu; re-evaluated against the boot the three lines above leave, and dropped where that boot no longer asks for it.
+- **The dark wait** — while the game boots, a line in the gold grows along the window's bottom edge as what the boot fetches arrives, stands full while the game is made and fades as the first screen fades in out of the dark, and a failed boot stands its page with no line; `e2e/boot.spec.ts` holds one file of the boot back and reads the line standing short of the window, then gone once the main menu stands. Doc-impact: `docs/INTERFACE.md`. [board/the-dark-wait.md](board/the-dark-wait.md)
