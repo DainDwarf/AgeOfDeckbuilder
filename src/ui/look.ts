@@ -189,6 +189,8 @@ export type Look = {
   readonly scrollbarThumb: number;
   /** What a slider's track is filled in from its start to its handle's middle: how much the slider stands at. */
   readonly sliderFill: Wash;
+  /** The line along the window's bottom edge while the game boots: how much of what the boot fetches has arrived. */
+  readonly bootLine: number;
   /** The strength a stack of the collection stands at whose every copy the deck holds. */
   readonly whollyHeld: number;
   /** The edge around the city section's row of a deck. */
@@ -388,6 +390,7 @@ export const LOOK: Look = {
   scrollbarTrack: 0x2c3340,
   scrollbarThumb: 0x9aa1a9,
   sliderFill: { colour: 0xd9a441, strength: 0.8 },
+  bootLine: 0xd9a441,
   whollyHeld: 0.5,
   cityRowEdge: 0xd4d7db,
   cardEdge: 0x6f757d,

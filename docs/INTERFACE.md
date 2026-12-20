@@ -1,6 +1,6 @@
 # Interface
 
-> How any screen is worked: the menu and what it lists, the keys and how they are rebound, the address, a failed boot, a refused save, the tutorials, the debug console, the window, a change of screen, what is heard, and what stands over what. A design page, under [`DESIGN.md`](DESIGN.md)'s legend. How any screen is pressed is [`PRESSES.md`](PRESSES.md)'s; what a press does to a thing only a chronicle has is [`CHRONICLE-SCREEN.md`](CHRONICLE-SCREEN.md)'s and [`MAP-SCREEN.md`](MAP-SCREEN.md)'s, and to one only the meta has, [`META-SCREENS.md`](META-SCREENS.md)'s.
+> How any screen is worked: the menu and what it lists, the keys and how they are rebound, the address, the boot, a failed boot, a refused save, the tutorials, the debug console, the window, a change of screen, what is heard, and what stands over what. A design page, under [`DESIGN.md`](DESIGN.md)'s legend. How any screen is pressed is [`PRESSES.md`](PRESSES.md)'s; what a press does to a thing only a chronicle has is [`CHRONICLE-SCREEN.md`](CHRONICLE-SCREEN.md)'s and [`MAP-SCREEN.md`](MAP-SCREEN.md)'s, and to one only the meta has, [`META-SCREENS.md`](META-SCREENS.md)'s.
 
 ## The menu ✅
 
@@ -30,9 +30,13 @@ The **version** stands at the foot of the menu's first window, of Credits and of
 
 The address is the developer's door and the test suite's: one that names `continue` opens the chronicle the save holds straight, and the boot fails where the save holds none; any other address boots on the main menu, whatever else it names; and the chronicle screen writes nothing into the address.
 
+## The boot ✅
+
+While the game boots, a line in the gold grows along the window's bottom edge, from its left end to its right, as what the boot fetches arrives; nothing else stands on the page's dark. Full, it stands while the game is made, and it fades as the first screen fades in out of the dark. Nothing on it is pressed.
+
 ## A failed boot ✅
 
-When the game cannot start, the page says so in place of the blank screen: that the game could not start, and under it the error's own words, so a report can carry them. Nothing on that page is pressed, and the game does not go on.
+When the game cannot start, the page says so in place of the dark page and its line: that the game could not start, and under it the error's own words, so a report can carry them. Nothing on that page is pressed, and the game does not go on.
 
 ## A refused save ✅
 

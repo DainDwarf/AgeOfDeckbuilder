@@ -2,6 +2,7 @@ import type { Catalogue } from '../rules/catalogue';
 import { agePaintingsOf, paintingToComeOf } from './age-paintings';
 import { artSheet } from './art-sheet';
 import { BLOW_FILES } from './blow-flourish';
+import type { AssetAt } from './boot-fetches';
 import { DUST_FILES } from './built-flourish';
 import { CARDS_SHEET } from './card-frames';
 import { CHROME_SHEET } from './chrome-kit';
@@ -23,7 +24,7 @@ import { medallionSheet } from './medallion-picture';
 import { META_PLAYLIST, PLAYLISTS } from './playlist';
 import { regionSheet } from './region-pictures';
 import { FLARE_FILE, RING_FILE } from './row-flourish';
-import type { AssetAt, Sheet, WholeFile } from './sheet';
+import type { Sheet, WholeFile } from './sheet';
 import { SOUND_TAKES } from './sounds';
 
 /** The folder every file the game names stands in, under the game's own address and under `public/`. */

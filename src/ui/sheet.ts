@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { BootFetches } from './boot-fetches';
 import type { Box } from './design-space';
 import { css, type Wash } from './look';
 
@@ -196,9 +197,6 @@ export function aroundPicture(
   };
 }
 
-/** The address the game asks a file under the assets folder at. */
-export type AssetAt = (file: string) => string;
-
 /**
  * The files decoded before the game is made, by file: those drawn into a sheet as images of the page,
  * those made a texture as they stand as bitmaps; one that did not load is missing.
@@ -214,15 +212,17 @@ function noneDecoded(): Decoded {
 }
 
 /**
- * The file at an address decoded off the game's thread as a bitmap made flipped and premultiplied,
- * its colours unconverted, as an upload of a texture would make it (docs/PHASER.md); or nothing where
- * it cannot be fetched or decoded.
+ * The file fetched by the boot and decoded off the game's thread as a bitmap made flipped and
+ * premultiplied, its colours unconverted, as an upload of a texture would make it (docs/PHASER.md);
+ * or nothing where it cannot be fetched or decoded.
  */
-async function bitmapAt(address: string): Promise<ImageBitmap | undefined> {
+async function bitmapOf(file: string, fetches: BootFetches): Promise<ImageBitmap | undefined> {
+  // Outside the catch: a file the game does not name, or the build did not size, is refused, not missed.
+  const body = fetches.body(file);
   try {
-    const response = await fetch(address);
-    if (!response.ok) return undefined;
-    return await createImageBitmap(await response.blob(), {
+    const fetched = await body;
+    if (fetched === undefined) return undefined;
+    return await createImageBitmap(fetched, {
       premultiplyAlpha: 'premultiply',
       colorSpaceConversion: 'none',
       imageOrientation: 'flipY',
@@ -282,15 +282,22 @@ async function imageAt(address: string): Promise<HTMLImageElement | undefined> {
 }
 
 /**
- * The SVG file at an address decoded as a square image of that side, or nothing where it cannot be
- * fetched or decoded: its root is sized to the side, so the browser rasterises it once, at that side.
+ * The SVG file fetched by the boot and decoded as a square image of that side, or nothing where it
+ * cannot be fetched or decoded: its root is sized to the side, so the browser rasterises it once, at
+ * that side.
  */
-async function svgImageAt(address: string, side: number): Promise<HTMLImageElement | undefined> {
+async function svgImageOf(
+  file: string,
+  side: number,
+  fetches: BootFetches,
+): Promise<HTMLImageElement | undefined> {
+  // Outside the catch, as in `bitmapOf`.
+  const body = fetches.body(file);
   try {
-    const response = await fetch(address);
-    if (!response.ok) return undefined;
+    const fetched = await body;
+    if (fetched === undefined) return undefined;
     const svg = new DOMParser()
-      .parseFromString(await response.text(), 'text/xml')
+      .parseFromString(await fetched.text(), 'text/xml')
       .getElementsByTagName('svg')[0];
     svg.setAttribute('width', `${side}px`);
     svg.setAttribute('height', `${side}px`);
@@ -322,24 +329,24 @@ async function awaitedInto<Made>(
 
 /**
  * Every file of the sheets decoded as an image of the page and every whole file as a bitmap, fetched
- * at the addresses `at` gives, never made a texture, for `drawSheets` to draw: a file a list names
- * twice is decoded once for it, and a rasterised file made a square of its side.
+ * by the boot, never made a texture, for `drawSheets` to draw: a file a list names twice is decoded
+ * once for it, and a rasterised file made a square of its side.
  */
 export async function decodedFiles(
   sheets: readonly Sheet[],
   wholes: readonly WholeFile[],
-  at: AssetAt,
+  fetches: BootFetches,
 ): Promise<Decoded> {
   const bitmaps = new Map<string, Promise<ImageBitmap | undefined>>();
-  for (const { file } of wholes) bitmaps.set(file, bitmapAt(at(file)));
+  for (const { file } of wholes) bitmaps.set(file, bitmapOf(file, fetches));
   const images = new Map<string, Promise<HTMLImageElement | undefined>>();
   for (const { files, rasterised } of sheets) {
     for (const file of files) {
-      if (!images.has(file)) images.set(file, imageAt(at(file)));
+      if (!images.has(file)) images.set(file, fetches.ending(file, imageAt));
     }
     if (rasterised === undefined) continue;
     for (const file of rasterised.files) {
-      if (!images.has(file)) images.set(file, svgImageAt(at(file), rasterised.side));
+      if (!images.has(file)) images.set(file, svgImageOf(file, rasterised.side, fetches));
     }
   }
   const decoded = noneDecoded();
@@ -565,18 +572,20 @@ export type PaintedPicture = { readonly picture: string; readonly frames: readon
 export type PaintedAhead = Readonly<Record<string, PaintedPicture>>;
 
 /**
- * Every picture the build painted ahead and every whole file it did not, fetched at the addresses `at`
- * gives and decoded as bitmaps, never made a texture, for `finishedSheets` to make textures of.
+ * Every picture the build painted ahead and every whole file it did not, fetched by the boot and
+ * decoded as bitmaps, never made a texture, for `finishedSheets` to make textures of.
  */
 export async function finishedFiles(
   painted: PaintedAhead,
   wholes: readonly WholeFile[],
-  at: AssetAt,
+  fetches: BootFetches,
 ): Promise<Decoded> {
   const bitmaps = new Map<string, Promise<ImageBitmap | undefined>>();
-  for (const { picture } of Object.values(painted)) bitmaps.set(picture, bitmapAt(at(picture)));
+  for (const { picture } of Object.values(painted)) {
+    bitmaps.set(picture, bitmapOf(picture, fetches));
+  }
   for (const { key, file } of wholes) {
-    if (!Object.hasOwn(painted, key)) bitmaps.set(file, bitmapAt(at(file)));
+    if (!Object.hasOwn(painted, key)) bitmaps.set(file, bitmapOf(file, fetches));
   }
   const decoded = noneDecoded();
   await awaitedInto(decoded.bitmaps, bitmaps);

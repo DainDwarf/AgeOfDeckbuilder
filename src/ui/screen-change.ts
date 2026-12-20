@@ -13,6 +13,9 @@ export type Darkened = 'screen' | 'room';
 /** What a change asks of the menu: every window of it taken down, and the screen standing covered. */
 type CoversForChange = Phaser.Scene & { coverForChange(): void };
 
+/** What stood on the page while the game booted: its strength, as a fade carries it, and its leaving. */
+export type StoodWhileBooting = { alpha: number; gone(): void };
+
 /**
  * The page's own dark every change of screen fades through, on a scene of its own over the menu and
  * under the console, started ahead of every screen and never stopped: the screens a change stops and
@@ -26,8 +29,11 @@ export class ScreenChange extends Phaser.Scene {
    */
   change!: (darkened: Darkened, open: () => void) => void;
 
-  /** The boot's first screen opened under the dark, fading in from the first frame drawn after. */
-  first!: (open: () => void) => void;
+  /**
+   * The boot's first screen opened under the dark, fading in from the first frame drawn after, as what
+   * stood while the game booted fades out and leaves.
+   */
+  first!: (open: () => void, booting: StoodWhileBooting) => void;
 
   constructor() {
     super('screen-change');
@@ -70,17 +76,22 @@ export class ScreenChange extends Phaser.Scene {
     let due: (() => void) | undefined;
     /** Whether a screen has opened under the dark, to fade in from this scene's next update. */
     let opened = false;
+    /** What stood while the game booted, to fade out as the first screen fades in. */
+    let stood: StoodWhileBooting | undefined;
 
-    /** A part of the dark faded to `to` over that long, and `then` once it stands there. */
+    /**
+     * A part of the dark, or what stood while the game booted, faded to `to` over that long, and
+     * `then` once it stands there.
+     */
     const fade = (
-      part: Phaser.GameObjects.Rectangle,
+      part: { alpha: number },
       to: number,
       duration: number,
       then?: () => void,
     ): void => {
       this.tweens.killTweensOf(part);
       if (duration === 0) {
-        part.setAlpha(to);
+        part.alpha = to;
         then?.();
         return;
       }
@@ -106,9 +117,10 @@ export class ScreenChange extends Phaser.Scene {
         });
       }
     };
-    this.first = (open) => {
+    this.first = (open, booting) => {
       open();
       opened = true;
+      stood = booting;
     };
 
     // Ahead of the step: this scene's tweens, which run on the page's clock, then take the build's
@@ -126,6 +138,10 @@ export class ScreenChange extends Phaser.Scene {
       opened = false;
       stop(false);
       for (const part of [strip, room]) fade(part, 0, OUT_OF_NOTHING * part.alpha);
+      if (stood === undefined) return;
+      const leaving = stood;
+      stood = undefined;
+      fade(leaving, 0, OUT_OF_NOTHING * leaving.alpha, () => leaving.gone());
     });
   }
 }
@@ -148,11 +164,19 @@ export function changeScreen(
   });
 }
 
-/** The boot's first screen opened now under the dark, its music rising, to fade in from the first frame drawn after. */
-export function openFirst(game: Phaser.Game, heard: ScreenMusic, open: () => void): void {
+/**
+ * The boot's first screen opened now under the dark, its music rising, to fade in from the first frame
+ * drawn after as what stood while the game booted fades out and leaves.
+ */
+export function openFirst(
+  game: Phaser.Game,
+  heard: ScreenMusic,
+  open: () => void,
+  booting: StoodWhileBooting,
+): void {
   musicChanges(heard);
   game.scene.getScene<ScreenChange>('screen-change').first(() => {
     open();
     musicScreenStands();
-  });
+  }, booting);
 }

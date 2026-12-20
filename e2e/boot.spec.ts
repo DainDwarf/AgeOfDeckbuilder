@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { capstoneLore } from '../src/ui/lore';
 import { text } from '../src/ui/text';
 import {
+  bootLineShare,
   cardOnFace,
   chronicleOf,
   click,
@@ -28,6 +29,9 @@ function named(page: Page): string {
   return new URL(page.url()).search;
 }
 
+/** The face's regular weight, as the boot asks for it. */
+const REGULAR_FACE = '**/SourceSans3-Regular.ttf.woff2';
+
 test('the bare address with no save boots the main menu, and logs nothing', async ({ page }) => {
   const problems = watch(page);
   await readNames(page);
@@ -49,11 +53,38 @@ test('the bare address with no save boots the main menu, and logs nothing', asyn
   expect(problems).toEqual([]);
 });
 
-test("a face that cannot be loaded says the game could not start, in the error's own words", async ({
+test("while a file of the boot is held back the line along the window's bottom edge stands short of the window, and nothing of it is left once the main menu stands", async ({
   page,
 }) => {
   const problems = watch(page);
-  await page.route('**/SourceSans3-Regular.ttf.woff2', (route) => route.abort());
+  await readNames(page);
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route(REGULAR_FACE, async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  // Not to the load: the page's load waits on the face held back.
+  await page.goto('/', { waitUntil: 'commit' });
+
+  await expect.poll(() => page.evaluate(bootLineShare)).toBeGreaterThan(0);
+  expect(await page.evaluate(bootLineShare)).toBeLessThan(1);
+
+  release();
+  await mainMenuShown(page);
+  await expect.poll(() => page.evaluate(bootLineShare)).toBeUndefined();
+
+  expect(problems).toEqual([]);
+});
+
+test("a face that cannot be loaded says the game could not start, in the error's own words, and no line stands", async ({
+  page,
+}) => {
+  const problems = watch(page);
+  await page.route(REGULAR_FACE, (route) => route.abort());
 
   await page.goto('/');
 
@@ -61,6 +92,7 @@ test("a face that cannot be loaded says the game could not start, in the error's
 
   await expect.poll(() => problems).toContain(`page: ${await words.textContent()}`);
   await expect(page.locator('canvas')).toHaveCount(0);
+  expect(await page.evaluate(bootLineShare)).toBeUndefined();
 });
 
 test('Enter on the launch screen launches nothing, the back key under the console closes the console and raises no menu, and the next one leaves for the main menu', async ({

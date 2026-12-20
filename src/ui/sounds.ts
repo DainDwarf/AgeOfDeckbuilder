@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { AssetAt } from './sheet';
+import type { BootFetches } from './boot-fetches';
 import { type Heard, loudnessOf } from './sound-settings';
 
 /** A sound effect of the game, by its name. */
@@ -161,20 +161,20 @@ export type SoundsDecoded = ReadonlyMap<string, AudioBuffer>;
 const DECODED_AT = 48000;
 
 /**
- * Every take of every sound fetched at the address `at` gives and decoded, never handed to the game,
- * for `takeSounds` to hand it: a file that cannot be fetched rejects, and one the browser cannot decode
- * is missing.
+ * Every take of every sound fetched by the boot and decoded, never handed to the game, for
+ * `takeSounds` to hand it: a file that cannot be fetched rejects, and one the browser cannot decode is
+ * missing.
  */
-export async function decodedSounds(at: AssetAt): Promise<SoundsDecoded> {
+export async function decodedSounds(fetches: BootFetches): Promise<SoundsDecoded> {
   const decoded = new Map<string, AudioBuffer>();
   if (typeof OfflineAudioContext === 'undefined') return decoded;
   const decoder = new OfflineAudioContext({ length: 1, sampleRate: DECODED_AT });
   await Promise.all(
     SOUND_TAKES.map(async (file) => {
-      const response = await fetch(at(file));
-      if (!response.ok) throw new Error(`the sound ${file} could not be fetched`);
+      const fetched = await fetches.body(file);
+      if (fetched === undefined) throw new Error(`the sound ${file} could not be fetched`);
       const buffer = await decoder
-        .decodeAudioData(await response.arrayBuffer())
+        .decodeAudioData(await fetched.arrayBuffer())
         .catch(() => undefined);
       if (buffer !== undefined) decoded.set(file, buffer);
     }),

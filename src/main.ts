@@ -1,9 +1,12 @@
 // First, before any import that can throw as it is evaluated: the watch is only as early as it is.
 import './failed-boot';
+import sizes from 'virtual:file-sizes';
 import painted from 'virtual:painted-ahead';
 import Phaser from 'phaser';
+import { BOOT_LINE } from './boot-line';
 import { CATALOGUE } from './content/catalogue';
 import { booted } from './failed-boot';
+import { type BootFetches, bootFetches } from './ui/boot-fetches';
 import { CampaignScreen } from './ui/campaign-screen';
 import { ChronicleScene, standChronicle } from './ui/chronicle-scene';
 import { CollectionScreen } from './ui/collection-screen';
@@ -24,7 +27,6 @@ import { followPointer, releaseOnBlur } from './ui/pointer';
 import { type Saved, savedOpening } from './ui/save-entry';
 import { openFirst, ScreenChange } from './ui/screen-change';
 import {
-  type AssetAt,
   type Decoded,
   decodedFiles,
   drawSheets,
@@ -62,26 +64,38 @@ function firstScreen(): FirstScreen {
 const first = firstScreen();
 
 /**
- * One weight of the face fetched at the address `at` gives and in the document: a file that cannot be
- * fetched rejects.
+ * One weight of the face fetched by the boot and in the document: a file that cannot be fetched
+ * rejects.
  */
-async function loadFace({ file, weight }: FontFile, at: AssetAt): Promise<void> {
-  const face = new FontFace(UI_FAMILY, `url(${at(file)})`, { weight });
-  document.fonts.add(await face.load());
+async function loadFace({ file, weight }: FontFile, fetches: BootFetches): Promise<void> {
+  const face = await fetches.ending(file, (address) =>
+    new FontFace(UI_FAMILY, `url(${address})`, { weight }).load(),
+  );
+  document.fonts.add(face);
 }
 
 /** The first screen started under the dark, the console and the menu, its music rising. */
 function startFirst(screen: FirstScreen): void {
   switch (screen.on) {
     case 'main-menu':
-      openFirst(game, { of: 'meta' }, () => {
-        standMetaScreen(game, 'main-menu');
-      });
+      openFirst(
+        game,
+        { of: 'meta' },
+        () => {
+          standMetaScreen(game, 'main-menu');
+        },
+        BOOT_LINE,
+      );
       return;
     case 'chronicle':
-      openFirst(game, { of: 'chronicle', age: screen.opening.age }, () => {
-        standChronicle(game, screen.opening);
-      });
+      openFirst(
+        game,
+        { of: 'chronicle', age: screen.opening.age },
+        () => {
+          standChronicle(game, screen.opening);
+        },
+        BOOT_LINE,
+      );
       return;
   }
   const unlisted: never = screen;
@@ -133,12 +147,15 @@ function texturesMade(textures: Phaser.Textures.TextureManager, decoded: Decoded
 
 hearFirstPress();
 
+const fetches = bootFetches(at, sizes, (share) => BOOT_LINE.reads(share));
 // Before the game: a Text keeps the fallback's measures for a face loaded after it (docs/PHASER.md).
 const [decoded, sounds] = await Promise.all([
-  painted === undefined ? decodedFiles(sheets, wholes, at) : finishedFiles(painted, wholes, at),
-  decodedSounds(at),
-  ...fonts.map((font) => loadFace(font, at)),
-  fetchCursors(at),
+  painted === undefined
+    ? decodedFiles(sheets, wholes, fetches)
+    : finishedFiles(painted, wholes, fetches),
+  decodedSounds(fetches),
+  ...fonts.map((font) => loadFace(font, fetches)),
+  fetchCursors(fetches),
 ]);
 
 const backing = backingSize();

@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { PRESSES, type Press, pressOf } from './bindings';
+import type { AssetAt } from './boot-fetches';
 import { type Cursor, cursorStyle, dense } from './cursor';
 import { type Box, heldByCamera, type Point, placedWhileUp } from './design-space';
 import { fillAlong } from './drawn-lines';
 import { LOOK } from './look';
-import type { AssetAt } from './sheet';
 import { pressHeardAs, type SoundEffectName } from './sounds';
 
 /**

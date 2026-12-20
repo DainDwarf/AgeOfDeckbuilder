@@ -9,5 +9,3 @@ Before intake: `- **Title** — what it is about.` After intake: `- **Title** �
 The look's pool — the ideas each rung takes, the fits and colour readings accepted until this version, the cursor finding — is [`LOOK.md`](LOOK.md), read at each rung's cut and deleted at the close.
 
 ## Lines
-
-- **The dark wait** — while the game boots, a line in the gold grows along the window's bottom edge as what the boot fetches arrives, stands full while the game is made and fades as the first screen fades in out of the dark, and a failed boot stands its page with no line; `e2e/boot.spec.ts` holds one file of the boot back and reads the line standing short of the window, then gone once the main menu stands. Doc-impact: `docs/INTERFACE.md`. [board/the-dark-wait.md](board/the-dark-wait.md)

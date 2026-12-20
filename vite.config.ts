@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
@@ -23,19 +23,31 @@ const LICENCE_RECORD_MODULE = 'virtual:licence-record';
 /** The module the code reads what the build painted ahead through; its type is declared in `src/vite-env.d.ts`. */
 const PAINTED_MODULE = 'virtual:painted-ahead';
 
+/** The module the code reads the sizes of the build's files through; its type is declared in `src/vite-env.d.ts`. */
+const SIZES_MODULE = 'virtual:file-sizes';
+
 // The base is set on `build` only: Pages serves the bundle under the repository name, while the dev
 // server, the e2e specs and the ui-check agent all reach the app at `/`.
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/AgeOfDeckbuilder/' : '/',
-  server: { port: 5173, strictPort: true },
-  define: {
-    'import.meta.env.BUILD_VERSION': JSON.stringify(buildVersion()),
-    'import.meta.env.LICENCES_PAGE': JSON.stringify(LICENCES_PAGE),
-  },
-  build: { license: { fileName: BUNDLED_NOTICES }, copyPublicDir: false },
-  plugins: [licences(), storeShare(), paintedAhead()],
-  test: { include: ['src/**/*.test.ts', 'tools/**/*.test.ts'], maxWorkers: 4 },
-}));
+export default defineConfig(({ command }) => {
+  const store = storeShare();
+  return {
+    base: command === 'build' ? '/AgeOfDeckbuilder/' : '/',
+    server: { port: 5173, strictPort: true },
+    define: {
+      'import.meta.env.BUILD_VERSION': JSON.stringify(buildVersion()),
+      'import.meta.env.LICENCES_PAGE': JSON.stringify(LICENCES_PAGE),
+    },
+    build: { license: { fileName: BUNDLED_NOTICES }, copyPublicDir: false },
+    plugins: [licences(), store.plugin, paintedAhead(store.held)],
+    test: { include: ['src/**/*.test.ts', 'tools/**/*.test.ts'], maxWorkers: 4 },
+  };
+});
+
+/**
+ * The store's share a build holds: the folder it is read from, the assets folder in it, and its files
+ * by their paths from there.
+ */
+type StoreShare = { readonly from: string; readonly folder: string; readonly files: Set<string> };
 
 /**
  * The files of the store a build holds, by their paths from the assets folder, as `storeHeld` reads
@@ -73,11 +85,26 @@ function throughBuildBody<Made>(
 }
 
 /**
- * The game's sheets and its marble painted ahead at a build and written into it, handed to the code
- * with their frames, and the build then opened as it was written; on the dev server the module hands
- * nothing, and the game paints at boot.
+ * How many bytes each file a build holds under the assets folder is, by its path from there: the
+ * store's share's, and the pictures painted ahead.
  */
-function paintedAhead(): Plugin {
+function sizesOf(
+  { from, folder, files }: StoreShare,
+  { pictures }: SheetsPainted,
+): Record<string, number> {
+  return Object.fromEntries([
+    ...[...files].map((file) => [file, statSync(join(from, folder, file)).size]),
+    ...pictures.map(({ path, bytes }) => [path, bytes.length]),
+  ]);
+}
+
+/**
+ * The game's sheets and its marble painted ahead at a build and written into it, handed to the code
+ * with their frames and, with the store's share `held` gives, the size of every file the build holds
+ * under the assets folder, and the build then opened as it was written; on the dev server both modules
+ * hand nothing, and the game paints at boot.
+ */
+function paintedAhead(held: () => StoreShare): Plugin {
   let building: { base: string; folder: string } | undefined;
   let painted: SheetsPainted | undefined;
   let written = false;
@@ -87,11 +114,14 @@ function paintedAhead(): Plugin {
       if (command === 'build') building = { base, folder: resolve(root, build.outDir) };
     },
     resolveId(id) {
-      return id === PAINTED_MODULE ? `\0${PAINTED_MODULE}` : null;
+      return id === PAINTED_MODULE || id === SIZES_MODULE ? `\0${id}` : null;
     },
     load(id) {
-      if (id !== `\0${PAINTED_MODULE}`) return null;
-      return `export default ${painted === undefined ? 'undefined' : JSON.stringify(painted.table)};`;
+      const exported = (made: (painted: SheetsPainted) => unknown): string =>
+        `export default ${painted === undefined ? 'undefined' : JSON.stringify(made(painted))};`;
+      if (id === `\0${PAINTED_MODULE}`) return exported(({ table }) => table);
+      if (id === `\0${SIZES_MODULE}`) return exported((all) => sizesOf(held(), all));
+      return null;
     },
     async buildStart() {
       if (building === undefined) return;
@@ -112,27 +142,36 @@ function paintedAhead(): Plugin {
   };
 }
 
-/** The store's share written into the build, under the assets folder, in place of `public/` whole. */
-function storeShare(): Plugin {
-  let shipped: { from: string; folder: string; files: Set<string> } | undefined;
+/**
+ * The store's share written into the build, under the assets folder, in place of `public/` whole; and
+ * the share as the build read it, which a build reads before it loads a module.
+ */
+function storeShare(): { plugin: Plugin; held: () => StoreShare } {
+  let shipped: StoreShare | undefined;
+  const held = (): StoreShare => {
+    if (shipped === undefined) throw new Error('the build read no share of the store');
+    return shipped;
+  };
   return {
-    name: 'store-share',
-    apply: 'build',
-    async configResolved({ publicDir }) {
-      shipped = { from: publicDir, ...(await storeShipped(publicDir)) };
+    plugin: {
+      name: 'store-share',
+      apply: 'build',
+      async configResolved({ publicDir }) {
+        shipped = { from: publicDir, ...(await storeShipped(publicDir)) };
+      },
+      async writeBundle({ dir }) {
+        if (dir === undefined) throw new Error('the build writes into no folder');
+        const { from, folder, files } = held();
+        await Promise.all(
+          [...files].map(async (file) => {
+            const to = join(dir, folder, file);
+            await mkdir(dirname(to), { recursive: true });
+            await copyFile(join(from, folder, file), to);
+          }),
+        );
+      },
     },
-    async writeBundle({ dir }) {
-      if (dir === undefined) throw new Error('the build writes into no folder');
-      if (shipped === undefined) throw new Error('the build read no share of the store');
-      const { from, folder, files } = shipped;
-      await Promise.all(
-        [...files].map(async (file) => {
-          const to = join(dir, folder, file);
-          await mkdir(dirname(to), { recursive: true });
-          await copyFile(join(from, folder, file), to);
-        }),
-      );
-    },
+    held,
   };
 }
 

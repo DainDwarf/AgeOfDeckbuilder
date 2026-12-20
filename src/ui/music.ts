@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { Catalogue } from '../rules/catalogue';
+import type { AssetAt } from './boot-fetches';
 import {
   META_PLAYLIST,
   nextPieceOf,
@@ -10,7 +11,6 @@ import {
   type Rounds,
   roundsGivenUp,
 } from './playlist';
-import type { AssetAt } from './sheet';
 import { loudnessOf, onSoundSetting, switchedOn } from './sound-settings';
 import { SOUNDS, takeDue } from './sounds';
 import { type LoweredAt, loweredUnder, STINGERS, type StingerMoment, stingerOf } from './stingers';

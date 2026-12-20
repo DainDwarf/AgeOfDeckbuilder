@@ -21,3 +21,12 @@ declare module 'virtual:painted-ahead' {
   const painted: import('./ui/sheet').PaintedAhead | undefined;
   export default painted;
 }
+
+/**
+ * How many bytes each file the build holds under the assets folder is, by its path from there, written
+ * by the `paintedAhead` plugin of `vite.config.ts`; nothing on the dev server, where no build sized them.
+ */
+declare module 'virtual:file-sizes' {
+  const sizes: Readonly<Record<string, number>> | undefined;
+  export default sizes;
+}

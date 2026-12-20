@@ -1,10 +1,15 @@
+import { BOOT_LINE } from './boot-line';
 import { CONSOLE_FONT, UI_FONT } from './ui/design-space';
 import { css, LOOK } from './ui/look';
 import { text } from './ui/text';
 
-/** The failed boot's page over the body, the error's own words under its sentence, and the game destroyed. */
+/**
+ * The boot's line taken away, the failed boot's page over the body, the error's own words under its
+ * sentence, and the game destroyed.
+ */
 function failed(event: ErrorEvent): void {
   window.removeEventListener('error', failed);
+  BOOT_LINE.gone();
   // Phaser cannot draw this: the boot that failed is the one that would have drawn it (DOGMAS.md, Stack).
   const page = document.createElement('div');
   Object.assign(page.style, {

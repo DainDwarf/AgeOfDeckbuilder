@@ -1410,6 +1410,21 @@ export async function failedWords(page: Page): Promise<Locator> {
   return words;
 }
 
+/**
+ * In the page: how much of the window's width the boot's line stands across, out of one, or nothing
+ * where none stands: the line is what the page draws of its own that holds no word, Vite's error
+ * overlay, whose words stand in its shadow, set aside.
+ */
+export function bootLineShare(): number | undefined {
+  const line = [...document.body.children].find(
+    (drawn) =>
+      !(drawn instanceof HTMLCanvasElement || drawn instanceof HTMLScriptElement) &&
+      drawn.shadowRoot === null &&
+      drawn.textContent === '',
+  );
+  return line === undefined ? undefined : line.getBoundingClientRect().width / window.innerWidth;
+}
+
 /** Waits for the main menu to stand, its entries pressable on it. */
 export async function mainMenuShown(page: Page): Promise<void> {
   await screenChanged(page);
