@@ -10,6 +10,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The sheets painted ahead** — the build paints the sheets and the boot loads them finished, the form they ship in, kept exact or compressed with loss, being its intake's first question; the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced there.
+- **The sheets painted ahead** — `npm run build` paints the game's sheets in Chromium and writes each as one picture compressed with loss, the marble under its wash among them; a built game makes each sheet a texture from that picture and paints none at boot, and a build holds no loose picture that only a sheet draws from; a build opens what it wrote, on the main menu, the launch screen and a chronicle, and fails where the game logs anything or asks for a file the build does not hold; the dev server and the specs paint at boot as today. Doc-impact: `docs/PHASER.md`. [board/the-sheets-painted-ahead.md](board/the-sheets-painted-ahead.md)
 - **The sheets cut to their ink** — the build lays each sheet out tight, most of them being under a quarter inked; measured again once the sheets are painted ahead, and dropped where the gain is small.
 - **The dark wait** — something stands on the screen while the game boots, the page being dark and empty until the main menu; re-evaluated against the boot the three lines above leave, and dropped where that boot no longer asks for it.
