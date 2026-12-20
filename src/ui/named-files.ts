@@ -38,15 +38,48 @@ const FONT_FILES: readonly FontFile[] = [
 ];
 
 /**
- * What the game draws and plays: its sheets, its whole files and its face's weights, and every file it
- * can ask for, theirs, its sounds', its music's and its cursors' with them.
+ * What the game draws and plays: its sheets, its whole files, its face's weights, the other files it
+ * names, its sounds', its music's and its cursors', and every file it can ask for, all of theirs.
  */
 export type NamedFiles = {
   readonly sheets: readonly Sheet[];
   readonly wholes: readonly WholeFile[];
   readonly fonts: readonly FontFile[];
+  readonly others: readonly string[];
   readonly files: ReadonlySet<string>;
 };
+
+/**
+ * Every file a game naming these asks for once the textures under the keys `painted` holds stand
+ * painted ahead: a file only those are drawn from is asked for by none, and one another list names
+ * too is asked for still.
+ */
+export function askedPainted(
+  { sheets, wholes, fonts, others }: Omit<NamedFiles, 'files'>,
+  painted: ReadonlySet<string>,
+): Set<string> {
+  const unpainted = <Keyed extends { readonly key: string }>(list: readonly Keyed[]): Keyed[] =>
+    list.filter(({ key }) => !painted.has(key));
+  return new Set([
+    ...unpainted(sheets).flatMap(({ files, rasterised }) => [
+      ...files,
+      ...(rasterised?.files ?? []),
+    ]),
+    ...unpainted(wholes).map(({ file }) => file),
+    ...fonts.map(({ file }) => file),
+    ...others,
+  ]);
+}
+
+/** The game's lists gathered, with every file it can ask for. */
+export function namedOf(lists: Omit<NamedFiles, 'files'>): NamedFiles {
+  return { ...lists, files: askedPainted(lists, new Set()) };
+}
+
+/** The keys of the textures a build paints ahead: every sheet's, and the marble's under its wash. */
+export function paintedAheadOf({ sheets }: NamedFiles): ReadonlySet<string> {
+  return new Set([...sheets.map(({ key }) => key), MARBLE_FILE.key]);
+}
 
 /** Every file the game names on that catalogue, by the lists that draw and play them. */
 export function namedFiles(catalogue: Catalogue): NamedFiles {
@@ -79,15 +112,16 @@ export function namedFiles(catalogue: Catalogue): NamedFiles {
     ...DIRT_FILES,
     ...Object.values(BLOW_FILES),
   ];
-  const files = new Set([
-    ...sheets.flatMap(({ files, rasterised }) => [...files, ...(rasterised?.files ?? [])]),
-    ...wholes.map(({ file }) => file),
-    ...FONT_FILES.map(({ file }) => file),
-    ...SOUND_TAKES,
-    ...[META_PLAYLIST, ...Object.values(PLAYLISTS)].flat().map(({ file }) => file),
-    ...CURSOR_FILES,
-  ]);
-  return { sheets, wholes, fonts: FONT_FILES, files };
+  return namedOf({
+    sheets,
+    wholes,
+    fonts: FONT_FILES,
+    others: [
+      ...SOUND_TAKES,
+      ...[META_PLAYLIST, ...Object.values(PLAYLISTS)].flat().map(({ file }) => file),
+      ...CURSOR_FILES,
+    ],
+  });
 }
 
 /** The addresses the game asks its files at, under the assets folder; a file the list does not name is refused. */

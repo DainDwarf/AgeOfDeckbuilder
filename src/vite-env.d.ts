@@ -12,3 +12,12 @@ declare module 'virtual:licence-record' {
   const record: string;
   export default record;
 }
+
+/**
+ * What the build painted ahead, written by the `paintedAhead` plugin of `vite.config.ts`, and nothing
+ * on the dev server, which paints at boot.
+ */
+declare module 'virtual:painted-ahead' {
+  const painted: import('./ui/sheet').PaintedAhead | undefined;
+  export default painted;
+}

@@ -1,5 +1,6 @@
 // First, before any import that can throw as it is evaluated: the watch is only as early as it is.
 import './failed-boot';
+import painted from 'virtual:painted-ahead';
 import Phaser from 'phaser';
 import { CATALOGUE } from './content/catalogue';
 import { booted } from './failed-boot';
@@ -14,15 +15,23 @@ import { LaunchScreen } from './ui/launch-screen';
 import { css, LOOK } from './ui/look';
 import { MainMenu } from './ui/main-menu';
 import { MapScene } from './ui/map-scene';
-import { washMarble } from './ui/marble';
+import { marbleUnmipmapped, washMarble } from './ui/marble';
 import { MenuScene } from './ui/menu-scene';
 import { followMusic } from './ui/music';
-import { addressesOf, type FontFile, namedFiles } from './ui/named-files';
+import { addressesOf, askedPainted, type FontFile, namedFiles } from './ui/named-files';
 import { OverlayScene, standMetaScreen } from './ui/overlay-scene';
 import { followPointer, releaseOnBlur } from './ui/pointer';
 import { type Saved, savedOpening } from './ui/save-entry';
 import { openFirst, ScreenChange } from './ui/screen-change';
-import { type AssetAt, decodedFiles, drawSheets, type Sheet } from './ui/sheet';
+import {
+  type AssetAt,
+  type Decoded,
+  decodedFiles,
+  drawSheets,
+  finishedFiles,
+  finishedSheets,
+  type Sheet,
+} from './ui/sheet';
 import { decodedSounds, hearFirstPress, takeSounds } from './ui/sounds';
 
 // The e2e suite and browser-console debugging observe the running game through this handle;
@@ -100,14 +109,33 @@ function filterAnisotropically(
   }
 }
 
-const { sheets, wholes, fonts, files } = namedFiles(CATALOGUE);
-const at = addressesOf(files);
+const named = namedFiles(CATALOGUE);
+const { sheets, wholes, fonts } = named;
+const at = addressesOf(
+  painted === undefined
+    ? named.files
+    : new Set([
+        ...askedPainted(named, new Set(Object.keys(painted))),
+        ...Object.values(painted).map(({ picture }) => picture),
+      ]),
+);
+
+/** The sheets, the marble and the whole files made textures, painted now or by the build ahead. */
+function texturesMade(textures: Phaser.Textures.TextureManager, decoded: Decoded): void {
+  if (painted === undefined) {
+    drawSheets(textures, sheets, decoded, wholes);
+    washMarble(textures);
+  } else {
+    finishedSheets(textures, sheets, painted, decoded, wholes);
+    marbleUnmipmapped(textures);
+  }
+}
 
 hearFirstPress();
 
 // Before the game: a Text keeps the fallback's measures for a face loaded after it (docs/PHASER.md).
 const [decoded, sounds] = await Promise.all([
-  decodedFiles(sheets, wholes, at),
+  painted === undefined ? decodedFiles(sheets, wholes, at) : finishedFiles(painted, wholes, at),
   decodedSounds(at),
   ...fonts.map((font) => loadFace(font, at)),
   fetchCursors(at),
@@ -119,6 +147,8 @@ const game = new Phaser.Game({
   width: backing.width,
   height: backing.height,
   backgroundColor: css(LOOK.page),
+  // A build refuses a game that logs anything as it opens (`tools/build-body.ts`).
+  banner: false,
   disableContextMenu: true,
   // With it on, a scene's timers and held keys run slow under 60 frames a second (docs/PHASER.md).
   fps: { smoothStep: false },
@@ -147,8 +177,7 @@ game.scene.add('screen-change', ScreenChange);
 game.scene.add('console', DebugConsole);
 game.events.once(Phaser.Core.Events.READY, () => {
   const renderer = game.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
-  drawSheets(game.textures, sheets, decoded, wholes);
-  washMarble(game.textures);
+  texturesMade(game.textures, decoded);
   takeSounds(game, sounds);
   filterAnisotropically(renderer, game.textures, sheets);
   // A restored context makes every texture anew without the anisotropy (docs/PHASER.md).

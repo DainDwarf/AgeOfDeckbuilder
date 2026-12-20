@@ -611,6 +611,7 @@ export const GLYPH_SHEET: Sheet = {
     },
   ],
   side: 2048,
+  paintedLater: true,
 };
 
 /** How a unit kind is drawn: its painting lined and its halo, frames of the units sheet, each drawn at `scale` about its middle. */

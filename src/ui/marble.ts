@@ -3,6 +3,7 @@ import type { Box } from './design-space';
 import { beyondBoxes } from './disc-inside';
 import { cssWash, LOOK } from './look';
 import { MARBLE_FILE } from './marble-picture';
+import { drawnUpright, sourceOf, wholeOf } from './sheet';
 
 /** The marble a screen stands on, in pieces, laid on a box by `lay`. */
 export type Marble = {
@@ -49,18 +50,26 @@ export function createMarble(
 }
 
 /**
+ * The marble's texture read without its mipmaps, which draw a line along a TileSprite's every seam
+ * (docs/PHASER.md); a canvas's is set after its last refresh.
+ */
+export function marbleUnmipmapped(textures: Phaser.Textures.TextureManager): void {
+  textures.get(MARBLE_FILE.key).setFilter(Phaser.Textures.FilterMode.LINEAR);
+}
+
+/**
  * The marble's texture made anew under its key as a canvas, its file painted under the marble's wash,
- * and read without its mipmaps, which draw a line along a TileSprite's every seam (docs/PHASER.md).
+ * and read without its mipmaps.
  */
 export function washMarble(textures: Phaser.Textures.TextureManager): void {
-  const file = textures.get(MARBLE_FILE.key).getSourceImage() as HTMLImageElement;
+  const file = sourceOf(textures, MARBLE_FILE.key);
   textures.remove(MARBLE_FILE.key);
   const washed = textures.createCanvas(MARBLE_FILE.key, file.width, file.height);
   if (washed === null) throw new Error(`a texture stands under ${MARBLE_FILE.key} already`);
   const context = washed.getContext();
-  context.drawImage(file, 0, 0);
+  drawnUpright(context, file, wholeOf(file), wholeOf(file));
   context.fillStyle = cssWash({ colour: LOOK.scrim.colour, strength: LOOK.marbleWash });
   context.fillRect(0, 0, file.width, file.height);
   washed.refresh();
-  washed.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  marbleUnmipmapped(textures);
 }

@@ -65,7 +65,15 @@ import { abandonPayoutOf } from './payout';
 import { awayUnder, CLICKS, COVERED, NO_REACTION, onClick, reactsTo } from './pointer';
 import { REGION_PIXELS, REGION_SHEET_KEY, ROUND_PIXELS, regionFramesOf } from './region-pictures';
 import { campaignHeld, type Opening, savedOpening } from './save-entry';
-import { type Made, mipmappedSide, paintMade, type Sheet } from './sheet';
+import {
+  drawnUpright,
+  type Made,
+  mipmappedSide,
+  paintMade,
+  type Sheet,
+  sourceOf,
+  wholeOf,
+} from './sheet';
 import { inspectedThrough, type Laying, layingUnderNavbar, reactionsAround } from './stack';
 import { ageName, civilizationName, regionName, type TextKey, text } from './text';
 import { launchTutorialShown, tutorIfUnseen } from './tutorial';
@@ -164,13 +172,8 @@ function segmentMade(
         const painting = paintingOf(age);
         const laid = paintingLaid(painting, area);
         context.imageSmoothingQuality = 'high';
-        context.drawImage(
-          textures.get(painting.key).getSourceImage() as CanvasImageSource,
-          laid.x,
-          laid.y,
-          laid.width,
-          laid.height,
-        );
+        const source = sourceOf(textures, painting.key);
+        drawnUpright(context, source, wholeOf(source), laid);
         context.fillStyle = cssWash({ colour: LOOK.scrim.colour, strength: LOOK.arrowWash });
         context.fillRect(area.x, area.y, area.width, area.height);
         context.fillStyle = cssWash({ colour: groundColourOf(age), strength: LOOK.arrowGround });
@@ -204,6 +207,7 @@ function arrowTexture(textures: Phaser.Textures.TextureManager, ages: readonly s
     side: mipmappedSide(Math.max(widest, tallest)),
     rowGap: 4,
     columnGap: 4,
+    paintedLater: true,
   };
   const texture = textures.createCanvas(ARROW_KEY, sheet.side, sheet.side);
   if (texture === null) throw new Error(`a texture stands under ${ARROW_KEY} already`);

@@ -70,6 +70,7 @@ jobs:
       - uses: ./.github/actions/dependencies
         with:
           key: ${{ secrets.STORE_DEPLOY_KEY }}
+      - run: npx playwright install --with-deps chromium
       - run: npm run build
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
@@ -103,6 +104,7 @@ jobs:
       - uses: ./.github/actions/dependencies
         with:
           key: ${{ secrets.STORE_DEPLOY_KEY }}
+      - run: npx playwright install --with-deps chromium
       - run: |
           curl -fsSL -o "$RUNNER_TEMP/butler.zip" https://broth.itch.zone/butler/linux-amd64/15.32.0/archive/default
           unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"

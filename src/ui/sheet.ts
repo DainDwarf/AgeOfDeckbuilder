@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { Box } from './design-space';
 import { css, type Wash } from './look';
 
 /** A painting of a sheet drawn before this one, re-painted under a colour as a frame of this one. */
@@ -62,6 +63,8 @@ export type Sheet = {
   readonly columnGap?: number;
   /** Whether the card reads it through its anisotropic filter, where the browser has one. */
   readonly anisotropic?: boolean;
+  /** Whether frames are painted into it after the boot, so it stands on a canvas wherever the game boots. */
+  readonly paintedLater?: boolean;
 };
 
 /**
@@ -196,8 +199,75 @@ export function aroundPicture(
 /** The address the game asks a file under the assets folder at. */
 export type AssetAt = (file: string) => string;
 
-/** The files of sheets decoded as images of the page, by file; one that did not load is missing. */
-export type Decoded = Map<string, HTMLImageElement>;
+/**
+ * The files decoded before the game is made, by file: those drawn into a sheet as images of the page,
+ * those made a texture as they stand as bitmaps; one that did not load is missing.
+ */
+export type Decoded = {
+  readonly images: Map<string, HTMLImageElement>;
+  readonly bitmaps: Map<string, ImageBitmap>;
+};
+
+/** Nothing decoded yet. */
+function noneDecoded(): Decoded {
+  return { images: new Map(), bitmaps: new Map() };
+}
+
+/**
+ * The file at an address decoded off the game's thread as a bitmap made flipped and premultiplied,
+ * its colours unconverted, as an upload of a texture would make it (docs/PHASER.md); or nothing where
+ * it cannot be fetched or decoded.
+ */
+async function bitmapAt(address: string): Promise<ImageBitmap | undefined> {
+  try {
+    const response = await fetch(address);
+    if (!response.ok) return undefined;
+    return await createImageBitmap(await response.blob(), {
+      premultiplyAlpha: 'premultiply',
+      colorSpaceConversion: 'none',
+      imageOrientation: 'flipY',
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A box of a texture's source drawn onto a canvas into a box of it, the right way up: a bitmap is held
+ * flipped, a canvas stands as it was painted.
+ */
+export function drawnUpright(
+  on: CanvasRenderingContext2D,
+  source: HTMLCanvasElement | ImageBitmap,
+  from: Box,
+  to: Box,
+): void {
+  if (source instanceof HTMLCanvasElement) {
+    on.drawImage(source, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);
+    return;
+  }
+  on.save();
+  on.translate(0, to.y + to.height);
+  on.scale(1, -1);
+  const fromBottom = source.height - from.y - from.height;
+  on.drawImage(source, from.x, fromBottom, from.width, from.height, to.x, 0, to.width, to.height);
+  on.restore();
+}
+
+/** The whole box of a texture's source. */
+export function wholeOf({ width, height }: HTMLCanvasElement | ImageBitmap): Box {
+  return { x: 0, y: 0, width, height };
+}
+
+/** What a texture was made from: the canvas it was painted on, or the bitmap it was decoded as. */
+export function sourceOf(
+  textures: Phaser.Textures.TextureManager,
+  key: string,
+): HTMLCanvasElement | ImageBitmap {
+  const source: unknown = textures.get(key).getSourceImage();
+  if (source instanceof HTMLCanvasElement || source instanceof ImageBitmap) return source;
+  throw new Error(`the texture ${key} was made from no canvas and no bitmap`);
+}
 
 /** The file at an address decoded as an image of the page, or nothing where it cannot be fetched or decoded. */
 async function imageAt(address: string): Promise<HTMLImageElement | undefined> {
@@ -239,37 +309,46 @@ async function svgImageAt(address: string, side: number): Promise<HTMLImageEleme
 /** A file made a texture of its own whole under its key, never drawn into a sheet. */
 export type WholeFile = { readonly key: string; readonly file: string };
 
+/** Each promise awaited into the map under its file, none for one that came to nothing. */
+async function awaitedInto<Made>(
+  into: Map<string, Made>,
+  decoding: ReadonlyMap<string, Promise<Made | undefined>>,
+): Promise<void> {
+  for (const [file, made] of decoding) {
+    const done = await made;
+    if (done !== undefined) into.set(file, done);
+  }
+}
+
 /**
- * Every file of the sheets and every whole file, fetched at the addresses `at` gives, decoded as an
- * image of the page, never made a texture, for `drawSheets` to draw: a file named twice is decoded
- * once, and a rasterised file made a square of its side.
+ * Every file of the sheets decoded as an image of the page and every whole file as a bitmap, fetched
+ * at the addresses `at` gives, never made a texture, for `drawSheets` to draw: a file a list names
+ * twice is decoded once for it, and a rasterised file made a square of its side.
  */
 export async function decodedFiles(
   sheets: readonly Sheet[],
   wholes: readonly WholeFile[],
   at: AssetAt,
 ): Promise<Decoded> {
-  const decoding = new Map<string, Promise<HTMLImageElement | undefined>>();
-  for (const { file } of wholes) decoding.set(file, imageAt(at(file)));
+  const bitmaps = new Map<string, Promise<ImageBitmap | undefined>>();
+  for (const { file } of wholes) bitmaps.set(file, bitmapAt(at(file)));
+  const images = new Map<string, Promise<HTMLImageElement | undefined>>();
   for (const { files, rasterised } of sheets) {
     for (const file of files) {
-      if (!decoding.has(file)) decoding.set(file, imageAt(at(file)));
+      if (!images.has(file)) images.set(file, imageAt(at(file)));
     }
     if (rasterised === undefined) continue;
     for (const file of rasterised.files) {
-      if (!decoding.has(file)) decoding.set(file, svgImageAt(at(file), rasterised.side));
+      if (!images.has(file)) images.set(file, svgImageAt(at(file), rasterised.side));
     }
   }
-  const decoded: Decoded = new Map();
-  for (const [file, image] of decoding) {
-    const done = await image;
-    if (done !== undefined) decoded.set(file, done);
-  }
+  const decoded = noneDecoded();
+  await Promise.all([awaitedInto(decoded.images, images), awaitedInto(decoded.bitmaps, bitmaps)]);
   return decoded;
 }
 
-/** A frame of a sheet: its name and its box on the sheet's canvas. */
-type FrameCut = {
+/** A frame of a sheet: its name and its box on the sheet. */
+export type FrameCut = {
   readonly name: string;
   readonly x: number;
   readonly y: number;
@@ -318,16 +397,23 @@ function roomIn(
   return cut;
 }
 
-/** Where a painting of a sheet drawn already lies, read off the textures; one no sheet holds is refused. */
+/**
+ * Where a painting of a sheet drawn already lies, read off the textures: on the sheet's canvas, or
+ * alone on a canvas of its own where the sheet was decoded as a bitmap. One no sheet holds is refused.
+ */
 export function paintingsIn(textures: Phaser.Textures.TextureManager): PaintingIn {
   return (from, painting) => {
-    const holds = textures.exists(from) && textures.get(from).has(painting);
-    const canvas = holds ? textures.get(from).getSourceImage() : undefined;
-    if (!(canvas instanceof HTMLCanvasElement)) {
+    if (!textures.exists(from) || !textures.get(from).has(painting)) {
       throw new Error(`the sheet ${from} holds no painting ${painting}`);
     }
+    const source = sourceOf(textures, from);
     const { cutX, cutY, cutWidth, cutHeight } = textures.getFrame(from, painting);
-    return { canvas, x: cutX, y: cutY, width: cutWidth, height: cutHeight };
+    const box = { x: cutX, y: cutY, width: cutWidth, height: cutHeight };
+    if (source instanceof HTMLCanvasElement) return { canvas: source, ...box };
+    const alone = { x: 0, y: 0, width: cutWidth, height: cutHeight };
+    const on = blankCanvas(cutWidth, cutHeight);
+    drawnUpright(on, source, box, alone);
+    return { canvas: on.canvas, ...alone };
   };
 }
 
@@ -366,7 +452,8 @@ function paintOn(
 
 /**
  * A frame made by code painted into a sheet's canvas texture after the frames it holds, the sheet's
- * gaps, uploaded only by the canvas's `refresh`.
+ * gaps, uploaded only by the canvas's `refresh`; a sheet not declared painted into later is refused,
+ * on the dev server as in a built game, where it stands on no canvas.
  */
 export function paintMade(
   textures: Phaser.Textures.TextureManager,
@@ -374,6 +461,9 @@ export function paintMade(
   texture: Phaser.Textures.CanvasTexture,
   made: Made,
 ): void {
+  if (sheet.paintedLater !== true) {
+    throw new Error(`the sheet ${sheet.key} is painted into after the boot and not declared so`);
+  }
   const cuts = texture.getFrameNames().map((name): FrameCut => {
     const { cutX, cutY, cutWidth, cutHeight } = texture.get(name);
     return { name, x: cutX, y: cutY, width: cutWidth, height: cutHeight };
@@ -400,7 +490,7 @@ function drawSheet(textures: Phaser.Textures.TextureManager, decoded: Decoded, d
   const sheetCanvas: SheetCanvas = { sheet: drawn, context, cuts: [] };
 
   for (const file of [...files, ...(rasterised?.files ?? [])]) {
-    const image = loadedImage(decoded, file);
+    const image = loaded(decoded.images, file);
     const { naturalWidth: width, naturalHeight: height } = image;
     const cut = roomIn(sheetCanvas, file, width, height);
     context.drawImage(image, 0, 0, width, height, cut.x, cut.y, width, height);
@@ -432,11 +522,23 @@ function drawSheet(textures: Phaser.Textures.TextureManager, decoded: Decoded, d
     texture.add(name, 0, x, y, width, height);
 }
 
-/** The image a file was decoded as; a file that did not load is refused. */
-function loadedImage(decoded: Decoded, file: string): HTMLImageElement {
-  const image = decoded.get(file);
-  if (image === undefined) throw new Error(`the file ${file} could not be loaded`);
-  return image;
+/** What a file was decoded as; a file that did not load is refused. */
+function loaded<Made>(decoded: ReadonlyMap<string, Made>, file: string): Made {
+  const made = decoded.get(file);
+  if (made === undefined) throw new Error(`the file ${file} could not be loaded`);
+  return made;
+}
+
+/** A texture made under the key from a bitmap as it stands; a key in use is refused. */
+function bitmapTexture(
+  textures: Phaser.Textures.TextureManager,
+  key: string,
+  bitmap: ImageBitmap,
+): Phaser.Textures.Texture {
+  // Typed for an image alone, and takes a bitmap as it takes one (docs/PHASER.md).
+  const texture = textures.addImage(key, bitmap as unknown as HTMLImageElement);
+  if (texture === null) throw new Error(`a texture stands under ${key} already`);
+  return texture;
 }
 
 /**
@@ -447,14 +549,75 @@ function loadedImage(decoded: Decoded, file: string): HTMLImageElement {
 export function drawSheets(
   textures: Phaser.Textures.TextureManager,
   sheets: readonly Sheet[],
-  decoded: Decoded = new Map(),
+  decoded: Decoded = noneDecoded(),
   wholes: readonly WholeFile[] = [],
 ): void {
   for (const sheet of sheets) drawSheet(textures, decoded, sheet);
+  for (const { key, file } of wholes) bitmapTexture(textures, key, loaded(decoded.bitmaps, file));
+  decoded.images.clear();
+  decoded.bitmaps.clear();
+}
+
+/** A picture a build painted ahead, by its path from the assets folder, and the frames it holds. */
+export type PaintedPicture = { readonly picture: string; readonly frames: readonly FrameCut[] };
+
+/** What a build painted ahead: one picture under the key of each texture it was painted for. */
+export type PaintedAhead = Readonly<Record<string, PaintedPicture>>;
+
+/**
+ * Every picture the build painted ahead and every whole file it did not, fetched at the addresses `at`
+ * gives and decoded as bitmaps, never made a texture, for `finishedSheets` to make textures of.
+ */
+export async function finishedFiles(
+  painted: PaintedAhead,
+  wholes: readonly WholeFile[],
+  at: AssetAt,
+): Promise<Decoded> {
+  const bitmaps = new Map<string, Promise<ImageBitmap | undefined>>();
+  for (const { picture } of Object.values(painted)) bitmaps.set(picture, bitmapAt(at(picture)));
   for (const { key, file } of wholes) {
-    if (textures.addImage(key, loadedImage(decoded, file)) === null) {
-      throw new Error(`a texture stands under ${key} already`);
-    }
+    if (!Object.hasOwn(painted, key)) bitmaps.set(file, bitmapAt(at(file)));
   }
-  decoded.clear();
+  const decoded = noneDecoded();
+  await awaitedInto(decoded.bitmaps, bitmaps);
+  return decoded;
+}
+
+/**
+ * Each texture the build painted ahead made under its key from its picture, with its frames, a sheet
+ * painted into later on a canvas, then each whole file it did not paint, then the decoded files let
+ * go. A picture or a whole file that did not load is refused.
+ */
+export function finishedSheets(
+  textures: Phaser.Textures.TextureManager,
+  sheets: readonly Sheet[],
+  painted: PaintedAhead,
+  decoded: Decoded,
+  wholes: readonly WholeFile[],
+): void {
+  for (const [key, { picture, frames }] of Object.entries(painted)) {
+    const bitmap = loaded(decoded.bitmaps, picture);
+    const texture = sheets.some((sheet) => sheet.key === key && sheet.paintedLater === true)
+      ? canvasTexture(textures, key, bitmap)
+      : bitmapTexture(textures, key, bitmap);
+    for (const { name, x, y, width, height } of frames) texture.add(name, 0, x, y, width, height);
+  }
+  for (const { key, file } of wholes) {
+    if (!Object.hasOwn(painted, key)) bitmapTexture(textures, key, loaded(decoded.bitmaps, file));
+  }
+  decoded.bitmaps.clear();
+}
+
+/** A canvas texture made under the key, a bitmap drawn on it the right way up; a key in use is refused. */
+function canvasTexture(
+  textures: Phaser.Textures.TextureManager,
+  key: string,
+  bitmap: ImageBitmap,
+): Phaser.Textures.CanvasTexture {
+  // As `drawSheet` makes its own: the canvas texture's context reads it back (`src/textures/CanvasTexture.js:87`).
+  const context = blankCanvas(bitmap.width, bitmap.height, { willReadFrequently: true });
+  drawnUpright(context, bitmap, wholeOf(bitmap), wholeOf(bitmap));
+  const texture = textures.addCanvas(key, context.canvas);
+  if (texture === null) throw new Error(`a texture stands under ${key} already`);
+  return texture;
 }

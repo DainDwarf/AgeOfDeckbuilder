@@ -1,9 +1,11 @@
 /// <reference types="vitest/config" />
 import { existsSync, readFileSync } from 'node:fs';
 import { copyFile, mkdir } from 'node:fs/promises';
-import { dirname, extname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import type { SheetsPainted } from './tools/build-body.ts';
 import { filesUnder } from './tools/files-under.ts';
+import { storeHeld } from './tools/store-share.ts';
 import { buildVersion } from './tools/version.ts';
 import { throughRunner } from './tools/vite-boot.ts';
 
@@ -18,6 +20,9 @@ const LICENCE_RECORD = resolve('public/assets/LICENSES.md');
 /** The module the code reads the licence record through; its type is declared in `src/vite-env.d.ts`. */
 const LICENCE_RECORD_MODULE = 'virtual:licence-record';
 
+/** The module the code reads what the build painted ahead through; its type is declared in `src/vite-env.d.ts`. */
+const PAINTED_MODULE = 'virtual:painted-ahead';
+
 // The base is set on `build` only: Pages serves the bundle under the repository name, while the dev
 // server, the e2e specs and the ui-check agent all reach the app at `/`.
 export default defineConfig(({ command }) => ({
@@ -28,40 +33,83 @@ export default defineConfig(({ command }) => ({
     'import.meta.env.LICENCES_PAGE': JSON.stringify(LICENCES_PAGE),
   },
   build: { license: { fileName: BUNDLED_NOTICES }, copyPublicDir: false },
-  plugins: [licences(), storeShare()],
+  plugins: [licences(), storeShare(), paintedAhead()],
   test: { include: ['src/**/*.test.ts', 'tools/**/*.test.ts'], maxWorkers: 4 },
 }));
 
-/** The pack a file of the store stands in, `store/` and its folder there, and none for a file at the store's root. */
-function packOf(file: string): string[] {
-  const [store, pack, ...rest] = file.split('/');
-  return store === 'store' && rest.length > 0 ? [`${store}/${pack}`] : [];
-}
-
 /**
- * The files of the store a build holds, by their paths from the assets folder: every file the game
- * names, and the papers of each pack it names one from, the pack's files whose extension no named file
- * wears; a named file the store lacks is refused.
+ * The files of the store a build holds, by their paths from the assets folder, as `storeHeld` reads
+ * them off what the game names and what it asks for once the build has painted its sheets ahead; a
+ * named file the store lacks is refused.
  */
 async function storeShipped(publicDir: string): Promise<{ folder: string; files: Set<string> }> {
-  const { folder, named } = await throughRunner(async (load) => {
+  const { folder, named, asked } = await throughRunner(async (load) => {
     const { CATALOGUE } = await load<typeof import('./src/content/catalogue')>(
       '/src/content/catalogue.ts',
     );
-    const { ASSETS_FOLDER, namedFiles } =
+    const { ASSETS_FOLDER, askedPainted, namedFiles, paintedAheadOf } =
       await load<typeof import('./src/ui/named-files')>('/src/ui/named-files.ts');
-    return { folder: ASSETS_FOLDER, named: namedFiles(CATALOGUE).files };
+    const named = namedFiles(CATALOGUE);
+    return {
+      folder: ASSETS_FOLDER,
+      named: named.files,
+      asked: askedPainted(named, paintedAheadOf(named)),
+    };
   });
   const assets = join(publicDir, folder);
   for (const file of named) {
     if (!existsSync(join(assets, file))) throw new Error(`the store holds no file ${file}`);
   }
-  const worn = new Set([...named].map((file) => extname(file)));
-  const packs = new Set([...named].flatMap(packOf));
-  const papers = [...packs]
-    .flatMap((pack) => filesUnder(join(assets, pack)).map((file) => `${pack}/${file}`))
-    .filter((file) => !worn.has(extname(file)));
-  return { folder, files: new Set([...named, ...papers]) };
+  return { folder, files: storeHeld(named, asked, (pack) => filesUnder(join(assets, pack))) };
+}
+
+/** The build's own steps, loaded through Vite's module runner and handed to `use`, then awaited. */
+function throughBuildBody<Made>(
+  use: (body: typeof import('./tools/build-body')) => Promise<Made>,
+): Promise<Made> {
+  return throughRunner(async (load) =>
+    use(await load<typeof import('./tools/build-body')>('/tools/build-body.ts')),
+  );
+}
+
+/**
+ * The game's sheets and its marble painted ahead at a build and written into it, handed to the code
+ * with their frames, and the build then opened as it was written; on the dev server the module hands
+ * nothing, and the game paints at boot.
+ */
+function paintedAhead(): Plugin {
+  let building: { base: string; folder: string } | undefined;
+  let painted: SheetsPainted | undefined;
+  let written = false;
+  return {
+    name: 'painted-ahead',
+    configResolved({ command, base, root, build }) {
+      if (command === 'build') building = { base, folder: resolve(root, build.outDir) };
+    },
+    resolveId(id) {
+      return id === PAINTED_MODULE ? `\0${PAINTED_MODULE}` : null;
+    },
+    load(id) {
+      if (id !== `\0${PAINTED_MODULE}`) return null;
+      return `export default ${painted === undefined ? 'undefined' : JSON.stringify(painted.table)};`;
+    },
+    async buildStart() {
+      if (building === undefined) return;
+      painted = await throughBuildBody((body) => body.sheetsPainted());
+      for (const { path, bytes } of painted.pictures) {
+        this.emitFile({ type: 'asset', fileName: `${painted.folder}/${path}`, source: bytes });
+      }
+    },
+    writeBundle() {
+      written = true;
+    },
+    async closeBundle() {
+      // Reached by a build that failed too, which wrote nothing to open.
+      if (building === undefined || !written) return;
+      const { folder, base } = building;
+      await throughBuildBody((body) => body.builtOpened(folder, base));
+    },
+  };
 }
 
 /** The store's share written into the build, under the assets folder, in place of `public/` whole. */
