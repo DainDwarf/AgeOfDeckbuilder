@@ -8,6 +8,9 @@ Before intake: `- **Title** — what it is about.` After intake: `- **Title** �
 
 The look's pool — the ideas each rung takes, the fits and colour readings accepted until this version, the cursor finding — is [`LOOK.md`](LOOK.md), read at each rung's cut and deleted at the close.
 
-- **The deliverable** — optimising the deliverable and its workflow: how the build is packaged, how it is sent to itch, and the rest of that road, thought through once the graphics and the sound are finished; the boot is measured again there, and the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced.
-
 ## Lines
+
+- **The build ships what the game opens** — the build holds the files the game opens and no other of the store's, on Pages and on itch alike, and a version's push to itch fails where the build passes itch's limits for a browser game.
+- **The sheets painted ahead** — the build paints the sheets and the boot loads them finished, the form they ship in, kept exact or compressed with loss, being its intake's first question; the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced there.
+- **The sheets cut to their ink** — the build lays each sheet out tight, most of them being under a quarter inked; measured again once the sheets are painted ahead, and dropped where the gain is small.
+- **The dark wait** — something stands on the screen while the game boots, the page being dark and empty until the main menu; re-evaluated against the boot the three lines above leave, and dropped where that boot no longer asks for it.
