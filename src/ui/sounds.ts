@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { assetAt } from './sheet';
+import type { AssetAt } from './sheet';
 import { type Heard, loudnessOf } from './sound-settings';
 
 /** A sound effect of the game, by its name. */
@@ -151,6 +151,9 @@ export const SOUNDS: Readonly<
   'early-ages-defeat': { takes: ['store/primeval/defeat-theme.ogg'], loudness: 1, end: 7.852 },
 };
 
+/** Every take of every sound. */
+export const SOUND_TAKES: readonly string[] = Object.values(SOUNDS).flatMap(({ takes }) => takes);
+
 /** The takes decoded, by file; one the browser cannot play is missing. */
 export type SoundsDecoded = ReadonlyMap<string, AudioBuffer>;
 
@@ -158,24 +161,23 @@ export type SoundsDecoded = ReadonlyMap<string, AudioBuffer>;
 const DECODED_AT = 48000;
 
 /**
- * Every take of every sound fetched and decoded, never handed to the game, for `takeSounds` to hand
- * it: a file that cannot be fetched rejects, and one the browser cannot decode is missing.
+ * Every take of every sound fetched at the address `at` gives and decoded, never handed to the game,
+ * for `takeSounds` to hand it: a file that cannot be fetched rejects, and one the browser cannot decode
+ * is missing.
  */
-export async function decodedSounds(): Promise<SoundsDecoded> {
+export async function decodedSounds(at: AssetAt): Promise<SoundsDecoded> {
   const decoded = new Map<string, AudioBuffer>();
   if (typeof OfflineAudioContext === 'undefined') return decoded;
   const decoder = new OfflineAudioContext({ length: 1, sampleRate: DECODED_AT });
   await Promise.all(
-    Object.values(SOUNDS)
-      .flatMap(({ takes }) => takes)
-      .map(async (file) => {
-        const response = await fetch(assetAt(file));
-        if (!response.ok) throw new Error(`the sound ${file} could not be fetched`);
-        const buffer = await decoder
-          .decodeAudioData(await response.arrayBuffer())
-          .catch(() => undefined);
-        if (buffer !== undefined) decoded.set(file, buffer);
-      }),
+    SOUND_TAKES.map(async (file) => {
+      const response = await fetch(at(file));
+      if (!response.ok) throw new Error(`the sound ${file} could not be fetched`);
+      const buffer = await decoder
+        .decodeAudioData(await response.arrayBuffer())
+        .catch(() => undefined);
+      if (buffer !== undefined) decoded.set(file, buffer);
+    }),
   );
   return decoded;
 }

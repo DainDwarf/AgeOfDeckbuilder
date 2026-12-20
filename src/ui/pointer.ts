@@ -4,7 +4,7 @@ import { type Cursor, cursorStyle, dense } from './cursor';
 import { type Box, heldByCamera, type Point, placedWhileUp } from './design-space';
 import { fillAlong } from './drawn-lines';
 import { LOOK } from './look';
-import { assetAt } from './sheet';
+import type { AssetAt } from './sheet';
 import { pressHeardAs, type SoundEffectName } from './sounds';
 
 /**
@@ -365,12 +365,18 @@ function cursorOver({ refused, commands, takesHold, clicks, rests }: Pointing): 
 }
 
 /**
- * The picture written on the canvas's style, and the style as the canvas reads it back; a browser that
- * does not take `image-set()` in a cursor leaves the style empty, and takes the 32 px picture.
+ * The picture at the addresses `at` gives written on the canvas's style, and the style as the canvas
+ * reads it back; a browser that does not take `image-set()` in a cursor leaves the style empty, and
+ * takes the 32 px picture.
  */
-function wearCursor(canvas: HTMLCanvasElement, cursor: Cursor, onDense: boolean): string {
-  canvas.style.cursor = cursorStyle(cursor, assetAt, onDense);
-  if (canvas.style.cursor === '') canvas.style.cursor = cursorStyle(cursor, assetAt, false);
+function wearCursor(
+  canvas: HTMLCanvasElement,
+  cursor: Cursor,
+  onDense: boolean,
+  at: AssetAt,
+): string {
+  canvas.style.cursor = cursorStyle(cursor, at, onDense);
+  if (canvas.style.cursor === '') canvas.style.cursor = cursorStyle(cursor, at, false);
   return canvas.style.cursor;
 }
 
@@ -444,8 +450,11 @@ export function thingUnder(game: Phaser.Game): Phaser.GameObjects.GameObject | u
   return undefined;
 }
 
-/** Every frame, every hover entered or left and the canvas's cursor set by what the pointer is on. */
-export function followPointer(game: Phaser.Game): void {
+/**
+ * Every frame, every hover entered or left and the canvas's cursor set by what the pointer is on, its
+ * pictures at the addresses `at` gives.
+ */
+export function followPointer(game: Phaser.Game, at: AssetAt): void {
   let on: Phaser.GameObjects.GameObject | undefined;
   let worn:
     | { readonly cursor: Cursor; readonly dense: boolean; readonly style: string }
@@ -474,6 +483,6 @@ export function followPointer(game: Phaser.Game): void {
     // A scene's input shutdown writes Phaser's default cursor over the style (docs/PHASER.md).
     const kept = game.canvas.style.cursor === worn?.style;
     if (kept && worn?.cursor === cursor && worn.dense === onDense) return;
-    worn = { cursor, dense: onDense, style: wearCursor(game.canvas, cursor, onDense) };
+    worn = { cursor, dense: onDense, style: wearCursor(game.canvas, cursor, onDense, at) };
   });
 }

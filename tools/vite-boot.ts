@@ -7,14 +7,11 @@ import { createServer, createServerModuleRunner } from 'vite';
 /** The repository's root, which the game and the tools are served from. */
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
-/**
- * The tool's body, the module at that path from the repository's root, loaded through Vite's module
- * runner and handed to `run`, then awaited; whatever `run` throws is printed and the exit code is 1.
- */
-export async function runBody<Body>(
-  path: string,
-  run: (body: Body) => void | Promise<void>,
-): Promise<void> {
+/** A module loaded through Vite's module runner, by its path from the repository's root. */
+export type Load = <Module>(path: string) => Promise<Module>;
+
+/** What `use` makes of the modules it loads through Vite's module runner, awaited. */
+export async function throughRunner<Made>(use: (load: Load) => Promise<Made>): Promise<Made> {
   const server = await createServer({
     configFile: false,
     root: ROOT,
@@ -25,14 +22,27 @@ export async function runBody<Body>(
   });
   const runner = createServerModuleRunner(server.environments.ssr, { hmr: false });
   try {
-    await run(await runner.import<Body>(path));
+    return await use((path) => runner.import(path));
+  } finally {
+    await runner.close();
+    await server.close();
+  }
+}
+
+/**
+ * The tool's body, the module at that path from the repository's root, loaded through Vite's module
+ * runner and handed to `run`, then awaited; whatever `run` throws is printed and the exit code is 1.
+ */
+export async function runBody<Body>(
+  path: string,
+  run: (body: Body) => void | Promise<void>,
+): Promise<void> {
+  try {
+    await throughRunner(async (load) => run(await load<Body>(path)));
   } catch (error) {
     // A refusal, the rules' or the tool's, is a plain `Error`; anything else is a defect.
     console.error(error instanceof Error && error.constructor === Error ? error.message : error);
     process.exitCode = 1;
-  } finally {
-    await runner.close();
-    await server.close();
   }
 }
 

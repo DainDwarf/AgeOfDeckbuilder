@@ -193,10 +193,8 @@ export function aroundPicture(
   };
 }
 
-/** The address of a file under the assets folder. */
-export function assetAt(file: string): string {
-  return `${import.meta.env.BASE_URL}assets/${file}`;
-}
+/** The address the game asks a file under the assets folder at. */
+export type AssetAt = (file: string) => string;
 
 /** The files of sheets decoded as images of the page, by file; one that did not load is missing. */
 export type Decoded = Map<string, HTMLImageElement>;
@@ -242,23 +240,24 @@ async function svgImageAt(address: string, side: number): Promise<HTMLImageEleme
 export type WholeFile = { readonly key: string; readonly file: string };
 
 /**
- * Every file of the sheets and every whole file decoded as an image of the page, never made a
- * texture, for `drawSheets` to draw: a file named twice is decoded once, and a rasterised file made a
- * square of its side.
+ * Every file of the sheets and every whole file, fetched at the addresses `at` gives, decoded as an
+ * image of the page, never made a texture, for `drawSheets` to draw: a file named twice is decoded
+ * once, and a rasterised file made a square of its side.
  */
 export async function decodedFiles(
   sheets: readonly Sheet[],
-  wholes: readonly WholeFile[] = [],
+  wholes: readonly WholeFile[],
+  at: AssetAt,
 ): Promise<Decoded> {
   const decoding = new Map<string, Promise<HTMLImageElement | undefined>>();
-  for (const { file } of wholes) decoding.set(file, imageAt(assetAt(file)));
+  for (const { file } of wholes) decoding.set(file, imageAt(at(file)));
   for (const { files, rasterised } of sheets) {
     for (const file of files) {
-      if (!decoding.has(file)) decoding.set(file, imageAt(assetAt(file)));
+      if (!decoding.has(file)) decoding.set(file, imageAt(at(file)));
     }
     if (rasterised === undefined) continue;
     for (const file of rasterised.files) {
-      if (!decoding.has(file)) decoding.set(file, svgImageAt(assetAt(file), rasterised.side));
+      if (!decoding.has(file)) decoding.set(file, svgImageAt(at(file), rasterised.side));
     }
   }
   const decoded: Decoded = new Map();

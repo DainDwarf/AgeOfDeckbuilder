@@ -10,7 +10,6 @@ The look's pool — the ideas each rung takes, the fits and colour readings acce
 
 ## Lines
 
-- **The build ships what the game opens** — a build holds, of the store, the files the game names and each pack's own papers and no other, on Pages and on itch alike; the game refuses to ask for a file it does not name; a build fails where a named file is missing from the store; and `npm run itch` refuses to push a build past one of itch's limits for a browser game, naming the limit and the number. Doc-impact: none. [board/the-build-ships-what-the-game-opens.md](board/the-build-ships-what-the-game-opens.md)
 - **The sheets painted ahead** — the build paints the sheets and the boot loads them finished, the form they ship in, kept exact or compressed with loss, being its intake's first question; the boot's quick wins (each sheet uploaded once, the loose files never made textures, the fronts' recolouring once per file) are kept or replaced there.
 - **The sheets cut to their ink** — the build lays each sheet out tight, most of them being under a quarter inked; measured again once the sheets are painted ahead, and dropped where the gain is small.
 - **The dark wait** — something stands on the screen while the game boots, the page being dark and empty until the main menu; re-evaluated against the boot the three lines above leave, and dropped where that boot no longer asks for it.

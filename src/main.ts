@@ -3,47 +3,26 @@ import './failed-boot';
 import Phaser from 'phaser';
 import { CATALOGUE } from './content/catalogue';
 import { booted } from './failed-boot';
-import { agePaintingsOf, paintingToComeOf } from './ui/age-paintings';
-import { artSheet } from './ui/art-sheet';
-import { BLOW_FILES } from './ui/blow-flourish';
-import { DUST_FILES } from './ui/built-flourish';
 import { CampaignScreen } from './ui/campaign-screen';
-import { CARDS_SHEET } from './ui/card-frames';
-import { CHROME_SHEET } from './ui/chrome-kit';
 import { ChronicleScene, standChronicle } from './ui/chronicle-scene';
 import { CollectionScreen } from './ui/collection-screen';
 import { fetchCursors } from './ui/cursor';
 import { DebugConsole } from './ui/debug-console';
 import { backingSize, followPixelRatio, followWindow, UI_FAMILY } from './ui/design-space';
-import { VICTORY_GLOW_FILE } from './ui/ending-shape';
-import { GLINT_FILES } from './ui/flourish';
 import { readMouseKeys } from './ui/keys';
-import { DIRT_FILES } from './ui/killed-flourish';
 import { LaunchScreen } from './ui/launch-screen';
 import { css, LOOK } from './ui/look';
 import { MainMenu } from './ui/main-menu';
-import { MAIN_MENU_PICTURE } from './ui/main-menu-picture';
 import { MapScene } from './ui/map-scene';
 import { washMarble } from './ui/marble';
-import { MARBLE_FILE } from './ui/marble-picture';
-import {
-  BUILDING_SHEET,
-  FACE_SHEET,
-  featureSheet,
-  GLYPH_SHEET,
-  RIVER_SHEET,
-  UNIT_SHEET,
-} from './ui/marks';
-import { medallionSheet } from './ui/medallion-picture';
 import { MenuScene } from './ui/menu-scene';
 import { followMusic } from './ui/music';
+import { addressesOf, type FontFile, namedFiles } from './ui/named-files';
 import { OverlayScene, standMetaScreen } from './ui/overlay-scene';
 import { followPointer, releaseOnBlur } from './ui/pointer';
-import { regionSheet } from './ui/region-pictures';
-import { FLARE_FILE, RING_FILE } from './ui/row-flourish';
 import { type Saved, savedOpening } from './ui/save-entry';
 import { openFirst, ScreenChange } from './ui/screen-change';
-import { assetAt, decodedFiles, drawSheets, type Sheet, type WholeFile } from './ui/sheet';
+import { type AssetAt, decodedFiles, drawSheets, type Sheet } from './ui/sheet';
 import { decodedSounds, hearFirstPress, takeSounds } from './ui/sounds';
 
 // The e2e suite and browser-console debugging observe the running game through this handle;
@@ -73,10 +52,12 @@ function firstScreen(): FirstScreen {
 
 const first = firstScreen();
 
-/** One weight of the face fetched and in the document: a file that cannot be fetched rejects. */
-async function loadFace(file: string, weight: string): Promise<void> {
-  const source = `url(${assetAt(`store/fonts/source-sans-3/${file}`)})`;
-  const face = new FontFace(UI_FAMILY, source, { weight });
+/**
+ * One weight of the face fetched at the address `at` gives and in the document: a file that cannot be
+ * fetched rejects.
+ */
+async function loadFace({ file, weight }: FontFile, at: AssetAt): Promise<void> {
+  const face = new FontFace(UI_FAMILY, `url(${at(file)})`, { weight });
   document.fonts.add(await face.load());
 }
 
@@ -119,46 +100,17 @@ function filterAnisotropically(
   }
 }
 
-// The features, art and medallions sheets last, in that order: the features' tinted paintings, the
-// river's cut and the deer in his net are drawn off the others', the cards' pictures off every other,
-// and the medallions' off the cards'.
-const SHEETS: readonly Sheet[] = [
-  CHROME_SHEET,
-  CARDS_SHEET,
-  FACE_SHEET,
-  RIVER_SHEET,
-  BUILDING_SHEET,
-  UNIT_SHEET,
-  GLYPH_SHEET,
-  featureSheet(CATALOGUE),
-  artSheet(CATALOGUE),
-  medallionSheet(CATALOGUE),
-  regionSheet(CATALOGUE),
-];
-
-const WHOLES: readonly WholeFile[] = [
-  MAIN_MENU_PICTURE,
-  MARBLE_FILE,
-  ...agePaintingsOf(CATALOGUE),
-  paintingToComeOf(CATALOGUE),
-  ...GLINT_FILES,
-  FLARE_FILE,
-  RING_FILE,
-  VICTORY_GLOW_FILE,
-  ...DUST_FILES,
-  ...DIRT_FILES,
-  ...Object.values(BLOW_FILES),
-];
+const { sheets, wholes, fonts, files } = namedFiles(CATALOGUE);
+const at = addressesOf(files);
 
 hearFirstPress();
 
 // Before the game: a Text keeps the fallback's measures for a face loaded after it (docs/PHASER.md).
 const [decoded, sounds] = await Promise.all([
-  decodedFiles(SHEETS, WHOLES),
-  decodedSounds(),
-  loadFace('SourceSans3-Regular.ttf.woff2', '400'),
-  loadFace('SourceSans3-Bold.ttf.woff2', '700'),
-  fetchCursors(),
+  decodedFiles(sheets, wholes, at),
+  decodedSounds(at),
+  ...fonts.map((font) => loadFace(font, at)),
+  fetchCursors(at),
 ]);
 
 const backing = backingSize();
@@ -195,13 +147,13 @@ game.scene.add('screen-change', ScreenChange);
 game.scene.add('console', DebugConsole);
 game.events.once(Phaser.Core.Events.READY, () => {
   const renderer = game.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
-  drawSheets(game.textures, SHEETS, decoded, WHOLES);
+  drawSheets(game.textures, sheets, decoded, wholes);
   washMarble(game.textures);
   takeSounds(game, sounds);
-  filterAnisotropically(renderer, game.textures, SHEETS);
+  filterAnisotropically(renderer, game.textures, sheets);
   // A restored context makes every texture anew without the anisotropy (docs/PHASER.md).
   renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, () => {
-    filterAnisotropically(renderer, game.textures, SHEETS);
+    filterAnisotropically(renderer, game.textures, sheets);
   });
   // The screen the boot opens reaches into the scenes started ahead of it as it is created: one started
   // after it has no handle yet to be reached by, and the boot throws.
@@ -213,7 +165,7 @@ game.events.once(Phaser.Core.Events.READY, () => {
 });
 followWindow(game);
 followPixelRatio(game);
-followPointer(game);
+followPointer(game, at);
 releaseOnBlur(game);
 readMouseKeys(game);
-followMusic(game, CATALOGUE);
+followMusic(game, CATALOGUE, at);

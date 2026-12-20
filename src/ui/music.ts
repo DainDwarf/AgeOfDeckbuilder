@@ -10,7 +10,7 @@ import {
   type Rounds,
   roundsGivenUp,
 } from './playlist';
-import { assetAt } from './sheet';
+import type { AssetAt } from './sheet';
 import { loudnessOf, onSoundSetting, switchedOn } from './sound-settings';
 import { SOUNDS, takeDue } from './sounds';
 import { type LoweredAt, loweredUnder, STINGERS, type StingerMoment, stingerOf } from './stingers';
@@ -63,10 +63,11 @@ type Music = {
 let music: Music | undefined;
 
 /**
- * The music played from now on through the game's sound manager, each piece streamed from its file as
- * its turn comes; a playlist or stingers naming an age the catalogue does not hold are refused.
+ * The music played from now on through the game's sound manager, each piece streamed from its file at
+ * the address `at` gives as its turn comes; a playlist or stingers naming an age the catalogue does not
+ * hold are refused.
  */
-export function followMusic(game: Phaser.Game, catalogue: Catalogue): void {
+export function followMusic(game: Phaser.Game, catalogue: Catalogue, at: AssetAt): void {
   for (const [named, table] of Object.entries({ playlist: PLAYLISTS, stingers: STINGERS })) {
     for (const age of Object.keys(table)) {
       if (catalogue.ages[age] === undefined) throw new Error(`${named}: no age is named ${age}`);
@@ -215,7 +216,7 @@ export function followMusic(game: Phaser.Game, catalogue: Catalogue): void {
   };
 
   const start = (piece: Piece, rises: boolean): void => {
-    const element = new Audio(assetAt(piece.file));
+    const element = new Audio(at(piece.file));
     const gain = context.createGain();
     gain.gain.value = rises ? 0 : 1;
     context.createMediaElementSource(element).connect(gain).connect(lowered);

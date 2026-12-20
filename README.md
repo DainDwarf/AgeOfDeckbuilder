@@ -27,7 +27,7 @@ npm run dev
 
 `npm run check` typechecks, `npm test` runs the unit tests, `npm run lint` checks code and markdown, `npm run build` builds into `dist/`.
 
-Every asset the game ships, its pictures, its sounds, its music and its typeface, lives in a private repository mounted as a submodule at `public/assets/store/`, so this repository is never one more public place an artist's work is taken from. A clone of this repository builds without it, and the game does not start: its typeface is missing.
+Every asset the game ships, its pictures, its sounds, its music and its typeface, lives in a private repository mounted as a submodule at `public/assets/store/`, so this repository is never one more public place an artist's work is taken from. Without it a clone of this repository does not build, and on the dev server the game does not start: its typeface is missing.
 
 ## Licence
 

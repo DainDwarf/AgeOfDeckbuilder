@@ -11,7 +11,7 @@ export type Cursor =
   | 'aim sign';
 
 import type { Point } from './design-space';
-import { assetAt } from './sheet';
+import type { AssetAt } from './sheet';
 
 /** The folder the pictures stand in under the assets folder, one folder in it for each size they are painted at. */
 const CURSOR_FOLDER = 'store/fantasy-rpg-cursors-gold';
@@ -47,11 +47,16 @@ function cursorFile(side: number, picture: CursorPicture): string {
   return `${CURSOR_FOLDER}/${side}/${picture.file}`;
 }
 
+/** Every picture's file at both widths. */
+export const CURSOR_FILES: readonly string[] = Object.values(CURSORS).flatMap((picture) =>
+  [CURSOR_SIDE, DENSE_SIDE].map((side) => cursorFile(side, picture)),
+);
+
 /**
  * The canvas's cursor style for the picture, its files at the addresses `at` gives: the 64 px picture
  * drawn across 32 where `dense`, the 32 px picture otherwise.
  */
-export function cursorStyle(cursor: Cursor, at: (file: string) => string, dense: boolean): string {
+export function cursorStyle(cursor: Cursor, at: AssetAt, dense: boolean): string {
   const picture = CURSORS[cursor];
   const { x, y } = picture.point;
   const drawn = dense
@@ -69,15 +74,16 @@ export function dense(): boolean {
 const fetched: HTMLImageElement[] = [];
 
 /**
- * Every picture the pointer wears at the screen's density fetched: a browser fetches a cursor's
- * picture as it first shows it, and shows its fallback until then. One that fails leaves the fallback.
+ * Every picture the pointer wears at the screen's density fetched at the address `at` gives: a browser
+ * fetches a cursor's picture as it first shows it, and shows its fallback until then. One that fails
+ * leaves the fallback.
  */
-export async function fetchCursors(): Promise<void> {
+export async function fetchCursors(at: AssetAt): Promise<void> {
   const side = dense() ? DENSE_SIDE : CURSOR_SIDE;
   await Promise.all(
     Object.values(CURSORS).map((picture) => {
       const image = new Image();
-      image.src = assetAt(cursorFile(side, picture));
+      image.src = at(cursorFile(side, picture));
       fetched.push(image);
       return image.decode().catch(() => undefined);
     }),
