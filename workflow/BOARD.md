@@ -9,3 +9,6 @@ Before intake: `- **Title** — what it is about.` After intake: `- **Title** �
 The look's pool — the ideas each rung takes, the fits and colour readings accepted until this version, the cursor finding — is [`LOOK.md`](LOOK.md), read at each rung's cut and deleted at the close.
 
 ## Lines
+
+- **The three page splits** — `docs/LOOK.md` split into pages, the hand kept and the map with its pieces, the cards and the chrome each a page; `docs/CHRONICLE-SCREEN.md`'s _Motion_ a page of its own; `docs/INTERFACE.md`'s _What is heard_ a page of its own.
+- **The version bump** — v0.0.6: the version's number, its [`CHANGELOG.md`](../CHANGELOG.md) entry and its tag.
