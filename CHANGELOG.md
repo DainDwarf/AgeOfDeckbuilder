@@ -4,6 +4,70 @@ Player-facing release notes. Written at a version bump, for players; never a dev
 
 ## [Unreleased]
 
+## [0.0.6] - 2026-12-21
+
+The look. Every screen is painted: the land, its units and the cards in David Baumgart's hand, the interface on a metal kit, the ages on old landscapes. The game moves, is heard, plays music and says what its things are the first time you meet them, and it boots on a main menu. A few rules moved on the way, some of them far. Every number is still provisional.
+
+### Gameplay
+
+- A unit card and an improvement card played are exhausted, as a building card is: each copy makes one unit or places one improvement in a chronicle, and a unit killed puts no card back.
+- Embark and Disembark are gone. Raft, the card the Raft technology unlocks, turns one idle population into a raft on a coast tile inside your border: a unit that stands on the water and carries one unit. A unit of yours embarks onto a raft, and disembarks ashore, by a move that spends its action, so your rafts are how many of your units are on the water at once.
+- Storytelling, a new Stone Age instant unlocked by Fire, costing science: it deals the exhaust pile and puts the card chosen on top of the draw pile, and is itself exhausted.
+- Calendar no longer shows the turn of the next event: it deals the top three cards of the draw pile, draws the one chosen and shuffles the others back.
+- Nine kinds of card: Trapping, Irrigation, Pasture and Clay pit are improvement cards, no longer actions.
+- The monument's three cards are building cards, Foundations and Great stones each adding the next to the discard pile, and the monument takes no upkeep.
+- The Nomadic capstone lands sooner.
+- Abandon chronicle, in the menu, ends the chronicle as a defeat that pays as one. Launching over a chronicle in progress does the same, and both warn first, reading what that defeat pays.
+- Settlement's goal reads three subgoals on the ledger: a site captured, a tile claimed, the Shelter's production in stock.
+- A unit out of sight is kept as it was last in sight, its wounds with it, and its card can still be inspected.
+- A left click on a tile a unit stands on selects the unit; a second selects its tile; a third the unit again, or on your city's own tile enters city mode.
+- One-click move and attack: with a unit of yours selected, a click on an enemy that a move brings in range moves the unit and attacks.
+- An answer or a reward is chosen on one click.
+- A Minimize button on a deal's window sets it aside so the map can be read first.
+- In city mode a claim is aimed: press culture's reading, then a marked tile. The claim marks stand only while it is aimed.
+- A count of your units that can still act stands over End turn; a click on it, or the E key, selects the next one.
+- An easier launch into the game for new players.
+- A pile's browse opens on either click.
+- The map opens closer, and zooms out no further than the whole region.
+
+### Look
+
+- The painted map. Terrain, coasts, rivers, features, buildings, sites, camps and units are paintings; the flat placeholder shapes are gone, every one. Fog darkens a tile's paintings, an uncharted tile is a painted void, and the map lies on marble.
+- A city's border is one curved line round the tiles it holds, with a band of its colour inside; a camp's tile wears the enemies'.
+- A feature and an improvement each stand on a disc over their tile, an improvement's pale; a site wears a pointer with a star. The Icons button, or the F key, shows and hides them; two buttons beside it show each faction's sign and a hex grid.
+- A unit is its painting in a halo of its faction's colour. Below full health it wears a health bar; an enemy that has prepared wears a badge, a flame for a pillage and a flag for a capture; a unit of yours that can do nothing more this turn is dimmed.
+- Your city wears two bars under its building, food against the growth threshold and culture against the culture threshold, with what ending the turn would add.
+- A selected unit lights the tiles it can land on as one region. The pointer on one draws the path and the move points left; on an enemy, an arrow, and the health the attack would remove on its bar, a skull where it would kill.
+- A building or improvement card being aimed shows, on the tile under the pointer and the tiles beside it, the yield its play would add.
+- The card face. Every card wears a frame in its kind's colour, a painting, its cost on a disc. A unit card reads its stats as symbols; a building's or an improvement's reads what it goes on and what it gives. Every name in a text raises its card: a terrain, a feature, the river, a unit, a building. An event's answers and the capstone read as text.
+- The infopanel shows a unit, a building and the terrain as cards, a unit's reading what it holds now.
+- Symbols. Every resource and every stat has one, and the resource bar reads symbol and number on one plate: bars under food and culture, what the turn adds in green and takes in red, a stock about to be taken past nothing on a red pill. A button at its head shows the yield overlay.
+- The interface is drawn on a metal kit. The piles are round buttons with their counts, End turn a gold square with the turn at its corner, and the hand rests sunk under the bottom edge until a card is lifted.
+- The ledger, against the left edge: the capstone's row, which raises its window on a click, and your pinned achievements. Once the capstone has landed its row reads what it lays on every turn, under a red glow. A tab folds it.
+- The log, under the ledger: what the map played in sight over the last five turns, in sentences. A line under the pointer rings its tiles; a click centres the map on them.
+- The summary: selecting a unit or a tile raises a brief reading of it in the top right corner.
+- City mode has a panel: the city's name, food and culture with the turns left, the idle, assigned and unit counts, and Close. A glowing frame rounds the screen in city mode and on the settle phase, whose panel says the cards left in hand are banished.
+- The pointer is painted, and changes with what a press would do: move, attack, aim, drag, nothing.
+- The main menu, which the game boots on: Continue, the three screens, Manage Save, Settings and Credits. A navbar along the top joins the campaign, launch and collection screens.
+- The campaign screen: each technology a medallion wearing its card's painting, on its age's painting. The technologies a chronicle learned are played as the screen next opens.
+- The launch screen stands on the age's painting, each region a picture of its land, and a panel reads what is launched.
+- Motion. A unit walks its path; yields rise from their tiles at income; the selection breathes; screens fade into one another; city mode opens out from the city; a banner reads each turn as it opens.
+- Flourishes mark a tile claimed, a building built, the city settled, an attack, a unit killed, the city growing, a population killed, a unit made, a capture, war declared, an achievement reached, the capstone landing, victory and defeat, a technology learned and a card bought.
+- Life at rest. Your units that can still act bob, herds wander their tiles, cities and camps smoke, the main menu's picture drifts.
+- Tutorials. A few sentences beside each thing of the Nomadic Age and of the meta, the first time you meet it. Settings → Gameplay skips them all or brings them back.
+- Sound effects, for presses, combat, the city, the cards, the turn and the windows; stingers for war declared, the settle phase's end, the capstone landing, victory and defeat.
+- Music: eight pieces for the Nomadic and Stone Ages, five for the meta.
+- Settings → Sound: Music and Sound effects as sliders, Mute in background, and Streamer mode, which leaves out the pieces a video could be claimed for.
+- Settings → Graphics: Fullscreen, Interface size, Animation speed, and Ambient animation, which holds life at rest still and follows your system's reduced-motion setting until pressed. The game fills the window whatever its shape.
+
+### Internal
+
+- A gold line along the bottom edge grows as the game loads, and a built game loads its pictures painted ahead.
+- The game ships its own typeface, so every machine lays out the same screens.
+- Credits, in the menu, names every maker whose work the game holds and opens the licences' page. No asset is made by a generative model.
+- The code, the design and the texts are under the MIT licence; each asset pack keeps its own.
+- Change in deployment: GitHub Pages now follows the development branch, and stable versions are sent to itch.io.
+
 ## [0.0.5] - 2026-10-29
 
 The meta. A chronicle now pays into a campaign: the achievements it reaches learn technologies, which unlock cards, a region, your city's building and the next age, and the influence it earns buys more copies of the cards you own. The Stone Age is the second age, the one the Nomadic victory unlocks, where the economy comes home. Every number is provisional; the balance pass waits for the demo.

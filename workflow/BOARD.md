@@ -6,8 +6,4 @@ Before intake: `- **Title** — what it is about.` After intake: `- **Title** �
 
 ## Rungs
 
-The look's pool — the ideas each rung takes, the fits and colour readings accepted until this version, the cursor finding — is [`LOOK.md`](LOOK.md), read at each rung's cut and deleted at the close.
-
 ## Lines
-
-- **The version bump** — v0.0.6: the version's number, its [`CHANGELOG.md`](../CHANGELOG.md) entry and its tag.
