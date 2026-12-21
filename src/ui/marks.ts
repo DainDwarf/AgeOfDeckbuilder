@@ -96,7 +96,7 @@ export const TILE_SIZE = 24;
 /** A tile's width on the map, across its two upright edges. */
 export const TILE_WIDTH = Math.sqrt(3) * TILE_SIZE;
 
-/** How much the map's lattice is squashed down: rows three quarters of a tile's width apart (docs/LOOK.md). */
+/** How much the map's lattice is squashed down: rows three quarters of a tile's width apart (docs/LOOK-MAP.md). */
 export const SQUASH = 0.75 / (Math.sqrt(3) / 2);
 
 /** How much wider than its tile a face is drawn, so no seam of the page shows between neighbours. */

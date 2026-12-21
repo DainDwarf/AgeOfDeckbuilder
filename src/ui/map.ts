@@ -2141,7 +2141,7 @@ export function createMapView(
     for (const unit of current.units) paintUnit(current, { drawn, live, charted }, unit);
   };
 
-  /** Each unit of the player's that may bob bobbing, by `docs/CHRONICLE-SCREEN.md`; each other coming to rest. */
+  /** Each unit of the player's that may bob bobbing, by `docs/MOTION.md`; each other coming to rest. */
   const bobUnits = (): void => {
     const current = shown;
     const free = new Set<number>();

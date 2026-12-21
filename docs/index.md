@@ -13,7 +13,12 @@ What the game **is**: the standing design. Not a journal of how it came to be �
 - [`SCHEDULE.md`](SCHEDULE.md) — the schedule a chronicle lives through.
 - [`CHRONICLE-SCREEN.md`](CHRONICLE-SCREEN.md) — how the chronicle is shown and worked on its screen, around the map.
 - [`MAP-SCREEN.md`](MAP-SCREEN.md) — how the map is shown and worked on the chronicle screen.
-- [`LOOK.md`](LOOK.md) — the look: the hands its pictures are painted in and each one's job, how the map, the pieces and the cards wear them, and the packs' terms.
+- [`MOTION.md`](MOTION.md) — how a change plays on the chronicle screen.
+- [`SOUND.md`](SOUND.md) — what is heard, and when.
+- [`LOOK.md`](LOOK.md) — the look: the hands its pictures are painted in and each one's job, the cast of its symbols, and the packs' terms.
+- [`LOOK-MAP.md`](LOOK-MAP.md) — how the map and the pieces on it are painted.
+- [`LOOK-CARDS.md`](LOOK-CARDS.md) — how a card is drawn.
+- [`LOOK-CHROME.md`](LOOK-CHROME.md) — how the interface's panels, windows and buttons are drawn.
 - [`ages/`](ages/NOMADIC.md) — one content page per age, under the design pages' legend: what the age is made of, with no number on it. [`ages/NOMADIC.md`](ages/NOMADIC.md) is the first, [`ages/STONE.md`](ages/STONE.md) the second.
 - [`GLOSSARY.md`](GLOSSARY.md) — the closed vocabulary of gameplay terms and the synonyms each one forbids.
 - [`PHASER.md`](PHASER.md) — the platform: what Phaser 4.3.0 does that its bundled pages do not say, each fact with its source in the pinned package.
